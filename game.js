@@ -39,7 +39,7 @@ const CARDS = {
   send: { n: '반대로 보내기', d: '고른 한 명을 다음 판 판정 순간 반대쪽으로 보내요.', w: 15, t: true },
   fling: { n: '1등 날리기', d: '다음 판 정답 칸에 가장 먼저 들어간 한 명을 반대쪽으로 날려요.', w: 12 },
   leash: { n: '목줄', d: '고른 한 명에게 목줄을 채워 다음 판 내내 끌고 다녀요.', w: 15, t: true },
-  big: { n: '덩치 커지기', d: '다음 판 동안 9칸을 차지할 만큼 커져요.', w: 15 },
+  big: { n: '덩치 커지기', d: '다음 판 동안 9칸을 차지할 만큼 커져요. 뒷발차기로 뒤쪽 3칸을 한 번에 차요.', w: 15 },
   fast: { n: '속도 2배', d: '다음 판 동안 두 배 빠르게 움직여요.', w: 12 },
   ghost: { n: '관통', d: '다음 판 동안 다른 알파카를 뚫고 지나가요.', w: 10 },
   ice: { n: '얼음', d: '다음 문제가 끝나기 전에 원할 때 한 명을 그 자리에 얼려요. 안 쓰면 사라져요.', w: 12 },
@@ -412,22 +412,28 @@ function pull(t) { // 목줄에 묶인 알파카를 주인 쪽으로 한 칸
   const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [dx, dy, Math.abs(t.gx + dx - hx) + Math.abs(t.gy + dy - hy)]).sort((a, b) => a[2] - b[2]);
   for (const [dx, dy] of opts) if (canPlace(t, t.gx + dx, t.gy + dy)) { t.fx = -dx; t.fy = -dy; place(t, t.gx + dx, t.gy + dy); t.hop = 1; return; }
 }
-function kick(e) {
-  if (phase !== 'answer' || e.kickCd > 0 || !e.alive || e.fly) return;
-  if (e.spitBan > 0) { if (e.human && (e !== me || bannerT <= 0.3)) say(e, `침을 맞아서 ${Math.ceil(e.spitBan)}초 동안 뒷발차기를 못 해요`, 1); return; }
-  e.kickCd = KICK_CD; e.kickT = 0.35; e.kc = (e.kc || 0) + 1;
+// 뒤쪽 칸들(커진 알파카는 위·가운데·아래 3칸)에 있는 알파카들
+function backHits(e) {
   const bx = -e.fx, by = -e.fy, s = e.size, hit = new Set();
   for (let i = 0; i < s; i++) {
     const x = bx ? (bx > 0 ? e.gx + s : e.gx - 1) : e.gx + i, y = by ? (by > 0 ? e.gy + s : e.gy - 1) : e.gy + i;
     if (x < 0 || y < 0 || x >= W || y >= H) continue;
-    const o = occ[y * W + x]; if (o >= 0 && o !== e.id) hit.add(o);
+    const o = occ[y * W + x]; if (o >= 0 && o !== e.id && ents[o] && ents[o].alive) hit.add(o);
   }
+  return hit;
+}
+function kick(e) {
+  if (phase !== 'answer' || e.kickCd > 0 || !e.alive || e.fly) return;
+  if (e.spitBan > 0) { if (e.human && (e !== me || bannerT <= 0.3)) say(e, `침을 맞아서 ${Math.ceil(e.spitBan)}초 동안 뒷발차기를 못 해요`, 1); return; }
+  e.kickCd = KICK_CD; e.kickT = 0.35; e.kc = (e.kc || 0) + 1;
+  const bx = -e.fx, by = -e.fy, hit = backHits(e);
   let pushed = false;
   for (const id of hit) {
     const t = ents[id];
     if (t.shield || t.frozen) { t.knock = 0.25; continue; }
     if (canPlace(t, t.gx + bx, t.gy + by)) { place(t, t.gx + bx, t.gy + by); t.knock = 0.3; pushed = true; if (t.human) say(t, `${esc(e.name)}에게 뒷발로 차였어요!`, 1.2); }
   }
+  if (e.size > 1 && hit.size > 1 && e.human) say(e, `뒷발차기로 ${hit.size}마리를 한 번에 찼어요!`, 1);
   if (e.isPlayer || hit.has(0)) beep(pushed ? 180 : 120, 0.12, 'square', 0.06);
 }
 
@@ -505,8 +511,7 @@ function botTick(e, dt) {
   if (e.spitCd <= 0 && Math.random() < dt * 0.12) { const f = frontTarget(e); if (f.t) spit(e); }
   // 뒤에 누가 있으면 가끔 뒷발차기
   if (e.kickCd <= 0 && Math.random() < dt * 0.7) {
-    const bx = e.fx ? (e.fx > 0 ? e.gx - 1 : e.gx + e.size) : e.gx, by = e.fy ? (e.fy > 0 ? e.gy - 1 : e.gy + e.size) : e.gy;
-    if (bx >= 0 && by >= 0 && bx < W && by < H && occ[by * W + bx] >= 0 && occ[by * W + bx] !== e.id) kick(e);
+    if (backHits(e).size) kick(e);
   }
 }
 
