@@ -461,25 +461,25 @@ function makeModelAlpaca(color, sp = 'alpaca') { // 사용자가 만든 3D 캐�
   root.add(pose); scene.add(root);
   const out = { root, pose, legs, arms, mat, G, hat: null, bubble: null, hi, lo, model: true, half: M.half, bones, sp }; addLids(out, sp); return out;
 }
-const EYES = {"alpaca":{"c":"#f3ede4","e":[[0.136,0.871,0.378,0.038,0.457,0.035,0.889],[-0.134,0.869,0.38,0.038,-0.432,0.011,0.902]]},"cat":{"c":"#f2cca2","e":[[0.144,0.726,0.502,0.084,0.176,0.047,0.983],[-0.147,0.727,0.501,0.084,-0.181,0.038,0.983]]},"bichon":{"c":"#f2eee8","e":[[0.151,0.754,0.386,0.048,0.17,0.103,0.98],[-0.149,0.754,0.387,0.048,-0.253,0.104,0.962]]},"bird":{"c":"#efd8bc","e":[[0.136,0.736,0.406,0.025,0.042,0.196,0.98],[-0.133,0.737,0.405,0.025,0.059,0.218,0.974]]},"lizard":{"c":"#f79c56","e":[[0.161,0.671,0.455,0.097,0.153,0.224,0.962],[-0.223,0.665,0.44,0.097,-0.143,0.163,0.976]]},"mole":{"c":"#5b5152","e":[[0.152,0.662,0.375,0.049,0.274,0.163,0.948],[-0.151,0.661,0.375,0.049,-0.289,0.157,0.944]]}}; // 눈 자리(게임 단위)와 눈꺼풀 색
+const EYES = {"alpaca":{"c":"#f3ede4","e":[[0.134,0.877,0.39,0.047,0.059,0.038,0.454,0.094,0.886],[-0.134,0.877,0.391,0.047,0.059,0.036,-0.44,0.098,0.892]]},"cat":{"c":"#f2cca2","e":[[0.167,0.725,0.511,0.108,0.08,0.06,0.321,0.067,0.945],[-0.167,0.725,0.511,0.108,0.08,0.053,-0.294,0.056,0.954]]},"bird":{"c":"#efd8bc","e":[[0.146,0.732,0.409,0.062,0.062,0.028,0.213,0.056,0.975],[-0.146,0.732,0.409,0.062,0.062,0.025,-0.191,0.04,0.981]]},"lizard":{"c":"#f79c56","e":[[0.19,0.666,0.474,0.146,0.132,0.102,0.349,0.173,0.921],[-0.264,0.666,0.455,0.146,0.132,0.122,-0.406,0.2,0.892]]},"bichon":{"c":"#f2eee8","e":[[0.151,0.754,0.39,0.05,0.05,0.012,0.2,0.112,0.973],[-0.149,0.754,0.391,0.05,0.05,0.012,-0.256,0.112,0.96]]},"mole":{"c":"#5b5152","e":[[0.152,0.662,0.389,0.049,0.049,0.027,0.26,0.167,0.951],[-0.151,0.661,0.39,0.049,0.049,0.032,-0.31,0.159,0.937]]}}; // 눈 자리 [x, y, 앞쪽 z, 가로 반지름, 세로 반지름, 눈 볼록한 깊이, 법선] (게임 단위)와 눈꺼풀 색
 const lidGeo = new THREE.SphereGeometry(1, 14, 8), lidMats = {}, _zAx = new THREE.Vector3(0, 0, 1);
-function addLids(ms, sp) { // 눈 위에 털 색 눈꺼풀을 덮어 두고, 깜박일 때만 보여요
+function addLids(ms, sp) { // 눈 위에 털 색 눈꺼풀을 덮어 두고, 깜박일 때만 보여요. 눈알(흰자·테두리까지) 전체를 덮는 크기
   const E = EYES[sp]; if (!E) return;
-  const mat = lidMats[sp] || (lidMats[sp] = new THREE.MeshLambertMaterial({ color: E.c, skinning: false }));
+  const mat = lidMats[sp] || (lidMats[sp] = new THREE.MeshLambertMaterial({ color: E.c }));
   const head = ms.bones && ms.bones[1], hp = head ? head.position : new THREE.Vector3();
-  const ax = (Math.abs(E.e[0][0]) + Math.abs(E.e[1][0])) / 2; // 좌우 대칭으로
-  ms.lids = E.e.map(([x, y, z, r, nx, ny, nz]) => {
-    const n = new THREE.Vector3(nx, ny, nz).normalize(), m = new THREE.Mesh(lidGeo, mat);
-    const base = new THREE.Vector3(Math.sign(x) * ax, y, z).addScaledVector(n, r * 0.35);
-    m.quaternion.setFromUnitVectors(_zAx, n); m.userData = { base: base.sub(hp), r }; m.visible = false; m.position.copy(m.userData.base);
+  ms.lids = E.e.map(([x, y, z, rx, ry, dp, nx, ny, nz]) => {
+    const n = new THREE.Vector3(nx * 0.4, ny * 0.4, nz * 0.4 + 0.6).normalize(), m = new THREE.Mesh(lidGeo, mat); // 앞쪽으로 조금 세워서 눈 안쪽 가장자리까지 덮게
+    const rz = dp + 0.45 * Math.min(rx, ry); // 볼록한 눈알 앞까지 덮게
+    const base = new THREE.Vector3(x, y, z - dp).sub(hp);
+    m.quaternion.setFromUnitVectors(_zAx, n); m.userData = { base, rx: rx * 1.15, ry: ry * 1.15, rz }; m.visible = false; m.position.copy(base);
     (head || ms.pose).add(m); return m;
   });
 }
 function blink(e, ms, now) { // 2초마다 눈 깜박, 캐릭터마다 시작을 엇갈리게
   if (!ms.lids) return;
-  const ph = ((now / 1000 + e.id * 0.613) % 2), d = 0.16, f = ph < d ? Math.sin(ph / d * Math.PI) : 0;
-  for (const m of ms.lids) { const r = m.userData.r; m.visible = f > 0.04 && ms.pose.visible; if (!m.visible) continue;
-    m.scale.set(r, r * Math.max(0.08, f), r * 0.5); m.position.copy(m.userData.base); m.position.y += (1 - f) * r * 0.7; }
+  const ph = ((now / 1000 + e.id * 0.613) % 2), d = 0.18, f = ph < d ? Math.sin(ph / d * Math.PI) : 0;
+  for (const m of ms.lids) { const u = m.userData; m.visible = f > 0.04 && ms.pose.visible; if (!m.visible) continue;
+    m.scale.set(u.rx, u.ry * Math.max(0.08, f), u.rz); m.position.copy(u.base); m.position.y += (1 - f) * u.ry * 0.75; }
 }
 // ---------- 뼈대 동작: 걷기, 기술 A·B, 춤 ----------
 const RB = { head: 1, FL: 2, FR: 3, BL: 4, BR: 5, tail: 6, WL: 7, WR: 8 };
