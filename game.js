@@ -729,7 +729,7 @@ function judgeTick() {
     judgeSounds(out);
     for (const e of ents) if (!e.human && Math.random() < 0.05) emote(e, e.alive ? (Math.random() < 0.5 ? 5 : 3) : (Math.random() < 0.5 ? 2 : 4)); // AI도 가끔 감정 표현
   }
-  if (judgeStage === 2 && pt > 3.3) { judgeStage = 3; endRound(); }
+  if (judgeStage === 2 && pt > (ents.some(e => e.alive) ? 3.3 : 2)) { judgeStage = 3; endRound(); } // 모두 탈락하면 바로 결과로
 }
 function endRound() {
   // 이번 판 효과 정리
@@ -813,11 +813,14 @@ function quickFinish() {
   }
   finishGame();
 }
+// 순위: 살아남은 알파카는 점수 순, 탈락한 알파카는 늦게 탈락한 순(같으면 점수 순)
+function placeOrder(list) { return list.slice().sort((a, b) => (b.alive - a.alive) || (a.alive ? 0 : (b.outRound || 0) - (a.outRound || 0)) || b.score - a.score || (b.firsts || 0) - (a.firsts || 0) || a.id - b.id); }
 function finishGame() {
   clearInterval(pickTimer); setPhase('result');
   const surv = ents.filter(e => e.alive).sort((a, b) => b.score - a.score || b.firsts - a.firsts || a.id - b.id);
   const earned = new Map();
   surv.forEach((e, i) => earned.set(e.id, 100 + ([100, 50, 20][i] || 0)));
+  if (!surv.length) placeOrder(ents).slice(0, 3).forEach((e, i) => earned.set(e.id, [100, 50, 20][i])); // 모두 탈락하면 가장 오래 버틴 순서로 1·2·3등
   if (mode === 'host' && net) net.all({ t: 'end', es: ents.map(e => [e.score, e.alive ? 1 : 0, e.outRound || 0, earned.get(e.id) || 0]) });
   showResults(earned);
 }
@@ -830,11 +833,11 @@ function showResults(earned) {
   }
   store.games = (store.games || 0) + 1; save();
   const myRank = surv.indexOf(me), myE = earned.get(me.id) || 0;
-  const title = me.alive ? (myRank === 0 ? '우승! 최고의 알파카예요' : `끝까지 살아남았어요 (점수 ${myRank + 1}등)`) : `${me.outRound}번 문제에서 탈락했어요`;
-  const all = ents.slice().sort((a, b) => (b.alive - a.alive) || b.score - a.score || (b.outRound - a.outRound));
+  const all = placeOrder(ents), win = all[0];
+  const title = !surv.length ? (win === me ? '모두 탈락! 가장 오래 버틴 내가 1등이에요' : `모두 탈락했어요. ${esc(win.name)}이(가) 1등이에요`) : me.alive ? (myRank === 0 ? '우승! 최고의 알파카예요' : `끝까지 살아남았어요 (점수 ${myRank + 1}등)`) : `${me.outRound}번 문제에서 탈락했어요`;
   const rows = all.slice(0, 10).map((e, i) => `<tr class="${e === me ? 'me' : ''}"><td>${i + 1}</td><td>${esc(e.name)}${e.alive ? '' : ` <small>(${e.outRound}번 탈락)</small>`}</td><td>${e.score}점</td><td>+${earned.get(e.id) || 0}P</td></tr>`).join('');
   const meRow = all.indexOf(me) >= 10 ? `<tr class="me"><td>${all.indexOf(me) + 1}</td><td>${esc(me.name)}</td><td>${me.score}점</td><td>+${myE}P</td></tr>` : '';
-  $('res').innerHTML = `<h2>${title}</h2><p class="big">생존 ${surv.length}마리 · 내 점수 ${me.score}점 · 받은 포인트 +${myE}P</p><p class="cash">살아남으면 100P, 점수 1·2·3등은 100·50·20P를 더 받아요.</p><table>${rows}${meRow}</table><button class="main" id="toLobby">대기실로</button>`;
+  $('res').innerHTML = `<h2>${title}</h2><p class="big">생존 ${surv.length}마리 · 내 점수 ${me.score}점 · 받은 포인트 +${myE}P</p><p class="cash">${surv.length ? '살아남으면 100P, 점수 1·2·3등은 100·50·20P를 더 받아요.' : '모두 탈락하면 가장 늦게 탈락한 순서(같으면 점수 순)로 1·2·3등이 100·50·20P를 받아요.'}</p><table>${rows}${meRow}</table><button class="main" id="toLobby">대기실로</button>`;
   $('mRes').classList.remove('hide');
   $('toLobby').onclick = () => { $('mRes').classList.add('hide'); openLobby(); };
 }
@@ -990,6 +993,7 @@ function update(dt) {
     for (const e of ents) if (e.remote && e.alive && e.inp && e.inp.d && e.moveCd <= 0) { if (e.frozen) {} else if (e.inp.turn) { e.fx = e.inp.d[0]; e.fy = e.inp.d[1]; } else { tryMove(e, e.inp.d[0], e.inp.d[1]); e.moveCd = MOVE_CD * (e.fast ? 0.5 : 1); } }
     setGold(firstIn(Q[round - 1].a, -1)); // 지금 정답 칸에 가장 먼저 들어와 버티는 알파카가 금색
     for (const e of ents) if (e.alive && e.leashBy >= 0) { e.pullT = (e.pullT || 0) - dt; if (e.pullT <= 0) { e.pullT = 0.15; pull(e); } }
+    if (pt < ANSWER && !ents.some(e => e.alive)) pt = ANSWER; // 문제 중에 모두 떨어지면 바로 판정
     if (pt >= ANSWER) { setPhase('judge'); timerShow('0', 'hurry'); for (const e of ents) if (e.ice) { e.ice = false; iceNotify(e, false); } }
   }
   else if (phase === 'judge') judgeTick();
