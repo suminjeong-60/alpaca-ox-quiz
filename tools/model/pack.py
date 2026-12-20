@@ -23,8 +23,8 @@ for P,N,UV,I in meshes:
             {'componentType':5126,'type':'VEC2','bufferView':add(UV.tobytes()),'count':len(UV)}]
     prims.append({'primitives':[{'attributes':{'POSITION':a+1,'NORMAL':a+2,'TEXCOORD_0':a+3},'indices':a,'mode':4,'material':0}]})
 iv=add(jpg); BIN=b''.join(parts)
-J={'asset':{'version':'2.0','generator':'alpaca-ox pack (from TRELLIS alpaca.glb)'},'scene':0,'scenes':[{'nodes':[0,1]}],
- 'nodes':[{'name':'alpaca_hi','mesh':0},{'name':'alpaca_lo','mesh':1}],'meshes':[dict(name='hi',**prims[0]),dict(name='lo',**prims[1])],
+J={'asset':{'version':'2.0','generator':'alpaca-ox pack (TRELLIS model, retextured)'},'scene':0,'scenes':[{'nodes':[0,1]}],
+ 'nodes':[{'name':'hi','mesh':0},{'name':'lo','mesh':1}],'meshes':[dict(name='hi',**prims[0]),dict(name='lo',**prims[1])],
  'accessors':accs,'bufferViews':views,'buffers':[{'byteLength':len(BIN)}],'images':[{'bufferView':iv,'mimeType':'image/jpeg'}],
  'textures':[{'source':0}],'materials':[{'pbrMetallicRoughness':{'baseColorTexture':{'index':0},'roughnessFactor':1.0}}]}
 js=json.dumps(J,separators=(',',':')).encode(); js+=b' '*((4-len(js)%4)%4)
