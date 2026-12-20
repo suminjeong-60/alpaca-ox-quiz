@@ -414,11 +414,12 @@ async function loadAlpacaModel(url, H = MODEL_H) {
   if (dv.getUint32(0, true) !== 0x46546C67) throw new Error('not glb');
   const jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), bo = 20 + jl + 8;
   const bytes = i => { const v = J.bufferViews[i], o = bo + (v.byteOffset || 0); return buf.slice(o, o + v.byteLength); };
-  const acc = i => { const a = J.accessors[i], T = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[a.componentType], n = { SCALAR: 1, VEC2: 2, VEC3: 3 }[a.type], v = J.bufferViews[a.bufferView], o = bo + (v.byteOffset || 0) + (a.byteOffset || 0); return new T(buf.slice(o, o + a.count * n * T.BYTES_PER_ELEMENT)); };
+  const acc = i => { const a = J.accessors[i], T = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[a.componentType], n = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type], v = J.bufferViews[a.bufferView], o = bo + (v.byteOffset || 0) + (a.byteOffset || 0); return new T(buf.slice(o, o + a.count * n * T.BYTES_PER_ELEMENT)); };
   const geos = J.meshes.map(m => { const pr = m.primitives[0], g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(acc(pr.attributes.POSITION), 3));
     if (pr.attributes.TEXCOORD_0 != null) g.setAttribute('uv', new THREE.BufferAttribute(acc(pr.attributes.TEXCOORD_0), 2));
     if (pr.indices != null) g.setIndex(new THREE.BufferAttribute(acc(pr.indices), 1));
+    if (pr.attributes.JOINTS_0 != null && pr.attributes.WEIGHTS_0 != null) { g.setAttribute('skinIndex', new THREE.BufferAttribute(acc(pr.attributes.JOINTS_0), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(Float32Array.from(acc(pr.attributes.WEIGHTS_0), v => v / 255), 4)); }
     if (pr.attributes.NORMAL != null) g.setAttribute('normal', new THREE.BufferAttribute(acc(pr.attributes.NORMAL), 3)); else g.computeVertexNormals();
     return g; });
   // 크기·바닥 높이를 예전 알파카에 맞춰요: 발바닥 y=0, 키 MODEL_H, 몸 가운데가 원점, 얼굴은 +z(앞)
@@ -427,7 +428,8 @@ async function loadAlpacaModel(url, H = MODEL_H) {
   const im = J.images[0], blob = new Blob([bytes(im.bufferView)], { type: im.mimeType || 'image/png' });
   const img = new Image(), src = URL.createObjectURL(blob); img.src = src; await img.decode(); URL.revokeObjectURL(src);
   const tex = new THREE.Texture(img); tex.flipY = false; tex.anisotropy = 4; tex.needsUpdate = true;
-  return { hi: geos[0], lo: geos[1] || geos[0], tex };
+  const rig = J.asset && J.asset.extras && J.asset.extras.rig && geos[0].getAttribute('skinIndex') ? J.asset.extras.rig : null; // 뼈 자리(앞발·뒷발·머리·꼬리·날개)
+  return { hi: geos[0], lo: geos[1] || geos[0], tex, rig };
 }
 function makeAlpacaMesh(color, sp = 'alpaca') {
   if (models[cleanSp(sp)]) return makeModelAlpaca(color, cleanSp(sp));
@@ -443,14 +445,93 @@ function makeAlpacaMesh(color, sp = 'alpaca') {
 }
 function makeModelAlpaca(color, sp = 'alpaca') { // 사용자가 만든 3D 캐릭터(알파카·고양이·비숑): 뼈대가 없어서 몸 전체로 움직여요
   const M = models[sp], G = SPECIES_GEO[MODEL_SPECS[sp].g], root = new THREE.Group(), pose = new THREE.Group();
-  const mat = new THREE.MeshLambertMaterial({ color, map: M.tex });
-  const hi = new THREE.Mesh(M.hi, mat), lo = new THREE.Mesh(M.lo, mat); lo.visible = false; hi.position.y = lo.position.y = 0.015; pose.add(hi, lo); // 판 윗면(y 0.01)보다 살짝 위
+  const mat = new THREE.MeshLambertMaterial({ color, map: M.tex, skinning: !!M.rig });
+  let hi, lo, bones = null;
+  if (M.rig) { // 캐릭터마다 뼈대를 따로: 0 몸, 1 머리, 2·3 앞발(왼·오), 4·5 뒷발, 6 꼬리, 7·8 날개
+    hi = new THREE.SkinnedMesh(M.hi, mat); lo = new THREE.SkinnedMesh(M.lo, mat);
+    const root = new THREE.Bone(); bones = [root];
+    const inv = [new THREE.Matrix4()];
+    for (let i = 1; i < M.rig.pivots.length; i++) { const p = M.rig.pivots[i], b = new THREE.Bone(); b.position.set(p[0], p[1], p[2]); root.add(b); bones.push(b); inv.push(new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2])); }
+    hi.add(root); const sk = new THREE.Skeleton(bones, inv); hi.bind(sk, new THREE.Matrix4()); lo.bind(sk, new THREE.Matrix4());
+  } else { hi = new THREE.Mesh(M.hi, mat); lo = new THREE.Mesh(M.lo, mat); } lo.visible = false; hi.position.y = lo.position.y = 0.015; pose.add(hi, lo); // 판 윗면(y 0.01)보다 살짝 위
   if (!M.half) { M.hi.computeBoundingBox(); const b = M.hi.boundingBox; M.half = [Math.max(-b.min.x, b.max.x), Math.max(-b.min.z, b.max.z)]; }
   const legs = new THREE.Group(); pose.add(legs); // 움직이는 다리가 없어서 빈 자리만
   const arms = [1, -1].map(sd => { const a = new THREE.Group(); a.userData.sd = sd; pose.add(a); return a; });
   const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; sh.scale.set(1.05, 1.25, 1); root.add(sh);
   root.add(pose); scene.add(root);
-  return { root, pose, legs, arms, mat, G, hat: null, bubble: null, hi, lo, model: true, half: M.half };
+  const out = { root, pose, legs, arms, mat, G, hat: null, bubble: null, hi, lo, model: true, half: M.half, bones, sp }; addLids(out, sp); return out;
+}
+const EYES = {"alpaca":{"c":"#f3ede4","e":[[0.136,0.871,0.378,0.038,0.457,0.035,0.889],[-0.134,0.869,0.38,0.038,-0.432,0.011,0.902]]},"cat":{"c":"#f2cca2","e":[[0.144,0.726,0.502,0.084,0.176,0.047,0.983],[-0.147,0.727,0.501,0.084,-0.181,0.038,0.983]]},"bichon":{"c":"#f2eee8","e":[[0.151,0.754,0.386,0.048,0.17,0.103,0.98],[-0.149,0.754,0.387,0.048,-0.253,0.104,0.962]]},"bird":{"c":"#efd8bc","e":[[0.136,0.736,0.406,0.025,0.042,0.196,0.98],[-0.133,0.737,0.405,0.025,0.059,0.218,0.974]]},"lizard":{"c":"#f79c56","e":[[0.161,0.671,0.455,0.097,0.153,0.224,0.962],[-0.223,0.665,0.44,0.097,-0.143,0.163,0.976]]},"mole":{"c":"#5b5152","e":[[0.152,0.662,0.375,0.049,0.274,0.163,0.948],[-0.151,0.661,0.375,0.049,-0.289,0.157,0.944]]}}; // 눈 자리(게임 단위)와 눈꺼풀 색
+const lidGeo = new THREE.SphereGeometry(1, 14, 8), lidMats = {}, _zAx = new THREE.Vector3(0, 0, 1);
+function addLids(ms, sp) { // 눈 위에 털 색 눈꺼풀을 덮어 두고, 깜박일 때만 보여요
+  const E = EYES[sp]; if (!E) return;
+  const mat = lidMats[sp] || (lidMats[sp] = new THREE.MeshLambertMaterial({ color: E.c, skinning: false }));
+  const head = ms.bones && ms.bones[1], hp = head ? head.position : new THREE.Vector3();
+  const ax = (Math.abs(E.e[0][0]) + Math.abs(E.e[1][0])) / 2; // 좌우 대칭으로
+  ms.lids = E.e.map(([x, y, z, r, nx, ny, nz]) => {
+    const n = new THREE.Vector3(nx, ny, nz).normalize(), m = new THREE.Mesh(lidGeo, mat);
+    const base = new THREE.Vector3(Math.sign(x) * ax, y, z).addScaledVector(n, r * 0.35);
+    m.quaternion.setFromUnitVectors(_zAx, n); m.userData = { base: base.sub(hp), r }; m.visible = false; m.position.copy(m.userData.base);
+    (head || ms.pose).add(m); return m;
+  });
+}
+function blink(e, ms, now) { // 2초마다 눈 깜박, 캐릭터마다 시작을 엇갈리게
+  if (!ms.lids) return;
+  const ph = ((now / 1000 + e.id * 0.613) % 2), d = 0.16, f = ph < d ? Math.sin(ph / d * Math.PI) : 0;
+  for (const m of ms.lids) { const r = m.userData.r; m.visible = f > 0.04 && ms.pose.visible; if (!m.visible) continue;
+    m.scale.set(r, r * Math.max(0.08, f), r * 0.5); m.position.copy(m.userData.base); m.position.y += (1 - f) * r * 0.7; }
+}
+// ---------- 뼈대 동작: 걷기, 기술 A·B, 춤 ----------
+const RB = { head: 1, FL: 2, FR: 3, BL: 4, BR: 5, tail: 6, WL: 7, WR: 8 };
+function animRig(e, ms, dt, now, dancing) {
+  const sp = ms.sp, b = ms.bones, T = {}; // T[bone] = [rx, ry, rz]
+  const set = (k, x = 0, y = 0, z = 0) => { T[k] = [x, y, z]; };
+  const add = (k, x = 0, y = 0, z = 0) => { const t = T[k] || [0, 0, 0]; T[k] = [t[0] + x, t[1] + y, t[2] + z]; };
+  const t = now / 1000 + e.id * 0.37;
+  if (e.frozen) return; // 얼음: 그 자세 그대로
+  // 걷기: 대각선 다리끼리 같이(앞왼+뒷오른), 새·두더지는 두 발 번갈아
+  const w = ms.walk || 0, walking = w > 0, sw = walking ? Math.sin(w) : 0;
+  const quad = sp === 'alpaca' || sp === 'cat' || sp === 'bichon' || sp === 'lizard';
+  if (quad) { const g = sp === 'lizard' ? 0.5 : sp === 'bichon' ? 0.42 : 0.6; add('FL', sw * g); add('BR', sw * g); add('FR', -sw * g); add('BL', -sw * g); if (sp === 'lizard' && walking) { add('FL', 0, 0, 0.2 * Math.abs(sw)); add('FR', 0, 0, -0.2 * Math.abs(sw)); } }
+  else { add('BL', -Math.max(0, sw) * 0.7); add('BR', -Math.max(0, -sw) * 0.7); } // 두 발: 들어 올리며 번갈아
+  if (sp === 'mole' && walking) { add('FL', -sw * 0.5); add('FR', sw * 0.5); }
+  if (sp === 'bird' && walking) { add('WL', 0, 0, 0.15 + Math.abs(sw) * 0.2); add('WR', 0, 0, -0.15 - Math.abs(sw) * 0.2); }
+  // 숨쉬기·꼬리
+  add('head', Math.sin(t * 2.1) * 0.03);
+  add('tail', 0, Math.sin(t * (walking ? 9 : 2.5)) * (walking ? 0.35 : 0.18));
+  // 기술 A (kickT 0.35초)
+  if (e.kickT > 0) { const u = 1 - e.kickT / 0.35, a = Math.sin(u * Math.PI);
+    if (sp === 'alpaca') { set('BL', 1.4 * a); set('BR', 1.4 * a); add('head', -0.2 * a); add('tail', -0.6 * a); } // 뒷발차기: 두 뒷발을 뒤로 뻗기
+    else if (sp === 'cat') { const L = u < 0.5, k = Math.sin((u % 0.5) * 2 * Math.PI); set(L ? 'FL' : 'FR', -1.7 * k, 0, (L ? 0.25 : -0.25) * k); add('head', 0.15 * a); } // 냥냥펀치: 앞발 번갈아 두 번
+    else if (sp === 'bichon') { set('BL', 0.2 * a, 0, 1.2 * a); add('tail', 0, 0, 0); } // 오줌싸기: 한쪽 뒷발 들기
+    else if (sp === 'bird') { const f = a * (0.9 + 0.5 * Math.sin(u * 28)); set('WL', 0, 0, 1.5 * f); set('WR', 0, 0, -1.5 * f); } // 날개치기: 양 날개 활짝 펄럭
+    else if (sp === 'lizard') { set('FL', -1.0 * a, 0, 0.5 * a); set('FR', -1.0 * a, 0, -0.5 * a); set('BL', 0.6 * a); set('BR', 0.6 * a); add('tail', -0.5 * a, Math.sin(u * 20) * 0.5 * a); } // 올라타기: 뛰어오르며 네 발 뻗기
+    else if (sp === 'mole') { const k = Math.sin(u * 26); set('FL', -0.9 + 0.8 * k, 0, 0.2); set('FR', -0.9 - 0.8 * k, 0, -0.2); add('head', 0.3 * a); } // 땅파기: 앞발로 번갈아 파기
+  }
+  // 기술 B (spitT 0.4초)
+  if (e.spitT > 0) { const u = 1 - e.spitT / 0.4, back = u < 0.45, a = back ? u / 0.45 : Math.sin((u - 0.45) / 0.55 * Math.PI);
+    if (sp === 'alpaca') add('head', back ? -0.45 * a : 0.55 * a); // 침: 고개 젖혔다가 퉤
+    else if (sp === 'cat') { add('head', back ? -0.2 * a : 0.35 * a); set('FL', -1.1 * (back ? a : 1), 0, 0.3); set('FR', -1.1 * (back ? a : 1), 0, -0.3); } // 하악질: 두 앞발 들고 고개 내밀기
+    else if (sp === 'bichon') { add('head', Math.sin(u * 30) * 0.3); add('tail', 0, Math.sin(u * 40) * 0.6); } // 짖기: 고개를 멍멍
+    else if (sp === 'bird') add('head', Math.abs(Math.sin(u * 3 * Math.PI)) * 0.35); // 부리쪼기: 콕콕콕
+    else if (sp === 'lizard') add('head', back ? -0.25 * a : 0.4 * Math.abs(Math.sin(u * 4 * Math.PI))); // 낼름: 고개 내밀기
+    else if (sp === 'mole') { set('FL', -1.8 * a, 0, 0.4 * a); set('FR', -1.8 * a, 0, -0.4 * a); } // 나오기: 두 팔 번쩍
+  }
+  // 올라탄 도마뱀은 다리로 꼭 붙잡기
+  if (e.ride >= 0 && sp === 'lizard') { set('FL', 0, 0, 0.7); set('FR', 0, 0, -0.7); set('BL', 0, 0, 0.6); set('BR', 0, 0, -0.6); }
+  // 춤: 캐릭터마다 다르게
+  if (dancing) { const k = Math.sin(t * 9), h = Math.sin(t * 4.5);
+    if (sp === 'alpaca') { set('FL', -1.3 + k * 0.45); set('FR', -1.3 - k * 0.45); add('head', h * 0.15); add('tail', 0, k * 0.6); }
+    else if (sp === 'cat') { set('FL', -1.6 + k * 0.4, 0, 0.3); set('FR', -1.6 - k * 0.4, 0, -0.3); add('tail', 0, 0, h * 0.5); add('head', 0, 0, h * 0.15); } // 냥냥 손 흔들기
+    else if (sp === 'bichon') { set('FL', -1.4 + Math.abs(k) * 0.4); set('FR', -1.4 + Math.abs(k) * 0.4); add('tail', 0, Math.sin(t * 30) * 0.7); add('head', 0, 0, h * 0.2); } // 앞발 모아 조르기, 꼬리 살랑
+    else if (sp === 'bird') { set('WL', 0, 0, 1.1 + k * 0.6); set('WR', 0, 0, -1.1 - k * 0.6); set('BL', -Math.max(0, k) * 0.6); set('BR', -Math.max(0, -k) * 0.6); add('head', 0, 0, h * 0.2); }
+    else if (sp === 'lizard') { set('FL', -1.2 + k * 0.5, 0, 0.4); set('FR', -1.2 - k * 0.5, 0, -0.4); add('tail', 0, h * 0.9); add('head', k * 0.1); }
+    else if (sp === 'mole') { const c = Math.abs(Math.sin(t * 6)); set('FL', -1.3, -0.6 * c, 0.2); set('FR', -1.3, 0.6 * c, -0.2); add('head', 0, 0, h * 0.2); } // 박수
+    if (sp === 'bird' || sp === 'mole') { ms.pose.rotation.x = 0; ms.pose.rotation.z = h * 0.25; ms.pose.position.set(h * 0.05, Math.abs(k) * 0.1, 0); } // 둥근 캐릭터는 서지 않고 좌우로 흔들기
+  }
+  if (e.stun > 0 && e.alive) { add('head', 0, 0, Math.sin(now / 55) * 0.3); }
+  const sm = Math.min(1, dt * 18);
+  for (const k in RB) { const bn = b[RB[k]]; if (!bn) continue; const v = T[k] || [0, 0, 0]; bn.rotation.x += (v[0] - bn.rotation.x) * sm; bn.rotation.y += (v[1] - bn.rotation.y) * sm; bn.rotation.z += (v[2] - bn.rotation.z) * sm; }
 }
 const _lodList = [];
 function modelLod() { // 카메라에 가장 가까운 알파카 HI_MAX마리만 자세한 모양, 나머지는 가벼운 모양
@@ -1464,7 +1545,7 @@ function render(dt, now) {
     if (e.kickT > 0) { e.kickT -= dt; const u = 1 - e.kickT / 0.35, a = Math.sin(u * Math.PI), sp = e.sp || 'alpaca'; // 기술1 동작
       if (sp === 'alpaca') { ms.legs.rotation.x = a * 1.5; ms.pose.rotation.x = a * (ms.G.kickTilt || 0.35); }
       else if (sp === 'cat') { for (const r of ms.arms) r.rotation.x = -a * 1.7; ms.pose.rotation.x = -a * (ms.model ? 0.3 : 0.2); }
-      else if (sp === 'bird') { for (const r of ms.arms) r.rotation.z = r.userData.sd * a * 1.4; if (ms.model) ms.pose.rotation.z = Math.sin(u * 25) * 0.15 * a; }
+      else if (sp === 'bird') { for (const r of ms.arms) r.rotation.z = r.userData.sd * a * 1.4; if (ms.model && !ms.bones) ms.pose.rotation.z = Math.sin(u * 25) * 0.15 * a; }
       else if (sp === 'bichon') { ms.legs.rotation.x = a * 0.6; ms.pose.rotation.z = a * 0.25; }
       else if (sp === 'lizard') { ms.pose.rotation.x = -a * 0.5; }
       else { for (const r of ms.arms) r.rotation.x = a * 1.2; ms.pose.rotation.z = Math.sin(u * 20) * 0.1; }
@@ -1491,6 +1572,8 @@ function render(dt, now) {
       for (const a of ms.arms) { const sd = a.userData.sd; a.rotation.x = -1.5 + Math.sin(u * 9 + (sd > 0 ? 0 : Math.PI)) * 0.45; a.rotation.z = sd * (0.35 + Math.sin(u * 4.5) * 0.15); } // 앞다리를 팔처럼 번갈아 흔들기
       ms.danceY = Math.sin(u * 2.2) * 0.7;
     } else { if (ms.danceY) { ms.danceY = 0; ms.pose.position.x = 0; } for (const a of ms.arms) { a.rotation.x *= 0.8; a.rotation.z *= 0.8; } }
+    if (ms.bones) animRig(e, ms, dt, now, dancing);
+    if (ms.lids) blink(e, ms, now);
     const gh = !!e.ghost && e.alive; if (ms.mat.transparent !== gh) { ms.mat.transparent = gh; ms.mat.opacity = gh ? 0.45 : 1; ms.mat.needsUpdate = true; }
     if (e.frozen && e.alive) { if (!ms.ice) { ms.ice = new THREE.Mesh(iceGeo, iceMat); ms.ice.position.y = 0.62; ms.root.add(ms.ice); } ms.ice.visible = true; } else if (ms.ice) ms.ice.visible = false;
     if (phase === 'lobby' && !e.isPlayer) ms.pose.rotation.y = Math.sin(now / 900 + e.id) * 0.25; else ms.pose.rotation.y = ms.danceY || 0;
