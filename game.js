@@ -3,6 +3,8 @@
 const W = 24, H = 14;            // 격자 크기 (칸)
 const O_X0 = 1, X_X0 = 13, F_Y0 = 2, FS = 10; // O 땅: x 1~10, X 땅: x 13~22, y 2~11 (각 10×10 = 100칸)
 const ROUNDS = 20, READ = 3, ANSWER = 10, PLAYERS = 100;
+const B_DUR = { alpaca: 0.4, cat: 0.8, bichon: 0.6, bird: 0.7, lizard: 0.65, mole: 0.4 }; // 기술 B 동작 길이(초)
+const cdMul = e => (e.fast ? 0.5 : 1) * (e.slow > 0 ? 2 : 1); // 이동 간격 배수: 속도 2배면 절반, 낼름에 핥이면 두 배
 const JUMP_CD = 1, KICK_CD = 1, MOVE_CD = 0.12, SPIT_CD = 2, SPIT_BAN = 5, SPIT_RANGE = 3;
 const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -36,12 +38,12 @@ const HATS = [
 ];
 // 캐릭터: A = 기술1(스페이스), B = 기술2(J)
 const SPECIES = {
-  alpaca: { n: '알파카', i: '🦙', A: '뒷발차기', B: '침뱉기', Al: '뒷발<br>차기', Bl: '침<br>뱉기', Bs: '퉤!', d: '뒷발로 뒤에 있는 캐릭터를 1칸 밀고, 침으로 앞 캐릭터를 5초 묶어요.' },
-  cat: { n: '고양이', i: '🐱', A: '냥냥펀치', B: '하악질', Al: '냥냥<br>펀치', Bl: '하악질', Bs: '하악!', d: '앞에 있는 캐릭터를 펀치로 1칸 밀고, 하악질로 앞쪽 세 줄을 한 번에 묶어요.' },
-  bichon: { n: '비숑', i: '🐶', A: '오줌싸기', B: '짖기', Al: '오줌<br>싸기', Bl: '짖기', Bs: '멍멍!', d: '뒤 칸에 오줌을 남기면 밟은 캐릭터가 1칸 미끄러져요. 짖기로 앞 캐릭터를 묶어요.' },
-  bird: { n: '뱁새', i: '🐦', A: '날개치기', B: '부리쪼기', Al: '날개<br>치기', Bl: '부리<br>쪼기', Bs: '콕!', d: '양 날개 옆 캐릭터를 1칸씩 밀고, 부리로 앞 캐릭터를 묶어요.' },
-  lizard: { n: '도마뱀', i: '🦎', A: '올라타기', B: '낼름', Al: '올라<br>타기', Bl: '낼름', Bs: '낼름!', d: '앞 캐릭터 위에 3초 올라타 같이 움직여요(5초 대기). 낼름으로 앞 캐릭터를 묶어요.' },
-  mole: { n: '두더지', i: '🐹', A: '땅속으로', B: '나오기', Al: '땅속<br>으로', Bl: '나오기', Bs: '', d: '3초 동안 땅속에서 다른 캐릭터를 뚫고 다니고, 나오기로 일찍 나와요. 위에 누가 있으면 튀어 올라 옆으로 날아가요.' },
+  alpaca: { n: '알파카', i: '🦙', A: '뒷발차기', B: '침뱉기', Al: '뒷발<br>차기', Bl: '침<br>뱉기', Bs: '퉤!', d: '뒷발로 뒤에 있는 캐릭터를 1칸 밀고, 침으로 앞 캐릭터를 5초 묶어요(기술·점프 금지).' },
+  cat: { n: '고양이', i: '🐱', A: '냥냥펀치', B: '하악질', Al: '냥냥<br>펀치', Bl: '하악질', Bs: '하악!', d: '앞에 있는 캐릭터를 펀치로 1칸 밀고, 꼬리를 세우고 등을 굽혀 하악질하면 둘레 1칸의 캐릭터를 모두 5초 묶어요.' },
+  bichon: { n: '비숑', i: '🐶', A: '오줌싸기', B: '짖기', Al: '오줌<br>싸기', Bl: '짖기', Bs: '멍멍!', d: '뒤 칸에 오줌을 남기면 밟은 캐릭터가 1칸 미끄러져요. 짖는 소리가 앞으로 퍼져 앞 3칸 안의 캐릭터를 모두 5초 묶어요.' },
+  bird: { n: '뱁새', i: '🐦', A: '날개치기', B: '부리쪼기', Al: '날개<br>치기', Bl: '부리<br>쪼기', Bs: '콕!', d: '양 날개 옆 캐릭터를 1칸씩 밀고, 몸을 숙여 바로 앞 캐릭터를 부리로 두 번 쪼아 5초 묶어요.' },
+  lizard: { n: '도마뱀', i: '🦎', A: '올라타기', B: '낼름', Al: '올라<br>타기', Bl: '낼름', Bs: '낼름!', d: '앞 캐릭터 위에 3초 올라타 같이 움직여요(5초 대기). 혀로 앞 캐릭터를 아래서 위로 핥으면 5초 동안 묶이고 절반 속도로 느려져요.' },
+  mole: { n: '두더지', i: '🐹', A: '땅속으로', B: '나오기', Al: '땅속<br>으로', Bl: '나오기', Bs: '', d: '3초 동안 땅속에서 다른 캐릭터를 뚫고 다니고, 나오기로 일찍 나와요. 위에 누가 있으면 튀어 올라 옆으로 날아가요. 침에 맞으면 5초 동안 땅속 시간이 절반이에요.' },
 };
 const SP_KEYS = Object.keys(SPECIES);
 const cleanSp = k => SPECIES[k] ? k : 'alpaca';
@@ -454,7 +456,7 @@ function makeModelAlpaca(color, sp = 'alpaca') { // 사용자가 만든 3D 캐�
     hi = new THREE.SkinnedMesh(M.hi, mat); lo = new THREE.SkinnedMesh(M.lo, mat);
     const root = new THREE.Bone(); bones = [root];
     const inv = [new THREE.Matrix4()];
-    for (let i = 1; i < M.rig.pivots.length; i++) { const p = M.rig.pivots[i], b = new THREE.Bone(); b.position.set(p[0], p[1], p[2]); root.add(b); bones.push(b); inv.push(new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2])); }
+    for (let i = 1; i < M.rig.pivots.length; i++) { const p = M.rig.pivots[i], b = new THREE.Bone(); b.position.set(p[0], p[1], p[2]); b.userData.y0 = p[1]; root.add(b); bones.push(b); inv.push(new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2])); }
     hi.add(root); const sk = new THREE.Skeleton(bones, inv); hi.bind(sk, new THREE.Matrix4()); lo.bind(sk, new THREE.Matrix4());
   } else { hi = new THREE.Mesh(M.hi, mat); lo = new THREE.Mesh(M.lo, mat); } lo.visible = false; hi.position.y = lo.position.y = 0.015; pose.add(hi, lo); // 판 윗면(y 0.01)보다 살짝 위
   if (!M.half) { M.hi.computeBoundingBox(); const b = M.hi.boundingBox; M.half = [Math.max(-b.min.x, b.max.x), Math.max(-b.min.z, b.max.z)]; }
@@ -462,7 +464,7 @@ function makeModelAlpaca(color, sp = 'alpaca') { // 사용자가 만든 3D 캐�
   const arms = [1, -1].map(sd => { const a = new THREE.Group(); a.userData.sd = sd; pose.add(a); return a; });
   const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; sh.scale.set(1.05, 1.25, 1); root.add(sh);
   root.add(pose); scene.add(root);
-  const out = { root, pose, legs, arms, mat, G, hat: null, bubble: null, hi, lo, model: true, half: M.half, bones, sp }; addLids(out, sp); return out;
+  const out = { root, pose, legs, arms, mat, G, hat: null, bubble: null, hi, lo, model: true, half: M.half, bones, sp, arch: M.rig && mat.userData.arch }; addLids(out, sp); return out;
 }
 const EYES = {"alpaca":{"c":"#f3ede4","e":[[0.134,0.877,0.39,0.047,0.059,0.038,0.454,0.094,0.886],[-0.134,0.877,0.391,0.047,0.059,0.036,-0.44,0.098,0.892]]},"cat":{"c":"#f2cca2","e":[[0.167,0.725,0.511,0.108,0.08,0.06,0.321,0.067,0.945],[-0.167,0.725,0.511,0.108,0.08,0.053,-0.294,0.056,0.954]]},"bird":{"c":"#efd8bc","e":[[0.146,0.732,0.409,0.062,0.062,0.028,0.213,0.056,0.975],[-0.146,0.732,0.409,0.062,0.062,0.025,-0.191,0.04,0.981]]},"lizard":{"c":"#f79c56","e":[[0.19,0.666,0.474,0.146,0.132,0.102,0.349,0.173,0.921],[-0.264,0.666,0.455,0.146,0.132,0.122,-0.406,0.2,0.892]]},"bichon":{"c":"#f2eee8","e":[[0.151,0.754,0.39,0.05,0.05,0.012,0.2,0.112,0.973],[-0.149,0.754,0.391,0.05,0.05,0.012,-0.256,0.112,0.96]]},"mole":{"c":"#5b5152","e":[[0.152,0.662,0.389,0.049,0.049,0.027,0.26,0.167,0.951],[-0.151,0.661,0.39,0.049,0.049,0.032,-0.31,0.159,0.937]]}}; // 눈 자리 [x, y, 앞쪽 z, 가로 반지름, 세로 반지름, 눈 볼록한 깊이, 법선] (게임 단위)와 눈꺼풀 색
 const lidGeo = new THREE.SphereGeometry(1, 14, 8), lidMats = {}, _zAx = new THREE.Vector3(0, 0, 1);
@@ -485,6 +487,8 @@ function blink(e, ms, now) { // 2초마다 눈 깜박, 캐릭터마다 시작을
     m.scale.set(u.rx, u.ry * Math.max(0.08, f), u.rz); m.position.copy(u.base); m.position.y += (1 - f) * u.ry * 0.75; }
 }
 // ---------- 뼈대 동작: 걷기, 기술 A·B, 춤 ----------
+const bEnv = u => u < 0.2 ? Math.sin(u / 0.2 * Math.PI / 2) : u > 0.8 ? Math.sin((1 - u) / 0.2 * Math.PI / 2) : 1; // 기술 B 동작: 들어가고 나오는 모양
+const bThrust = u => u < 0.1 || u > 0.9 ? 0 : Math.max(0, Math.sin((u - 0.1) / 0.8 * 2 * Math.PI * 2 - Math.PI / 2) * 0.5 + 0.5); // 두 번 내밀기
 const RB = { head: 1, FL: 2, FR: 3, BL: 4, BR: 5, tail: 6, WL: 7, WR: 8 };
 function animRig(e, ms, dt, now, dancing) {
   const sp = ms.sp, b = ms.bones, T = {}; // T[bone] = [rx, ry, rz]
@@ -511,15 +515,17 @@ function animRig(e, ms, dt, now, dancing) {
     else if (sp === 'lizard') { set('FL', -1.0 * a, 0, 0.5 * a); set('FR', -1.0 * a, 0, -0.5 * a); set('BL', 0.6 * a); set('BR', 0.6 * a); add('tail', -0.5 * a, Math.sin(u * 20) * 0.5 * a); } // 올라타기: 뛰어오르며 네 발 뻗기
     else if (sp === 'mole') { const k = Math.sin(u * 26); set('FL', -0.9 + 0.8 * k, 0, 0.2); set('FR', -0.9 - 0.8 * k, 0, -0.2); add('head', 0.3 * a); } // 땅파기: 앞발로 번갈아 파기
   }
-  // 기술 B (spitT 0.4초)
-  if (e.spitT > 0) { const u = 1 - e.spitT / 0.4, back = u < 0.45, a = back ? u / 0.45 : Math.sin((u - 0.45) / 0.55 * Math.PI);
+  // 기술 B (spitT, 길이는 B_DUR)
+  let arch = 0;
+  if (e.spitT > 0) { const u = Math.min(1, 1 - e.spitT / (e.spitD || 0.4)), back = u < 0.45, a = back ? u / 0.45 : Math.sin((u - 0.45) / 0.55 * Math.PI), env = bEnv(u);
     if (sp === 'alpaca') add('head', back ? -0.45 * a : 0.55 * a); // 침: 고개 젖혔다가 퉤
-    else if (sp === 'cat') { add('head', back ? -0.2 * a : 0.35 * a); set('FL', -1.1 * (back ? a : 1), 0, 0.3); set('FR', -1.1 * (back ? a : 1), 0, -0.3); } // 하악질: 두 앞발 들고 고개 내밀기
-    else if (sp === 'bichon') { add('head', Math.sin(u * 30) * 0.3); add('tail', 0, Math.sin(u * 40) * 0.6); } // 짖기: 고개를 멍멍
-    else if (sp === 'bird') add('head', Math.abs(Math.sin(u * 3 * Math.PI)) * 0.35); // 부리쪼기: 콕콕콕
-    else if (sp === 'lizard') add('head', back ? -0.25 * a : 0.4 * Math.abs(Math.sin(u * 4 * Math.PI))); // 낼름: 고개 내밀기
+    else if (sp === 'cat') { set('tail', 1.45 * env, Math.sin(now / 45) * 0.12 * env); set('FL', 0.22 * env); set('FR', 0.22 * env); set('BL', -0.25 * env); set('BR', -0.25 * env); add('head', 0.22 * env, 0, Math.sin(now / 30) * 0.05 * env); arch = 0.2 * env; } // 하악질: 꼬리를 하늘로, 등을 둥글게
+    else if (sp === 'bichon') { const p = (u * 2) % 1; add('head', p < 0.35 ? -0.4 * (p / 0.35) : -0.4 + 0.65 * Math.sin((p - 0.35) / 0.65 * Math.PI)); set('FL', -0.25 * env); set('FR', -0.25 * env); add('tail', 0, Math.sin(u * 40) * 0.6); } // 짖기: 고개를 들었다가 멍 두 번
+    else if (sp === 'bird') { add('head', 0.55 * bThrust(u)); set('WL', 0, 0, 0.3 * env); set('WR', 0, 0, -0.3 * env); add('tail', -0.4 * env); } // 부리쪼기: 고개를 내밀며 콕콕
+    else if (sp === 'lizard') { const w = u < 0.3 ? u / 0.3 : u < 0.65 ? 1 : (1 - u) / 0.35, sw = u < 0.3 ? 0 : u < 0.65 ? (u - 0.3) / 0.35 : 1; add('head', (0.25 - 0.6 * sw) * w); set('FL', -0.3 * w, 0, 0.2 * w); set('FR', -0.3 * w, 0, -0.2 * w); } // 낼름: 고개를 숙였다가 위로 핥기
     else if (sp === 'mole') { set('FL', -1.8 * a, 0, 0.4 * a); set('FR', -1.8 * a, 0, -0.4 * a); } // 나오기: 두 팔 번쩍
   }
+  if (ms.arch) { ms.arch.value += (arch - ms.arch.value) * Math.min(1, dt * 18); const hb = b[1]; if (hb) hb.position.y = hb.userData.y0 + ms.arch.value * 0.98; } // 등이 올라간 만큼 머리도 같이
   // 올라탄 도마뱀은 다리로 꼭 붙잡기
   if (e.ride >= 0 && sp === 'lizard') { set('FL', 0, 0, 0.7); set('FR', 0, 0, -0.7); set('BL', 0, 0, 0.6); set('BR', 0, 0, -0.6); }
   // 춤: 캐릭터마다 다르게
@@ -538,9 +544,11 @@ function animRig(e, ms, dt, now, dancing) {
 }
 // 고른 색은 몸에만: 눈알(흰자·눈동자·반짝이)은 tintMap이 0인 곳이라 원래 색 그대로
 function tintEyes(mat, tintMap) {
-  mat.userData.tintMap = { value: tintMap };
+  mat.userData.tintMap = { value: tintMap }; mat.userData.arch = { value: 0 };
   mat.onBeforeCompile = sh => {
-    sh.uniforms.tintMap = mat.userData.tintMap;
+    sh.uniforms.tintMap = mat.userData.tintMap; sh.uniforms.uArch = mat.userData.arch;
+    // 하악질 때 등 굽히기: 몸통(뼈 0)에 붙은 점만, 몸 가운데가 가장 높게, 배보다 등이 더
+    sh.vertexShader = 'uniform float uArch;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n#ifdef USE_SKINNING\n  { float w0 = dot( skinWeight, vec4( equal( skinIndex, vec4( 0.0 ) ) ) ); float fz = max( 0.0, 1.0 - pow( ( transformed.z - 0.06 ) / 0.5, 2.0 ) ); transformed.y += uArch * w0 * fz * clamp( ( transformed.y - 0.12 ) / 0.25, 0.0, 1.0 ); }\n#endif');
     sh.fragmentShader = 'uniform sampler2D tintMap;\n' + sh.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( mix( vec3( 1.0 ), diffuse, texture2D( tintMap, vUv ).r ), opacity );');
   };
   mat.customProgramCacheKey = () => 'tintEyes';
@@ -646,10 +654,46 @@ function frontTarget(e) { // 앞쪽 SPIT_RANGE칸 안에서 처음 만나는 알
   }
   return { t: null, x: x - e.fx, y: y - e.fy };
 }
-function spit(e) {
+function spit(e) { // 기술 B: 침뱉기·하악질·짖기·부리쪼기·낼름
   if (phase !== 'answer' || e.spitCd > 0 || !e.alive || e.fly) return;
   e.spitCd = SPIT_CD; e.sc = (e.sc || 0) + 1;
-  spitFx(e, frontTarget(e), true);
+  skillBFx(e, true);
+}
+function hitLater(e, t, delay) { if (t) spits.push({ m: null, t: -delay, d: 0, target: t.id, from: e.id }); }
+function ringHits(e) { // 몸 둘레 1칸(대각선 포함)에 있는 캐릭터
+  const s = e.size, hit = new Set();
+  for (let x = e.gx - 1; x <= e.gx + s; x++) for (let y = e.gy - 1; y <= e.gy + s; y++) {
+    if ((x >= e.gx && x < e.gx + s && y >= e.gy && y < e.gy + s) || x < 0 || y < 0 || x >= W || y >= H) continue;
+    const o = occ[y * W + x]; if (o >= 0 && o !== e.id && ents[o] && ents[o].alive) hit.add(o);
+  }
+  return hit;
+}
+function lineHits(e, n) { // 정면 앞 n칸 안(몸 너비만큼)의 캐릭터 모두, 가까운 순
+  const out = [], seen = new Set(), edge = edgeCells(e, e.fx, e.fy);
+  for (let k = 1; k <= n; k++) for (const [x0, y0] of edge) {
+    const x = x0 + e.fx * (k - 1), y = y0 + e.fy * (k - 1); if (x < 0 || y < 0 || x >= W || y >= H) continue;
+    const o = occ[y * W + x]; if (o >= 0 && o !== e.id && !seen.has(o) && ents[o] && ents[o].alive) { seen.add(o); out.push({ t: ents[o], k }); }
+  }
+  return out;
+}
+function peckTarget(e) { // 부리가 닿는 바로 앞 1칸
+  const [cx, cy] = centerCell(e), h = Math.floor(e.size / 2), x = cx + e.fx * (h + 1), y = cy + e.fy * (h + 1);
+  if (x < 0 || y < 0 || x >= W || y >= H) return null; const o = occ[y * W + x]; return o >= 0 && o !== e.id && ents[o] && ents[o].alive ? ents[o] : null;
+}
+function bLabel(e) { lblSpit.visible = false; lblSpit = spitLabel(e.sp); lblSpit.visible = true; lblSpit.userData.e = e; lblSpitT = 0.8; }
+function skillBFx(e, real) { // real: 방장 화면(맞히기까지), 아니면 손님 화면용 모양만
+  const sp = e.sp || 'alpaca'; e.spitT = e.spitD = B_DUR[sp] || 0.4;
+  if (sp === 'alpaca' || sp === 'mole') { spitFx(e, real ? frontTarget(e) : clientFront(e), real); return; }
+  let hit = [];
+  if (sp === 'cat') { if (real) for (const id of ringHits(e)) { hit.push(ents[id]); hitLater(e, ents[id], 0.25); } hissFx(e); }
+  else if (sp === 'bichon') { if (real) for (const o of lineHits(e, SPIT_RANGE)) { hit.push(o.t); hitLater(e, o.t, 0.12 + o.k * 0.09); } barkFx(e); }
+  else if (sp === 'bird') { const t = real ? peckTarget(e) : null; if (t) { hit.push(t); hitLater(e, t, 0.2); } }
+  else if (sp === 'lizard') { const f = real ? frontTarget(e) : clientFront(e); tongueFx(e, f); if (real && f.t) { hit.push(f.t); hitLater(e, f.t, 0.35); } }
+  if (e.isPlayer || hit.some(t => t.isPlayer)) {
+    bLabel(e);
+    if (sp === 'cat') beep(320, 0.35, 'sawtooth', 0.035, 140); else if (sp === 'bichon') { beep(620, 0.1, 'square', 0.04, 380); setTimeout(() => beep(620, 0.1, 'square', 0.04, 380), 260); }
+    else if (sp === 'bird') { beep(1500, 0.05, 'triangle', 0.05); setTimeout(() => beep(1500, 0.05, 'triangle', 0.05), 300); } else beep(700, 0.2, 'sine', 0.04, 1300);
+  }
 }
 function spitFx(e, f, real) {
   e.spitT = 0.4;
@@ -661,18 +705,53 @@ function spitFx(e, f, real) {
   spits.push({ m, a, b, t: -0.18, d: 0.22 + a.distanceTo(b) * 0.04, target: real && f.t ? f.t.id : -1, from: e.id });
   if ((e.isPlayer || (f.t && f.t.isPlayer)) && !f.quiet) { lblSpit.visible = false; lblSpit = spitLabel(e.sp); lblSpit.visible = true; lblSpit.userData.e = e; lblSpitT = 0.8; beep(900, 0.12, 'sawtooth', 0.04, 300); }
 }
+// 기술 B 효과: 짖는 소리 음파, 하악질 둘레 파동, 도마뱀 혀
+const waveGeo = new THREE.TorusGeometry(0.32, 0.035, 6, 20, Math.PI * 0.8).rotateZ(Math.PI * 0.1), hissGeo = new THREE.RingGeometry(0.82, 1, 40).rotateX(-Math.PI / 2);
+const tongueGeo = new THREE.CylinderGeometry(0.03, 0.05, 1, 8).translate(0, 0.5, 0), tongueMat = new THREE.MeshLambertMaterial({ color: '#ff6f91', emissive: '#5a1020' });
+const fxs = [], fxPool = { wave: [], hiss: [], tongue: [] }, _fxUp = new THREE.Vector3(0, 1, 0), _fv1 = new THREE.Vector3(), _fv2 = new THREE.Vector3(), _fv3 = new THREE.Vector3();
+function fxMesh(kind) {
+  let m = fxPool[kind].find(x => !x.visible && !fxs.some(f => f.m === x));
+  if (!m) { m = kind === 'tongue' ? new THREE.Mesh(tongueGeo, tongueMat) : new THREE.Mesh(kind === 'wave' ? waveGeo : hissGeo, new THREE.MeshBasicMaterial({ color: kind === 'wave' ? '#fff1a8' : '#ff9ab8', transparent: true, depthWrite: false, side: THREE.DoubleSide })); scene.add(m); fxPool[kind].push(m); }
+  m.visible = false; return m;
+}
+function barkFx(e) { for (const t0 of [0.08, 0.08 + (e.spitD || 0.6) / 2]) for (const k of [0, 1]) fxs.push({ kind: 'wave', m: fxMesh('wave'), e, t: -(t0 + k * 0.08), d: 0.42 }); }
+function hissFx(e) { fxs.push({ kind: 'hiss', m: fxMesh('hiss'), e, t: -0.15, d: 0.45 }); }
+function tongueFx(e, f) { fxs.push({ kind: 'tongue', m: fxMesh('tongue'), e, tg: f.t || null, x: f.x, y: f.y, t: 0, d: e.spitD || 0.65 }); }
+function fxClear() { fxs.length = 0; for (const k in fxPool) fxPool[k].forEach(m => m.visible = false); }
+function fxTick(dt) {
+  for (let i = fxs.length - 1; i >= 0; i--) {
+    const f = fxs[i], e = f.e, m = f.m; f.t += dt;
+    if (f.t >= f.d || !e.alive || !e.mesh) { m.visible = false; fxs.splice(i, 1); continue; }
+    if (f.t < 0) { m.visible = false; continue; }
+    const u = f.t / f.d, sz = e.size > 1 ? 2.7 : 1; m.visible = true;
+    if (f.kind === 'wave') { // 입에서 앞으로 3칸까지 퍼지는 소리
+      const dist = 0.45 * sz + u * SPIT_RANGE * 1.05; m.position.set(e.rx + e.fx * dist, e.mesh.G.mouth * sz, e.rz + e.fy * dist); m.rotation.set(0, Math.atan2(e.fx, e.fy), 0);
+      m.scale.setScalar(sz * (0.7 + u * 1.3)); m.material.opacity = 0.9 * (1 - u);
+    } else if (f.kind === 'hiss') { // 둘레 1칸으로 퍼지는 파동
+      m.position.set(e.rx, 0.06, e.rz); m.scale.setScalar((0.5 + u * 1.1) * sz); m.material.opacity = 0.85 * (1 - u);
+    } else { // 혀: 쭉 내밀어 아래에서 위로 핥고 들어가기
+      const a = _fv1.set(e.rx + e.fx * 0.5 * sz, e.mesh.G.mouth * sz, e.rz + e.fy * 0.5 * sz), t = f.tg, tsz = t && t.size > 1 ? 2.7 : 1;
+      const tx = t ? t.rx - e.fx * 0.35 * tsz : e.rx + e.fx * 1.1 * sz, tz = t ? t.rz - e.fy * 0.35 * tsz : e.rz + e.fy * 1.1 * sz;
+      const lo = _fv2.set(tx, 0.15 * tsz, tz), hiY = t ? t.mesh.G.head[0] * tsz : a.y + 0.2;
+      let tip; if (u < 0.3) tip = _fv3.copy(a).lerp(lo, u / 0.3); else if (u < 0.65) tip = _fv3.copy(lo).setY(0.15 * tsz + (hiY - 0.15 * tsz) * (u - 0.3) / 0.35); else tip = _fv3.set(tx, hiY, tz).lerp(a, (u - 0.65) / 0.35);
+      const dv = tip.sub(a), len = Math.max(0.01, dv.length()); m.position.copy(a); m.quaternion.setFromUnitVectors(_fxUp, dv.divideScalar(len)); m.scale.set(sz, len, sz);
+    }
+  }
+}
 function spitTick(dt) {
   for (let i = spits.length - 1; i >= 0; i--) {
     const sp = spits[i]; sp.t += dt;
-    if (sp.t < 0) { sp.m.visible = false; continue; }
+    if (sp.t < 0) { if (sp.m) sp.m.visible = false; continue; }
     if (sp.t >= sp.d) {
-      sp.m.visible = false; spits.splice(i, 1);
+      if (sp.m) sp.m.visible = false; spits.splice(i, 1);
       const t = sp.target >= 0 ? ents[sp.target] : null;
       if (t && t.alive) {
         if (t.shield) { t.knock = 0.2; continue; }
-        t.spitBan = SPIT_BAN; t.knock = 0.25;
-        const fs = SPECIES[ents[sp.from].sp] || SPECIES.alpaca, ts = SPECIES[t.sp] || SPECIES.alpaca;
-        if (t.human) { say(t, `${esc(ents[sp.from].name)}의 ${fs.B}에 당했어요!<br>5초 동안 ${t.sp === 'mole' ? '점프를' : josa(ts.A, '과', '와') + ' 점프를'} 못 해요`, 1.6); if (t === me) beep(250, 0.25, 'sine', 0.06, 120); }
+        if (t.under) continue; // 땅속 두더지는 안 맞아요
+        const fsp = ents[sp.from].sp || 'alpaca', fs = SPECIES[fsp] || SPECIES.alpaca;
+        t.spitBan = SPIT_BAN; t.knock = 0.25; t.banBy = fs.B; // 마비: 모든 기술 B와 같은 5초
+        if (fsp === 'lizard') t.slow = SPIT_BAN; // 낼름: 마비 동안 이동 속도 절반
+        if (t.human) { say(t, `${esc(ents[sp.from].name)}의 ${fs.B}에 당했어요!<br>5초 동안 ${t.sp === 'mole' ? '점프를 못 하고 땅속 시간이 절반이에요' : '모든 기술과 점프를 못 해요'}${fsp === 'lizard' ? '<br>움직임도 절반으로 느려져요' : ''}`, 1.6); if (t === me) beep(250, 0.25, 'sine', 0.06, 120); }
         else if (ents[sp.from].human) say(ents[sp.from], `${esc(t.name)}에게 ${fs.B} 명중! 5초 동안 묶였어요`, 1.2);
       }
     }
@@ -700,7 +779,7 @@ function newGame() {
   const seatsH = mode === 'host' ? roster.filter(p => p.pid !== 'host') : [];
   for (const p of roster) p.ready = false; // 다음 판은 다시 레디
   for (const e of ents) scene.remove(e.mesh.root);
-  goldE = null; spits.length = 0; spitPool.forEach(m => m.visible = false);
+  goldE = null; spits.length = 0; spitPool.forEach(m => m.visible = false); fxClear();
   occ.fill(-1); ents = []; clock = 0; round = 0; pending = null; speed = 1; puddles.clear();
   // 문제 20개: 최근에 나온 문제는 피해서 무작위
   const recent = new Set(store.seen.slice(-900));
@@ -834,7 +913,7 @@ function pushHits(e, hit, dx, dy, how) { // 맞은 캐릭터를 (dx,dy)로 1칸 
   if (hit.size > 1 && e.human) say(e, `${how}로 ${hit.size}마리를 한 번에 밀었어요!`, 1);
   if (e.isPlayer || hit.has(0)) beep(pushed ? 180 : 120, 0.12, 'square', 0.06);
 }
-function banMsg(e, what) { if (e.human && (e !== me || bannerT <= 0.3)) say(e, `${(SPECIES[e.sp] || SPECIES.alpaca).B}에 당해서 ${Math.ceil(e.spitBan)}초 동안 ${what}를 못 해요`, 1); }
+function banMsg(e, what) { if (e.human && (e !== me || bannerT <= 0.3)) say(e, `${e.banBy || '침'}에 당해서 ${Math.ceil(e.spitBan)}초 동안 ${josa(what, '을', '를')} 못 해요`, 1); }
 function skillA(e) { // 기술1: 캐릭터마다 달라요
   if (phase !== 'answer' || !e.alive || e.fly) return;
   const sp = e.sp || 'alpaca';
@@ -848,10 +927,11 @@ function skillA(e) { // 기술1: 캐릭터마다 달라요
   if (sp === 'cat') pushHits(e, edgeHits(e, e.fx, e.fy), e.fx, e.fy, '냥냥펀치');
   else if (sp === 'bird') { pushHits(e, edgeHits(e, e.fy, -e.fx), e.fy, -e.fx, '날개치기'); pushHits(e, edgeHits(e, -e.fy, e.fx), -e.fy, e.fx, '날개치기'); }
 }
-function skillB(e) { // 기술2: 침뱉기와 같은 효과(두더지는 나오기)
+function skillB(e) { // 기술2: 맞은 캐릭터를 5초 마비(두더지는 나오기)
   if (phase !== 'answer' || !e.alive || e.fly) return;
   if (e.sp === 'mole') { if (e.under) emerge(e); return; }
-  if (e.sp === 'cat') { hiss(e); return; }
+  if (e.spitCd > 0) return;
+  if (e.spitBan > 0) { banMsg(e, (SPECIES[e.sp] || SPECIES.alpaca).B); return; }
   spit(e);
 }
 // 비숑 오줌: 뒤 칸에 남기고, 밟으면 움직이던 방향으로 1칸 미끄러져요
@@ -893,7 +973,7 @@ function dismount(e) {
 function burrow(e) {
   if (e.kickCd > 0 || e.under || e.leashBy >= 0 || e.leashOn >= 0) return;
   if (e.size > 1) { if (e.human) say(e, '덩치가 커서 땅속으로 못 들어가요', 1); return; }
-  setOcc(e, -1); e.under = 3; e.kickCd = 6; e.kickT = 0.35; e.kc = (e.kc || 0) + 1;
+  const half = e.spitBan > 0; setOcc(e, -1); e.under = half ? 1.5 : 3; e.kickCd = 6; if (half && e.human) say(e, `${e.banBy || '침'}에 맞아서 땅속에 1.5초만 있을 수 있어요`, 1.2); e.kickT = 0.35; e.kc = (e.kc || 0) + 1;
   if (e.isPlayer) beep(300, 0.2, 'triangle', 0.05, 120);
 }
 function emerge(e) {
@@ -930,11 +1010,6 @@ function laneTarget(e, off) { // 앞쪽 off번째 줄(-1,0,1)에서 처음 만�
     const o = occ[y * W + x]; if (o >= 0 && o !== e.id) return { t: ents[o], x, y };
   }
   return { t: null, x: x - e.fx, y: y - e.fy };
-}
-function hiss(e) { // 고양이 하악질: 앞쪽 세 줄에 한 번에
-  if (e.spitCd > 0) return;
-  e.spitCd = SPIT_CD; e.sc = (e.sc || 0) + 1;
-  [0, -1, 1].forEach(off => { const f = laneTarget(e, off); if (off) f.quiet = true; spitFx(e, f, true); });
 }
 function kick(e) {
   if (phase !== 'answer' || e.kickCd > 0 || !e.alive || e.fly) return;
@@ -1002,7 +1077,7 @@ function botTick(e, dt) {
   }
   if (b.flipper && !b.flipped && pt > 8.1) { b.flipped = true; b.side = b.side === 'O' ? 'X' : 'O'; pickTarget(e); }
   if (e.moveCd <= 0) {
-    e.moveCd = b.cd * (e.fast ? 0.5 : 1);
+    e.moveCd = b.cd * cdMul(e);
     if (e.region === b.side) {
       // 정답 칸 안: 가운데 길 쪽 입구를 비켜 주려고 가끔 안쪽으로 한 칸
       // 정답 칸 가장자리에 서 있으면 안쪽으로 들어가 입구를 비켜 줌
@@ -1026,7 +1101,7 @@ function botTick(e, dt) {
   // 앞에 누가 있으면 가끔 침뱉기
   const sp = e.sp || 'alpaca';
   if (sp === 'mole') { if (!e.under && e.kickCd <= 0 && phase === 'answer' && b.stuck > 0.4 && Math.random() < dt * 3) burrow(e); return; }
-  if (e.spitCd <= 0 && Math.random() < dt * 0.12) { if (sp === 'cat') { if ([-1, 0, 1].some(o => laneTarget(e, o).t)) hiss(e); } else if (frontTarget(e).t) spit(e); }
+  if (e.spitCd <= 0 && e.spitBan <= 0 && Math.random() < dt * 0.12) { if (sp === 'cat' ? ringHits(e).size : sp === 'bichon' ? lineHits(e, SPIT_RANGE).length : sp === 'bird' ? peckTarget(e) : frontTarget(e).t) skillB(e); }
   // 기술1: 캐릭터마다 맞는 때에 가끔
   if (e.kickCd <= 0 && Math.random() < dt * 0.7) {
     if (sp === 'alpaca') { if (backHits(e).size) kick(e); }
@@ -1488,7 +1563,7 @@ function update(dt) {
   if (mode === 'client') { clientUpdate(dt); return; }
   pt += dt; clock += dt;
   if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').classList.remove('on'); }
-  for (const e of ents) { if (e.moveCd > 0) e.moveCd -= dt; if (e.kickCd > 0) e.kickCd -= dt; if (e.spitCd > 0) e.spitCd -= dt; if (e.spitBan > 0) e.spitBan -= dt; if (e.jumpCd > 0) e.jumpCd -= dt; if (e.stun > 0) e.stun -= dt; }
+  for (const e of ents) { if (e.moveCd > 0) e.moveCd -= dt; if (e.kickCd > 0) e.kickCd -= dt; if (e.spitCd > 0) e.spitCd -= dt; if (e.spitBan > 0) e.spitBan -= dt; if (e.jumpCd > 0) e.jumpCd -= dt; if (e.stun > 0) e.stun -= dt; if (e.slow > 0) e.slow -= dt; }
   spitTick(dt); specialTick(dt);
   if (phase === 'intro' && pt > 3) startRound();
   else if (phase === 'cards' && pt > 2.4) { setPhase('read'); showQuestion(Q[round - 1]); }
@@ -1496,9 +1571,9 @@ function update(dt) {
   else if (phase === 'answer') {
     const left = Math.max(0, ANSWER - pt); timerShow(Math.ceil(left), left <= 3 ? 'hurry' : '');
     const s = Math.ceil(left); if (s <= 3 && s !== lastBeep && s > 0) { lastBeep = s; beep(740, 0.09, 'square', 0.04); }
-    if (me.alive && me.moveCd <= 0) { const d = heldDir(); if (d) { if (me.frozen) {} else if (turnOnly()) { me.fx = d[0]; me.fy = d[1]; } else { tryMove(me, d[0], d[1]); me.moveCd = MOVE_CD * (me.fast ? 0.5 : 1); } } }
+    if (me.alive && me.moveCd <= 0) { const d = heldDir(); if (d) { if (me.frozen) {} else if (turnOnly()) { me.fx = d[0]; me.fy = d[1]; } else { tryMove(me, d[0], d[1]); me.moveCd = MOVE_CD * cdMul(me); } } }
     for (const e of ents) if (!e.human && e.alive) botTick(e, dt);
-    for (const e of ents) if (e.remote && e.alive && e.inp && e.inp.d && e.moveCd <= 0) { if (e.frozen) {} else if (e.inp.turn) { e.fx = e.inp.d[0]; e.fy = e.inp.d[1]; } else { tryMove(e, e.inp.d[0], e.inp.d[1]); e.moveCd = MOVE_CD * (e.fast ? 0.5 : 1); } }
+    for (const e of ents) if (e.remote && e.alive && e.inp && e.inp.d && e.moveCd <= 0) { if (e.frozen) {} else if (e.inp.turn) { e.fx = e.inp.d[0]; e.fy = e.inp.d[1]; } else { tryMove(e, e.inp.d[0], e.inp.d[1]); e.moveCd = MOVE_CD * cdMul(e); } }
     setGold(firstIn(Q[round - 1].a, -1)); // 지금 정답 칸에 가장 먼저 들어와 버티는 알파카가 금색
     for (const e of ents) if (e.alive && e.leashBy >= 0) { e.pullT = (e.pullT || 0) - dt; if (e.pullT <= 0) { e.pullT = 0.15; pull(e); } }
     if (pt < ANSWER && !ents.some(e => e.alive)) pt = ANSWER; // 문제 중에 모두 떨어지면 바로 판정
@@ -1520,7 +1595,7 @@ function skillButtons(client) { // 캐릭터에 맞는 기술 버튼 글자와 �
   const S = SPECIES[me.sp] || SPECIES.alpaca, ban = me.spitBan > 0 && me.sp !== 'mole', kb = $('kick'), sb = $('spit'), jb = $('jumpB');
   const al = ban ? `금지<br>${Math.ceil(me.spitBan)}` : me.sp === 'mole' && me.under ? '나오기' : S.Al;
   kb.classList.toggle('cd', ban || (!client && me.kickCd > 0 && !(me.sp === 'mole' && me.under))); if (kb.innerHTML !== al) kb.innerHTML = al;
-  sb.classList.toggle('cd', me.sp === 'mole' ? !me.under : !client && me.spitCd > 0); if (sb.innerHTML !== S.Bl) sb.innerHTML = S.Bl;
+  sb.classList.toggle('cd', me.sp === 'mole' ? !me.under : ban || (!client && me.spitCd > 0)); const bl = ban ? `금지<br>${Math.ceil(me.spitBan)}` : S.Bl; if (sb.innerHTML !== bl) sb.innerHTML = bl;
   jb.classList.toggle('cd', me.spitBan > 0 || (!client && me.jumpCd > 0)); const jl = me.spitBan > 0 ? `금지<br>${Math.ceil(me.spitBan)}` : '점프'; if (jb.innerHTML !== jl) jb.innerHTML = jl;
 }
 function setKeysHint() { const S = SPECIES[(me && me.sp) || P.sp] || SPECIES.alpaca; $('keys').textContent = `이동: 방향키·WASD · 방향만: Shift+방향키 · ${S.A}: 스페이스 · ${S.B}: J · 점프: L · 뒤로 돌기: B · 이모지: 1~5`; }
@@ -1543,7 +1618,7 @@ function render(dt, now) {
     let y = 0;
     if (e.jump) { const J = e.jump; J.t += dt; const u = Math.min(1, J.t / J.d); e.rx = J.fx + (tx - J.fx) * u; e.rz = J.fz + (tz - J.fz) * u; y = Math.sin(u * Math.PI) * J.h; if (u >= 1) { e.jump = null; if (e.fallAfterJump) { e.fallAfterJump = false; e.fall = { v: 2, y: 0 }; } } }
     else if (e.fly) { e.fly.t += dt; const u = Math.min(1, e.fly.t / e.fly.d); e.rx = e.fly.fx + (tx - e.fly.fx) * u; e.rz = e.fly.fz + (tz - e.fly.fz) * u; y = Math.sin(u * Math.PI) * 5; ms.pose.rotation.z = u * Math.PI * 2; if (u >= 1) { e.fly = null; ms.pose.rotation.z = 0; } }
-    else { const ddx = tx - e.rx, ddz = tz - e.rz, dd = Math.hypot(ddx, ddz), st = (dd > 1.6 ? 22 : (1 / MOVE_CD + 0.6) * (e.fast ? 2 : 1)) * dt; if (dd <= st) { e.rx = tx; e.rz = tz; } else { e.rx += ddx / dd * st; e.rz += ddz / dd * st; } }
+    else { const ddx = tx - e.rx, ddz = tz - e.rz, dd = Math.hypot(ddx, ddz), st = (dd > 1.6 ? 22 : (1 / MOVE_CD + 0.6) / cdMul(e)) * dt; if (dd <= st) { e.rx = tx; e.rz = tz; } else { e.rx += ddx / dd * st; e.rz += ddz / dd * st; } }
     if (e.hop > 0) { e.hop = Math.max(0, e.hop - dt * 7); y += Math.sin((1 - e.hop) * Math.PI) * 0.08; }
     if (ms.model) { const mv = Math.hypot(tx - e.rx, tz - e.rz) > 0.02 && !e.jump && !e.fly && !e.fall; ms.walk = mv ? (ms.walk || 0) + dt * 14 : 0; ms.bob = mv ? Math.abs(Math.sin(ms.walk)) * 0.09 : (ms.bob || 0) * 0.7; y += ms.bob; } // 걷는 동안 몸 전체가 통통
     if (e.fall && !e.jump) { e.fall.v += dt * 18; e.fall.y -= e.fall.v * dt; y = e.fall.y; if (e.fall.y < -8) { ms.root.visible = false; } }
@@ -1563,7 +1638,12 @@ function render(dt, now) {
       else { for (const r of ms.arms) r.rotation.x = a * 1.2; ms.pose.rotation.z = Math.sin(u * 20) * 0.1; }
     } else { ms.legs.rotation.x *= 0.8; ms.pose.rotation.x *= 0.8; }
     if (e.knock > 0) { e.knock -= dt; ms.pose.position.y = Math.sin(e.knock * 20) * 0.05; } else ms.pose.position.y = 0;
-    if (e.spitT > 0) { e.spitT -= dt; const u = 1 - e.spitT / 0.4; ms.pose.rotation.x = u < 0.45 ? -0.35 * (u / 0.45) : -0.35 + 0.75 * Math.sin((u - 0.45) / 0.55 * Math.PI); ms.pose.position.z = u < 0.45 ? -0.06 : 0.12 * Math.sin((u - 0.45) / 0.55 * Math.PI); } else ms.pose.position.z = ms.model && e.sp === 'cat' && e.kickT > 0 ? Math.sin((1 - e.kickT / 0.35) * Math.PI) * 0.18 : 0; // 모델 고양이 펀치는 몸 전체로 앞으로
+    if (e.spitT > 0) { e.spitT -= dt; const sp = e.sp || 'alpaca', u = Math.min(1, 1 - e.spitT / (e.spitD || 0.4)), env = bEnv(u);
+      if (sp === 'bird') { const th = bThrust(u); ms.pose.rotation.x = 0.32 * env + 0.15 * th; ms.pose.position.z = 0.18 * th; } // 부리쪼기: 몸을 숙이고 얼굴을 앞으로 두 번
+      else if (sp === 'cat') { ms.pose.rotation.x = 0.05 * env; ms.pose.position.z = -0.06 * env; } // 하악질: 뒤로 살짝 물러서며 등 굽히기
+      else if (sp === 'lizard') { ms.pose.rotation.x = 0.08 * env; ms.pose.position.z = 0.1 * env; } // 낼름: 앞으로 내밀기
+      else if (sp === 'bichon') { const p = (u * 2) % 1; ms.pose.rotation.x = p < 0.35 ? -0.18 * (p / 0.35) : -0.18 + 0.32 * Math.sin((p - 0.35) / 0.65 * Math.PI); ms.pose.position.z = 0.06 * env; } // 짖기: 멍, 멍
+      else { ms.pose.rotation.x = u < 0.45 ? -0.35 * (u / 0.45) : -0.35 + 0.75 * Math.sin((u - 0.45) / 0.55 * Math.PI); ms.pose.position.z = u < 0.45 ? -0.06 : 0.12 * Math.sin((u - 0.45) / 0.55 * Math.PI); } } else ms.pose.position.z = ms.model && e.sp === 'cat' && e.kickT > 0 ? Math.sin((1 - e.kickT / 0.35) * Math.PI) * 0.18 : 0; // 모델 고양이 펀치는 몸 전체로 앞으로
     if (e.spitBan > 0 && e.alive) {
       if (!ms.drop) { ms.drop = new THREE.Mesh(dropGeo, dropMat); ms.drop.position.set(0.05, ms.G.head[0] + 0.19, ms.G.head[1] - 0.13); ms.pose.add(ms.drop); }
       if (!ms.sweat) { ms.sweat = new THREE.Group(); for (let i = 0; i < 4; i++) { const d = new THREE.Mesh(sweatGeo, sweatMat); d.userData.ph = i / 4; d.userData.sx = (i % 2 ? 1 : -1) * (0.2 + (i > 1 ? 0.05 : 0)); ms.sweat.add(d); } ms.pose.add(ms.sweat); }
@@ -1598,7 +1678,8 @@ function render(dt, now) {
     sparkle.rotation.y += dt * 1.6; sparkMat.size = 0.16 + Math.abs(Math.sin(now / 160)) * 0.14; sparkMat.opacity = 0.65 + Math.sin(now / 90) * 0.3;
     goldE.mesh.mat.emissive.setRGB(0.35 + Math.sin(now / 150) * 0.2, 0.25 + Math.sin(now / 150) * 0.12, 0);
   } else sparkle.visible = false;
-  for (const sp of spits) { if (sp.t < 0) continue; const m = sp.m; m.visible = true; const u = Math.min(1, sp.t / sp.d); m.position.set(sp.a.x + (sp.b.x - sp.a.x) * u, sp.a.y + (sp.b.y - sp.a.y) * u + Math.sin(u * Math.PI) * 0.25, sp.a.z + (sp.b.z - sp.a.z) * u); }
+  fxTick(dt);
+  for (const sp of spits) { if (sp.t < 0 || !sp.m) continue; const m = sp.m; m.visible = true; const u = Math.min(1, sp.t / sp.d); m.position.set(sp.a.x + (sp.b.x - sp.a.x) * u, sp.a.y + (sp.b.y - sp.a.y) * u + Math.sin(u * Math.PI) * 0.25, sp.a.z + (sp.b.z - sp.a.z) * u); }
   if (lblSpit.visible) { lblSpitT -= dt; if (lblSpitT <= 0 || !lblSpit.userData.e) lblSpit.visible = false; else put(lblSpit, lblSpit.userData.e, 2.5); }
   // 이름표
   put = (s, e, h) => { if (!e || !e.mesh || !e.mesh.root.visible) { s.visible = false; return; } s.position.set(e.rx, (e.mesh.root.position.y) + h * (e.size > 1 ? 2.7 : 1), e.rz); };
@@ -1642,7 +1723,7 @@ const DIRN = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const dirCode = e => DIRN.findIndex(d => d[0] === e.fx && d[1] === e.fy);
 function snapshot() {
   return { t: 's', q: Q[round - 1] ? Q[round - 1].id : -1, ph: phase, pt: +pt.toFixed(2), r: round, js: judgeStage, g: goldE ? goldE.id : -1, f: lblFirst.visible && lblFirst.userData.e ? lblFirst.userData.e.id : -1, c: lblCard.visible && lblCard.userData.e ? lblCard.userData.e.id : -1,
-    e: ents.map(e => [e.gx, e.gy, Math.max(0, dirCode(e)), e.size, (e.alive ? 1 : 0) | (e.shield ? 2 : 0) | (e.frozen ? 4 : 0) | (e.ghost ? 8 : 0) | (e.fast ? 16 : 0) | (e.dance ? 32 : 0) | (e.stun > 0 ? 64 : 0) | (e.under ? 128 : 0), e.score, e.kc % 1000, e.sc % 1000, Math.max(0, Math.round(e.spitBan * 10)), e.leashOn, e.flc % 1000, (e.jc || 0) % 1000, e.ride >= 0 ? e.ride : -1]), pd: [...puddles.keys()] };
+    e: ents.map(e => [e.gx, e.gy, Math.max(0, dirCode(e)), e.size, (e.alive ? 1 : 0) | (e.shield ? 2 : 0) | (e.frozen ? 4 : 0) | (e.ghost ? 8 : 0) | (e.fast ? 16 : 0) | (e.dance ? 32 : 0) | (e.stun > 0 ? 64 : 0) | (e.under ? 128 : 0) | (e.slow > 0 ? 256 : 0), e.score, e.kc % 1000, e.sc % 1000, Math.max(0, Math.round(e.spitBan * 10)), e.leashOn, e.flc % 1000, (e.jc || 0) % 1000, e.ride >= 0 ? e.ride : -1]), pd: [...puddles.keys()] };
 }
 function sendEmo(k) { // 내 알파카 머리 위에 감정 이모지
   if (!me || !EMOS[k] || phase === 'lobby') return;
@@ -1822,7 +1903,7 @@ function clientMsg(m) {
 function clientStart(m) {
   if (!Array.isArray(m.seats) || !Array.isArray(m.qids)) return;
   for (const e of ents) scene.remove(e.mesh.root);
-  goldE = null; spits.length = 0; spitPool.forEach(x => x.visible = false);
+  goldE = null; spits.length = 0; spitPool.forEach(x => x.visible = false); fxClear();
   occ.fill(-1); ents = []; clock = 0; round = 0; speed = 1; puddles.clear();
   const byId = new Map(qs.map(q => [q.id, q]));
   Q = m.qids.slice(0, ROUNDS).map(id => byId.get(id)).filter(Boolean);
@@ -1853,10 +1934,10 @@ function applySnap(m) {
     e.gx = gx | 0; e.gy = gy | 0; e.size = size === 3 ? 3 : 1; const d = DIRN[dc] || DIRN[0]; e.fx = d[0]; e.fy = d[1];
     const alive = !!(fl & 1); if (e.alive && !alive) { e.alive = false; if (e.jump) e.fallAfterJump = true; else e.fall = { v: 0, y: 0 }; e.outRound = round; if (e === me) { beep(400, 0.8, 'sine', 0.08, 90); $('quit').textContent = '방 나가기'; $('quit').classList.remove('hide'); camMode = 'over'; } } else if (!e.alive && alive) { e.alive = true; e.fall = null; }
     const sh = !!(fl & 2); if (sh !== e.shield) { e.shield = sh; setBubble(e, sh); }
-    e.frozen = !!(fl & 4); e.ghost = !!(fl & 8); e.fast = !!(fl & 16); e.dance = !!(fl & 32); e.stun = fl & 64 ? 0.5 : 0; e.under = fl & 128 ? 1 : 0; e.ride = Number.isInteger(rd) && ents[rd] ? rd : -1;
+    e.frozen = !!(fl & 4); e.ghost = !!(fl & 8); e.fast = !!(fl & 16); e.dance = !!(fl & 32); e.stun = fl & 64 ? 0.5 : 0; e.under = fl & 128 ? 1 : 0; e.slow = fl & 256 ? 1 : 0; e.ride = Number.isInteger(rd) && ents[rd] ? rd : -1;
     e.score = score | 0;
     if (e.flcSeen && kc !== e.kc) e.kickT = 0.35; e.kc = kc;
-    if (e.flcSeen && sc !== e.sc) { if (e.sp === 'cat') [0, -1, 1].forEach(o => { const f = clientFront(e, o); if (o) f.quiet = true; spitFx(e, f, false); }); else spitFx(e, clientFront(e), false); } e.sc = sc;
+    if (e.flcSeen && sc !== e.sc) skillBFx(e, false); e.sc = sc;
     e.spitBan = (ban | 0) / 10; e.leashOn = lo | 0; e.flcSeen = true;
     const [cx, cy] = centerCell(e); e.region = regionAt(cx, cy);
   });
