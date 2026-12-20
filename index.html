@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>알파카 OX 퀴즈</title>
+<meta name="claude:search" content="동그란 알파카 100마리가 3D 운동장의 O 땅과 X 땅으로 뛰어가 20문제를 푸는 OX 퀴즈 서바이벌 게임이에요. 방향키로 움직이고 뒷발차기로 다른 알파카를 밀어내며, 1등은 카드를 뽑아 다음 판에 써요. 3000문제, 별 다섯 개 난이도, 누적 랭킹, 알파카 색과 모자 꾸미기가 있어요. 큐플레이 OX 퀴즈 같은 배틀로얄 퀴즈 게임이에요.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--sky:#9fdcff;--ink:#2b2340;--card:#fffdf8;--o:#2f8cff;--x:#ff4d6d;--acc:#ffb703;--grass:#5cb85c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--sky);color:var(--ink);font:16px/1.45 "Gowun Dodum",system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+h1,h2,h3,.jua,button{font-family:Jua,"Gowun Dodum",system-ui,sans-serif;font-weight:400}
+button{font-size:17px;border:0;border-radius:14px;padding:12px 18px;min-height:44px;cursor:pointer;background:#fff;color:var(--ink);box-shadow:0 3px 0 rgba(0,0,0,.18)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.main{background:var(--acc);font-size:21px}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.18)}
+.hide{display:none!important}
+#loading{position:fixed;inset:0;display:grid;place-items:center;font:28px Jua,sans-serif;background:var(--sky);z-index:50}
+/* 대기실 */
+#lobby{position:fixed;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--card);overflow-y:auto;padding:22px 20px 30px;box-shadow:-6px 0 30px rgba(0,0,0,.15);z-index:10}
+#lobby h1{font-size:40px;line-height:1.05;margin:0 0 4px;color:var(--ink)}
+#lobby h1 b{color:var(--o)}#lobby h1 i{color:var(--x);font-style:normal}
+#lobby .sub{margin:0 0 16px;color:#5d5670}
+#lobby h3{margin:18px 0 8px;font-size:20px}
+#nm{width:100%;font-size:16px;padding:11px 12px;border:2px solid #e3dccb;border-radius:12px;background:#fff;color:var(--ink)}
+.sw{display:flex;flex-wrap:wrap;gap:8px}
+.sw button{width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #d8d0bd}
+.sw button.on{box-shadow:0 0 0 3px var(--ink)}
+.sw label{display:flex;align-items:center;gap:6px;font-size:14px}
+.sw input[type=color]{width:44px;height:40px;border:0;background:none;padding:0}
+.hats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.hats button{font-size:15px;padding:8px 6px;line-height:1.2}
+.hats button small{display:block;font:12px "Gowun Dodum",sans-serif;color:#6a6280;margin-top:2px}
+.hats button.on{background:#ffe8a8;box-shadow:0 0 0 3px var(--acc)}
+.cash{font-size:14px;color:#6a6280}
+#rank ol{margin:0;padding:0;list-style:none;border-radius:14px;overflow:hidden;border:2px solid #efe8d6}
+#rank li{display:flex;gap:10px;padding:7px 12px;background:#fff;font-size:15px}
+#rank li:nth-child(even){background:#fbf8f0}
+#rank li.me{background:#dff0ff;font-weight:700}
+#rank li span:nth-child(2){flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rank .bot{font-size:11px;color:#8b84a0;border:1px solid #cfc7dd;border-radius:6px;padding:0 4px;margin-left:4px}
+#rank .n{width:2em;text-align:right;font-family:Jua}
+.rrow{display:flex;gap:8px;align-items:center}.rrow input{flex:1;font-size:16px;padding:10px 12px;border:2px solid #e3dccb;border-radius:12px;background:#fff;color:var(--ink);text-transform:uppercase}
+#invite{text-transform:none!important;font-size:13px!important}
+#roster{list-style:none;margin:10px 0;padding:0;display:grid;gap:6px}
+#roster li{display:flex;align-items:center;gap:8px;background:#fff;border-radius:10px;padding:6px 10px;font-size:15px}
+#roster i{width:18px;height:18px;border-radius:50%;border:2px solid #d8d0bd;display:inline-block}
+#roster b{font:12px Jua,sans-serif;color:#fff;background:var(--o);border-radius:6px;padding:1px 6px;font-weight:400}
+#leaveRoom{margin-top:6px}
+.rules{font-size:14px;color:#4b4560;background:#f3f9ff;border-radius:14px;padding:10px 14px;margin:0}
+.rules li{margin:2px 0}
+#start{width:100%;margin-top:18px}
+/* 게임 HUD */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+#qbox{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:min(760px,calc(100% - 20px));background:var(--card);border-radius:18px;padding:10px 16px 12px;box-shadow:0 6px 0 rgba(0,0,0,.12)}
+#qmeta{display:flex;gap:10px;align-items:center;font-size:14px;color:#5d5670;flex-wrap:wrap}
+#qcat{background:var(--ink);color:#fff;border-radius:8px;padding:1px 8px;font-family:Jua}
+#qstar{color:#f5a300;font-size:17px;letter-spacing:1px}
+#qtext{font:24px/1.3 Jua,sans-serif;margin-top:4px}
+#qans{margin-top:4px;font-size:15px}
+#timer{position:absolute;top:10px;right:12px;width:64px;height:64px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font:30px Jua,sans-serif}
+#timer.read{background:#7c7396;font-size:15px;text-align:center;line-height:1.1}
+#timer.hurry{background:var(--x)}
+#side{position:absolute;left:10px;top:118px;background:rgba(255,253,248,.92);border-radius:14px;padding:8px 12px;font-size:14px;min-width:150px}
+#side b{font-family:Jua;font-weight:400;font-size:16px}
+#side ol{margin:4px 0 0;padding-left:20px}
+#banner{position:absolute;left:50%;top:150px;transform:translateX(-50%);width:min(760px,calc(100% - 20px));background:rgba(43,35,64,.88);color:#fff;font:19px/1.3 Jua,sans-serif;padding:8px 14px;border-radius:14px;text-align:center;opacity:0;transition:opacity .25s;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;max-height:calc(3 * 1.3em + 16px)}
+@media(max-width:640px){#banner{font-size:16px}}
+#banner.on{opacity:1}
+#tools{position:absolute;right:12px;top:84px;display:flex;flex-direction:column;gap:8px;pointer-events:auto}
+#tools button{font-size:15px;padding:8px 12px}
+#joy{position:absolute;left:22px;bottom:26px;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.35);border:3px solid rgba(255,255,255,.85);pointer-events:auto;touch-action:none}
+#knob{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(255,255,255,.95);box-shadow:0 3px 0 rgba(0,0,0,.18)}
+#kick{position:absolute;right:18px;bottom:30px;width:110px;height:110px;border-radius:50%;background:var(--acc);font-size:20px;pointer-events:auto;line-height:1.1}
+#kick.cd,#spit.cd{opacity:.5}
+#spit{position:absolute;right:140px;bottom:22px;width:84px;height:84px;border-radius:50%;background:#8fe3ff;font-size:17px;pointer-events:auto;line-height:1.1}
+.keys{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:rgba(255,253,248,.85);border-radius:10px;padding:4px 12px;font-size:14px}
+/* 모달 */
+.modal{position:fixed;inset:0;background:rgba(30,24,48,.55);display:grid;place-items:center;z-index:20;padding:16px}
+.panel{background:var(--card);border-radius:22px;padding:20px;width:min(560px,100%);max-height:92vh;overflow-y:auto;text-align:center}
+.panel h2{margin:0 0 6px;font-size:30px}
+.cards{display:flex;gap:12px;justify-content:center;margin:16px 0;flex-wrap:wrap}
+.cards button{width:130px;height:180px;border-radius:16px;background:linear-gradient(160deg,#6c4cd6,#ff6fa5);color:#fff;font-size:44px;padding:8px}
+.cards button.open{background:#fff;color:var(--ink);font-size:20px;box-shadow:0 0 0 4px var(--acc)}
+.cards button.open small{display:block;font:13px/1.35 "Gowun Dodum",sans-serif;margin-top:8px;color:#4b4560}
+.tgt{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin-top:10px;max-height:46vh;overflow-y:auto}
+.tgt button{font-size:15px;padding:8px}
+#res table{width:100%;border-collapse:collapse;margin:10px 0;font-size:15px}
+#res td{padding:5px 6px;border-bottom:1px solid #eee3cc;text-align:left}
+#res td:last-child{text-align:right;font-family:Jua}
+#res tr.me td{background:#dff0ff}
+.big{font:22px Jua,sans-serif;margin:6px 0}
+@media(max-width:640px){#qtext{font-size:19px}#timer{width:54px;height:54px;font-size:24px;top:auto;bottom:150px}#side{top:auto;bottom:240px;font-size:13px;min-width:0}#side ol{display:none}#lobby{top:38vh;border-radius:22px 22px 0 0;width:100%}#lobby h1{font-size:32px}.cards button{width:96px;height:140px}#tools{top:auto;bottom:214px;right:12px}}
+@media(prefers-reduced-motion:reduce){#banner{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="loading">알파카들을 깨우는 중… <span id="lp"></span></div>
+
+<section id="lobby" class="hide">
+  <h1>알파카 <b>O</b><i>X</i> 퀴즈</h1>
+  <p class="sub">최대 100마리 알파카와 함께 20문제를 버티면 승리예요.</p>
+  <h3>내 알파카</h3>
+  <input id="nm" maxlength="10" placeholder="이름 (10자까지)" aria-label="내 알파카 이름">
+  <h3>털 색깔</h3>
+  <div class="sw" id="sw"></div>
+  <h3>모자 가게 <span class="cash" id="cash"></span></h3>
+  <div class="hats" id="hats"></div>
+  <p class="cash">캐시는 체험용이에요. 실제 결제는 연결되어 있지 않아요.</p>
+  <h3>친구와 함께</h3>
+  <div id="roomJoin">
+    <div class="rrow"><button id="mkRoom">방 만들기</button><input id="code" maxlength="6" placeholder="방 코드" aria-label="방 코드" autocomplete="off"><button id="joinRoom">들어가기</button></div>
+    <p class="cash" id="netNote"></p>
+  </div>
+  <div id="roomBox" class="hide">
+    <p class="big" id="roomTitle"></p>
+    <div class="rrow"><input id="invite" readonly aria-label="초대 링크"><button id="copyInv">링크 복사</button></div>
+    <ul id="roster"></ul>
+    <p class="cash" id="roomNote"></p>
+    <button id="leaveRoom">방 나가기</button>
+  </div>
+  <div id="botsBox"><h3>AI 알파카 수 <span class="cash" id="botsLbl"></span></h3>
+  <input id="bots" type="range" min="0" max="99" step="1" aria-label="AI 알파카 수" style="width:100%;height:44px;accent-color:#ffb703"></div>
+  <button id="start" class="main">게임 시작</button>
+  <h3>누적 랭킹</h3>
+  <div id="rank"></div>
+  <h3>규칙</h3>
+  <ul class="rules">
+    <li>문제를 3초 읽고, 10초 안에 O 땅(왼쪽)이나 X 땅(오른쪽)으로 가요.</li>
+    <li>틀린 쪽과 가운데 길에 있으면 떨어져요.</li>
+    <li>정답 칸에 가장 먼저 들어가 계속 버틴 알파카가 그 판 1등이고, 카드 3장 중 하나를 뽑아요. 카드는 다음 판 시작에 저절로 써져요.</li>
+    <li>카드: 1회 무적, 전체 생존, 반대로 보내기, 1등 날리기, 목줄, 덩치 커지기, 종목 고르기, 얼음, 꽝.</li>
+    <li>얼음 카드는 다음 문제가 끝나기 전에 '얼음 카드 쓰기'를 눌러 한 명을 얼려요. 언 알파카는 움직이지도, 밀리지도 않아요. 안 쓰면 사라져요.</li>
+    <li>친구와 함께: 방을 만들고 방 코드나 링크를 보내면 친구가 들어와요. 방장 기기가 게임을 진행해요.</li>
+    <li>방향키(WASD)로 움직이고 스페이스로 뒷발차기를 해요. 뒤에 있는 알파카가 1칸 밀려나요(1초마다).</li>
+    <li>J로 침을 뱉어요. 앞쪽 3칸 안에서 처음 맞은 알파카는 5초 동안 땀을 흘리며 뒷발차기를 못 해요(1초마다).</li>
+    <li>폰에서는 조이스틱을 살짝 밀면 방향만 바뀌고, 끝까지 밀면 움직여요.</li>
+    <li>답을 고르는 동안 정답 칸에 가장 먼저 들어가 버티는 알파카가 금색으로 반짝여요. 1등이 바뀌면 금색도 옮겨 가요.</li>
+    <li>끝까지 살아남으면 100포인트, 점수 1·2·3등은 100·50·20포인트를 더 받아요.</li>
+  </ul>
+</section>
+
+<div id="hud" class="hide">
+  <div id="qbox"><div id="qmeta"><span id="qno"></span><span id="qcat"></span><span id="qstar"></span></div><div id="qtext"></div><div id="qans"></div></div>
+  <div id="timer"></div>
+  <div id="side"><div>생존 <b id="alive"></b></div><div>내 점수 <b id="myscore"></b></div><div id="myst"></div><ol id="top5"></ol></div>
+  <div id="banner"></div>
+  <div id="tools"><button id="iceBtn" class="hide" style="background:#bfeeff">얼음 카드 쓰기</button><button id="cam">시점 바꾸기</button><button id="spd" class="hide">빠르게 ×3</button><button id="quit" class="hide">대기실로</button></div>
+  <div id="joy" class="hide" aria-label="이동 조이스틱"><div id="knob"></div></div>
+  <button id="kick" class="hide">뒷발<br>차기</button>
+  <button id="spit" class="hide">침<br>뱉기</button>
+  <div class="keys" id="keys">이동: 방향키·WASD · 제자리 방향 바꾸기: Shift+방향키 · 뒷발차기: 스페이스 · 침뱉기: J</div>
+</div>
+
+<div id="mCard" class="modal hide"><div class="panel"><h2>1등! 카드를 뽑아요</h2><p id="cardMsg">세 장 중 한 장을 고르세요. 다음 판 시작에 저절로 써져요.</p><div class="cards" id="cards"></div><p id="cardLeft" class="cash"></p></div></div>
+<div id="mTgt" class="modal hide"><div class="panel"><h2 id="tgtTitle">누구에게 쓸까요?</h2><p id="tgtLeft" class="cash"></p><div class="tgt" id="tgt"></div></div></div>
+<div id="mRes" class="modal hide"><div class="panel" id="res"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
