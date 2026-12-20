@@ -58,7 +58,7 @@ const SP_KEYS = Object.keys(SPECIES);
 const cleanSp = k => SPECIES[k] ? k : 'alpaca';
 // 대기실 캐릭터 설명: 숫자는 위 상수와 기술 코드에서 가져와요
 const SP_INFO = {
-  alpaca: { f: '가장 흔한 캐릭터예요. 뒤는 뒷발로, 앞은 침으로 견제해요.', a: `뒤 칸의 캐릭터를 1칸 밀고 1초 굳혀요. 덩치가 커지면 뒤쪽 3칸을 한 번에 차요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `앞 ${SPIT_RANGE}칸 안에서 처음 만나는 캐릭터를 ${SPIT_BAN}초 마비시켜요. ${SPIT_CD}초마다 쓸 수 있어요.` },
+  alpaca: { f: '가장 흔한 캐릭터예요. 뒤는 뒷발로, 앞은 침으로 견제해요.', a: `뒤 칸의 캐릭터를 2칸 밀고(뒤가 막히면 1칸) 1초 굳혀요. 덩치가 커지면 뒤쪽 3칸을 한 번에 차요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `앞 ${SPIT_RANGE}칸 안에서 처음 만나는 캐릭터를 ${SPIT_BAN}초 마비시켜요. ${SPIT_CD}초마다 쓸 수 있어요.` },
   cat: { f: '바로 앞을 밀어내고, 붐비는 곳에서 둘레를 한꺼번에 묶는 데 강해요.', a: `바로 앞 캐릭터를 1칸 밀고 1초 굳혀요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `꼬리를 세우고 등을 굽혀 몸 둘레 1칸(대각선까지 8방향)의 캐릭터를 모두 ${SPIT_BAN}초 마비시켜요. ${SPIT_CD}초마다 쓸 수 있어요.` },
   bichon: { f: '지나간 길에 오줌을 남겨 뒤따라오는 캐릭터를 미끄러뜨리고, 짖어서 앞줄을 통째로 묶어요.', a: '뒤 칸에 오줌을 남겨요(한 번에 3개까지, 판이 끝나면 사라져요). 밟은 캐릭터는 가던 방향으로 1칸 미끄러져요. 3초마다 쓸 수 있어요.', b: `짖는 소리가 정면으로 퍼져 앞 ${SPIT_RANGE}칸 안의 캐릭터를 모두 ${SPIT_BAN}초 마비시켜요. ${SPIT_CD}초마다 쓸 수 있어요.` },
   bird: { f: '옆에 붙은 캐릭터를 양쪽으로 밀어내요. 부리는 바로 앞 1칸에만 닿아요.', a: `양 날개 옆의 캐릭터를 1칸씩 밀고 1초 굳혀요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `몸을 숙여 바로 앞 1칸의 캐릭터를 부리로 두 번 쪼아 ${SPIT_BAN}초 마비시켜요. ${SPIT_CD}초마다 쓸 수 있어요.` },
@@ -81,6 +81,7 @@ const CL_TIERS = [
 const CL_LEAF = ['한잎', '두잎', '세잎', '네잎'], CL_W = [1, 1.25, 1.5, 1.75], CL_BASE = 9010, LV_MAX = CL_TIERS.length * 4;
 const LV_NEED = [0, 0]; // LV_NEED[L] = L레벨이 되는 데 필요한 누적 경험치(1레벨 = 노란색 한잎, 0부터)
 for (let L = 1; L < LV_MAX; L++) { const k = Math.floor((L - 1) / 4), n = (L - 1) % 4; LV_NEED[L + 1] = LV_NEED[L] + Math.round(CL_BASE * 2 ** k * CL_W[n] / 10) * 10; }
+const XP_LAST = Math.ceil(LV_NEED[2] / 20), XP_TOP = [XP_LAST * 3, XP_LAST * 2, Math.round(XP_LAST * 1.5)]; // 4등부터 꼴찌는 모두 같아요: 1레벨에서 꼴찌 20판이면 첫 레벨 업. 1·2·3등은 3배·2배·1.5배
 const lvOf = xp => { let L = 1; while (L < LV_MAX && xp >= LV_NEED[L + 1]) L++; return L; };
 const cleanLv = v => Math.max(0, Math.min(LV_MAX, v | 0));
 const lvTier = L => CL_TIERS[Math.floor((Math.max(1, L) - 1) / 4)];
@@ -152,6 +153,7 @@ function canPlace(e, x, y, s = e.size) {
   if (e.ghost || e.under) return x >= 0 && y >= 0 && x + s <= W && y + s <= H; // 관통·땅속은 겹쳐도 돼요
   for (const [cx, cy] of cellsOf(e, x, y, s)) {
     if (cx < 0 || cy < 0 || cx >= W || cy >= H) return false;
+    if (chests.length && chestAt(cx, cy)) return false; // 닫힌 보물상자는 캐릭터처럼 칸을 차지해요
     const o = occ[cy * W + cx]; if (o !== -1 && o !== e.id) return false;
   }
   return true;
@@ -726,9 +728,9 @@ const silverMat = sparkMat.clone(); silverMat.color.set('#eef4ff'); const silver
 let goldE = null;
 function setGold(e) {
   if (e === goldE) return;
-  if (goldE && goldE !== e && goldE.mesh) { goldE.mesh.mat.color.set(silvers.has(goldE) ? '#dfe7f2' : goldE.isPlayer ? P.color : goldE.baseColor || '#ffffff'); goldE.mesh.mat.emissive.setRGB(0, 0, 0); }
+  if (goldE && goldE !== e && goldE.mesh) { goldE.mesh.mat.color.set(silvers.has(goldE) && gameMode !== 'team' ? '#dfe7f2' : goldE.isPlayer ? myColor() : goldE.baseColor || '#ffffff'); goldE.mesh.mat.emissive.setRGB(0, 0, 0); }
   goldE = e || null;
-  if (goldE) { if (!goldE.baseColor) goldE.baseColor = '#' + goldE.mesh.mat.color.getHexString(); goldE.mesh.mat.color.set('#ffc928'); lblFirst.visible = true; lblFirst.userData.e = goldE; }
+  if (goldE) { if (!goldE.baseColor) goldE.baseColor = '#' + goldE.mesh.mat.color.getHexString(); if (gameMode !== 'team') goldE.mesh.mat.color.set('#ffc928'); lblFirst.visible = true; /* 팀전은 팀 색 그대로, 반짝이만 */ lblFirst.userData.e = goldE; }
   else lblFirst.visible = false;
 }
 function frontTarget(e) { // 앞쪽 SPIT_RANGE칸 안에서 처음 만나는 알파카
@@ -890,9 +892,10 @@ function chestDraw(dt, now) {
     if (c.shake > 0) c.shake = Math.max(0, c.shake - dt);
     if (c.drop > 0) c.drop = Math.max(0, c.drop - dt * 1.6); // 하늘에서 떨어지기
     c.lidA = (c.lidA || 0) + ((c.open ? 1 : 0) - (c.lidA || 0)) * Math.min(1, dt * 6);
-    o.g.position.set(wx(c.x) + Math.sin(now / 25) * 0.05 * (c.shake / 0.4), 0.02 + 7 * c.drop * c.drop, wz(c.y)); o.g.rotation.y = Math.PI / 8 + c.drop * 3;
+    if (c.rx == null) { c.rx = wx(c.x); c.rz = wz(c.y); } const kk = Math.min(1, dt * 10); c.rx += (wx(c.x) - c.rx) * kk; c.rz += (wz(c.y) - c.rz) * kk; if (c.hop > 0) c.hop = Math.max(0, c.hop - dt * 3);
+    o.g.position.set(c.rx + Math.sin(now / 25) * 0.05 * (c.shake / 0.4), 0.02 + 7 * c.drop * c.drop + Math.sin((c.hop || 0) * Math.PI) * 1.2, c.rz); o.g.rotation.y = Math.PI / 8 + c.drop * 3;
     o.lidG.rotation.x = -1.9 * c.lidA + (c.shake > 0 ? Math.sin(now / 20) * 0.08 : 0);
-    if (o.heart.visible) { o.heart.position.set(wx(c.x), 0.75 + 0.35 * c.lidA + Math.sin(now / 300 + i) * 0.08, wz(c.y)); o.heart.rotation.y = now / 500 + i; o.heart.scale.setScalar(0.4 + 0.6 * c.lidA); }
+    if (o.heart.visible) { o.heart.position.set(c.rx, 0.75 + 0.35 * c.lidA + Math.sin(now / 300 + i) * 0.08, c.rz); o.heart.rotation.y = now / 500 + i; o.heart.scale.setScalar(0.4 + 0.6 * c.lidA); }
   }
 }
 function spitTick(dt) {
@@ -907,7 +910,7 @@ function spitTick(dt) {
         if (t.shield) { t.knock = 0.2; continue; }
         if (t.under) continue; // 땅속 두더지는 안 맞아요
         const fsp = ents[sp.from].sp || 'alpaca', fs = SPECIES[fsp] || SPECIES.alpaca;
-        t.spitBan = SPIT_BAN; t.knock = 0.25; t.banBy = fs.B; // 마비: 모든 기술 B와 같은 5초
+        t.spitBan = SPIT_BAN; t.knock = 0.25; t.banBy = fs.B; ents[sp.from].hits = (ents[sp.from].hits || 0) + 1; // 마비: 모든 기술 B와 같은 5초
         if (fsp === 'lizard') t.slow = SPIT_BAN; // 낼름: 마비 동안 이동 속도 절반
         if (t.human) { say(t, `${esc(ents[sp.from].name)}의 ${fs.B}에 당했어요!<br>5초 동안 ${t.sp === 'mole' ? '점프를 못 하고 땅속 시간이 절반이에요' : '모든 기술과 점프를 못 해요'}${fsp === 'lizard' ? '<br>움직임도 절반으로 느려져요' : ''}`, 1.6); if (t === me) beep(250, 0.25, 'sine', 0.06, 120); }
         else if (ents[sp.from].human) say(ents[sp.from], `${esc(t.name)}에게 ${fs.B} 명중! 5초 동안 묶였어요`, 1.2);
@@ -981,8 +984,22 @@ let chests = [], chestSeq = 0; const silvers = new Set(); // 퀴즈마다 보물
 const chestAtC = (x, y) => chests.find(c => !c.open && c.x === x && c.y === y) || null, chestAt = (x, y) => !!chestAtC(x, y);
 function chestNew(drop) {
   let x, y, g = 0;
-  do { const [x0, y0, n] = fieldBox(Math.random() < 0.5 ? 'O' : 'X'); x = x0 + Math.floor(Math.random() * n); y = y0 + Math.floor(Math.random() * n); } while ((occ[y * W + x] >= 0 || chests.some(c => c.x === x && c.y === y)) && g++ < 60);
-  const c = { x, y, hits: 0, open: false, taken: false, shake: 0, drop: drop ? 1 : 0, id: ++chestSeq }; chests.push(c); return c;
+  do { x = (Math.random() < 0.5 ? O_X0 : X_X0) + Math.floor(Math.random() * FS); y = F_Y0 + Math.floor(Math.random() * FS); } while (!chestFree(x, y, null) && g++ < 80); // 줄어들어 없어진 자리까지 원래 O·X 땅 어디든
+  if (!chestFree(x, y, null)) return null; // 빈 칸이 없으면 이번엔 안 나와요
+  const c = { x, y, hits: 0, open: false, taken: false, shake: 0, drop: drop ? 1 : 0, id: ++chestSeq, rider: -1 }; chests.push(c); return c;
+}
+function chestFree(x, y, self) { return x >= 0 && y >= 0 && x < W && y < H && occ[y * W + x] < 0 && !chests.some(c => c !== self && !c.taken && c.x === x && c.y === y) && !ents.some(e => e.alive && (e.ghost || e.under) && e.gx === x && e.gy === y && e.size === 1); }
+function chestsIn(cells) { return chests.filter(c => !c.open && cells.some(([x, y]) => x === c.x && y === c.y)); }
+function chestMove(c, dx, dy, n) { // 캐릭터처럼 밀려요: n칸, 막히면 거기까지
+  let k = 0; while (k < n && chestFree(c.x + dx * (k + 1), c.y + dy * (k + 1), c)) k++;
+  if (!k) { c.shake = 0.3; return false; } c.x += dx * k; c.y += dy * k; c.shake = 0.3; return true;
+}
+function chestFling(c) { // 두더지가 밑에서 튀어나오면 무작위 방향으로 1칸(막히면 그다음 빈 칸)
+  for (const [dx, dy] of shuffle([[1, 0], [-1, 0], [0, 1], [0, -1]])) for (let k = 1; k < W + H; k++) {
+    const x = c.x + dx * k, y = c.y + dy * k; if (x < 0 || y < 0 || x >= W || y >= H) break;
+    if (chestFree(x, y, c)) { c.x = x; c.y = y; c.hop = 1; return true; }
+  }
+  return false;
 }
 function chestHit(from, c) {
   if (!c || c.open || !chests.includes(c)) return; c.hits++; c.shake = 0.4;
@@ -997,9 +1014,9 @@ function heartTick() { // 하트 칸을 지나가거나 그 칸에 있으면 얻
 }
 function addSilver(e) { // 하트를 얻은 캐릭터: 1등 금색과 같은 반짝임, 색만 은색
   if (!e || !e.mesh || silvers.has(e)) return; silvers.add(e);
-  if (!e.baseColor) e.baseColor = '#' + e.mesh.mat.color.getHexString(); if (e !== goldE) e.mesh.mat.color.set('#dfe7f2');
+  if (!e.baseColor) e.baseColor = '#' + e.mesh.mat.color.getHexString(); if (e !== goldE && gameMode !== 'team') e.mesh.mat.color.set('#dfe7f2');
 }
-function dropSilver(e) { if (!silvers.delete(e) || !e.mesh || e === goldE) return; e.mesh.mat.color.set(e.isPlayer ? P.color : e.baseColor || '#ffffff'); e.mesh.mat.emissive.setRGB(0, 0, 0); }
+function dropSilver(e) { if (!silvers.delete(e) || !e.mesh || e === goldE) return; e.mesh.mat.color.set(e.isPlayer ? myColor() : e.baseColor || '#ffffff'); e.mesh.mat.emissive.setRGB(0, 0, 0); }
 function clearSilver() { for (const e of [...silvers]) dropSilver(e); }
 function fearTick(dt) {
   if (phase !== 'answer') return;
@@ -1008,10 +1025,10 @@ function fearTick(dt) {
     let any = false;
     for (const [x0, y0] of edgeCells(h, h.fx, h.fy)) {
       const line = []; let x = x0, y = y0, ok = true;
-      while (x >= 0 && y >= 0 && x < W && y < H) { const o = occ[y * W + x], t = o >= 0 ? ents[o] : null; if (!t || t === h) break;
-        if (t.size !== 1 || t.shield || t.frozen || !t.alive) { ok = false; break; } line.push(t); x += h.fx; y += h.fy; }
-      if (!line.length || !ok || x < 0 || y < 0 || x >= W || y >= H) continue; // 줄 끝이 벽이면 못 밀어요
-      for (let i = line.length - 1; i >= 0; i--) { const t = line[i]; place(t, t.gx + h.fx, t.gy + h.fy); t.fx = -h.fx; t.fy = -h.fy; t.hop = 1; } // 1등을 바라본 채 뒷걸음질
+      while (x >= 0 && y >= 0 && x < W && y < H) { const o = occ[y * W + x], t = o >= 0 ? ents[o] : null, c = t ? null : chestAtC(x, y); if ((!t && !c) || t === h) break;
+        if (t && (t.size !== 1 || t.shield || t.frozen || !t.alive)) { ok = false; break; } line.push(t || { chest: c }); x += h.fx; y += h.fy; }
+      if (!line.length || !ok || x < 0 || y < 0 || x >= W || y >= H || chests.some(c => !c.taken && c.x === x && c.y === y)) continue; // 줄 끝이 벽이면 못 밀어요
+      for (let i = line.length - 1; i >= 0; i--) { const t = line[i]; if (t.chest) { t.chest.x += h.fx; t.chest.y += h.fy; continue; } place(t, t.gx + h.fx, t.gy + h.fy); t.fx = -h.fx; t.fy = -h.fy; t.hop = 1; } // 1등을 바라본 채 뒷걸음질
       any = true; if (line.some(t => t.human)) for (const t of line) if (t.human) say(t, `${esc(h.name)}의 공포에 뒷걸음질쳤어요!`, 1);
     }
     if (any) h.fearCd = 0.3;
@@ -1096,7 +1113,7 @@ function tryMove(e, dx, dy) {
   if (e.frozen || e.stun > 0 || e.shock > 0) return false; // 얼었거나 뒷발에 맞아 굳은 동안은 못 움직여요
   e.fx = dx; e.fy = dy;
   if (e.leashBy >= 0 || !e.alive || e.fly) return false;
-  if (e.ride >= 0) return false; // 올라탄 동안은 업힌 캐릭터를 따라가요
+  if (e.ride >= 0 || e.rideC) return false; // 올라탄 동안은 업힌 캐릭터를 따라가요
   if (canPlace(e, e.gx + dx, e.gy + dy)) { place(e, e.gx + dx, e.gy + dy); e.hop = 1; slip(e, dx, dy); if (e.leashOn >= 0) pull(ents[e.leashOn]); return true; }
   return false;
 }
@@ -1131,7 +1148,7 @@ function pushHits(e, hit, dx, dy, how) { // 맞은 캐릭터를 (dx,dy)로 1칸 
   for (const id of hit) {
     const t = ents[id];
     if (t.shield || t.frozen) { t.knock = 0.25; continue; }
-    t.stun = 1;
+    t.stun = 1; e.hits = (e.hits || 0) + 1;
     if (canPlace(t, t.gx + dx, t.gy + dy)) { place(t, t.gx + dx, t.gy + dy); t.knock = 0.3; pushed = true; }
     if (t.human) say(t, `${esc(e.name)}의 ${how}에 맞았어요!<br>1초 동안 굳었어요`, 1.2);
   }
@@ -1149,8 +1166,8 @@ function skillA(e) { // 기술1: 캐릭터마다 달라요
   if (sp === 'bichon') { pee(e); return; }
   if (sp === 'lizard') { ride(e); return; }
   e.kickCd = KICK_CD; e.kickT = 0.35; e.kc = (e.kc || 0) + 1;
-  if (sp === 'cat') pushHits(e, edgeHits(e, e.fx, e.fy), e.fx, e.fy, '냥냥펀치');
-  else if (sp === 'bird') { pushHits(e, edgeHits(e, e.fy, -e.fx), e.fy, -e.fx, '날개치기'); pushHits(e, edgeHits(e, -e.fy, e.fx), -e.fy, e.fx, '날개치기'); }
+  if (sp === 'cat') { pushHits(e, edgeHits(e, e.fx, e.fy), e.fx, e.fy, '냥냥펀치'); for (const c of chestsIn(edgeCells(e, e.fx, e.fy))) chestMove(c, e.fx, e.fy, 1); }
+  else if (sp === 'bird') { pushHits(e, edgeHits(e, e.fy, -e.fx), e.fy, -e.fx, '날개치기'); pushHits(e, edgeHits(e, -e.fy, e.fx), -e.fy, e.fx, '날개치기'); for (const c of chestsIn(edgeCells(e, e.fy, -e.fx))) chestMove(c, e.fy, -e.fx, 1); for (const c of chestsIn(edgeCells(e, -e.fy, e.fx))) chestMove(c, -e.fy, e.fx, 1); }
 }
 function skillB(e) { // 기술2: 맞은 캐릭터를 5초 마비(두더지는 나오기)
   if (phase !== 'answer' || !e.alive || e.fly) return;
@@ -1181,6 +1198,7 @@ function ride(e) {
   if (e.ride >= 0) return;
   if (e.leashBy >= 0 || e.leashOn >= 0 || e.ghost || e.size > 1) { if (e.human) say(e, '지금은 올라탈 수 없어요', 1); return; }
   let t = null; for (const id of edgeHits(e, e.fx, e.fy)) { t = ents[id]; break; }
+  if (!t && !e.rideC) { const c = chestsIn(edgeCells(e, e.fx, e.fy)).find(k => k.rider < 0); if (c) { setOcc(e, -1); e.rideC = c; c.rider = e.id; e.rideT = 3; e.gx = c.x; e.gy = c.y; updateRegion(e); e.kickCd = 8; e.kickT = 0.35; e.kc = (e.kc || 0) + 1; if (e.human) say(e, '보물상자 위에 올라탔어요! 3초 동안 앉아 있어요', 1.4); return; } }
   if (!t || t.rider >= 0 || t.under || t.fly || t.ride >= 0) { if (e.human) say(e, '바로 앞에 올라탈 캐릭터가 없어요', 1); return; }
   setOcc(e, -1); e.ride = t.id; e.rideT = 3; t.rider = e.id; e.kickCd = 8; e.kickT = 0.35; e.kc = (e.kc || 0) + 1; follow(e);
   if (e.human) say(e, `${esc(t.name)} 위에 올라탔어요! 3초 동안 같이 움직여요`, 1.4);
@@ -1226,18 +1244,21 @@ function emerge(e) {
       if (L.fall) { setOcc(v, -1); v.gx = L.x; v.gy = L.y; v.jump = { fx, fz, t: 0, d: 0.3 + L.k * 0.09, h: 1.1 + L.k * 0.15 }; v.fallAfterJump = true; eliminate(v, `${esc(e.name)}이(가) 땅에서 튀어나와 벽 밖으로 날아갔어요!<br>탈락이에요`); }
       else {
         place(v, L.x, L.y); v.jump = { fx, fz, t: 0, d: 0.3 + L.k * 0.09, h: 1.1 + L.k * 0.15 };
-        v.spitBan = SPIT_BAN; v.banBy = '두더지'; // 날아간 캐릭터는 5초 마비
+        v.spitBan = SPIT_BAN; v.banBy = '두더지'; e.hits = (e.hits || 0) + 1; // 날아간 캐릭터는 5초 마비
         if (v.human) say(v, `${esc(e.name)}이(가) 발밑에서 튀어나와 날아갔어요!<br>5초 동안 모든 기술과 점프를 못 해요`, 1.6);
       }
     }
   }
+  { const cc = chestAtC(e.gx, e.gy); if (cc) chestFling(cc); } // 위에 있던 보물상자도 날아가요
   const L = flyOne(e), fx = e.rx, fz = e.rz; e.fx = L.dx; e.fy = L.dy; e.jc = (e.jc || 0) + 1;
   if (L.fall) { e.gx = L.x; e.gy = L.y; e.jump = { fx, fz, t: 0, d: 0.3 + L.k * 0.09, h: 1.2 + L.k * 0.15 }; e.fallAfterJump = true; eliminate(e, '땅에서 튀어 올라 벽 밖으로 떨어졌어요!<br>탈락이에요'); return; }
   place(e, L.x, L.y); e.jump = { fx, fz, t: 0, d: 0.3 + L.k * 0.09, h: 1.2 + L.k * 0.15 };
   if (e.human) say(e, '위에 누가 있어서 같이 튀어 올랐어요!', 1);
 }
+function dismountC(e) { const c = e.rideC; if (c) c.rider = -1; e.rideC = null; if (!e.alive) return; const spot = canPlace(e, e.gx, e.gy) ? [e.gx, e.gy] : freeCellNear(e, e.gx, e.gy, null); if (spot) { const fx = e.rx, fz = e.rz; place(e, spot[0], spot[1]); e.jump = { fx, fz, t: 0, d: 0.3, h: 0.5 }; e.jc = (e.jc || 0) + 1; } e.kickCd = Math.min(e.kickCd, 5); }
 function specialTick(dt) { // 올라타기·땅속 시간 처리
   for (const e of ents) {
+    if (e.rideC) { const c = e.rideC; if (!e.alive || !chests.includes(c) || c.open) dismountC(e); else { e.rideT -= dt; e.gx = c.x; e.gy = c.y; updateRegion(e); if (e.rideT <= 0) dismountC(e); } }
     if (e.ride >= 0) { const t = ents[e.ride]; if (!e.alive) { if (t && t.rider === e.id) t.rider = -1; e.ride = -1; } else if (!t || !t.alive || t.fly) dismount(e); else { e.rideT -= dt; follow(e); if (e.rideT <= 0) dismount(e); } }
     if (e.under > 0 && e.alive) { e.under -= dt; if (e.under <= 0) { e.under = 0.001; emerge(e); } }
   }
@@ -1260,10 +1281,11 @@ function kick(e) {
   for (const id of hit) {
     const t = ents[id];
     if (t.shield || t.frozen) { t.knock = 0.25; continue; }
-    t.stun = 1; // 맞으면 1초 동안 굳어요
+    t.stun = 1; e.hits = (e.hits || 0) + 1; // 맞으면 1초 동안 굳어요
     if (canPlace(t, t.gx + bx, t.gy + by)) { const two = canPlace(t, t.gx + 2 * bx, t.gy + 2 * by) ? 2 : 1; place(t, t.gx + bx * two, t.gy + by * two); t.knock = 0.3; pushed = true; } // 2칸, 뒤가 막히면 1칸
     if (t.human) say(t, `${esc(e.name)}에게 뒷발로 차여 밀려났어요!<br>1초 동안 굳었어요`, 1.2);
   }
+  for (const c of chestsIn(edgeCells(e, bx, by))) if (chestMove(c, bx, by, 2)) pushed = true; // 보물상자도 2칸
   if (e.size > 1 && hit.size > 1 && e.human) say(e, `뒷발차기로 ${hit.size}마리를 한 번에 찼어요!`, 1);
   if (e.isPlayer || hit.has(0)) beep(pushed ? 180 : 120, 0.12, 'square', 0.06);
 }
@@ -1399,7 +1421,7 @@ function turnAround(e) { // 그 자리에서 바로 뒤로 돌기
 }
 function jump(e) {
   const dj = e.sp === 'bird' && !!e.jump && !e.dj && !e.fallAfterJump && e.alive; // 뱁새: 점프 중에 한 번 더
-  if (phase !== 'answer' || !e.alive || e.fly || (e.jumpCd > 0 && !dj) || e.frozen || e.stun > 0 || e.shock > 0 || e.leashBy >= 0 || e.ride >= 0) return;
+  if (phase !== 'answer' || !e.alive || e.fly || (e.jumpCd > 0 && !dj) || e.frozen || e.stun > 0 || e.shock > 0 || e.leashBy >= 0 || e.ride >= 0 || e.rideC) return;
   if (e.under) { emerge(e); return; }
   if (e.spitBan > 0) { banMsg(e, '점프'); return; }
   const L = jumpLanding(e); if (!L) return;
@@ -1507,7 +1529,7 @@ function judgeTick() {
     const winners = ents.filter(e => e.alive && e.region === q.a);
     const losers = ents.filter(e => e.alive && e.region !== q.a);
     roundFirst = winners.reduce((b, e) => (!b || e.enter < b.enter) ? e : b, null);
-    for (const e of winners) { e.score += 10 * q.stars; e.dance = true; } // 맞힌 알파카는 다음 문제까지 춤
+    for (const e of winners) { e.score += 10 * q.stars; e.dance = true; e.correct = (e.correct || 0) + 1; } // 맞힌 알파카는 다음 문제까지 춤
     if (roundFirst && roundFirst.team) for (const e of ents) if (e !== roundFirst && e.team === roundFirst.team) e.score += 10; // 팀전: 1등 팀 전원도 1등 점수
     if (roundFirst) { roundFirst.score += 10; roundFirst.firsts++; lblFirst.visible = true; lblFirst.userData.e = roundFirst; }
     setGold(roundFirst);
@@ -1543,7 +1565,7 @@ function endRound() {
     e.leashBy = -1; e.leashOn = -1;
     if (e.ice) { e.ice = false; iceNotify(e, false); }
     e.frozen = false; e.fast = false; e.fear = false;
-    if (e.ride >= 0) dismount(e); if (e.under) emerge(e);
+    if (e.ride >= 0) dismount(e); if (e.rideC) dismountC(e); if (e.under) emerge(e);
     if (e.ghost) unghost(e);
   }
   lblCard.visible = false; puddles.clear(); chests = []; for (const e of ents) e.heart = false; clearSilver();
@@ -1617,49 +1639,49 @@ function quickFinish() {
     const q = Q[r - 1]; const alive = ents.filter(e => e.alive); if (!alive.length) break;
     const win = alive.filter(e => !e.isPlayer && Math.random() < KNOW[q.stars]);
     for (const e of alive) if (!win.includes(e)) { e.alive = false; e.outRound = r; }
-    for (const e of win) e.score += 10 * q.stars;
+    for (const e of win) { e.score += 10 * q.stars; e.correct = (e.correct || 0) + 1; }
     if (win.length) { const f = pick(win); f.score += 10; f.firsts++; }
     round = r;
   }
   finishGame();
 }
 // 순위: 살아남은 알파카는 점수 순, 탈락한 알파카는 늦게 탈락한 순(같으면 점수 순)
-function placeOrder(list) { return list.slice().sort((a, b) => (b.alive - a.alive) || (a.alive ? 0 : (b.outRound || 0) - (a.outRound || 0)) || b.score - a.score || (b.firsts || 0) - (a.firsts || 0) || a.id - b.id); }
+function placeOrder(list) { // 순위: 끝까지 살아남은 캐릭터 먼저(탈락은 늦게 떨어진 순), 같으면 맞힌 문제 수, 그다음 공격 적중 수, 그다음 점수
+  return list.slice().sort((a, b) => (b.alive - a.alive) || (a.alive ? 0 : (b.outRound || 0) - (a.outRound || 0)) || (b.correct || 0) - (a.correct || 0) || (b.hits || 0) - (a.hits || 0) || b.score - a.score || a.id - b.id);
+}
 function finishGame() {
   clearInterval(pickTimer); setPhase('result');
-  const surv = ents.filter(e => e.alive).sort((a, b) => b.score - a.score || b.firsts - a.firsts || a.id - b.id);
-  const earned = new Map();
-  surv.forEach((e, i) => earned.set(e.id, 100 + ([100, 50, 20][i] || 0)));
-  if (!surv.length) placeOrder(ents).slice(0, 3).forEach((e, i) => earned.set(e.id, [100, 50, 20][i])); // 모두 탈락하면 가장 오래 버틴 순서로 1·2·3등
+  const order = placeOrder(ents), earned = new Map(), xpm = new Map();
+  order.forEach((e, i) => { const v = (e.alive ? 100 : 0) + ([100, 50, 20][i] || 0); if (v) earned.set(e.id, v); xpm.set(e.id, i < 3 ? XP_TOP[i] : XP_LAST); }); // 살아남으면 100P, 1·2·3등은 100·50·20P 더
   if (gameMode === 'team') { const T = teamResult(); earned.clear(); for (const e of ents) earned.set(e.id, e.team === T.win ? 150 : e.alive ? 100 : 0); } // 팀전: 이긴 팀 전원 150P(개인전 2등과 같아요), 진 팀은 살아남으면 100P
-  if (mode === 'host' && net) net.all({ t: 'end', es: ents.map(e => [e.score, e.alive ? 1 : 0, e.outRound || 0, earned.get(e.id) || 0]) });
-  showResults(earned);
+  if (mode === 'host' && net) net.all({ t: 'end', es: ents.map(e => [e.score, e.alive ? 1 : 0, e.outRound || 0, earned.get(e.id) || 0, xpm.get(e.id) || XP_LAST, e.correct || 0, e.hits || 0]) });
+  showResults(earned, xpm);
 }
 function teamResult() { // 팀 점수 합이 높은 팀이 우승, 같으면 마지막 1등의 팀
   const tot = { B: 0, W: 0 }; for (const e of ents) if (e.team) tot[e.team] += e.score;
   const win = tot.B === tot.W ? ((placeOrder(ents)[0] || {}).team || 'B') : tot.B > tot.W ? 'B' : 'W'; return { tot, win };
 }
-function showResults(earned) {
+function showResults(earned, xpm) {
   setPhase('result'); clearInterval(pickTimer); $('mCard').classList.add('hide'); $('mTgt').classList.add('hide');
-  const surv = ents.filter(e => e.alive).sort((a, b) => b.score - a.score || (earned.get(b.id) || 0) - (earned.get(a.id) || 0) || a.id - b.id);
+  const surv = placeOrder(ents).filter(e => e.alive);
   for (const e of ents) {
     const key = e === me ? '@me' : e.name; const v = earned.get(e.id) || 0;
     store.rank[key] = (store.rank[key] || 0) + v;
   }
-  const lv0 = myLv(), gain = xpDone ? 0 : Math.max(0, me.score | 0);
-  if (!xpDone) { xpDone = true; P.xp += gain; } // 이번 판 내 점수만큼 경험치
+  const lv0 = myLv(), gain = xpDone ? 0 : (xpm && xpm.get(me.id)) || XP_LAST;
+  if (!xpDone) { xpDone = true; P.xp += gain; } // 순위만큼 경험치: 1·2·3등은 더, 4등부터는 모두 같아요
   const lv1 = myLv(); me.lv = lv1;
   store.games = (store.games || 0) + 1; save();
   roomProfile(); // 친구 방에도 새 클로버·경험치를 알려요
   const xpLine = `<p class="xpres">${cloverImg(lv1)} 경험치 +${gain.toLocaleString()}${lv1 > lv0 ? ` · <b>레벨 업! ${lvName(lv1)}(Lv ${lv1})가 됐어요</b>` : ` · ${lvName(lv1)} Lv ${lv1}`}</p>`;
   const myRank = surv.indexOf(me), myE = earned.get(me.id) || 0;
   const all = placeOrder(ents), win = all[0];
-  const title = !surv.length ? (win === me ? '모두 탈락! 가장 오래 버틴 내가 1등이에요' : `모두 탈락했어요. ${esc(win.name)}이(가) 1등이에요`) : me.alive ? (myRank === 0 ? '우승! 최고의 알파카예요' : `끝까지 살아남았어요 (점수 ${myRank + 1}등)`) : `${me.outRound}번 문제에서 탈락했어요`;
-  const rows = all.slice(0, 10).map((e, i) => `<tr class="${e === me ? 'me' : ''}"><td>${i + 1}</td><td>${e.human ? cloverImg(e.lv) : '<span class="ai">AI</span>'}${esc(e.name)}${e.team ? ` <small>${TEAMS[e.team].n}</small>` : ''}${e.alive ? '' : ` <small>(${e.outRound}번 탈락)</small>`}</td><td>${e.score}점</td><td>+${earned.get(e.id) || 0}P</td></tr>`).join('');
-  const meRow = all.indexOf(me) >= 10 ? `<tr class="me"><td>${all.indexOf(me) + 1}</td><td>${cloverImg(me.lv)}${esc(me.name)}</td><td>${me.score}점</td><td>+${myE}P</td></tr>` : '';
+  const title = !surv.length ? (win === me ? '모두 탈락! 가장 오래 버틴 내가 1등이에요' : `모두 탈락했어요. ${esc(win.name)}이(가) 1등이에요`) : me.alive ? (myRank === 0 ? '우승! 최고의 알파카예요' : `끝까지 살아남았어요 (${myRank + 1}등)`) : `${me.outRound}번 문제에서 탈락했어요`;
+  const rows = all.slice(0, 10).map((e, i) => `<tr class="${e === me ? 'me' : ''}"><td>${i + 1}</td><td>${e.human ? cloverImg(e.lv) : '<span class="ai">AI</span>'}${esc(e.name)}${e.team ? ` <small>${TEAMS[e.team].n}</small>` : ''}${e.alive ? '' : ` <small>(${e.outRound}번 탈락)</small>`}</td><td>${e.correct || 0}개 맞힘 · 적중 ${e.hits || 0}</td><td>+${earned.get(e.id) || 0}P</td></tr>`).join('');
+  const meRow = all.indexOf(me) >= 10 ? `<tr class="me"><td>${all.indexOf(me) + 1}</td><td>${cloverImg(me.lv)}${esc(me.name)}</td><td>${me.correct || 0}개 맞힘 · 적중 ${me.hits || 0}</td><td>+${myE}P</td></tr>` : '';
   const T = gameMode === 'team' ? teamResult() : null, title2 = T ? `${TEAMS[T.win].n}팀 우승! ${me.team === T.win ? '우리 팀이 이겼어요' : '아쉽게 졌어요'}` : title;
   const teamLine = T ? `<p class="big">흑팀 ${T.tot.B.toLocaleString()}점 : 백팀 ${T.tot.W.toLocaleString()}점</p>` : '';
-  $('res').innerHTML = `<h2>${title2}</h2>${teamLine}<p class="big">생존 ${surv.length}마리 · 내 점수 ${me.score}점 · 받은 포인트 +${myE}P</p>${xpLine}<p class="cash">${T ? '팀전: 팀원 점수를 합해 이긴 팀 전원이 150P(개인전 2등과 같아요)를 받고, 진 팀은 살아남으면 100P를 받아요.' : surv.length ? '살아남으면 100P, 점수 1·2·3등은 100·50·20P를 더 받아요.' : '모두 탈락하면 가장 늦게 탈락한 순서(같으면 점수 순)로 1·2·3등이 100·50·20P를 받아요.'}</p><table>${rows}${meRow}</table><button class="main" id="toLobby">대기방으로</button><button id="toMain">로비로</button>`;
+  $('res').innerHTML = `<h2>${title2}</h2>${teamLine}<p class="big">생존 ${surv.length}마리 · 내 점수 ${me.score}점 · 받은 포인트 +${myE}P</p>${xpLine}<p class="cash">${T ? '팀전: 팀원 점수를 합해 이긴 팀 전원이 150P(개인전 2등과 같아요)를 받고, 진 팀은 살아남으면 100P를 받아요.' : surv.length ? `순위는 끝까지 살아남은 순서, 같으면 맞힌 문제 수, 그다음 공격 적중 수로 정해요. 살아남으면 100P, 1·2·3등은 100·50·20P를 더 받아요. 경험치는 1등 ${XP_TOP[0]}, 2등 ${XP_TOP[1]}, 3등 ${XP_TOP[2]}, 4등부터 ${XP_LAST}예요.` : '모두 탈락하면 가장 늦게 탈락한 순서(같으면 맞힌 문제 수, 그다음 적중 수)로 1·2·3등이 100·50·20P를 받아요.'}</p><table>${rows}${meRow}</table><button class="main" id="toLobby">대기방으로</button><button id="toMain">로비로</button>`;
   $('mRes').classList.remove('hide');
   $('toLobby').onclick = () => { $('mRes').classList.add('hide'); openLobby(); };
   $('toMain').onclick = () => { $('mRes').classList.add('hide'); leaveRoom(''); if (phase !== 'lobby') openLobby(); setView('main'); };
@@ -1905,6 +1927,7 @@ function render(dt, now) {
     if (ms.model) { const mv = Math.hypot(tx - e.rx, tz - e.rz) > 0.02 && !e.jump && !e.fly && !e.fall; ms.walk = mv ? (ms.walk || 0) + dt * 14 : 0; ms.bob = mv ? Math.abs(Math.sin(ms.walk)) * 0.09 : (ms.bob || 0) * 0.7; y += ms.bob; } // 걷는 동안 몸 전체가 통통
     if (e.fall && !e.jump) { e.fall.v += dt * 18; e.fall.y -= e.fall.v * dt; y = e.fall.y; if (e.fall.y < -8) { ms.root.visible = false; } }
     else ms.root.visible = true;
+    if ((e.rideC || e.onChest) && !e.fall && !e.jump) y = 0.42; // 보물상자 위
     if (e.ride >= 0 && ents[e.ride] && ents[e.ride].mesh && !e.fall) { const t = ents[e.ride]; e.rx = t.rx; e.rz = t.rz; y = t.mesh.root.position.y + t.mesh.G.top * (t.size > 1 ? 2.7 : 1); } // 올라탄 도마뱀
     ms.root.position.set(e.rx, y, e.rz);
     ms.pose.visible = !e.under; // 땅속 두더지는 그림자만
@@ -1960,12 +1983,12 @@ function render(dt, now) {
   if (goldE && goldE.alive && goldE.mesh.root.visible && phase !== 'lobby') {
     const sz = goldE.size > 1 ? 2.7 : 1; sparkle.visible = true; sparkle.position.set(goldE.rx, goldE.mesh.root.position.y + 0.7 * sz, goldE.rz); sparkle.scale.setScalar(sz);
     sparkle.rotation.y += dt * 1.6; sparkMat.size = 0.16 + Math.abs(Math.sin(now / 160)) * 0.14; sparkMat.opacity = 0.65 + Math.sin(now / 90) * 0.3;
-    goldE.mesh.mat.emissive.setRGB(0.35 + Math.sin(now / 150) * 0.2, 0.25 + Math.sin(now / 150) * 0.12, 0);
+    if (gameMode !== 'team') goldE.mesh.mat.emissive.setRGB(0.35 + Math.sin(now / 150) * 0.2, 0.25 + Math.sin(now / 150) * 0.12, 0);
   } else sparkle.visible = false;
   { let si = 0; for (const e of silvers) { if (!e.alive || e === goldE || !e.mesh.root.visible || phase === 'lobby') continue; // 하트 얻은 캐릭터: 은색 반짝이
     const sp2 = silverSparks[si] || (silverSparks[si] = (() => { const pt2 = new THREE.Points(sparkle.geometry, silverMat); scene.add(pt2); return pt2; })()); si++;
     const sz = e.size > 1 ? 2.7 : 1; sp2.visible = true; sp2.position.set(e.rx, e.mesh.root.position.y + 0.7 * sz, e.rz); sp2.scale.setScalar(sz); sp2.rotation.y += dt * 1.6;
-    if (!(e.shock > 0)) { const v = 0.28 + Math.sin(now / 150) * 0.14; e.mesh.mat.emissive.setRGB(v, v * 1.02, v * 1.1); } }
+    if (!(e.shock > 0) && gameMode !== 'team') { const v = 0.28 + Math.sin(now / 150) * 0.14; e.mesh.mat.emissive.setRGB(v, v * 1.02, v * 1.1); } }
     silverMat.size = 0.16 + Math.abs(Math.sin(now / 160)) * 0.14; silverMat.opacity = 0.65 + Math.sin(now / 90) * 0.3;
     for (let k = si; k < silverSparks.length; k++) silverSparks[k].visible = false; }
   fxTick(dt); stormDraw(now); chestDraw(dt, now);
@@ -2013,7 +2036,7 @@ const DIRN = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const dirCode = e => DIRN.findIndex(d => d[0] === e.fx && d[1] === e.fy);
 function snapshot() {
   return { t: 's', q: Q[round - 1] ? Q[round - 1].id : -1, ph: phase, pt: +pt.toFixed(2), r: round, js: judgeStage, g: goldE ? goldE.id : -1, f: lblFirst.visible && lblFirst.userData.e ? lblFirst.userData.e.id : -1, c: lblCard.visible && lblCard.userData.e ? lblCard.userData.e.id : -1,
-    e: ents.map(e => [e.gx, e.gy, Math.max(0, dirCode(e)), e.size, (e.alive ? 1 : 0) | (e.shield ? 2 : 0) | (e.frozen ? 4 : 0) | (e.ghost ? 8 : 0) | (e.fast ? 16 : 0) | (e.dance ? 32 : 0) | (e.stun > 0 ? 64 : 0) | (e.under ? 128 : 0) | (e.slow > 0 ? 256 : 0) | (e.shock > 0 ? 512 : 0) | (e.heart ? 1024 : 0), e.score, e.kc % 1000, e.sc % 1000, Math.max(0, Math.round(e.spitBan * 10)), e.leashOn, e.flc % 1000, (e.jc || 0) % 1000, e.ride >= 0 ? e.ride : -1]), pd: [...puddles.keys()], ch: chests.map(c => [c.x, c.y, c.open ? (c.taken ? 3 : 2) : c.hits]) };
+    e: ents.map(e => [e.gx, e.gy, Math.max(0, dirCode(e)), e.size, (e.alive ? 1 : 0) | (e.shield ? 2 : 0) | (e.frozen ? 4 : 0) | (e.ghost ? 8 : 0) | (e.fast ? 16 : 0) | (e.dance ? 32 : 0) | (e.stun > 0 ? 64 : 0) | (e.under ? 128 : 0) | (e.slow > 0 ? 256 : 0) | (e.shock > 0 ? 512 : 0) | (e.heart ? 1024 : 0) | (e.rideC ? 2048 : 0), e.score, e.kc % 1000, e.sc % 1000, Math.max(0, Math.round(e.spitBan * 10)), e.leashOn, e.flc % 1000, (e.jc || 0) % 1000, e.ride >= 0 ? e.ride : -1]), pd: [...puddles.keys()], ch: chests.map(c => [c.x, c.y, c.open ? (c.taken ? 3 : 2) : c.hits, c.id]) };
 }
 function sendEmo(k) { // 내 알파카 머리 위에 감정 이모지
   if (!me || !EMOS[k] || phase === 'lobby') return;
@@ -2233,8 +2256,8 @@ function clientMsg(m) {
   else if (m.t === 'cards' && Array.isArray(m.hand)) { const hand = m.hand.filter(k => CARDS[k]).slice(0, 3); if (hand.length === 3) openCards(hand, (type, target) => net && net.send({ t: 'pick', type, target })); }
   else if (m.t === 'end' && Array.isArray(m.es)) {
     const earned = new Map();
-    m.es.forEach((a, i) => { const e = ents[i]; if (!e || !Array.isArray(a)) return; e.score = a[0] | 0; if (!a[1] && e.alive) { e.alive = false; } e.outRound = a[2] | 0; earned.set(i, a[3] | 0); });
-    showResults(earned);
+    const xpm = new Map(); m.es.forEach((a, i) => { const e = ents[i]; if (!e || !Array.isArray(a)) return; e.score = a[0] | 0; if (!a[1] && e.alive) { e.alive = false; } e.outRound = a[2] | 0; earned.set(i, a[3] | 0); xpm.set(i, Math.max(0, Math.min(XP_TOP[0], a[4] | 0)) || XP_LAST); e.correct = a[5] | 0; e.hits = a[6] | 0; });
+    showResults(earned, xpm);
   }
 }
 function clientStart(m) {
@@ -2271,7 +2294,7 @@ function applySnap(m) {
     e.gx = gx | 0; e.gy = gy | 0; e.size = size === 3 ? 3 : 1; const d = DIRN[dc] || DIRN[0]; e.fx = d[0]; e.fy = d[1];
     const alive = !!(fl & 1); if (e.alive && !alive) { e.alive = false; if (e.jump) e.fallAfterJump = true; else e.fall = { v: 0, y: 0 }; e.outRound = round; if (e === me) { beep(400, 0.8, 'sine', 0.08, 90); $('quit').textContent = '방 나가기'; $('quit').classList.remove('hide'); camMode = 'over'; } } else if (!e.alive && alive) { e.alive = true; e.fall = null; }
     const sh = !!(fl & 2); if (sh !== e.shield) { e.shield = sh; setBubble(e, sh); }
-    e.frozen = !!(fl & 4); e.ghost = !!(fl & 8); e.fast = !!(fl & 16); e.dance = !!(fl & 32); e.stun = fl & 64 ? 0.5 : 0; e.under = fl & 128 ? 1 : 0; e.slow = fl & 256 ? 1 : 0; e.shock = fl & 512 ? 1 : 0; e.heart = !!(fl & 1024); e.ride = Number.isInteger(rd) && ents[rd] ? rd : -1;
+    e.frozen = !!(fl & 4); e.ghost = !!(fl & 8); e.fast = !!(fl & 16); e.dance = !!(fl & 32); e.stun = fl & 64 ? 0.5 : 0; e.under = fl & 128 ? 1 : 0; e.slow = fl & 256 ? 1 : 0; e.shock = fl & 512 ? 1 : 0; e.heart = !!(fl & 1024); e.onChest = !!(fl & 2048); e.ride = Number.isInteger(rd) && ents[rd] ? rd : -1;
     e.score = score | 0;
     if (e.flcSeen && kc !== e.kc) e.kickT = 0.35; e.kc = kc;
     if (e.flcSeen && sc !== e.sc) skillBFx(e, false); e.sc = sc;
@@ -2279,7 +2302,7 @@ function applySnap(m) {
     const [cx, cy] = centerCell(e); e.region = regionAt(cx, cy);
   });
   for (const e of ents) e.leashBy = -1; for (const e of ents) if (e.leashOn >= 0 && ents[e.leashOn]) ents[e.leashOn].leashBy = e.id;
-  if (Array.isArray(m.ch)) { const nc = []; for (const a of m.ch.slice(0, 12)) { if (!Array.isArray(a)) continue; const [cx, cy, st] = a.map(v => v | 0); let c = chests.find(k => k.x === cx && k.y === cy); if (!c) c = { x: cx, y: cy, hits: 0, open: false, taken: false, shake: 0, drop: chests.length || nc.length ? 1 : 0, id: ++chestSeq }; if (st < 2 && st > c.hits) c.shake = 0.4; c.hits = Math.min(2, st); c.open = st >= 2; c.taken = st === 3; nc.push(c); } chests = nc; } else chests = [];
+  if (Array.isArray(m.ch)) { const nc = []; for (const a of m.ch.slice(0, 12)) { if (!Array.isArray(a)) continue; const [cx, cy, st, cid] = a.map(v => v | 0); let c = chests.find(k => k.id === cid); if (!c) c = { x: cx, y: cy, hits: 0, open: false, taken: false, shake: 0, drop: chests.length || nc.length ? 1 : 0, id: cid, rider: -1 }; c.x = cx; c.y = cy; if (st < 2 && st > c.hits) c.shake = 0.4; c.hits = Math.min(2, st); c.open = st >= 2; c.taken = st === 3; nc.push(c); } chests = nc; } else chests = [];
   for (const e of ents) { if (e.heart && e.alive) addSilver(e); else if (silvers.has(e)) dropSilver(e); }
   if (Array.isArray(m.pd)) { puddles.clear(); for (const k of m.pd.slice(0, 400)) if (Number.isInteger(k) && k >= 0 && k < W * H) puddles.set(k, { o: -1, x: k % W, y: Math.floor(k / W) }); }
   setGold(m.g >= 0 ? ents[m.g] : null);
