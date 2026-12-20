@@ -345,7 +345,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 function startRound() {
   round++;
   let q = Q[round - 1];
-  roundFx = {}; roundFirst = null; judgeStage = 0; setGold(null);
+  roundFx = {}; roundFirst = null; judgeStage = 0; setGold(null); for (const e of ents) e.dance = false;
   if (pending && pending.type === 'cat' && ents[pending.holder] && ents[pending.holder].alive) {
     const cat = CATS[pending.target] || pick(CATS), used = new Set(Q.map(x => x.id)), recent = new Set(store.seen.slice(-900));
     let pool = qs.filter(x => x.cat === cat && !used.has(x.id) && !recent.has(x.id)); if (!pool.length) pool = qs.filter(x => x.cat === cat && !used.has(x.id));
@@ -607,7 +607,7 @@ function judgeTick() {
     const winners = ents.filter(e => e.alive && e.region === q.a);
     const losers = ents.filter(e => e.alive && e.region !== q.a);
     roundFirst = winners.reduce((b, e) => (!b || e.enter < b.enter) ? e : b, null);
-    for (const e of winners) e.score += 10 * q.stars;
+    for (const e of winners) { e.score += 10 * q.stars; e.dance = true; } // 맞힌 알파카는 다음 문제까지 춤
     if (roundFirst) { roundFirst.score += 10; roundFirst.firsts++; lblFirst.visible = true; lblFirst.userData.e = roundFirst; }
     setGold(roundFirst);
     let saved = 0, out = 0;
@@ -776,7 +776,7 @@ function openLobby() {
   if (!ents.length || !me || mode === 'client' || !ents[0].isPlayer) { newPreview(); }
   else if (!me.alive) { me.alive = true; me.fall = null; const s = freeCellNear(me, 11, 6, null); if (s) place(me, s[0], s[1]); me.rx = wx(me.gx); me.rz = wz(me.gy); }
   for (const e of ents) { e.leashBy = e.leashOn = -1; setBubble(e, false); }
-  lblFirst.visible = lblCard.visible = false; rope.visible = false; setGold(null);
+  lblFirst.visible = lblCard.visible = false; rope.visible = false; setGold(null); for (const e of ents) e.dance = false;
   fields.O.drop = fields.X.drop = 0;
   me.fx = 0; me.fy = 1;
   renderLobby();
@@ -921,9 +921,20 @@ function render(dt, now) {
       for (const d of ms.sweat.children) { const u = (now / 700 + d.userData.ph) % 1; d.position.set(d.userData.sx * (1 + u * 0.4), 1.18 - u * 0.45, 0.3 - u * 0.05); d.scale.setScalar(u < 0.8 ? 1 : (1 - u) * 5); }
       ms.pose.rotation.z = Math.sin(now / 45) * 0.05; // 덜덜 떨기
     } else { if (ms.drop) ms.drop.visible = false; if (ms.sweat) ms.sweat.visible = false; if (!e.fly) ms.pose.rotation.z = 0; }
+    // 정답 알파카 댄스: 두 발로 일어서서 좌우로 흔들기
+    const dancing = e.dance && e.alive && !e.fly && !e.jump && !e.fall && !(e.frozen) && e.kickT <= 0 && e.spitT <= 0;
+    if (dancing) {
+      const u = now / 1000 + e.id * 0.37, beat = Math.sin(u * 9);
+      const th = -0.8 + Math.sin(u * 4.5) * 0.08; // 뒷발을 축으로 몸을 세워요
+      ms.pose.rotation.x = th;
+      ms.pose.rotation.z = Math.sin(u * 4.5) * 0.28;
+      ms.pose.position.set(Math.sin(u * 4.5) * 0.06, -0.25 * Math.sin(th) + Math.abs(beat) * 0.12, -0.25 + 0.25 * Math.cos(th));
+      ms.legs.rotation.x = Math.sin(u * 9) * 0.35;
+      ms.danceY = Math.sin(u * 2.2) * 0.7;
+    } else if (ms.danceY) { ms.danceY = 0; ms.pose.position.x = 0; }
     const gh = !!e.ghost && e.alive; if (ms.mat.transparent !== gh) { ms.mat.transparent = gh; ms.mat.opacity = gh ? 0.45 : 1; ms.mat.needsUpdate = true; }
     if (e.frozen && e.alive) { if (!ms.ice) { ms.ice = new THREE.Mesh(iceGeo, iceMat); ms.ice.position.y = 0.62; ms.root.add(ms.ice); } ms.ice.visible = true; } else if (ms.ice) ms.ice.visible = false;
-    if (phase === 'lobby' && !e.isPlayer) ms.pose.rotation.y = Math.sin(now / 900 + e.id) * 0.25; else ms.pose.rotation.y = 0;
+    if (phase === 'lobby' && !e.isPlayer) ms.pose.rotation.y = Math.sin(now / 900 + e.id) * 0.25; else ms.pose.rotation.y = ms.danceY || 0;
   }
   for (const k2 of ['O', 'X']) { const f = fields[k2]; if (f.drop > 0) { f.drop = Math.max(0, f.drop - dt * 0.45); f.grp.position.y = -Math.sin(Math.min(1, f.drop) * Math.PI) * 2.2; } else f.grp.position.y = 0; }
   for (const c of clouds) { c.position.x += dt * 0.8; if (c.position.x > 100) c.position.x = -100; }
@@ -972,7 +983,7 @@ const DIRN = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const dirCode = e => DIRN.findIndex(d => d[0] === e.fx && d[1] === e.fy);
 function snapshot() {
   return { t: 's', q: Q[round - 1] ? Q[round - 1].id : -1, ph: phase, pt: +pt.toFixed(2), r: round, js: judgeStage, g: goldE ? goldE.id : -1, f: lblFirst.visible && lblFirst.userData.e ? lblFirst.userData.e.id : -1, c: lblCard.visible && lblCard.userData.e ? lblCard.userData.e.id : -1,
-    e: ents.map(e => [e.gx, e.gy, Math.max(0, dirCode(e)), e.size, (e.alive ? 1 : 0) | (e.shield ? 2 : 0) | (e.frozen ? 4 : 0) | (e.ghost ? 8 : 0) | (e.fast ? 16 : 0), e.score, e.kc % 1000, e.sc % 1000, Math.max(0, Math.round(e.spitBan * 10)), e.leashOn, e.flc % 1000, (e.jc || 0) % 1000]) };
+    e: ents.map(e => [e.gx, e.gy, Math.max(0, dirCode(e)), e.size, (e.alive ? 1 : 0) | (e.shield ? 2 : 0) | (e.frozen ? 4 : 0) | (e.ghost ? 8 : 0) | (e.fast ? 16 : 0) | (e.dance ? 32 : 0), e.score, e.kc % 1000, e.sc % 1000, Math.max(0, Math.round(e.spitBan * 10)), e.leashOn, e.flc % 1000, (e.jc || 0) % 1000]) };
 }
 function act(kind) {
   if (!me || phase !== 'answer') return;
@@ -1151,7 +1162,7 @@ function applySnap(m) {
     e.gx = gx | 0; e.gy = gy | 0; e.size = size === 3 ? 3 : 1; const d = DIRN[dc] || DIRN[0]; e.fx = d[0]; e.fy = d[1];
     const alive = !!(fl & 1); if (e.alive && !alive) { e.alive = false; if (e.jump) e.fallAfterJump = true; else e.fall = { v: 0, y: 0 }; e.outRound = round; if (e === me) { beep(400, 0.8, 'sine', 0.08, 90); $('quit').textContent = '방 나가기'; $('quit').classList.remove('hide'); camMode = 'over'; } } else if (!e.alive && alive) { e.alive = true; e.fall = null; }
     const sh = !!(fl & 2); if (sh !== e.shield) { e.shield = sh; setBubble(e, sh); }
-    e.frozen = !!(fl & 4); e.ghost = !!(fl & 8); e.fast = !!(fl & 16);
+    e.frozen = !!(fl & 4); e.ghost = !!(fl & 8); e.fast = !!(fl & 16); e.dance = !!(fl & 32);
     e.score = score | 0;
     if (e.flcSeen && kc !== e.kc) e.kickT = 0.35; e.kc = kc;
     if (e.flcSeen && sc !== e.sc) spitFx(e, clientFront(e), false); e.sc = sc;
