@@ -218,6 +218,25 @@ const legGeo = merge([ // 엉덩이를 축으로 매단 뒷다리, 몸통 안까
 // ---------- 다른 동물 모델 ----------
 const SML = new THREE.SphereGeometry(1, 9, 7), CYL6 = new THREE.CylinderGeometry(1, 1, 1, 6), TCYL = new THREE.CylinderGeometry(0.7, 1, 1, 10);
 function chain(pts, rad, col) { return pts.map((p, i) => part(SML, M(p[0], p[1], p[2], rad[i], rad[i], rad[i]), col)); } // 공을 이어 꼬리 같은 곡선
+function tube(pts, r0, r1, col) { // 끊김 없이 가늘어지는 꼬리
+  const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2]))), seg = 24, rad = 10;
+  const g = new THREE.TubeGeometry(curve, seg, 1, rad, false), pos = g.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
+  for (let j = 0; j <= seg; j++) { curve.getPointAt(j / seg, c); const r = r0 + (r1 - r0) * (j / seg); for (let k = 0; k <= rad; k++) { const i = j * (rad + 1) + k; v.fromBufferAttribute(pos, i).sub(c).multiplyScalar(r).add(c); pos.setXYZ(i, v.x, v.y, v.z); } }
+  g.computeVertexNormals();
+  return [part(g, new THREE.Matrix4(), col), part(SML, M(pts[pts.length - 1][0], pts[pts.length - 1][1], pts[pts.length - 1][2], r1, r1, r1), col)];
+}
+function alpacaFace(cx, cy, cz, k, head, muz) { // 알파카와 같은 얼굴(볼살, 주둥이, 눈과 반짝이, 분홍 볼, 코와 입)
+  const P2 = (x, y, z, sx, sy, sz, g = SPH, c = DK, rz = 0) => part(g, M(cx + x * k, cy + y * k, cz + z * k, sx * k, sy * k, sz * k, 0, 0, rz), c);
+  return [
+    P2(0.12, -0.05, 0.02, 0.1, 0.1, 0.1, SPH, head), P2(-0.12, -0.05, 0.02, 0.1, 0.1, 0.1, SPH, head),
+    P2(0, -0.075, 0.15, 0.115, 0.085, 0.1, SPH, muz),
+    P2(0, -0.045, 0.245, 0.026, 0.018, 0.014),
+    P2(0.022, -0.102, 0.237, 0.022, 0.009, 0.01, SPH, DK, 0.5), P2(-0.022, -0.102, 0.237, 0.022, 0.009, 0.01, SPH, DK, -0.5),
+    P2(0.092, 0.025, 0.155, 0.036, 0.044, 0.026), P2(-0.092, 0.025, 0.155, 0.036, 0.044, 0.026),
+    P2(0.082, 0.04, 0.178, 0.012, 0.014, 0.008, SPH, WH), P2(-0.102, 0.04, 0.178, 0.012, 0.014, 0.008, SPH, WH),
+    P2(0.145, -0.05, 0.125, 0.042, 0.026, 0.02, SPH, PK), P2(-0.145, -0.05, 0.125, 0.042, 0.026, 0.02, SPH, PK),
+  ];
+}
 function rig(o) { // 몸통·뒷다리·앞다리(하나)를 축 기준으로 정리
   o.arm = merge(o.arm).translate(0, -o.armP[1], -o.armP[2]); // 앞다리는 x=0 기준으로 만들고 양옆에 둬요
   o.legs = merge(o.legs).translate(0, -o.legP[0], -o.legP[1]);
@@ -245,8 +264,7 @@ const SPECIES_GEO = {};
       part(CONE, M(0.16, 1.07, 0.18, 0.1, 0.17, 0.06, -0.1, 0, -0.35), F), part(CONE, M(-0.16, 1.07, 0.18, 0.1, 0.17, 0.06, -0.1, 0, 0.35), F),
       part(CONE, M(0.155, 1.06, 0.21, 0.06, 0.12, 0.02, -0.1, 0, -0.35), '#ffb3c1'), part(CONE, M(-0.155, 1.06, 0.21, 0.06, 0.12, 0.02, -0.1, 0, 0.35), '#ffb3c1'),
       ...[[1, 0.02], [1, -0.06], [-1, 0.02], [-1, -0.06]].map(([s, dy]) => part(CYL6, M(s * 0.2, 0.77 + dy, 0.42, 0.004, 0.18, 0.004, 0, 0, s * (1.45 + dy * 3)), DK)), // 수염
-      ...chain([[0, 0.45, -0.36], [0, 0.55, -0.44], [0, 0.68, -0.48], [0, 0.8, -0.46], [0, 0.9, -0.4], [0, 0.96, -0.33]], [0.065, 0.06, 0.058, 0.055, 0.052, 0.05], F),
-      part(SML, M(0, 0.99, -0.29, 0.05, 0.05, 0.05), FD),
+      ...tube([[0, 0.42, -0.3], [0, 0.5, -0.44], [0, 0.66, -0.5], [0, 0.82, -0.46], [0, 0.93, -0.36]], 0.06, 0.045, F), // 하나로 이어진 꼬리
     ],
     legs: [part(TCYL, M(0.13, 0.15, -0.18, 0.065, 0.3, 0.065), F), part(TCYL, M(-0.13, 0.15, -0.18, 0.065, 0.3, 0.065), F),
       part(SPH, M(0.13, 0.03, -0.15, 0.075, 0.045, 0.09), MZ), part(SPH, M(-0.13, 0.03, -0.15, 0.075, 0.045, 0.09), MZ)],
@@ -267,8 +285,8 @@ const SPECIES_GEO = {};
       part(SPH, M(0, 0.79, 0.37, 0.12, 0.1, 0.1), F), // 주둥이
       part(SML, M(0, 0.82, 0.465, 0.04, 0.032, 0.026), NP), part(SML, M(0.012, 0.832, 0.488, 0.01, 0.008, 0.005), WH),
       part(SML, M(0, 0.735, 0.43, 0.035, 0.03, 0.02, 0.4), '#ff7b9c'), // 혀
-      part(SPH, M(0.1, 0.9, 0.375, 0.045, 0.05, 0.03), NP), part(SPH, M(-0.1, 0.9, 0.375, 0.045, 0.05, 0.03), NP),
-      part(SML, M(0.115, 0.92, 0.402, 0.014, 0.016, 0.008), WH), part(SML, M(-0.085, 0.92, 0.402, 0.014, 0.016, 0.008), WH),
+      part(SPH, M(0.105, 0.91, 0.37, 0.068, 0.078, 0.04), NP), part(SPH, M(-0.105, 0.91, 0.37, 0.068, 0.078, 0.04), NP), // 큰 눈
+      part(SML, M(0.125, 0.94, 0.418, 0.022, 0.025, 0.01), WH), part(SML, M(-0.085, 0.94, 0.418, 0.022, 0.025, 0.01), WH), part(SML, M(0.09, 0.885, 0.42, 0.01, 0.011, 0.006), WH), part(SML, M(-0.12, 0.885, 0.42, 0.01, 0.011, 0.006), WH),
       part(SPH, M(0.27, 0.78, 0.14, 0.09, 0.17, 0.1, 0, 0, 0.2), FS), part(SPH, M(-0.27, 0.78, 0.14, 0.09, 0.17, 0.1, 0, 0, -0.2), FS), // 늘어진 귀
       part(SPH, M(0, 0.62, -0.38, 0.12, 0.12, 0.11), F), part(SPH, M(0, 0.74, -0.38, 0.09, 0.09, 0.09), F), // 방울 꼬리
     ],
@@ -302,54 +320,47 @@ const SPECIES_GEO = {};
     armP: [0.27, 0.6, -0.02], tagY: 1.12, hat: [0.88, 0.05], head: [0.76, 0.26], mouth: 0.68,
   });
 }
-// 도마뱀: 납작하고 긴 몸, 뾰족한 주둥이, 옆으로 난 눈, 등 점무늬, 길게 가늘어지는 꼬리, 벌린 다리
+// 도마뱀: 두 발로 선 귀여운 도마뱀, 큰 눈과 볼터치, 머리 뒤 볏, 가늘어지는 꼬리
 {
-  const F = '#8fcf5a', FB = '#e3f2b8', SP = '#5e9e37', BK = '#22301a';
+  const F = '#8fd06a', FB = '#eaf7c6', SP = '#5ea83c', BK = '#1f2a18';
   SPECIES_GEO.lizard = rig({
     body: [
-      part(SPH, M(0, 0.22, -0.02, 0.17, 0.12, 0.4), F),
-      part(SPH, M(0, 0.19, 0.02, 0.13, 0.08, 0.34), FB),
-      ...[[0.07, 0.32, 0.14], [-0.06, 0.33, 0], [0.05, 0.32, -0.16], [-0.07, 0.31, 0.2], [0, 0.335, 0.06], [-0.03, 0.31, -0.26]].map(([x, y, z]) => part(SML, M(x, y, z, 0.035, 0.018, 0.035), SP)),
-      part(SPH, M(0, 0.28, 0.42, 0.13, 0.1, 0.18), F), // 머리
-      part(SPH, M(0, 0.255, 0.58, 0.085, 0.065, 0.1), F), // 주둥이
-      part(SPH, M(0, 0.225, 0.47, 0.1, 0.045, 0.14), FB), // 턱
-      part(SPH, M(0.105, 0.33, 0.46, 0.045, 0.045, 0.045), F), part(SPH, M(-0.105, 0.33, 0.46, 0.045, 0.045, 0.045), F),
-      part(SPH, M(0.125, 0.335, 0.475, 0.026, 0.034, 0.026), BK), part(SPH, M(-0.125, 0.335, 0.475, 0.026, 0.034, 0.026), BK),
-      part(SML, M(0.135, 0.348, 0.488, 0.009, 0.01, 0.007), WH), part(SML, M(-0.115, 0.348, 0.488, 0.009, 0.01, 0.007), WH),
-      part(SML, M(0.06, 0.245, 0.54, 0.008, 0.006, 0.1, 0, -0.35), BK), part(SML, M(-0.06, 0.245, 0.54, 0.008, 0.006, 0.1, 0, 0.35), BK), // 입꼬리
-      part(SML, M(0.025, 0.29, 0.67, 0.01, 0.01, 0.008), BK), part(SML, M(-0.025, 0.29, 0.67, 0.01, 0.01, 0.008), BK), // 콧구멍
-      ...chain([[0, 0.2, -0.4], [0, 0.18, -0.52], [0.03, 0.16, -0.62], [0.07, 0.14, -0.71], [0.1, 0.12, -0.79], [0.11, 0.1, -0.86]], [0.1, 0.085, 0.07, 0.055, 0.042, 0.03], F),
+      part(SPH, M(0, 0.47, 0, 0.2, 0.25, 0.17), F), // 서 있는 몸통
+      part(SPH, M(0, 0.45, 0.06, 0.14, 0.2, 0.12), FB), // 밝은 배
+      ...[[0.1, 0.6, -0.12], [-0.09, 0.5, -0.14], [0.05, 0.38, -0.15]].map(([x, y, z]) => part(SML, M(x, y, z, 0.035, 0.035, 0.02), SP)), // 등 점무늬
+      part(SPH, M(0, 0.9, 0.03, 0.21, 0.2, 0.2), F), // 동그란 머리
+      ...alpacaFace(0, 0.9, 0.03, 1.05, F, FB),
+      ...[[1.08, -0.06, 0.05], [1.02, -0.15, 0.045], [0.94, -0.2, 0.04]].map(([y, z, r]) => part(CONE, M(0, y, z, r, r * 1.6, r * 0.6, -0.5), SP)), // 머리 뒤 볏
+      ...tube([[0, 0.3, -0.12], [0, 0.2, -0.3], [0.04, 0.1, -0.45], [0.12, 0.05, -0.56]], 0.08, 0.025, F), // 꼬리
     ],
-    legs: [part(CYL6, M(0.2, 0.1, -0.2, 0.035, 0.18, 0.035, 0, 0, 0.9), F), part(CYL6, M(-0.2, 0.1, -0.2, 0.035, 0.18, 0.035, 0, 0, -0.9), F),
-      part(SML, M(0.27, 0.025, -0.18, 0.055, 0.018, 0.055), SP), part(SML, M(-0.27, 0.025, -0.18, 0.055, 0.018, 0.055), SP)],
-    legP: [0.17, -0.2],
-    arm: [part(CYL6, M(0.06, 0.1, 0.22, 0.035, 0.18, 0.035, 0, 0, 0.9), F), part(SML, M(0.13, 0.025, 0.24, 0.055, 0.018, 0.055), SP)],
-    armP: [0.14, 0.17, 0.22], tagY: 0.74, hat: [0.38, 0.42], head: [0.36, 0.5], mouth: 0.26,
+    legs: [part(TCYL, M(0.09, 0.15, 0, 0.07, 0.28, 0.07), F), part(TCYL, M(-0.09, 0.15, 0, 0.07, 0.28, 0.07), F),
+      part(SPH, M(0.1, 0.03, 0.05, 0.08, 0.04, 0.11), SP), part(SPH, M(-0.1, 0.03, 0.05, 0.08, 0.04, 0.11), SP)],
+    legP: [0.3, 0],
+    arm: [part(TCYL, M(0.02, 0.5, 0.03, 0.045, 0.22, 0.045, 0, 0, 0.25), F), part(SPH, M(0.05, 0.38, 0.04, 0.05, 0.045, 0.05), SP)],
+    armP: [0.19, 0.62, 0.02], tagY: 1.32, hat: [1.08, 0.04], head: [0.95, 0.24], mouth: 0.84,
   });
 }
-// 두더지: 동글한 진회색 몸, 분홍 별코, 작은 눈, 커다란 분홍 삽손
+// 두더지: 통통한 몸, 큰 얼굴과 반짝 눈, 분홍 코와 볼, 가슴 앞에 모은 분홍 삽손
 {
-  const F = '#5b4a44', FL = '#7a665e', PKN = '#ff9bb0', CL = '#fff1e6';
+  const F = '#6b5650', FL = '#d9c3b5', PKN = '#ff9bb0', CL = '#fff4ea', BK = '#1a1418';
   SPECIES_GEO.mole = rig({
     body: [
-      part(SPH, M(0, 0.42, -0.02, 0.32, 0.31, 0.36), F),
-      part(SPH, M(0, 0.4, 0.12, 0.25, 0.24, 0.24), FL),
-      part(SPH, M(0, 0.5, 0.28, 0.21, 0.19, 0.17), F), // 얼굴
-      part(SPH, M(0, 0.47, 0.44, 0.08, 0.07, 0.09), PKN), // 코
-      ...[0, 1, 2, 3, 4, 5].map(i => { const a = i / 6 * Math.PI * 2; return part(SML, M(Math.cos(a) * 0.06, 0.47 + Math.sin(a) * 0.055, 0.52, 0.028, 0.028, 0.03), PKN); }), // 별 모양 코
-      part(SML, M(0.09, 0.56, 0.4, 0.018, 0.018, 0.012), '#16121a'), part(SML, M(-0.09, 0.56, 0.4, 0.018, 0.018, 0.012), '#16121a'), // 작은 눈
-      part(SML, M(0.15, 0.47, 0.38, 0.035, 0.02, 0.015), '#ffb3c1'), part(SML, M(-0.15, 0.47, 0.38, 0.035, 0.02, 0.015), '#ffb3c1'),
-      part(SML, M(0, 0.36, -0.4, 0.035, 0.035, 0.08, -0.4), PKN), // 짧은 꼬리
+      part(SPH, M(0, 0.4, -0.03, 0.31, 0.32, 0.3), F),
+      part(SPH, M(0, 0.36, 0.12, 0.22, 0.22, 0.17), FL), // 밝은 배
+      part(SPH, M(0, 0.74, 0.08, 0.22, 0.21, 0.2), F), // 동그란 머리
+      ...alpacaFace(0, 0.74, 0.08, 1.1, F, FL),
+      part(SML, M(0.17, 0.88, 0.04, 0.05, 0.035, 0.03), F), part(SML, M(-0.17, 0.88, 0.04, 0.05, 0.035, 0.03), F), // 작은 귀
+      part(SML, M(0, 0.3, -0.33, 0.035, 0.035, 0.07, -0.4), PKN), // 짧은 꼬리
     ],
-    legs: [part(SPH, M(0.15, 0.06, -0.2, 0.08, 0.05, 0.1), PKN), part(SPH, M(-0.15, 0.06, -0.2, 0.08, 0.05, 0.1), PKN)],
-    legP: [0.12, -0.2],
-    arm: [part(TCYL, M(0.02, 0.2, 0.26, 0.06, 0.16, 0.06, 0, 0, 0.5), F), part(SPH, M(0.08, 0.12, 0.34, 0.12, 0.04, 0.11, 0.3, 0.3, 0.5), PKN), // 커다란 삽손
-      ...[-0.06, -0.02, 0.02, 0.06].map(dz => part(CONE, M(0.1 + dz * 0.3, 0.11, 0.44 + dz * 0.25, 0.018, 0.07, 0.018, Math.PI / 2 - 0.2), CL))],
-    armP: [0.22, 0.3, 0.26], tagY: 1.02, hat: [0.66, 0.28], head: [0.56, 0.42], mouth: 0.47,
+    legs: [part(SPH, M(0.13, 0.05, -0.08, 0.08, 0.05, 0.11), PKN), part(SPH, M(-0.13, 0.05, -0.08, 0.08, 0.05, 0.11), PKN)],
+    legP: [0.12, -0.08],
+    arm: [part(SPH, M(0.02, 0.4, 0.22, 0.11, 0.04, 0.1, 1.2, 0, 0.4), PKN), // 가슴 앞 삽손
+      ...[-0.05, -0.015, 0.02, 0.055].map(dx => part(CONE, M(0.02 + dx, 0.48, 0.25, 0.015, 0.05, 0.015, 0.2), CL))],
+    armP: [0.12, 0.42, 0.06], tagY: 1.1, hat: [0.93, 0.08], head: [0.8, 0.26], mouth: 0.68,
   });
 }
 SPECIES_GEO.alpaca = { body: bodyGeo, legs: legGeo, arm: armGeo, legP: [0.29, -0.2], armP: [0.16, 0.42, 0.2], tagY: 1.72, hat: [1.26, 0.27], head: [1.08, 0.46], mouth: 1.0 };
-const TOPS = { alpaca: 0.82, cat: 0.66, bichon: 0.66, bird: 0.76, lizard: 0.34, mole: 0.72 }; // 올라탈 때 등 높이
+const TOPS = { alpaca: 0.82, cat: 0.66, bichon: 0.66, bird: 0.76, lizard: 0.72, mole: 0.72 }; // 올라탈 때 등 높이
 for (const k in TOPS) SPECIES_GEO[k].top = TOPS[k];
 const shadowGeo = new THREE.CircleGeometry(0.4, 16), shadowMat = new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.22, depthWrite: false });
 const holeGeo = new THREE.CircleGeometry(0.42, 20), holeMat = new THREE.MeshBasicMaterial({ color: '#1b1410', transparent: true, opacity: 0.75, depthWrite: false });
@@ -953,6 +964,11 @@ function iceNotify(h, on) { if (h === me) showIceBtn(on); else if (h.remote && n
 let myCard = false; // 내가 들고 있는 대상 카드 종류
 function showIceBtn(on) { myCard = CARDS[on] && CARDS[on].t ? on : false; $('iceBtn').classList.toggle('hide', !myCard); if (myCard) { $('iceBtn').textContent = `${CARDS[myCard].n} 쓰기: 알파카 누르기`; banner(`<b>${CARDS[myCard].n}</b> 카드를 쓸 수 있어요!<br>${CARDS[myCard].v} 알파카를 화면에서 눌러 주세요`, 2.4); } if (!on && !$('mTgt').classList.contains('hide') && iceChoosing) { $('mTgt').classList.add('hide'); clearInterval(pickTimer); iceChoosing = false; } }
 let iceChoosing = false;
+let lobbyAng = 0, lobbyDrag = null;
+canvas.addEventListener('wheel', ev => { if (phase !== 'lobby') return; ev.preventDefault(); lobbyAng += (ev.deltaY || ev.deltaX) * 0.004; }, { passive: false });
+canvas.addEventListener('pointerdown', ev => { if (phase === 'lobby') lobbyDrag = { x: ev.clientX, a: lobbyAng }; });
+addEventListener('pointermove', ev => { if (lobbyDrag && phase === 'lobby') lobbyAng = lobbyDrag.a - (ev.clientX - lobbyDrag.x) * 0.012; });
+addEventListener('pointerup', () => { lobbyDrag = null; }); addEventListener('pointercancel', () => { lobbyDrag = null; });
 function tapUse(id) { // 내가 고른 알파카에게 대상 카드 쓰기
   const t = ents[id]; if (!myCard || !t) return;
   if (mode === 'client') { if (net) net.send({ t: 'useice', target: id }); }
@@ -1147,7 +1163,7 @@ function renderLobby() {
   $('nm').value = P.name;
   P.sp = cleanSp(P.sp);
   $('spk').innerHTML = SP_KEYS.map(k => `<button data-k="${k}" class="${P.sp === k ? 'on' : ''}"><span>${SPECIES[k].i}</span>${SPECIES[k].n}<small>${SPECIES[k].A} · ${SPECIES[k].B}</small></button>`).join('');
-  $('spDesc').textContent = SPECIES[P.sp].d;
+  $('spDesc').textContent = SPECIES[P.sp].d + ' 화면의 캐릭터는 스크롤하거나 끌어서 돌려 볼 수 있어요.';
   [...$('spk').children].forEach(b => b.onclick = () => { if (P.sp === b.dataset.k) return; P.sp = b.dataset.k; save(); newPreview(); renderLobby(); roomProfile(); });
   $('bots').value = P.bots; $('botsLbl').textContent = `· ${P.bots}마리 (나까지 ${P.bots + 1}마리)`; $('start').textContent = `게임 시작 (${P.bots + 1}마리)`;
   $('sw').innerHTML = PALETTE.map(c => `<button data-c="${c}" style="background:${c}" class="${c === P.color ? 'on' : ''}" aria-label="색 ${c}"></button>`).join('') + `<label>직접 <input type="color" id="cc" value="${P.color}" aria-label="직접 고른 색"></label>`;
@@ -1165,6 +1181,7 @@ function renderLobby() {
   renderRank(); renderRoom();
 }
 function openLobby() {
+  lobbyAng = 0;
   showIceBtn(false);
   setPhase('lobby'); clearInterval(pickTimer); pickHand = null;
   if (mode === 'host') setTimeout(sendRoster, 50);
@@ -1178,6 +1195,7 @@ function openLobby() {
   renderLobby();
 }
 function newPreview() { // 대기실에서 보여줄 알파카들
+  lobbyAng = 0;
   for (const e of ents) scene.remove(e.mesh.root);
   occ.fill(-1); ents = [];
   for (let i = 0; i < 30; i++) {
@@ -1417,7 +1435,7 @@ function render(dt, now) {
   // 카메라
   const narrow = innerWidth / innerHeight < 0.8;
   if (phase === 'lobby' || phase === 'loading') {
-    const a = now / 9000, r = 3.4; camPos.set(wx(11) + Math.sin(a) * r, 1.9, wz(6) + Math.cos(a) * r); camLook.set(wx(11), 0.75, wz(6));
+    const a = lobbyAng, r = 3.4; camPos.set(wx(11) + Math.sin(a) * r, 1.9, wz(6) + Math.cos(a) * r); camLook.set(wx(11), 0.75, wz(6)); // 대기실: 처음엔 정면, 스크롤·드래그로 돌려 봐요
   } else if ((camMode === 'follow' && me && me.alive) || (specE && specE.alive && me && !me.alive)) {
     const f = me.alive ? me : specE, big = f.size > 1 ? 1.8 : 1; camPos.set(f.rx * 0.85, (narrow ? 11 : 8) * big, f.rz + (narrow ? 9 : 8) * big); camLook.set(f.rx * 0.9, 0, f.rz - 1.5);
   } else { camPos.set(0, narrow ? 46 : 21, narrow ? 24 : 15); camLook.set(0, 0, 0.5); }
