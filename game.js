@@ -428,8 +428,10 @@ async function loadAlpacaModel(url, H = MODEL_H) {
   const im = J.images[0], blob = new Blob([bytes(im.bufferView)], { type: im.mimeType || 'image/png' });
   const img = new Image(), src = URL.createObjectURL(blob); img.src = src; await img.decode(); URL.revokeObjectURL(src);
   const tex = new THREE.Texture(img); tex.flipY = false; tex.anisotropy = 4; tex.needsUpdate = true;
+  let tintMap = null; // 1 = 고른 색이 입혀지는 곳, 0 = 눈알처럼 원래 색 그대로
+  if (J.images[1]) { try { const b2 = new Blob([bytes(J.images[1].bufferView)], { type: J.images[1].mimeType || 'image/png' }), i2 = new Image(), s2 = URL.createObjectURL(b2); i2.src = s2; await i2.decode(); URL.revokeObjectURL(s2); tintMap = new THREE.Texture(i2); tintMap.flipY = false; tintMap.needsUpdate = true; } catch (e) { tintMap = null; } }
   const rig = J.asset && J.asset.extras && J.asset.extras.rig && geos[0].getAttribute('skinIndex') ? J.asset.extras.rig : null; // 뼈 자리(앞발·뒷발·머리·꼬리·날개)
-  return { hi: geos[0], lo: geos[1] || geos[0], tex, rig };
+  return { hi: geos[0], lo: geos[1] || geos[0], tex, rig, tintMap };
 }
 function makeAlpacaMesh(color, sp = 'alpaca') {
   if (models[cleanSp(sp)]) return makeModelAlpaca(color, cleanSp(sp));
@@ -446,6 +448,7 @@ function makeAlpacaMesh(color, sp = 'alpaca') {
 function makeModelAlpaca(color, sp = 'alpaca') { // 사용자가 만든 3D 캐릭터(알파카·고양이·비숑): 뼈대가 없어서 몸 전체로 움직여요
   const M = models[sp], G = SPECIES_GEO[MODEL_SPECS[sp].g], root = new THREE.Group(), pose = new THREE.Group();
   const mat = new THREE.MeshLambertMaterial({ color, map: M.tex, skinning: !!M.rig });
+  if (M.tintMap) tintEyes(mat, M.tintMap);
   let hi, lo, bones = null;
   if (M.rig) { // 캐릭터마다 뼈대를 따로: 0 몸, 1 머리, 2·3 앞발(왼·오), 4·5 뒷발, 6 꼬리, 7·8 날개
     hi = new THREE.SkinnedMesh(M.hi, mat); lo = new THREE.SkinnedMesh(M.lo, mat);
@@ -465,7 +468,7 @@ const EYES = {"alpaca":{"c":"#f3ede4","e":[[0.134,0.877,0.39,0.047,0.059,0.038,0
 const lidGeo = new THREE.SphereGeometry(1, 14, 8), lidMats = {}, _zAx = new THREE.Vector3(0, 0, 1);
 function addLids(ms, sp) { // 눈 위에 털 색 눈꺼풀을 덮어 두고, 깜박일 때만 보여요. 눈알(흰자·테두리까지) 전체를 덮는 크기
   const E = EYES[sp]; if (!E) return;
-  const mat = lidMats[sp] || (lidMats[sp] = new THREE.MeshLambertMaterial({ color: E.c }));
+  const key = sp + (ms.mat ? ms.mat.color.getHexString() : ''), mat = lidMats[key] || (lidMats[key] = new THREE.MeshLambertMaterial({ color: new THREE.Color(E.c).multiply(ms.mat ? ms.mat.color : new THREE.Color(1, 1, 1)) })); // 눈꺼풀은 몸 색을 따라가요
   const head = ms.bones && ms.bones[1], hp = head ? head.position : new THREE.Vector3();
   ms.lids = E.e.map(([x, y, z, rx, ry, dp, nx, ny, nz]) => {
     const n = new THREE.Vector3(nx * 0.4, ny * 0.4, nz * 0.4 + 0.6).normalize(), m = new THREE.Mesh(lidGeo, mat); // 앞쪽으로 조금 세워서 눈 안쪽 가장자리까지 덮게
@@ -532,6 +535,15 @@ function animRig(e, ms, dt, now, dancing) {
   if (e.stun > 0 && e.alive) { add('head', 0, 0, Math.sin(now / 55) * 0.3); }
   const sm = Math.min(1, dt * 18);
   for (const k in RB) { const bn = b[RB[k]]; if (!bn) continue; const v = T[k] || [0, 0, 0]; bn.rotation.x += (v[0] - bn.rotation.x) * sm; bn.rotation.y += (v[1] - bn.rotation.y) * sm; bn.rotation.z += (v[2] - bn.rotation.z) * sm; }
+}
+// 고른 색은 몸에만: 눈알(흰자·눈동자·반짝이)은 tintMap이 0인 곳이라 원래 색 그대로
+function tintEyes(mat, tintMap) {
+  mat.userData.tintMap = { value: tintMap };
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.tintMap = mat.userData.tintMap;
+    sh.fragmentShader = 'uniform sampler2D tintMap;\n' + sh.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( mix( vec3( 1.0 ), diffuse, texture2D( tintMap, vUv ).r ), opacity );');
+  };
+  mat.customProgramCacheKey = () => 'tintEyes';
 }
 const _lodList = [];
 function modelLod() { // 카메라에 가장 가까운 알파카 HI_MAX마리만 자세한 모양, 나머지는 가벼운 모양
