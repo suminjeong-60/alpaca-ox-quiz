@@ -4,6 +4,9 @@ J,P,UV,I,img=load(sys.argv[1]); tgt=int(sys.argv[3])
 pts,tris,col=fs.simplify(P.astype(np.float64),I.astype(np.int32),target_count=tgt,return_collapses=True,preserve_border=True,agg=5)
 surv=np.setdiff1d(np.arange(len(P)),col[:,1]) if len(col) else np.arange(len(P))
 print('faces',len(tris),'pts',len(pts),'surv',len(surv))
+if len(surv)!=len(pts):
+    from scipy.spatial import cKDTree
+    _,surv=cKDTree(P).query(pts); print('surv by nearest')
 if len(surv)==len(pts): err=np.abs(P[surv]-pts).max(axis=1); print('max moved',err.max(),'median',np.median(err))
 uv=UV[surv].copy()
 # charts = connected components of original indexed mesh

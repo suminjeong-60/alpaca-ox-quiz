@@ -419,8 +419,8 @@ async function loadAlpacaModel(url, H = MODEL_H) {
     if (pr.attributes.NORMAL != null) g.setAttribute('normal', new THREE.BufferAttribute(acc(pr.attributes.NORMAL), 3)); else g.computeVertexNormals();
     return g; });
   // 크기·바닥 높이를 예전 알파카에 맞춰요: 발바닥 y=0, 키 MODEL_H, 몸 가운데가 원점, 얼굴은 +z(앞)
-  geos[0].computeBoundingBox(); const bb = geos[0].boundingBox, k = H / (bb.max.y - bb.min.y), cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2;
-  for (const g of geos) { g.translate(-cx, -bb.min.y, -cz); g.scale(k, k, k); g.computeBoundingSphere(); }
+  geos[0].computeBoundingBox(); const bb = geos[0].boundingBox, k = H / (bb.max.y - bb.min.y), cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, y0 = bb.min.y; // 숫자로 먼저 적어 둬요: translate가 boundingBox를 바꿔서 가벼운 모양이 땅에 묻혔어요
+  for (const g of geos) { g.translate(-cx, -y0, -cz); g.scale(k, k, k); g.computeBoundingSphere(); }
   const im = J.images[0], blob = new Blob([bytes(im.bufferView)], { type: im.mimeType || 'image/png' });
   const img = new Image(), src = URL.createObjectURL(blob); img.src = src; await img.decode(); URL.revokeObjectURL(src);
   const tex = new THREE.Texture(img); tex.flipY = false; tex.anisotropy = 4; tex.needsUpdate = true;
@@ -441,16 +441,22 @@ function makeAlpacaMesh(color, sp = 'alpaca') {
 function makeModelAlpaca(color, sp = 'alpaca') { // 사용자가 만든 3D 캐릭터(알파카·고양이·비숑): 뼈대가 없어서 몸 전체로 움직여요
   const M = models[sp], G = SPECIES_GEO[MODEL_SPECS[sp].g], root = new THREE.Group(), pose = new THREE.Group();
   const mat = new THREE.MeshLambertMaterial({ color, map: M.tex });
-  const hi = new THREE.Mesh(M.hi, mat), lo = new THREE.Mesh(M.lo, mat); lo.visible = false; pose.add(hi, lo);
+  const hi = new THREE.Mesh(M.hi, mat), lo = new THREE.Mesh(M.lo, mat); lo.visible = false; hi.position.y = lo.position.y = 0.015; pose.add(hi, lo); // 판 윗면(y 0.01)보다 살짝 위
+  if (!M.half) { M.hi.computeBoundingBox(); const b = M.hi.boundingBox; M.half = [Math.max(-b.min.x, b.max.x), Math.max(-b.min.z, b.max.z)]; }
   const legs = new THREE.Group(); pose.add(legs); // 움직이는 다리가 없어서 빈 자리만
   const arms = [1, -1].map(sd => { const a = new THREE.Group(); a.userData.sd = sd; pose.add(a); return a; });
   const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; sh.scale.set(1.05, 1.25, 1); root.add(sh);
   root.add(pose); scene.add(root);
-  return { root, pose, legs, arms, mat, G, hat: null, bubble: null, hi, lo, model: true };
+  return { root, pose, legs, arms, mat, G, hat: null, bubble: null, hi, lo, model: true, half: M.half };
 }
 const _lodList = [];
 function modelLod() { // 카메라에 가장 가까운 알파카 HI_MAX마리만 자세한 모양, 나머지는 가벼운 모양
   _lodList.length = 0;
+  for (const e of ents) { // 뼈대 없는 모델은 몸을 기울이면(뒷발차기·펀치·댄스·비틀) 발끝이 땅에 들어가서, 바닥 아래로 안 가게 살짝 들어 올려요
+    const ms = e.mesh; if (!ms || !ms.model) continue; const p = ms.pose, rx = p.rotation.x, rz = p.rotation.z;
+    const low = p.position.y - ms.half[0] * Math.abs(Math.sin(rz)) * Math.cos(rx) - ms.half[1] * Math.abs(Math.sin(rx));
+    if (low < 0) p.position.y -= low;
+  }
   for (const e of ents) { const ms = e.mesh; if (ms && ms.model) { ms.camD = ms.root.visible ? camera.position.distanceToSquared(ms.root.position) : Infinity; _lodList.push(ms); } }
   if (!_lodList.length) return;
   _lodList.sort((a, b) => a.camD - b.camD);
