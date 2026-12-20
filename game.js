@@ -712,10 +712,11 @@ const starTex = tex(64, 64, (g, w, h) => { g.fillStyle = '#fff'; g.beginPath(); 
 const sparkMat = new THREE.PointsMaterial({ map: starTex, color: '#ffe066', size: 0.22, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
 const sparkPts = []; for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2, r = 0.45 + (i % 3) * 0.12; sparkPts.push(new THREE.Vector3(Math.cos(a) * r, (i % 5) * 0.16 - 0.2, Math.sin(a) * r)); }
 const sparkle = new THREE.Points(new THREE.BufferGeometry().setFromPoints(sparkPts), sparkMat); sparkle.visible = false; scene.add(sparkle);
+const silverMat = sparkMat.clone(); silverMat.color.set('#eef4ff'); const silverSpark = new THREE.Points(sparkle.geometry, silverMat); silverSpark.visible = false; scene.add(silverSpark);
 let goldE = null;
 function setGold(e) {
   if (e === goldE) return;
-  if (goldE && goldE !== e && goldE.mesh) { goldE.mesh.mat.color.set(goldE.isPlayer ? P.color : goldE.baseColor || '#ffffff'); goldE.mesh.mat.emissive.setRGB(0, 0, 0); }
+  if (goldE && goldE !== e && goldE.mesh) { goldE.mesh.mat.color.set(goldE === silverE ? '#dfe7f2' : goldE.isPlayer ? P.color : goldE.baseColor || '#ffffff'); goldE.mesh.mat.emissive.setRGB(0, 0, 0); }
   goldE = e || null;
   if (goldE) { if (!goldE.baseColor) goldE.baseColor = '#' + goldE.mesh.mat.color.getHexString(); goldE.mesh.mat.color.set('#ffc928'); lblFirst.visible = true; lblFirst.userData.e = goldE; }
   else lblFirst.visible = false;
@@ -726,6 +727,7 @@ function frontTarget(e) { // 앞쪽 SPIT_RANGE칸 안에서 처음 만나는 알
   for (let i = 0; i < SPIT_RANGE; i++, x += e.fx, y += e.fy) {
     if (x < 0 || y < 0 || x >= W || y >= H) return { t: null, x: x - e.fx, y: y - e.fy };
     const o = occ[y * W + x]; if (o >= 0 && o !== e.id) return { t: ents[o], x, y };
+    if (chestAt(x, y)) return { t: null, chest: true, x, y }; // 보물상자도 맞혀요
   }
   return { t: null, x: x - e.fx, y: y - e.fy };
 }
@@ -735,6 +737,11 @@ function spit(e) { // 기술 B: 침뱉기·하악질·짖기·부리쪼기·낼�
   skillBFx(e, true);
 }
 function hitLater(e, t, delay) { if (t) spits.push({ m: null, t: -delay, d: 0, target: t.id, from: e.id }); }
+function chestLater(e, delay) { spits.push({ m: null, t: -delay, d: 0, target: -1, from: e.id, chest: true }); }
+function chestNear(e, cells) { return chest && !chest.open && cells.some(([x, y]) => x === chest.x && y === chest.y); }
+function ringCells(e) { const s = e.size, c = []; for (let x = e.gx - 1; x <= e.gx + s; x++) for (let y = e.gy - 1; y <= e.gy + s; y++) if (!(x >= e.gx && x < e.gx + s && y >= e.gy && y < e.gy + s)) c.push([x, y]); return c; }
+function lineCells(e, n) { const c = []; for (let k = 1; k <= n; k++) for (const [x0, y0] of edgeCells(e, e.fx, e.fy)) c.push([x0 + e.fx * (k - 1), y0 + e.fy * (k - 1)]); return c; }
+function peckCell(e) { const [cx, cy] = centerCell(e), h = Math.floor(e.size / 2); return [cx + e.fx * (h + 1), cy + e.fy * (h + 1)]; }
 function ringHits(e) { // 몸 둘레 1칸(대각선 포함)에 있는 캐릭터
   const s = e.size, hit = new Set();
   for (let x = e.gx - 1; x <= e.gx + s; x++) for (let y = e.gy - 1; y <= e.gy + s; y++) {
@@ -760,10 +767,10 @@ function skillBFx(e, real) { // real: 방장 화면(맞히기까지), 아니면 
   const sp = e.sp || 'alpaca'; e.spitT = e.spitD = B_DUR[sp] || 0.4;
   if (sp === 'alpaca' || sp === 'mole') { spitFx(e, real ? frontTarget(e) : clientFront(e), real); return; }
   let hit = [];
-  if (sp === 'cat') { if (real) for (const id of ringHits(e)) { hit.push(ents[id]); hitLater(e, ents[id], 0.25); } hissFx(e); }
-  else if (sp === 'bichon') { if (real) for (const o of lineHits(e, SPIT_RANGE)) { hit.push(o.t); hitLater(e, o.t, 0.12 + o.k * 0.09); } barkFx(e); }
-  else if (sp === 'bird') { const t = real ? peckTarget(e) : null; if (t) { hit.push(t); hitLater(e, t, 0.2); } }
-  else if (sp === 'lizard') { const f = real ? frontTarget(e) : clientFront(e); tongueFx(e, f); if (real && f.t) { hit.push(f.t); hitLater(e, f.t, 0.35); } }
+  if (sp === 'cat') { if (real) { for (const id of ringHits(e)) { hit.push(ents[id]); hitLater(e, ents[id], 0.25); } if (chestNear(e, ringCells(e))) chestLater(e, 0.25); } hissFx(e); }
+  else if (sp === 'bichon') { if (real) { for (const o of lineHits(e, SPIT_RANGE)) { hit.push(o.t); hitLater(e, o.t, 0.12 + o.k * 0.09); } if (chestNear(e, lineCells(e, SPIT_RANGE))) chestLater(e, 0.3); } barkFx(e); }
+  else if (sp === 'bird') { const t = real ? peckTarget(e) : null; if (t) { hit.push(t); hitLater(e, t, 0.2); } else if (real && chestNear(e, [peckCell(e)])) chestLater(e, 0.2); }
+  else if (sp === 'lizard') { const f = real ? frontTarget(e) : clientFront(e); tongueFx(e, f); if (real && f.t) { hit.push(f.t); hitLater(e, f.t, 0.35); } if (real && f.chest) chestLater(e, 0.35); }
   if (e.isPlayer || hit.some(t => t.isPlayer)) {
     bLabel(e);
     if (sp === 'cat') beep(320, 0.35, 'sawtooth', 0.035, 140); else if (sp === 'bichon') { beep(620, 0.1, 'square', 0.04, 380); setTimeout(() => beep(620, 0.1, 'square', 0.04, 380), 260); }
@@ -777,7 +784,7 @@ function spitFx(e, f, real) {
   const b = f.t ? new THREE.Vector3(f.t.rx, (f.t.mesh.G.head[0] - 0.1) * (f.t.size > 1 ? 2.7 : 1), f.t.rz) : new THREE.Vector3(wx(f.x), 0.1, wz(f.y));
   let m = spitPool.find(x => !x.visible && !spits.some(s2 => s2.m === x)); if (!m) { m = new THREE.Mesh(spitGeo, spitMat); scene.add(m); spitPool.push(m); }
   m.visible = false;
-  spits.push({ m, a, b, t: -0.18, d: 0.22 + a.distanceTo(b) * 0.04, target: real && f.t ? f.t.id : -1, from: e.id });
+  spits.push({ m, a, b, t: -0.18, d: 0.22 + a.distanceTo(b) * 0.04, target: real && f.t ? f.t.id : -1, from: e.id, chest: !!(real && f.chest) });
   if ((e.isPlayer || (f.t && f.t.isPlayer)) && !f.quiet) { lblSpit.visible = false; lblSpit = spitLabel(e.sp); lblSpit.visible = true; lblSpit.userData.e = e; lblSpitT = 0.8; beep(900, 0.12, 'sawtooth', 0.04, 300); }
 }
 // 기술 B 효과: 짖는 소리 음파, 하악질 둘레 파동, 도마뱀 혀
@@ -848,12 +855,35 @@ function stormDraw(now) {
     if (b >= 0 && !c.boom) { c.boom = true; if (thunderN++ % 2 === 0) beep(70, 0.35, 'sawtooth', 0.035, 35); }
   }
 }
+// 보물상자와 하트 그리기
+const chestG = new THREE.Group(), chestLid = new THREE.Group(); {
+  const wood = lam('#9a5b2c'), gold = new THREE.MeshLambertMaterial({ color: '#ffcf3a', emissive: '#5a3a00' });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.38, 0.5), wood); body.position.y = 0.19; chestG.add(body);
+  for (const x of [-0.24, 0.24]) { const band = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.4, 0.52), gold); band.position.set(x, 0.19, 0); chestG.add(band); }
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.66, 14, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), wood); lid.position.set(0, 0, 0.25); chestLid.add(lid);
+  const lock = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.05), gold); lock.position.set(0, -0.02, 0.51); chestLid.add(lock);
+  chestLid.position.set(0, 0.38, -0.25); chestG.add(chestLid); chestG.visible = false; scene.add(chestG);
+}
+const heartShape = new THREE.Shape(); heartShape.moveTo(0, -0.3); heartShape.bezierCurveTo(-0.05, -0.2, -0.35, -0.05, -0.35, 0.12); heartShape.bezierCurveTo(-0.35, 0.3, -0.1, 0.36, 0, 0.18); heartShape.bezierCurveTo(0.1, 0.36, 0.35, 0.3, 0.35, 0.12); heartShape.bezierCurveTo(0.35, -0.05, 0.05, -0.2, 0, -0.3);
+const heartM = new THREE.Mesh(new THREE.ExtrudeGeometry(heartShape, { depth: 0.12, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 2, curveSegments: 10 }).translate(0, 0, -0.06), new THREE.MeshLambertMaterial({ color: '#ff4d7a', emissive: '#7a0a2a' }));
+heartM.visible = false; scene.add(heartM);
+function chestDraw(dt, now) {
+  const show = !!chest && phase !== 'lobby' && phase !== 'result' && phase !== 'loading';
+  chestG.visible = show && !chest.taken; heartM.visible = show && chest.open && !chest.taken;
+  if (!show) return;
+  if (chest.shake > 0) chest.shake = Math.max(0, chest.shake - dt);
+  chest.lidA = (chest.lidA || 0) + ((chest.open ? 1 : 0) - (chest.lidA || 0)) * Math.min(1, dt * 6);
+  chestG.position.set(wx(chest.x) + Math.sin(now / 25) * 0.05 * (chest.shake / 0.4), 0.02, wz(chest.y)); chestG.rotation.y = Math.PI / 8;
+  chestLid.rotation.x = -1.9 * chest.lidA + (chest.shake > 0 ? Math.sin(now / 20) * 0.08 : 0);
+  if (heartM.visible) { heartM.position.set(wx(chest.x), 0.75 + 0.35 * chest.lidA + Math.sin(now / 300) * 0.08, wz(chest.y)); heartM.rotation.y = now / 500; heartM.scale.setScalar(0.4 + 0.6 * chest.lidA); }
+}
 function spitTick(dt) {
   for (let i = spits.length - 1; i >= 0; i--) {
     const sp = spits[i]; sp.t += dt;
     if (sp.t < 0) { if (sp.m) sp.m.visible = false; continue; }
     if (sp.t >= sp.d) {
       if (sp.m) sp.m.visible = false; spits.splice(i, 1);
+      if (sp.chest) chestHit(ents[sp.from]);
       const t = sp.target >= 0 ? ents[sp.target] : null;
       if (t && t.alive) {
         if (t.shield) { t.knock = 0.2; continue; }
@@ -889,7 +919,7 @@ function newGame() {
   const seatsH = mode === 'host' ? roster.filter(p => p.pid !== 'host') : [];
   for (const p of roster) p.ready = false; // 다음 판은 다시 레디
   for (const e of ents) scene.remove(e.mesh.root);
-  goldE = null; spits.length = 0; spitPool.forEach(m => m.visible = false); fxClear(); setShrink(0); storms = [];
+  goldE = null; spits.length = 0; spitPool.forEach(m => m.visible = false); fxClear(); setShrink(0); storms = []; chest = null; setSilver(null);
   occ.fill(-1); ents = []; clock = 0; round = 0; pending = null; speed = 1; puddles.clear(); xpDone = false;
   // 문제 20개: 최근에 나온 문제는 피해서 무작위
   const recent = new Set(store.seen.slice(-900));
@@ -927,6 +957,29 @@ function setShrink(n) { // 땅 크기: n줄씩 안쪽으로
   for (const e of ents) updateRegion(e); return true;
 }
 let storms = [];
+let chest = null, silverE = null; // 퀴즈마다 보물상자 1개: 마비 효과 2번 맞으면 열려 하트, 하트를 얻으면 그 퀴즈는 무조건 살아남아요
+const chestAt = (x, y) => !!chest && !chest.open && chest.x === x && chest.y === y;
+function chestNew() {
+  const k = Math.random() < 0.5 ? 'O' : 'X', [x0, y0, n] = fieldBox(k); let x, y, g = 0;
+  do { x = x0 + Math.floor(Math.random() * n); y = y0 + Math.floor(Math.random() * n); } while (occ[y * W + x] >= 0 && g++ < 40);
+  chest = { x, y, hits: 0, open: false, taken: false, shake: 0, openT: 0 };
+}
+function chestHit(from) {
+  if (!chest || chest.open) return; chest.hits++; chest.shake = 0.4;
+  if (chest.hits >= 2) { chest.open = true; sayAll('보물상자가 열렸어요! 하트를 먼저 가져가면 이번 문제는 무조건 살아남아요', 2); beep(880, 0.25, 'triangle', 0.05, 1320); }
+  else if (from && from.isPlayer) beep(300, 0.12, 'square', 0.04);
+}
+function heartTick() { // 하트 칸을 지나가거나 그 칸에 있으면 얻어요
+  if (!chest || !chest.open || chest.taken || !(phase === 'cards' || phase === 'read' || phase === 'answer')) return;
+  for (const e of ents) { if (!e.alive || e.under || e.fly || e.fall || chest.x < e.gx || chest.x >= e.gx + e.size || chest.y < e.gy || chest.y >= e.gy + e.size) continue;
+    chest.taken = true; e.heart = true; setSilver(e); sayAll(`${esc(e.name)}이(가) 하트를 얻었어요! 이번 문제는 무조건 살아남아요`, 1.8); if (e === me) beep(1046, 0.3, 'triangle', 0.06, 1568); break; }
+}
+function setSilver(e) { // 하트를 얻은 캐릭터: 1등 금색과 같은 반짝임, 색만 은색
+  e = e || null; if (e === silverE) return;
+  const old = silverE; silverE = e;
+  if (old && old.mesh && old !== goldE) { old.mesh.mat.color.set(old.isPlayer ? P.color : old.baseColor || '#ffffff'); old.mesh.mat.emissive.setRGB(0, 0, 0); }
+  if (e && e.mesh) { if (!e.baseColor) e.baseColor = '#' + e.mesh.mat.color.getHexString(); if (e !== goldE) e.mesh.mat.color.set('#dfe7f2'); }
+}
 function planStorm() { // O·X 땅마다 먹구름 5개, 서로 다른 칸
   storms = [];
   for (const k of ['O', 'X']) { const [x0, y0, n] = fieldBox(k), used = new Set();
@@ -952,8 +1005,8 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 function startRound() {
   round++;
   let q = Q[round - 1];
-  roundFx = {}; roundFirst = null; judgeStage = 0; setGold(null); storms = []; for (const e of ents) { e.dance = false; e.shock = 0; }
-  const shrunk = setShrink(Math.floor((round - 1) / SHR_EVERY)), shrMsg = shrunk ? `O·X 땅이 네 방향에서 한 줄씩 줄었어요! 이제 ${FS - 2 * SHR}×${FS - 2 * SHR}칸이에요` : '';
+  roundFx = {}; roundFirst = null; judgeStage = 0; setGold(null); storms = []; setSilver(null); for (const e of ents) e.heart = false; for (const e of ents) { e.dance = false; e.shock = 0; }
+  const shrunk = setShrink(Math.floor((round - 1) / SHR_EVERY)); chestNew(); const shrMsg = shrunk ? `O·X 땅이 네 방향에서 한 줄씩 줄었어요! 이제 ${FS - 2 * SHR}×${FS - 2 * SHR}칸이에요` : '';
   if (pending && pending.type === 'cat' && ents[pending.holder] && ents[pending.holder].alive) {
     const cat = CATS[pending.target] || pick(CATS), used = new Set(Q.map(x => x.id)), recent = new Set(store.seen.slice(-900));
     let pool = qs.filter(x => x.cat === cat && !used.has(x.id) && !recent.has(x.id)); if (!pool.length) pool = qs.filter(x => x.cat === cat && !used.has(x.id));
@@ -1109,25 +1162,40 @@ function burrow(e) {
   const half = e.spitBan > 0; setOcc(e, -1); e.under = half ? 1.5 : 3; e.kickCd = 6; if (half && e.human) say(e, `${e.banBy || '침'}에 맞아서 땅속에 1.5초만 있을 수 있어요`, 1.2); e.kickT = 0.35; e.kc = (e.kc || 0) + 1;
   if (e.isPlayer) beep(300, 0.2, 'triangle', 0.05, 120);
 }
-function emerge(e) {
-  if (!e.under) return;
-  e.under = 0; e.kickCd = 3;
-  if (canPlace(e, e.gx, e.gy)) { setOcc(e, e.id); e.hop = 1; updateRegion(e); return; }
-  // 위에 캐릭터가 있으면 튀어 올라 무작위 방향으로 밀려나요(겹치면 빈 칸까지)
+function flyOne(e) { // 무작위 방향으로 1칸, 그 칸에 누가 있으면 그다음 빈 칸까지. 벽 밖으로만 나가는 방향은 피하고, 모두 막히면 떨어져요
   let land = null, fallL = null;
   for (const [dx, dy] of shuffle([[1, 0], [-1, 0], [0, 1], [0, -1]])) {
     for (let k = 1; k < W + H; k++) {
       const x = e.gx + dx * k, y = e.gy + dy * k;
-      if (x < 0 || y < 0 || x >= W || y >= H) { fallL = fallL || { fall: true, dx, dy, k, x, y }; break; }
+      if (x < 0 || y < 0 || x + e.size > W || y + e.size > H) { fallL = fallL || { fall: true, dx, dy, k, x, y }; break; }
       if (canPlace(e, x, y)) { land = { fall: false, dx, dy, k, x, y }; break; }
     }
     if (land) break;
   }
-  const L = land || fallL, fx = e.rx, fz = e.rz; e.fx = L.dx; e.fy = L.dy; e.jc = (e.jc || 0) + 1;
-  const o0 = occ[e.gy * W + e.gx]; if (o0 >= 0 && ents[o0]) ents[o0].knock = 0.3;
+  return land || fallL;
+}
+function emerge(e) {
+  if (!e.under) return;
+  e.under = 0; e.kickCd = 3;
+  if (canPlace(e, e.gx, e.gy)) { setOcc(e, e.id); e.hop = 1; updateRegion(e); return; }
+  // 위에 있던 캐릭터와 두더지가 각각 무작위 방향으로 1칸(막히면 그다음 빈 칸) 날아가요. 날아간 캐릭터는 5초 마비, 두더지는 마비 없어요
+  const o0 = occ[e.gy * W + e.gx], v = o0 >= 0 ? ents[o0] : null;
+  if (v && v.alive) {
+    if (v.shield || v.frozen) v.knock = 0.3; // 무적·얼음은 안 날아가요
+    else {
+      const L = flyOne(v), fx = v.rx, fz = v.rz; v.fx = L.dx; v.fy = L.dy; v.jc = (v.jc || 0) + 1;
+      if (L.fall) { setOcc(v, -1); v.gx = L.x; v.gy = L.y; v.jump = { fx, fz, t: 0, d: 0.3 + L.k * 0.09, h: 1.1 + L.k * 0.15 }; v.fallAfterJump = true; eliminate(v, `${esc(e.name)}이(가) 땅에서 튀어나와 벽 밖으로 날아갔어요!<br>탈락이에요`); }
+      else {
+        place(v, L.x, L.y); v.jump = { fx, fz, t: 0, d: 0.3 + L.k * 0.09, h: 1.1 + L.k * 0.15 };
+        v.spitBan = SPIT_BAN; v.banBy = '두더지'; // 날아간 캐릭터는 5초 마비
+        if (v.human) say(v, `${esc(e.name)}이(가) 발밑에서 튀어나와 날아갔어요!<br>5초 동안 모든 기술과 점프를 못 해요`, 1.6);
+      }
+    }
+  }
+  const L = flyOne(e), fx = e.rx, fz = e.rz; e.fx = L.dx; e.fy = L.dy; e.jc = (e.jc || 0) + 1;
   if (L.fall) { e.gx = L.x; e.gy = L.y; e.jump = { fx, fz, t: 0, d: 0.3 + L.k * 0.09, h: 1.2 + L.k * 0.15 }; e.fallAfterJump = true; eliminate(e, '땅에서 튀어 올라 벽 밖으로 떨어졌어요!<br>탈락이에요'); return; }
   place(e, L.x, L.y); e.jump = { fx, fz, t: 0, d: 0.3 + L.k * 0.09, h: 1.2 + L.k * 0.15 };
-  if (e.human) say(e, '위에 누가 있어서 튀어 올랐어요!', 1);
+  if (e.human) say(e, '위에 누가 있어서 같이 튀어 올랐어요!', 1);
 }
 function specialTick(dt) { // 올라타기·땅속 시간 처리
   for (const e of ents) {
@@ -1234,7 +1302,7 @@ function botTick(e, dt) {
   // 앞에 누가 있으면 가끔 침뱉기
   const sp = e.sp || 'alpaca';
   if (sp === 'mole') { if (!e.under && e.kickCd <= 0 && phase === 'answer' && b.stuck > 0.4 && Math.random() < dt * 3) burrow(e); return; }
-  if (e.spitCd <= 0 && e.spitBan <= 0 && Math.random() < dt * 0.12) { if (sp === 'cat' ? ringHits(e).size : sp === 'bichon' ? lineHits(e, SPIT_RANGE).length : sp === 'bird' ? peckTarget(e) : frontTarget(e).t) skillB(e); }
+  if (e.spitCd <= 0 && e.spitBan <= 0 && Math.random() < dt * 0.12) { if (sp === 'cat' ? ringHits(e).size : sp === 'bichon' ? lineHits(e, SPIT_RANGE).length : sp === 'bird' ? peckTarget(e) : (frontTarget(e).t || frontTarget(e).chest)) skillB(e); }
   // 기술1: 캐릭터마다 맞는 때에 가끔
   if (e.kickCd <= 0 && Math.random() < dt * 0.7) {
     if (sp === 'alpaca') { if (backHits(e).size) kick(e); }
@@ -1308,6 +1376,7 @@ function jump(e) {
   if (e === me || e.human) beep(620, 0.12, 'triangle', 0.05, 900);
 }
 function eliminate(e, why) {
+  if (e.heart && e.alive) { const spot = freeCellNear(e, Math.max(0, Math.min(W - e.size, e.gx)), Math.max(0, Math.min(H - e.size, e.gy)), null, e.size); if (spot) { e.fallAfterJump = false; place(e, spot[0], spot[1]); if (e.human) say(e, '하트 덕분에 떨어지지 않았어요!', 1.6); return; } }
   e.alive = false; e.outRound = round; setOcc(e, -1); e.under = 0;
   if (e.ride >= 0) { const t = ents[e.ride]; if (t && t.rider === e.id) t.rider = -1; e.ride = -1; }
   if (!e.fallAfterJump) e.fall = { v: 0, y: 0 };
@@ -1404,6 +1473,7 @@ function judgeTick() {
     let saved = 0, out = 0;
     if (!roundFx.all) {
       for (const e of losers) {
+        if (e.heart) { saved++; if (e.human) { say(e, '하트 덕분에 살아남았어요!', 2); e.savedR = round; } continue; }
         if (e.shield) { e.shield = false; setBubble(e, false); saved++; if (e.human) { say(e, '1회 무적 덕분에 살아남았어요!', 2); e.savedR = round; } continue; }
         e.alive = false; e.outRound = round; setOcc(e, -1); e.fall = { v: 0, y: 0 }; out++;
         if (e.leashOn >= 0) { ents[e.leashOn].leashBy = -1; e.leashOn = -1; }
@@ -1435,7 +1505,7 @@ function endRound() {
     if (e.ride >= 0) dismount(e); if (e.under) emerge(e);
     if (e.ghost) unghost(e);
   }
-  lblCard.visible = false; puddles.clear();
+  lblCard.visible = false; puddles.clear(); chest = null; for (const e of ents) e.heart = false; if (silverE !== goldE) setSilver(null); else silverE = null;
   const alive = ents.filter(e => e.alive).length;
   if (round >= ROUNDS || alive === 0) { finishGame(); return; }
   if (roundFirst && roundFirst.alive) {
@@ -1718,7 +1788,7 @@ function update(dt) {
   pt += dt; clock += dt;
   if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').classList.remove('on'); }
   for (const e of ents) { if (e.moveCd > 0) e.moveCd -= dt; if (e.kickCd > 0) e.kickCd -= dt; if (e.spitCd > 0) e.spitCd -= dt; if (e.spitBan > 0) e.spitBan -= dt; if (e.jumpCd > 0) e.jumpCd -= dt; if (e.stun > 0) e.stun -= dt; if (e.slow > 0) e.slow -= dt; if (e.shock > 0) e.shock -= dt; }
-  spitTick(dt); specialTick(dt); stormTick();
+  spitTick(dt); specialTick(dt); stormTick(); heartTick();
   if (phase === 'intro' && pt > 3) startRound();
   else if (phase === 'cards' && pt > 2.4) { setPhase('read'); showQuestion(Q[round - 1]); }
   else if (phase === 'read') { timerShow(`읽는 중<br>${Math.ceil(READ - pt)}`, 'read'); if (pt >= READ) { setPhase('answer'); planStorm(); beep(1046, 0.15, 'triangle'); lastBeep = -1; } }
@@ -1834,7 +1904,12 @@ function render(dt, now) {
     sparkle.rotation.y += dt * 1.6; sparkMat.size = 0.16 + Math.abs(Math.sin(now / 160)) * 0.14; sparkMat.opacity = 0.65 + Math.sin(now / 90) * 0.3;
     goldE.mesh.mat.emissive.setRGB(0.35 + Math.sin(now / 150) * 0.2, 0.25 + Math.sin(now / 150) * 0.12, 0);
   } else sparkle.visible = false;
-  fxTick(dt); stormDraw(now);
+  if (silverE && silverE.alive && silverE !== goldE && silverE.mesh.root.visible && phase !== 'lobby') { // 하트 얻은 캐릭터: 은색 반짝이
+    const sz = silverE.size > 1 ? 2.7 : 1; silverSpark.visible = true; silverSpark.position.set(silverE.rx, silverE.mesh.root.position.y + 0.7 * sz, silverE.rz); silverSpark.scale.setScalar(sz);
+    silverSpark.rotation.y += dt * 1.6; silverMat.size = 0.16 + Math.abs(Math.sin(now / 160)) * 0.14; silverMat.opacity = 0.65 + Math.sin(now / 90) * 0.3;
+    if (!(silverE.shock > 0)) { const v = 0.28 + Math.sin(now / 150) * 0.14; silverE.mesh.mat.emissive.setRGB(v, v * 1.02, v * 1.1); }
+  } else silverSpark.visible = false;
+  fxTick(dt); stormDraw(now); chestDraw(dt, now);
   for (const sp of spits) { if (sp.t < 0 || !sp.m) continue; const m = sp.m; m.visible = true; const u = Math.min(1, sp.t / sp.d); m.position.set(sp.a.x + (sp.b.x - sp.a.x) * u, sp.a.y + (sp.b.y - sp.a.y) * u + Math.sin(u * Math.PI) * 0.25, sp.a.z + (sp.b.z - sp.a.z) * u); }
   if (lblSpit.visible) { lblSpitT -= dt; if (lblSpitT <= 0 || !lblSpit.userData.e) lblSpit.visible = false; else put(lblSpit, lblSpit.userData.e, 2.5); }
   // 이름표
@@ -1879,7 +1954,7 @@ const DIRN = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const dirCode = e => DIRN.findIndex(d => d[0] === e.fx && d[1] === e.fy);
 function snapshot() {
   return { t: 's', q: Q[round - 1] ? Q[round - 1].id : -1, ph: phase, pt: +pt.toFixed(2), r: round, js: judgeStage, g: goldE ? goldE.id : -1, f: lblFirst.visible && lblFirst.userData.e ? lblFirst.userData.e.id : -1, c: lblCard.visible && lblCard.userData.e ? lblCard.userData.e.id : -1,
-    e: ents.map(e => [e.gx, e.gy, Math.max(0, dirCode(e)), e.size, (e.alive ? 1 : 0) | (e.shield ? 2 : 0) | (e.frozen ? 4 : 0) | (e.ghost ? 8 : 0) | (e.fast ? 16 : 0) | (e.dance ? 32 : 0) | (e.stun > 0 ? 64 : 0) | (e.under ? 128 : 0) | (e.slow > 0 ? 256 : 0) | (e.shock > 0 ? 512 : 0), e.score, e.kc % 1000, e.sc % 1000, Math.max(0, Math.round(e.spitBan * 10)), e.leashOn, e.flc % 1000, (e.jc || 0) % 1000, e.ride >= 0 ? e.ride : -1]), pd: [...puddles.keys()] };
+    e: ents.map(e => [e.gx, e.gy, Math.max(0, dirCode(e)), e.size, (e.alive ? 1 : 0) | (e.shield ? 2 : 0) | (e.frozen ? 4 : 0) | (e.ghost ? 8 : 0) | (e.fast ? 16 : 0) | (e.dance ? 32 : 0) | (e.stun > 0 ? 64 : 0) | (e.under ? 128 : 0) | (e.slow > 0 ? 256 : 0) | (e.shock > 0 ? 512 : 0) | (e.heart ? 1024 : 0), e.score, e.kc % 1000, e.sc % 1000, Math.max(0, Math.round(e.spitBan * 10)), e.leashOn, e.flc % 1000, (e.jc || 0) % 1000, e.ride >= 0 ? e.ride : -1]), pd: [...puddles.keys()], ch: chest ? [chest.x, chest.y, chest.open ? (chest.taken ? 3 : 2) : chest.hits] : null };
 }
 function sendEmo(k) { // 내 알파카 머리 위에 감정 이모지
   if (!me || !EMOS[k] || phase === 'lobby') return;
@@ -2060,7 +2135,7 @@ function clientMsg(m) {
 function clientStart(m) {
   if (!Array.isArray(m.seats) || !Array.isArray(m.qids)) return;
   for (const e of ents) scene.remove(e.mesh.root);
-  goldE = null; spits.length = 0; spitPool.forEach(x => x.visible = false); fxClear(); setShrink(0); storms = [];
+  goldE = null; spits.length = 0; spitPool.forEach(x => x.visible = false); fxClear(); setShrink(0); storms = []; chest = null; setSilver(null);
   occ.fill(-1); ents = []; clock = 0; round = 0; speed = 1; puddles.clear(); xpDone = false;
   const byId = new Map(qs.map(q => [q.id, q]));
   Q = m.qids.slice(0, ROUNDS).map(id => byId.get(id)).filter(Boolean);
@@ -2091,7 +2166,7 @@ function applySnap(m) {
     e.gx = gx | 0; e.gy = gy | 0; e.size = size === 3 ? 3 : 1; const d = DIRN[dc] || DIRN[0]; e.fx = d[0]; e.fy = d[1];
     const alive = !!(fl & 1); if (e.alive && !alive) { e.alive = false; if (e.jump) e.fallAfterJump = true; else e.fall = { v: 0, y: 0 }; e.outRound = round; if (e === me) { beep(400, 0.8, 'sine', 0.08, 90); $('quit').textContent = '방 나가기'; $('quit').classList.remove('hide'); camMode = 'over'; } } else if (!e.alive && alive) { e.alive = true; e.fall = null; }
     const sh = !!(fl & 2); if (sh !== e.shield) { e.shield = sh; setBubble(e, sh); }
-    e.frozen = !!(fl & 4); e.ghost = !!(fl & 8); e.fast = !!(fl & 16); e.dance = !!(fl & 32); e.stun = fl & 64 ? 0.5 : 0; e.under = fl & 128 ? 1 : 0; e.slow = fl & 256 ? 1 : 0; e.shock = fl & 512 ? 1 : 0; e.ride = Number.isInteger(rd) && ents[rd] ? rd : -1;
+    e.frozen = !!(fl & 4); e.ghost = !!(fl & 8); e.fast = !!(fl & 16); e.dance = !!(fl & 32); e.stun = fl & 64 ? 0.5 : 0; e.under = fl & 128 ? 1 : 0; e.slow = fl & 256 ? 1 : 0; e.shock = fl & 512 ? 1 : 0; e.heart = !!(fl & 1024); e.ride = Number.isInteger(rd) && ents[rd] ? rd : -1;
     e.score = score | 0;
     if (e.flcSeen && kc !== e.kc) e.kickT = 0.35; e.kc = kc;
     if (e.flcSeen && sc !== e.sc) skillBFx(e, false); e.sc = sc;
@@ -2099,6 +2174,8 @@ function applySnap(m) {
     const [cx, cy] = centerCell(e); e.region = regionAt(cx, cy);
   });
   for (const e of ents) e.leashBy = -1; for (const e of ents) if (e.leashOn >= 0 && ents[e.leashOn]) ents[e.leashOn].leashBy = e.id;
+  if (Array.isArray(m.ch) && m.ch.length === 3) { const [cx, cy, st] = m.ch.map(v => v | 0); if (!chest || chest.x !== cx || chest.y !== cy) chest = { x: cx, y: cy, hits: 0, open: false, taken: false, shake: 0 }; if (st < 2 && st > chest.hits) chest.shake = 0.4; chest.hits = Math.min(2, st); chest.open = st >= 2; chest.taken = st === 3; } else chest = null;
+  { const sv = ents.find(e => e.heart && e.alive); if ((sv || null) !== silverE) setSilver(sv); }
   if (Array.isArray(m.pd)) { puddles.clear(); for (const k of m.pd.slice(0, 400)) if (Number.isInteger(k) && k >= 0 && k < W * H) puddles.set(k, { o: -1, x: k % W, y: Math.floor(k / W) }); }
   setGold(m.g >= 0 ? ents[m.g] : null);
   if (m.f >= 0 && ents[m.f]) { lblFirst.visible = true; lblFirst.userData.e = ents[m.f]; } else if (!goldE) lblFirst.visible = false;
@@ -2157,6 +2234,6 @@ async function boot() {
   requestAnimationFrame(t => { last = t; loop(t); });
 }
 // 테스트·디버그용 훅
-window.__ox = { get storms() { return storms; }, fieldBox, fields, lvOf, LV_NEED, get xp() { return P.xp; }, get model() { return alpacaModel; }, get models() { return models; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, occ: () => occ, W, H };
+window.__ox = { get chest() { return chest; }, get silverE() { return silverE; }, emerge, eliminate, get storms() { return storms; }, fieldBox, fields, lvOf, LV_NEED, get xp() { return P.xp; }, get model() { return alpacaModel; }, get models() { return models; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, occ: () => occ, W, H };
 boot();
 }
