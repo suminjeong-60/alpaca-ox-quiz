@@ -396,9 +396,12 @@ const matCache = {};
 let alpacaModel = null;
 const MODEL_H = 1.35, HI_MAX = 12; // 알파카 키(예전 도형 알파카와 같은 높이), 자세한 모양으로 그릴 가까운 캐릭터 수
 // 직접 만든 3D 모델이 있는 캐릭터: 파일, 키, 머리 위치 같은 자리 정보. 못 불러오면 그 캐릭터만 도형으로 그려요
-const MODEL_SPECS = { alpaca: { url: 'alpaca-game.glb', h: MODEL_H, g: 'alpaca3d' }, cat: { url: 'cat-game.glb', h: 1.2, g: 'cat3d' }, bichon: { url: 'bichon-game.glb', h: 1.2, g: 'bichon3d' } };
+const MODEL_SPECS = { alpaca: { url: 'alpaca-game.glb', h: MODEL_H, g: 'alpaca3d' }, cat: { url: 'cat-game.glb', h: 1.2, g: 'cat3d' }, bichon: { url: 'bichon-game.glb', h: 1.2, g: 'bichon3d' }, bird: { url: 'bird-game.glb', h: 1.15, g: 'bird3d' }, lizard: { url: 'lizard-game.glb', h: 0.95, g: 'lizard3d' }, mole: { url: 'mole-game.glb', h: 1.0, g: 'mole3d' } };
 const models = {};
 SPECIES_GEO.cat3d = { tagY: 1.42, hat: [1.07, 0.04], head: [0.85, 0.3], mouth: 0.54, top: 1.1, sweatW: 1.7, kickTilt: 0.35 };
+SPECIES_GEO.bird3d = { tagY: 1.36, hat: [1.12, 0.02], head: [0.86, 0.3], mouth: 0.66, top: 1.1, sweatW: 1.6, kickTilt: 0.35 };
+SPECIES_GEO.lizard3d = { tagY: 1.16, hat: [0.93, 0.15], head: [0.72, 0.32], mouth: 0.5, top: 0.9, sweatW: 1.6, kickTilt: 0.35 };
+SPECIES_GEO.mole3d = { tagY: 1.22, hat: [0.97, 0.03], head: [0.72, 0.32], mouth: 0.6, top: 0.95, sweatW: 1.7, kickTilt: 0.35 };
 SPECIES_GEO.bichon3d = { tagY: 1.42, hat: [1.16, 0.07], head: [0.86, 0.26], mouth: 0.63, top: 1.18, sweatW: 1.9, kickTilt: 0.35 };
 SPECIES_GEO.alpaca3d = { tagY: 1.72, hat: [1.21, 0.08], head: [1.05, 0.21], mouth: 0.77, top: 1.24, sweatW: 2, kickTilt: 0.5 };
 async function modelBytes(url) { // 웹사이트는 .glb 그대로, Claude 페이지는 .glb를 못 올려서 같은 내용을 글자(base64)로 바꾼 .txt
@@ -1461,7 +1464,7 @@ function render(dt, now) {
     if (e.kickT > 0) { e.kickT -= dt; const u = 1 - e.kickT / 0.35, a = Math.sin(u * Math.PI), sp = e.sp || 'alpaca'; // 기술1 동작
       if (sp === 'alpaca') { ms.legs.rotation.x = a * 1.5; ms.pose.rotation.x = a * (ms.G.kickTilt || 0.35); }
       else if (sp === 'cat') { for (const r of ms.arms) r.rotation.x = -a * 1.7; ms.pose.rotation.x = -a * (ms.model ? 0.3 : 0.2); }
-      else if (sp === 'bird') { for (const r of ms.arms) r.rotation.z = r.userData.sd * a * 1.4; }
+      else if (sp === 'bird') { for (const r of ms.arms) r.rotation.z = r.userData.sd * a * 1.4; if (ms.model) ms.pose.rotation.z = Math.sin(u * 25) * 0.15 * a; }
       else if (sp === 'bichon') { ms.legs.rotation.x = a * 0.6; ms.pose.rotation.z = a * 0.25; }
       else if (sp === 'lizard') { ms.pose.rotation.x = -a * 0.5; }
       else { for (const r of ms.arms) r.rotation.x = a * 1.2; ms.pose.rotation.z = Math.sin(u * 20) * 0.1; }
@@ -1805,8 +1808,10 @@ $('copyInv').onclick = () => { const v = $('invite').value; try { navigator.clip
 
 // ---------- 시작 ----------
 async function boot() {
-  const modelP = Promise.all(Object.entries(MODEL_SPECS).map(([sp, m]) => Promise.race([loadAlpacaModel(m.url, m.h), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 10000))])
-    .then(r => { models[sp] = r; if (sp === 'alpaca') alpacaModel = r; }, err => { delete models[sp]; console.warn(SPECIES[sp].n + ' 모델을 못 불러와서 도형 캐릭터를 써요', err); })));
+  const nM = Object.keys(MODEL_SPECS).length; let doneM = 0;
+  const tick = () => { doneM++; if (!$('loading').classList.contains('hide')) $('loading').textContent = `캐릭터 불러오는 중… ${doneM}/${nM}`; };
+  const modelP = Promise.all(Object.entries(MODEL_SPECS).map(([sp, m]) => Promise.race([loadAlpacaModel(m.url, m.h), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 20000))])
+    .then(r => { models[sp] = r; if (sp === 'alpaca') alpacaModel = r; tick(); }, err => { delete models[sp]; tick(); console.warn(SPECIES[sp].n + ' 모델을 못 불러와서 도형 캐릭터를 써요', err); })));
   try {
     const res = await fetch('questions.json');
     qs = await res.json();
