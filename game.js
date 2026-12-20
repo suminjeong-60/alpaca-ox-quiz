@@ -62,7 +62,6 @@ const SP_INFO = {
 // 색마다 한잎→두잎→세잎→네잎. 색이 한 단계 오를 때마다 그 색을 채우는 경험치는 전 색의 두 배, 같은 색 안에서도 잎이 늘수록 더 많이 필요해요.
 // 금색 네잎(최고) = 하루 20시간씩 1년(약 8판/시간 × 판당 평균 약 185점)에 맞춘 약 1,100만 경험치
 const CL_TIERS = [
-  { n: '흰색', f: '#ffffff', s: '#8f98a3' },
   { n: '노란색', f: '#ffd43b', s: '#c99700' },
   { n: '초록색', f: '#51cf66', s: '#2b8a3e' },
   { n: '파란색', f: '#4dabf7', s: '#1864ab' },
@@ -72,8 +71,8 @@ const CL_TIERS = [
   { n: '반짝이는 은색', f: ['#ffffff', '#ced4da', '#868e96'], s: '#5c636a', sp: '#ffffff' },
   { n: '반짝이는 금색', f: ['#fff9db', '#fcc419', '#e8590c'], s: '#a35200', sp: '#fff3bf' },
 ];
-const CL_LEAF = ['한잎', '두잎', '세잎', '네잎'], CL_W = [1, 1.25, 1.5, 1.75], CL_BASE = 4650, LV_MAX = CL_TIERS.length * 4;
-const LV_NEED = [0, 0]; // LV_NEED[L] = L레벨이 되는 데 필요한 누적 경험치(1레벨 = 흰색 한잎, 0부터)
+const CL_LEAF = ['한잎', '두잎', '세잎', '네잎'], CL_W = [1, 1.25, 1.5, 1.75], CL_BASE = 9320, LV_MAX = CL_TIERS.length * 4;
+const LV_NEED = [0, 0]; // LV_NEED[L] = L레벨이 되는 데 필요한 누적 경험치(1레벨 = 노란색 한잎, 0부터)
 for (let L = 1; L < LV_MAX; L++) { const k = Math.floor((L - 1) / 4), n = (L - 1) % 4; LV_NEED[L + 1] = LV_NEED[L] + Math.round(CL_BASE * 2 ** k * CL_W[n] / 10) * 10; }
 const lvOf = xp => { let L = 1; while (L < LV_MAX && xp >= LV_NEED[L + 1]) L++; return L; };
 const cleanLv = v => Math.max(0, Math.min(LV_MAX, v | 0));
