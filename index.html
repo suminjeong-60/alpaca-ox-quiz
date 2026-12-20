@@ -49,6 +49,8 @@ button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.18)}
 #roster li{display:flex;align-items:center;gap:8px;background:#fff;border-radius:10px;padding:6px 10px;font-size:15px}
 #roster i{width:18px;height:18px;border-radius:50%;border:2px solid #d8d0bd;display:inline-block}
 #roster b{font:12px Jua,sans-serif;color:#fff;background:var(--o);border-radius:6px;padding:1px 6px;font-weight:400}
+#roster b{margin-left:auto}#roster b.rdy{background:#2f9e44}#roster b.wt{background:#adb5bd}
+#readyBtn{width:100%;margin:6px 0}#readyBtn.on{background:#2f9e44}
 #leaveRoom{margin-top:6px}
 .rules{font-size:14px;color:#4b4560;background:#f3f9ff;border-radius:14px;padding:10px 14px;margin:0}
 .rules li{margin:2px 0}
@@ -77,6 +79,7 @@ button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.18)}
 #kick{position:absolute;right:18px;bottom:30px;width:110px;height:110px;border-radius:50%;background:var(--acc);font-size:20px;pointer-events:auto;line-height:1.1}
 #kick.cd,#spit.cd{opacity:.5}
 #jumpB{position:absolute;right:30px;bottom:150px;width:78px;height:78px;border-radius:50%;background:#c9f2c7;font-size:17px;pointer-events:auto}
+#turnB{position:absolute;left:61px;bottom:186px;width:72px;height:60px;border-radius:18px;background:#ffd6a5;font-size:16px;pointer-events:auto;line-height:1.1;padding:0}
 #spit{position:absolute;right:140px;bottom:22px;width:84px;height:84px;border-radius:50%;background:#8fe3ff;font-size:17px;pointer-events:auto;line-height:1.1}
 .keys{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:rgba(255,253,248,.85);border-radius:10px;padding:4px 12px;font-size:14px}
 /* 모달 */
@@ -94,7 +97,7 @@ button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.18)}
 #res td:last-child{text-align:right;font-family:Jua}
 #res tr.me td{background:#dff0ff}
 .big{font:22px Jua,sans-serif;margin:6px 0}
-@media(max-width:640px){#qtext{font-size:19px}#timer{width:54px;height:54px;font-size:24px;top:auto;bottom:196px;right:auto;left:50%;transform:translateX(-50%)}#side{top:auto;bottom:240px;font-size:13px;min-width:0}#side ol{display:none}#lobby{top:38vh;border-radius:22px 22px 0 0;width:100%}#lobby h1{font-size:32px}.cards button{width:96px;height:140px}#tools{top:auto;bottom:244px;right:12px}}
+@media(max-width:640px){#qtext{font-size:19px}#timer{width:54px;height:54px;font-size:24px;top:auto;bottom:196px;right:auto;left:50%;transform:translateX(-50%)}#side{top:auto;bottom:262px;font-size:13px;min-width:0}#side ol{display:none}#lobby{top:38vh;border-radius:22px 22px 0 0;width:100%}#lobby h1{font-size:32px}.cards button{width:96px;height:140px}#tools{top:auto;bottom:244px;right:12px}}
 @media(prefers-reduced-motion:reduce){#banner{transition:none}}
 </style>
 </head>
@@ -122,6 +125,7 @@ button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.18)}
     <div class="rrow"><input id="invite" readonly aria-label="초대 링크"><button id="copyInv">링크 복사</button></div>
     <ul id="roster"></ul>
     <p class="cash" id="roomNote"></p>
+    <button id="readyBtn" class="main hide">레디</button>
     <button id="leaveRoom">방 나가기</button>
   </div>
   <div id="botsBox"><h3>AI 알파카 수 <span class="cash" id="botsLbl"></span></h3>
@@ -139,8 +143,9 @@ button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.18)}
     <li>얼음 카드는 다음 문제가 끝나기 전에 '얼음 카드 쓰기'를 눌러 한 명을 얼려요. 언 알파카는 움직이지도, 밀리지도 않아요. 안 쓰면 사라져요.</li>
     <li>친구와 함께: 방을 만들고 방 코드나 링크를 보내면 친구가 들어와요. 방장 기기가 게임을 진행해요.</li>
     <li>방향키(WASD)로 움직이고 스페이스로 뒷발차기를 해요. 뒤에 있는 알파카가 1칸 밀려나요(1초마다). 덩치가 커진 알파카는 뒤쪽 위·가운데·아래 3칸의 알파카를 한 번에 차요.</li>
+    <li>B키나 조이스틱 위 "뒤로 돌기" 버튼을 누르면 그 자리에서 바로 뒤로 돌아요. 뒷발차기할 방향을 맞출 때 편해요.</li>
     <li>정답을 맞힌 알파카는 다음 문제가 시작될 때까지 두 발로 서서 알파카 댄스를 춰요.</li>
-    <li>J로 침을 뱉어요. 앞쪽 3칸 안에서 처음 맞은 알파카는 5초 동안 땀을 흘리며 뒷발차기를 못 해요(1초마다).</li>
+    <li>J로 침을 뱉어요. 앞쪽 3칸 안에서 처음 맞은 알파카는 5초 동안 땀을 흘리며 뒷발차기와 점프를 못 해요(1초마다).</li>
     <li>폰에서는 조이스틱을 살짝 밀면 방향만 바뀌고, 끝까지 밀면 움직여요.</li>
     <li>답을 고르는 동안 정답 칸에 가장 먼저 들어가 버티는 알파카가 금색으로 반짝여요. 1등이 바뀌면 금색도 옮겨 가요.</li>
     <li>끝까지 살아남으면 100포인트, 점수 1·2·3등은 100·50·20포인트를 더 받아요.</li>
@@ -157,7 +162,8 @@ button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.18)}
   <button id="kick" class="hide">뒷발<br>차기</button>
   <button id="spit" class="hide">침<br>뱉기</button>
   <button id="jumpB" class="hide">점프</button>
-  <div class="keys" id="keys">이동: 방향키·WASD · 방향만: Shift+방향키 · 뒷발차기: 스페이스 · 침뱉기: J · 점프: L</div>
+  <button id="turnB" class="hide" aria-label="뒤로 돌기">뒤로<br>돌기</button>
+  <div class="keys" id="keys">이동: 방향키·WASD · 방향만: Shift+방향키 · 뒷발차기: 스페이스 · 침뱉기: J · 점프: L · 뒤로 돌기: B</div>
 </div>
 
 <div id="mCard" class="modal hide"><div class="panel"><h2>1등! 카드를 뽑아요</h2><p id="cardMsg">세 장 중 한 장을 고르세요. 다음 판 시작에 저절로 써져요.</p><div class="cards" id="cards"></div><p id="cardLeft" class="cash"></p></div></div>

@@ -159,44 +159,97 @@ for (let i = 0; i < 12; i++) { const c = new THREE.Group(); for (let k = 0; k < 
 
 // ---------- 알파카 모델 ----------
 function M(x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) { return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)); }
-function part(geo, m, c) { const g = geo.toNonIndexed(); g.applyMatrix4(m); const n = g.attributes.position.count, col = new Float32Array(n * 3), cc = new THREE.Color(c); for (let i = 0; i < n; i++) { col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b; } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g; }
+function hash3(x, y, z) { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); }
+// 부품 하나: 모양을 옮기고, 털 울퉁불퉁함·털빛 얼룩·아래쪽 그늘을 꼭짓점 색에 굽는다
+function part(geo, m, c, o = {}) {
+  const g = geo.clone();
+  const p = g.attributes.position;
+  if (o.fluff) for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + (hash3(Math.round(x * 50), Math.round(y * 50), Math.round(z * 50)) - 0.5) * o.fluff; p.setXYZ(i, x * k, y * k, z * k); }
+  g.applyMatrix4(m);
+  const n = p.count, col = new Float32Array(n * 3), cc = new THREE.Color(c), nr = g.attributes.normal;
+  for (let i = 0; i < n; i++) {
+    const ny = nr.getY(i), y = p.getY(i);
+    let k = o.flat ? 1 : 0.8 + 0.2 * (ny * 0.5 + 0.5); // 아래를 향한 면은 살짝 어둡게
+    if (!o.flat && y < 0.42) k *= 0.86 + 0.14 * Math.max(0, y / 0.42); // 배·다리 안쪽 그늘
+    if (o.fluff) k *= 0.93 + 0.07 * hash3(Math.round(p.getX(i) * 40), Math.round(y * 40), Math.round(p.getZ(i) * 40)); // 털빛 얼룩
+    col[i * 3] = cc.r * k; col[i * 3 + 1] = cc.g * k; col[i * 3 + 2] = cc.b * k;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return g;
+}
 function merge(list) {
-  const out = new THREE.BufferGeometry(); let n = 0; list.forEach(g => n += g.attributes.position.count);
+  const out = new THREE.BufferGeometry(); let n = 0, ni = 0; list.forEach(g => { n += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; });
   for (const name of ['position', 'normal', 'color']) { const arr = new Float32Array(n * 3); let o = 0; for (const g of list) { arr.set(g.attributes[name].array, o); o += g.attributes[name].array.length; } out.setAttribute(name, new THREE.BufferAttribute(arr, 3)); }
+  const idx = new (n > 65535 ? Uint32Array : Uint16Array)(ni); let o = 0, base = 0;
+  for (const g of list) { if (g.index) for (let i = 0; i < g.index.count; i++) idx[o++] = g.index.array[i] + base; else for (let i = 0; i < g.attributes.position.count; i++) idx[o++] = i + base; base += g.attributes.position.count; }
+  out.setIndex(new THREE.BufferAttribute(idx, 1)); out.computeBoundingSphere();
   return out;
 }
-const SPH = new THREE.SphereGeometry(1, 14, 10), CYL = new THREE.CylinderGeometry(1, 1, 1, 8), CONE = new THREE.ConeGeometry(1, 1, 8);
-const WH = '#ffffff', DK = '#2a2330', SN = '#fff1dc', PK = '#ff9db5';
+const SPH = new THREE.SphereGeometry(1, 18, 14), PUF = new THREE.SphereGeometry(1, 12, 9), SML = new THREE.SphereGeometry(1, 10, 8);
+const LEG = new THREE.CylinderGeometry(1, 0.8, 1, 12, 1), NECK = new THREE.CylinderGeometry(0.75, 1, 1, 14, 3), EAR = new THREE.SphereGeometry(1, 10, 8);
+const WH = '#ffffff', CR = '#fff0dc', DK = '#2a2330', HF = '#5a463c', PK = '#ff9db5', EYEW = '#ffffff';
+const F = { fluff: 0.07 }, F2 = { fluff: 0.04 };
+const fleece = [];
+// 몸통 털 뭉치: 타원 몸통 위를 덮는 둥근 송이들
+for (let ring = 0; ring < 3; ring++) for (let k = 0; k < [8, 7, 4][ring]; k++) {
+  const a = (k / [8, 7, 4][ring]) * Math.PI * 2 + ring * 0.45, lat = [0.3, 0.85, 1.35][ring];
+  const x = Math.sin(a) * Math.cos(lat - 0.4) * 0.3, z = Math.cos(a) * Math.cos(lat - 0.4) * 0.36 - 0.02, y = 0.5 + Math.sin(lat - 0.4) * 0.26;
+  if (y < 0.36) continue;
+  const r = [0.15, 0.15, 0.13][ring] + hash3(ring, k, 1) * 0.03;
+  fleece.push(part(PUF, M(x, y, z, r, r * 0.9, r), WH, F));
+}
 const bodyGeo = merge([
-  part(SPH, M(0, 0.5, 0, 0.36, 0.32, 0.42), WH),
-  part(SPH, M(0.18, 0.62, 0.05, 0.2, 0.18, 0.22), WH), part(SPH, M(-0.18, 0.62, -0.05, 0.2, 0.18, 0.22), WH), part(SPH, M(0, 0.7, -0.15, 0.22, 0.17, 0.22), WH),
-  part(CYL, M(0, 0.8, 0.24, 0.12, 0.42, 0.12, 0.25), WH),
-  part(SPH, M(0, 1.04, 0.3, 0.21, 0.2, 0.2), WH),
-  part(SPH, M(0, 1.2, 0.27, 0.14, 0.1, 0.13), WH),
-  part(SPH, M(0, 0.98, 0.47, 0.11, 0.09, 0.1), SN),
-  part(SPH, M(0, 1.0, 0.565, 0.03, 0.022, 0.02), DK),
-  part(SPH, M(0.095, 1.08, 0.46, 0.035, 0.04, 0.03), DK), part(SPH, M(-0.095, 1.08, 0.46, 0.035, 0.04, 0.03), DK),
-  part(SPH, M(0.14, 1.0, 0.43, 0.04, 0.025, 0.02), PK), part(SPH, M(-0.14, 1.0, 0.43, 0.04, 0.025, 0.02), PK),
-  part(CONE, M(0.13, 1.25, 0.26, 0.05, 0.16, 0.05, 0, 0, -0.3), WH), part(CONE, M(-0.13, 1.25, 0.26, 0.05, 0.16, 0.05, 0, 0, 0.3), WH),
-  part(CYL, M(0.16, 0.13, 0.2, 0.065, 0.28, 0.065), WH), part(CYL, M(-0.16, 0.13, 0.2, 0.065, 0.28, 0.065), WH),
-  part(SPH, M(0.16, 0.0, 0.22, 0.07, 0.035, 0.08), DK), part(SPH, M(-0.16, 0.0, 0.22, 0.07, 0.035, 0.08), DK),
-  part(SPH, M(0, 0.56, -0.42, 0.09, 0.09, 0.09), WH),
+  part(SPH, M(0, 0.5, -0.02, 0.34, 0.3, 0.42), WH, F2),
+  ...fleece,
+  part(PUF, M(0, 0.58, 0.3, 0.2, 0.2, 0.16), WH, F),             // 가슴 털
+  part(PUF, M(0, 0.62, -0.44, 0.1, 0.1, 0.09), WH, F),           // 꼬리
+  part(SML, M(0, 0.67, -0.5, 0.07, 0.07, 0.06), WH, F),
+  // 목과 목털
+  part(NECK, M(0, 0.82, 0.25, 0.13, 0.46, 0.13, 0.22), WH, F2),
+  part(PUF, M(0, 0.72, 0.31, 0.13, 0.12, 0.11), WH, F), part(PUF, M(0, 0.86, 0.32, 0.11, 0.1, 0.09), WH, F),
+  // 머리
+  part(SPH, M(0, 1.05, 0.3, 0.2, 0.19, 0.19), WH, F2),
+  part(PUF, M(0.12, 1.0, 0.32, 0.1, 0.1, 0.1), WH, F2), part(PUF, M(-0.12, 1.0, 0.32, 0.1, 0.1, 0.1), WH, F2), // 볼살
+  // 머리 위 복슬 앞머리
+  part(PUF, M(0, 1.21, 0.27, 0.12, 0.09, 0.11), WH, F), part(PUF, M(0.08, 1.18, 0.34, 0.08, 0.07, 0.07), WH, F),
+  part(PUF, M(-0.08, 1.18, 0.34, 0.08, 0.07, 0.07), WH, F), part(PUF, M(0, 1.17, 0.39, 0.07, 0.06, 0.06), WH, F),
+  part(PUF, M(0, 1.2, 0.17, 0.09, 0.08, 0.08), WH, F),
+  // 주둥이, 코, 입
+  part(SPH, M(0, 0.975, 0.45, 0.115, 0.085, 0.1), CR),
+  part(SML, M(0, 1.005, 0.545, 0.026, 0.018, 0.014), DK, { flat: 1 }),
+  part(SML, M(0.022, 0.948, 0.537, 0.022, 0.009, 0.01, 0, 0, 0.5), DK, { flat: 1 }), part(SML, M(-0.022, 0.948, 0.537, 0.022, 0.009, 0.01, 0, 0, -0.5), DK, { flat: 1 }),
+  // 눈과 반짝이
+  part(SML, M(0.092, 1.075, 0.455, 0.036, 0.044, 0.026), DK, { flat: 1 }), part(SML, M(-0.092, 1.075, 0.455, 0.036, 0.044, 0.026), DK, { flat: 1 }),
+  part(SML, M(0.082, 1.09, 0.478, 0.012, 0.014, 0.008), EYEW, { flat: 1 }), part(SML, M(-0.102, 1.09, 0.478, 0.012, 0.014, 0.008), EYEW, { flat: 1 }),
+  part(SML, M(0.145, 1.0, 0.425, 0.042, 0.026, 0.02), PK, { flat: 1 }), part(SML, M(-0.145, 1.0, 0.425, 0.042, 0.026, 0.02), PK, { flat: 1 }),
+  // 바나나 모양 귀
+  part(EAR, M(0.135, 1.27, 0.24, 0.045, 0.1, 0.035, -0.15, 0, -0.35), WH), part(EAR, M(-0.135, 1.27, 0.24, 0.045, 0.1, 0.035, -0.15, 0, 0.35), WH),
+  part(EAR, M(0.138, 1.27, 0.268, 0.025, 0.07, 0.012, -0.15, 0, -0.35), PK, { flat: 1 }), part(EAR, M(-0.138, 1.27, 0.268, 0.025, 0.07, 0.012, -0.15, 0, 0.35), PK, { flat: 1 }),
 ]);
+// 앞다리 하나(어깨를 축으로 매달아 춤출 때 팔처럼 움직여요). 몸통 안쪽까지 올라가고 어깨 털로 이음
+const armGeo = merge([
+  part(LEG, M(0, 0.24, 0.2, 0.072, 0.42, 0.072), WH),
+  part(PUF, M(0, 0.34, 0.2, 0.105, 0.11, 0.105), WH, F),
+  part(SML, M(0, 0.035, 0.215, 0.078, 0.045, 0.088), HF),
+]).translate(0, -0.42, -0.2);
 const legGeo = merge([ // 엉덩이를 축으로 매단 뒷다리
-  part(CYL, M(0.16, -0.14, 0, 0.065, 0.28, 0.065), WH), part(CYL, M(-0.16, -0.14, 0, 0.065, 0.28, 0.065), WH),
-  part(SPH, M(0.16, -0.28, 0.02, 0.07, 0.035, 0.08), DK), part(SPH, M(-0.16, -0.28, 0.02, 0.07, 0.035, 0.08), DK),
-]);
+  part(LEG, M(0.15, 0.23, -0.2, 0.072, 0.4, 0.072), WH), part(LEG, M(-0.15, 0.23, -0.2, 0.072, 0.4, 0.072), WH),
+  part(PUF, M(0.15, 0.33, -0.21, 0.11, 0.12, 0.11), WH, F), part(PUF, M(-0.15, 0.33, -0.21, 0.11, 0.12, 0.11), WH, F),
+  part(SML, M(0.15, 0.035, -0.185, 0.078, 0.045, 0.088), HF), part(SML, M(-0.15, 0.035, -0.185, 0.078, 0.045, 0.088), HF),
+]).translate(0, -0.29, 0.2);
 const shadowGeo = new THREE.CircleGeometry(0.4, 16), shadowMat = new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.22, depthWrite: false });
 const bubbleGeo = new THREE.SphereGeometry(0.75, 18, 12), bubbleMat = new THREE.MeshLambertMaterial({ color: '#7fdcff', transparent: true, opacity: 0.32, depthWrite: false });
 const matCache = {};
+const SPEC = new THREE.Color('#1a1a1a');
 function makeAlpacaMesh(color) {
   const root = new THREE.Group(), pose = new THREE.Group();
-  const mat = new THREE.MeshLambertMaterial({ color, vertexColors: true });
+  const mat = new THREE.MeshPhongMaterial({ color, vertexColors: true, shininess: 6, specular: SPEC }); // 털이 부드럽게 보이도록 픽셀 단위 음영
   const body = new THREE.Mesh(bodyGeo, mat); pose.add(body);
   const legs = new THREE.Mesh(legGeo, mat); legs.position.set(0, 0.29, -0.2); pose.add(legs);
+  const arms = [1, -1].map(sd => { const a = new THREE.Mesh(armGeo, mat); a.position.set(0.15 * sd, 0.42, 0.2); a.userData.sd = sd; pose.add(a); return a; });
   const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; root.add(sh);
   root.add(pose); scene.add(root);
-  return { root, pose, legs, mat, hat: null, bubble: null };
+  return { root, pose, legs, arms, mat, hat: null, bubble: null };
 }
 function hatMesh(id) {
   const g = new THREE.Group(), m = c => lam(c);
@@ -209,7 +262,7 @@ function hatMesh(id) {
 }
 function setHat(e, id) {
   const ms = e.mesh; if (ms.hat) { ms.pose.remove(ms.hat); ms.hat = null; }
-  if (id && id !== 'none') { ms.hat = hatMesh(id); ms.hat.position.set(0, 1.26, 0.27); ms.pose.add(ms.hat); }
+  if (id && id !== 'none') { ms.hat = hatMesh(id); ms.hat.position.set(0, 1.29, 0.27); ms.pose.add(ms.hat); }
 }
 function setBubble(e, on) { const ms = e.mesh; if (on && !ms.bubble) { ms.bubble = new THREE.Mesh(bubbleGeo, bubbleMat); ms.bubble.position.y = 0.6; ms.pose.add(ms.bubble); } if (!on && ms.bubble) { ms.pose.remove(ms.bubble); ms.bubble = null; } }
 
@@ -277,7 +330,7 @@ function spitTick(dt) {
       if (t && t.alive) {
         if (t.shield) { t.knock = 0.2; continue; }
         t.spitBan = SPIT_BAN; t.knock = 0.25;
-        if (t.human) { say(t, `${esc(ents[sp.from].name)}의 침에 맞았어요!<br>5초 동안 뒷발차기를 못 해요`, 1.6); if (t === me) beep(250, 0.25, 'sine', 0.06, 120); }
+        if (t.human) { say(t, `${esc(ents[sp.from].name)}의 침에 맞았어요!<br>5초 동안 뒷발차기와 점프를 못 해요`, 1.6); if (t === me) beep(250, 0.25, 'sine', 0.06, 120); }
         else if (ents[sp.from].human) say(ents[sp.from], `${esc(t.name)}에게 침 명중! 5초 동안 뒷발차기 금지`, 1.2);
       }
     }
@@ -292,6 +345,7 @@ function beep(f, d = 0.12, type = 'sine', v = 0.08, f2) {
 }
 
 // ---------- 게임 상태 ----------
+let myReady = false; // 친구 방 손님의 레디 상태
 let Q = [], qs = [], round = 0, phase = 'loading', pt = 0, speed = 1, camMode = 'follow';
 let pending = null, roundFx = {}, roundFirst = null, judgeStage = 0, lastBeep = -1;
 let mode = 'solo', net = null, roomCode = '', roster = [], pickDeadline = 0, pickHand = null, sendT = 0;
@@ -302,6 +356,7 @@ function myName() { let n = (P.name || '').trim() || '나의 알파카'; if (bot
 
 function newGame() {
   const seatsH = mode === 'host' ? roster.filter(p => p.pid !== 'host') : [];
+  for (const p of roster) p.ready = false; // 다음 판은 다시 레디
   for (const e of ents) scene.remove(e.mesh.root);
   goldE = null; spits.length = 0; spitPool.forEach(m => m.visible = false);
   occ.fill(-1); ents = []; clock = 0; round = 0; pending = null; speed = 1;
@@ -556,8 +611,13 @@ function jumpLanding(e) { // 앞 칸부터 알파카를 밟고 넘어가 처음 
   }
   return null;
 }
+function turnAround(e) { // 그 자리에서 바로 뒤로 돌기
+  if (phase !== 'answer' || !e.alive || e.frozen || e.fly || e.jump) return;
+  e.fx = -e.fx || 0; e.fy = -e.fy || 0; e.hop = 1;
+}
 function jump(e) {
   if (phase !== 'answer' || !e.alive || e.fly || e.jumpCd > 0 || e.frozen || e.leashBy >= 0) return;
+  if (e.spitBan > 0) { if (e.human && (e !== me || bannerT <= 0.3)) say(e, `침을 맞아서 ${Math.ceil(e.spitBan)}초 동안 점프를 못 해요`, 1); return; }
   const L = jumpLanding(e); if (!L) return;
   e.jumpCd = JUMP_CD; e.jc = (e.jc || 0) + 1;
   const fx = e.rx, fz = e.rz;
@@ -795,7 +855,7 @@ function newPreview() { // 대기실에서 보여줄 알파카들
 $('bots').addEventListener('input', ev => { P.bots = Math.max(0, Math.min(99, +ev.target.value | 0)); save(); renderRoom(); if (mode === 'host') sendRoster(); });
 $('nm').addEventListener('input', ev => { P.name = ev.target.value.slice(0, 10); save(); if (me) me.name = myName(); renderRank(); if (mode === 'host' && roster[0]) { roster[0].name = myName(); sendRoster(); renderRoom(); } else if (mode === 'client' && net) net.send({ t: 'hello', name: myName(), color: P.color, hat: P.hat }); });
 $('start').onclick = () => {
-  if (mode === 'client') return;
+  if (mode === 'client' || $('start').disabled) return;
   try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume && actx.resume(); } catch (e) {}
   newGame();
 };
@@ -814,13 +874,14 @@ addEventListener('keydown', ev0 => {
   if (KEYMAP[ev.key]) { keys.add(ev.key); keyOrder = ev.key; ev.preventDefault(); }
   if (ev.key === 'j' || ev.key === 'J') { act('spit'); ev.preventDefault(); }
   if (ev.key === 'l' || ev.key === 'L') { act('jump'); ev.preventDefault(); }
+  if (ev.key === 'b' || ev.key === 'B') { act('turn'); ev.preventDefault(); }
   if (ev.key === ' ' || ev.key === 'k' || ev.key === 'K') { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); act('kick'); ev.preventDefault(); }
 });
 let keyOrder = null;
 addEventListener('keyup', ev => { keys.delete(normKey(ev)); if (ev.key === 'Shift') shiftHeld = false; if (ev.key === ' ' && !(ev.target && ev.target.tagName === 'INPUT')) ev.preventDefault(); });
 addEventListener('blur', () => { keys.clear(); shiftHeld = false; });
 let padTurn = false, shiftHeld = false, padDir = null, touch = matchMedia('(pointer:coarse)').matches;
-function showTouch() { touch = true; $('joy').classList.remove('hide'); $('kick').classList.remove('hide'); $('spit').classList.remove('hide'); $('jumpB').classList.remove('hide'); $('keys').classList.add('hide'); }
+function showTouch() { touch = true; $('joy').classList.remove('hide'); $('kick').classList.remove('hide'); $('spit').classList.remove('hide'); $('jumpB').classList.remove('hide'); $('turnB').classList.remove('hide'); $('keys').classList.add('hide'); }
 if (touch) showTouch();
 addEventListener('touchstart', () => { if (!touch) showTouch(); }, { once: true, passive: true });
 // 화면 조이스틱: 손가락을 민 쪽(가로·세로 중 큰 쪽)으로 한 칸씩 계속 이동
@@ -843,6 +904,7 @@ addEventListener('touchstart', () => { if (!touch) showTouch(); }, { once: true,
 $('kick').addEventListener('pointerdown', ev => { ev.preventDefault(); act('kick'); });
 $('spit').addEventListener('pointerdown', ev => { ev.preventDefault(); act('spit'); });
 $('jumpB').addEventListener('pointerdown', ev => { ev.preventDefault(); act('jump'); });
+$('turnB').addEventListener('pointerdown', ev => { ev.preventDefault(); act('turn'); });
 function turnOnly() { return padDir ? padTurn : shiftHeld; }
 function heldDir() {
   if (padDir) return padDir;
@@ -881,7 +943,7 @@ function update(dt) {
     pickWait -= dt; if (pickWait <= 0) startRound();
   }
   if (mode === 'host' && net) { sendT -= dt; if (sendT <= 0) { sendT = 0.08; net.all(snapshot()); } }
-  if (touch && me) { const kb = $('kick'); kb.classList.toggle('cd', me.kickCd > 0 || me.spitBan > 0); const lbl = me.spitBan > 0 ? `금지<br>${Math.ceil(me.spitBan)}` : '뒷발<br>차기'; if (kb.innerHTML !== lbl) kb.innerHTML = lbl; $('spit').classList.toggle('cd', me.spitCd > 0); }
+  if (touch && me) { const kb = $('kick'); kb.classList.toggle('cd', me.kickCd > 0 || me.spitBan > 0); const lbl = me.spitBan > 0 ? `금지<br>${Math.ceil(me.spitBan)}` : '뒷발<br>차기'; if (kb.innerHTML !== lbl) kb.innerHTML = lbl; $('spit').classList.toggle('cd', me.spitCd > 0);  const jb = $('jumpB'); jb.classList.toggle('cd', me.spitBan > 0 || me.jumpCd > 0); const jl = me.spitBan > 0 ? `금지<br>${Math.ceil(me.spitBan)}` : '점프'; if (jb.innerHTML !== jl) jb.innerHTML = jl; }
   hudTick();
 }
 function timerShow(t, cls) { const el = $('timer'); el.className = cls; el.innerHTML = t; }
@@ -929,9 +991,10 @@ function render(dt, now) {
       ms.pose.rotation.x = th;
       ms.pose.rotation.z = Math.sin(u * 4.5) * 0.28;
       ms.pose.position.set(Math.sin(u * 4.5) * 0.06, -0.25 * Math.sin(th) + Math.abs(beat) * 0.12, -0.25 + 0.25 * Math.cos(th));
-      ms.legs.rotation.x = Math.sin(u * 9) * 0.35;
+      ms.legs.rotation.x = Math.sin(u * 9) * 0.25;
+      for (const a of ms.arms) { const sd = a.userData.sd; a.rotation.x = -1.5 + Math.sin(u * 9 + (sd > 0 ? 0 : Math.PI)) * 0.45; a.rotation.z = sd * (0.35 + Math.sin(u * 4.5) * 0.15); } // 앞다리를 팔처럼 번갈아 흔들기
       ms.danceY = Math.sin(u * 2.2) * 0.7;
-    } else if (ms.danceY) { ms.danceY = 0; ms.pose.position.x = 0; }
+    } else { if (ms.danceY) { ms.danceY = 0; ms.pose.position.x = 0; } for (const a of ms.arms) { a.rotation.x *= 0.8; a.rotation.z *= 0.8; } }
     const gh = !!e.ghost && e.alive; if (ms.mat.transparent !== gh) { ms.mat.transparent = gh; ms.mat.opacity = gh ? 0.45 : 1; ms.mat.needsUpdate = true; }
     if (e.frozen && e.alive) { if (!ms.ice) { ms.ice = new THREE.Mesh(iceGeo, iceMat); ms.ice.position.y = 0.62; ms.root.add(ms.ice); } ms.ice.visible = true; } else if (ms.ice) ms.ice.visible = false;
     if (phase === 'lobby' && !e.isPlayer) ms.pose.rotation.y = Math.sin(now / 900 + e.id) * 0.25; else ms.pose.rotation.y = ms.danceY || 0;
@@ -988,7 +1051,7 @@ function snapshot() {
 function act(kind) {
   if (!me || phase !== 'answer') return;
   if (mode === 'client') { if (net) net.send({ t: kind }); return; }
-  if (kind === 'kick') kick(me); else if (kind === 'jump') jump(me); else spit(me);
+  if (kind === 'kick') kick(me); else if (kind === 'jump') jump(me); else if (kind === 'turn') turnAround(me); else spit(me);
 }
 const cleanName = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 10) || '알파카';
 const cleanColor = c => /^#[0-9a-f]{6}$/i.test(c) ? c : '#f6ead7';
@@ -1052,6 +1115,7 @@ function hostMsg(pid, m) {
     p.name = uniqName(cleanName(m.name), pid); p.color = cleanColor(m.color); p.hat = cleanHat(m.hat);
     sendRoster(); renderRoom(); return;
   }
+  if (m.t === 'ready') { const p = roster.find(x => x.pid === pid); if (p && (phase === 'lobby' || phase === 'result')) { p.ready = !!m.on; sendRoster(); renderRoom(); } return; }
   const e = ents.find(x => x.remote === pid);
   if (!e) return;
   if (m.t === 'in') { const d = Array.isArray(m.d) ? DIRN.find(x => x[0] === m.d[0] && x[1] === m.d[1]) : null; e.inp = { d: d || null, turn: !!m.turn }; }
@@ -1059,6 +1123,7 @@ function hostMsg(pid, m) {
   else if (m.t === 'spit') { if (phase === 'answer') spit(e); }
   else if (m.t === 'useice') useIce(e, ents[m.target | 0]);
   else if (m.t === 'jump') jump(e);
+  else if (m.t === 'turn') turnAround(e);
   else if (m.t === 'pick' && phase === 'pick' && pickHand && roundFirst === e) {
     const type = pickHand.includes(m.type) ? m.type : pick(pickHand), tg = ents[m.target];
     pending = { holder: e.id, type, target: CARDS[type].cat ? (m.target >= 0 && m.target < CATS.length ? m.target | 0 : 0) : CARDS[type].t && tg && tg.alive && tg !== e ? tg.id : null };
@@ -1072,7 +1137,7 @@ function onLeave(pid) {
   if (e) { e.remote = null; e.human = false; e.inp = null; if (e.alive) { sayAll(`${esc(e.name)}이(가) 나가서 AI가 대신해요`, 1.6); const q = Q[round - 1]; e.bot = { knows: q ? Math.random() < KNOW[q.stars] : true, react: 0, decided: false, side: null, tx: e.gx, ty: e.gy, stuck: 0, cd: 0.2 }; } }
   sendRoster(); renderRoom();
 }
-function sendRoster() { if (net && mode === 'host') net.all({ t: 'roster', code: roomCode, ps: roster.map(p => ({ n: p.name, c: p.color, h: p.hat, host: p.pid === 'host' ? 1 : 0 })), bots: P.bots }); }
+function sendRoster() { if (net && mode === 'host') net.all({ t: 'roster', code: roomCode, ps: roster.map(p => ({ n: p.name, c: p.color, h: p.hat, host: p.pid === 'host' ? 1 : 0, r: p.pid === 'host' || p.ready ? 1 : 0 })), bots: P.bots }); }
 function joinRoom(code) {
   code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
   if (!code || net) { if (!code) netNote('방 코드를 넣어 주세요.'); return; }
@@ -1086,7 +1151,7 @@ function joinRoom(code) {
     msg: (from, m) => { if (from === 'host') clientMsg(m); },
   });
 }
-function closeNet() { if (net) net.close(); net = null; mode = 'solo'; roster = []; roomCode = ''; renderRoom(); }
+function closeNet() { if (net) net.close(); net = null; mode = 'solo'; roster = []; roomCode = ''; myReady = false; renderRoom(); }
 function leaveRoom(msg) {
   closeNet();
   if (phase !== 'lobby') { $('mRes').classList.add('hide'); $('mCard').classList.add('hide'); $('mTgt').classList.add('hide'); openLobby(); }
@@ -1100,23 +1165,27 @@ function renderRoom() {
   const nH = Math.max(1, roster.length);
   $('bots').max = String(PLAYERS - nH); if (P.bots > PLAYERS - nH) { P.bots = PLAYERS - nH; save(); }
   const total = mode === 'client' ? nH + (roomBots | 0) : nH + P.bots;
-  $('start').disabled = mode === 'client';
-  $('start').textContent = mode === 'client' ? '방장이 시작하기를 기다려요' : `게임 시작 (${total}마리)`;
+  const guests = mode === 'host' ? roster.filter(p => p.pid !== 'host') : [], nReady = guests.filter(p => p.ready).length, waitReady = guests.length > 0 && nReady < guests.length;
+  $('start').disabled = mode === 'client' || waitReady;
+  $('start').textContent = mode === 'client' ? (myReady ? '준비 완료! 방장이 시작하기를 기다려요' : '레디를 누르면 준비돼요') : waitReady ? `친구가 모두 레디하면 시작할 수 있어요 (${nReady}/${guests.length}명 준비)` : `게임 시작 (${total}마리)`;
+  $('readyBtn').classList.toggle('hide', !(mode === 'client' && inRoom));
+  $('readyBtn').textContent = myReady ? '레디 취소' : '레디'; $('readyBtn').classList.toggle('on', myReady);
   $('botsLbl').textContent = `· ${P.bots}마리 (사람까지 ${nH + P.bots}마리)`;
   if (!inRoom) return;
   $('roomTitle').textContent = `방 코드 ${roomCode}`;
   const link = location.origin + location.pathname + '?room=' + roomCode;
   $('invite').value = link;
-  $('roster').innerHTML = roster.map(p => `<li><i style="background:${cleanColor(p.color)}"></i><span>${esc(p.name)}</span>${p.host || p.pid === 'host' ? '<b>방장</b>' : ''}</li>`).join('');
+  $('roster').innerHTML = roster.map(p => `<li><i style="background:${cleanColor(p.color)}"></i><span>${esc(p.name)}</span>${p.host || p.pid === 'host' ? '<b>방장</b>' : p.ready ? '<b class="rdy">준비 완료</b>' : '<b class="wt">준비 중</b>'}</li>`).join('');
   $('roomNote').textContent = mode === 'host' ? `친구에게 방 코드나 링크를 보내 주세요. 사람 ${nH}명, AI ${P.bots}마리` : `사람 ${nH}명, AI ${roomBots}마리로 시작해요`;
 }
 let roomBots = 0;
+$('readyBtn').onclick = () => { if (mode !== 'client' || !net) return; myReady = !myReady; net.send({ t: 'ready', on: myReady }); beep(myReady ? 720 : 420, 0.1, 'triangle', 0.05); renderRoom(); };
 function clientMsg(m) {
   if (!m || typeof m !== 'object') return;
-  if (m.t === 'roster') { roster = (Array.isArray(m.ps) ? m.ps : []).slice(0, 12).map(p => ({ name: cleanName(p.n), color: cleanColor(p.c), hat: cleanHat(p.h), host: !!p.host })); roomBots = Math.max(0, Math.min(99, m.bots | 0)); netNote(''); renderRoom(); }
+  if (m.t === 'roster') { roster = (Array.isArray(m.ps) ? m.ps : []).slice(0, 12).map(p => ({ name: cleanName(p.n), color: cleanColor(p.c), hat: cleanHat(p.h), host: !!p.host, ready: !!p.r })); roomBots = Math.max(0, Math.min(99, m.bots | 0)); netNote(''); renderRoom(); }
   else if (m.t === 'busy') { leaveRoom('이 방은 지금 게임 중이에요. 끝나면 다시 들어와 주세요.'); }
   else if (m.t === 'full') { leaveRoom('방이 가득 찼어요.'); }
-  else if (m.t === 'start') clientStart(m);
+  else if (m.t === 'start') { myReady = false; for (const p of roster) p.ready = false; clientStart(m); }
   else if (m.t === 's') applySnap(m);
   else if (m.t === 'ban') banner(String(m.h || ''), Math.min(4, +m.d || 2));
   else if (m.t === 'drop' && fields[m.k]) fields[m.k].drop = 1;
@@ -1199,7 +1268,7 @@ function clientUpdate(dt) {
   const d = me && me.alive ? heldDir() : null, key = d ? d.join(',') + (turnOnly() ? 't' : '') : '';
   inT -= dt;
   if (net && (key !== inKey || inT <= 0)) { inKey = key; inT = 0.5; net.send({ t: 'in', d: d || null, turn: d ? turnOnly() : false }); }
-  if (touch && me) { const kb = $('kick'); kb.classList.toggle('cd', me.spitBan > 0); const lbl = me.spitBan > 0 ? `금지<br>${Math.ceil(me.spitBan)}` : '뒷발<br>차기'; if (kb.innerHTML !== lbl) kb.innerHTML = lbl; }
+  if (touch && me) { const kb = $('kick'); kb.classList.toggle('cd', me.spitBan > 0); const lbl = me.spitBan > 0 ? `금지<br>${Math.ceil(me.spitBan)}` : '뒷발<br>차기'; if (kb.innerHTML !== lbl) kb.innerHTML = lbl;  const jb = $('jumpB'); jb.classList.toggle('cd', me.spitBan > 0 || me.jumpCd > 0); const jl = me.spitBan > 0 ? `금지<br>${Math.ceil(me.spitBan)}` : '점프'; if (jb.innerHTML !== jl) jb.innerHTML = jl; }
   hudTick();
 }
 $('iceBtn').onclick = () => chooseIce();
