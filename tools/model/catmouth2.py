@@ -6,7 +6,7 @@ src,out=sys.argv[1],sys.argv[2]; T=2048
 J,P,UV,I,img=load(src); P=P.astype(float); I64=I.astype(np.int64); N=vnormals(P,I)
 tex0=np.array(img.resize((T,T),Image.LANCZOS)).astype(np.float32)
 a=json.load(open('cat_align.json'))['front']; ref=np.array(Image.open('/mnt/project-files/alpaca-ox/models/refs/cat.png')).astype(np.float32)[:627,:627]; Q=627
-OX,OY=8.0,-52.0
+OX,OY=[float(v) for v in os.environ.get('OFF','8,-52').split(',')]
 su=UV[:,0].astype(np.float64)*T; sv=UV[:,1].astype(np.float64)*T
 _,tid,b0,b1=raster(su,sv,np.zeros(len(P)),I64,T,T); cov=tid>=0; t=tid[cov]; w0=b0[cov]; w1=b1[cov]; w2=1-w0-w1
 A,B,C=I64[t,0],I64[t,1],I64[t,2]
@@ -36,7 +36,7 @@ thinv=(dth<0.02)|(np.bincount(lab)[lab]<100)
 for _ in range(2): thinv=thinv|((Aadj@thinv.astype(float))>0)
 thin_t=(thinv[w[A]]|thinv[w[B]]|thinv[w[C]])
 # region: muzzle, solid core with a narrow soft edge
-cx,cy=0.0,-0.04; rx,ry=0.17,0.11
+cx,cy=0.0,float(os.environ.get('CY','-0.04')); rx,ry=0.2,0.12
 d=np.sqrt(((pos[:,0]-cx)/rx)**2+((pos[:,1]-cy)/ry)**2)
 m=np.clip((1-d)/0.2,0,1)*(pos[:,2]>0.27)*np.clip((0.03-pos[:,1])/0.02,0,1)
 fur=np.median(soft[(m>0.9)&~thin_t&(dw>0.5)],axis=0)
