@@ -4,7 +4,7 @@ const W = 24, H = 14;            // 격자 크기 (칸)
 const O_X0 = 1, X_X0 = 13, F_Y0 = 2, FS = 10; // O 땅: x 1~10, X 땅: x 13~22, y 2~11 (각 10×10 = 100칸)
 let SHR = 0; const SHR_MAX = 3, SHR_EVERY = 3; // 3라운드마다 O·X 땅이 위·아래·왼쪽·오른쪽에서 한 줄씩 줄어요(10×10 → 8×8 → 6×6 → 4×4, 4×4가 가장 작아요)
 const STORM_N = 5, SHOCK = 3; // 라운드마다 O·X 땅 위에 먹구름 5개씩, 번개 맞으면 3초 동안 못 움직여요
-const ROUNDS = 20, READ = 3, ANSWER = 10, PLAYERS = 100;
+const ROUNDS = 20, READ = 4, ANSWER = 10, PLAYERS = 100;
 const B_DUR = { alpaca: 0.4, cat: 0.8, bichon: 0.6, bird: 0.7, lizard: 0.65, mole: 0.4 }; // 기술 B 동작 길이(초)
 const cdMul = e => (e.fast ? 0.5 : 1) * (e.slow > 0 ? 2 : 1); // 이동 간격 배수: 속도 2배면 절반, 낼름에 핥이면 두 배
 const JUMP_CD = 1, KICK_CD = 1, MOVE_CD = 0.12, SPIT_CD = 2, SPIT_BAN = 5, SPIT_RANGE = 3;
@@ -60,7 +60,7 @@ const SP_INFO = {
 };
 // ---------- 경험치와 클로버 레벨 ----------
 // 색마다 한잎→두잎→세잎→네잎. 색이 한 단계 오를 때마다 그 색을 채우는 경험치는 전 색의 두 배, 같은 색 안에서도 잎이 늘수록 더 많이 필요해요.
-// 금색 네잎(최고) = 하루 20시간씩 1년(약 8판/시간 × 판당 평균 약 185점)에 맞춘 약 1,100만 경험치
+// 금색 네잎(최고) = 하루 20시간씩 1년(한 판 약 7분 8초 + 대기 30초 → 시간당 약 7.9판 × 판당 평균 약 185점)에 맞춘 약 1,060만 경험치
 const CL_TIERS = [
   { n: '노란색', f: '#ffd43b', s: '#c99700' },
   { n: '초록색', f: '#51cf66', s: '#2b8a3e' },
@@ -71,7 +71,7 @@ const CL_TIERS = [
   { n: '반짝이는 은색', f: ['#ffffff', '#ced4da', '#868e96'], s: '#5c636a', sp: '#ffffff' },
   { n: '반짝이는 금색', f: ['#fff9db', '#fcc419', '#e8590c'], s: '#a35200', sp: '#fff3bf' },
 ];
-const CL_LEAF = ['한잎', '두잎', '세잎', '네잎'], CL_W = [1, 1.25, 1.5, 1.75], CL_BASE = 9320, LV_MAX = CL_TIERS.length * 4;
+const CL_LEAF = ['한잎', '두잎', '세잎', '네잎'], CL_W = [1, 1.25, 1.5, 1.75], CL_BASE = 9010, LV_MAX = CL_TIERS.length * 4;
 const LV_NEED = [0, 0]; // LV_NEED[L] = L레벨이 되는 데 필요한 누적 경험치(1레벨 = 노란색 한잎, 0부터)
 for (let L = 1; L < LV_MAX; L++) { const k = Math.floor((L - 1) / 4), n = (L - 1) % 4; LV_NEED[L + 1] = LV_NEED[L] + Math.round(CL_BASE * 2 ** k * CL_W[n] / 10) * 10; }
 const lvOf = xp => { let L = 1; while (L < LV_MAX && xp >= LV_NEED[L + 1]) L++; return L; };
