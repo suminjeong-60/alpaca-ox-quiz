@@ -235,6 +235,39 @@ function label(text, bg) {
   g.fillStyle = '#fff'; g.font = '38px Jua, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 38);
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false })); s.scale.set(1.5, 0.42, 1); s.renderOrder = 10; scene.add(s); return s;
 }
+// 머리 위 닉네임과 감정 이모지
+function nameTag(text, kind) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), font = '30px Jua, sans-serif';
+  g.font = font; const tw = Math.max(30, Math.ceil(g.measureText(text).width || text.length * 26)); c.width = tw + 28; c.height = 46;
+  const bg = kind === 'm' ? '#2b2340' : kind === 'h' ? '#7048e8' : 'rgba(255,255,255,0.88)';
+  g.fillStyle = bg; g.beginPath(); g.roundRect ? g.roundRect(2, 2, c.width - 4, 42, 20) : g.rect(2, 2, c.width - 4, 42); g.fill();
+  g.font = font; g.fillStyle = kind === 'b' ? '#2b2340' : '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, c.width / 2, 25);
+  const tx = new THREE.CanvasTexture(c), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthWrite: false, transparent: true }));
+  const h = 0.3; s.scale.set(h * c.width / 46, h, 1); s.userData.hw = s.scale.x / 2; s.renderOrder = 5; return s;
+}
+const EMOS = [null, { e: '😠', n: '화남' }, { e: '😢', n: '슬픔' }, { e: '😂', n: '웃음' }, { e: '😫', n: '좌절' }, { e: '😄', n: '기쁨' }];
+const emoMats = EMOS.map(x => x && new THREE.SpriteMaterial({ map: tex(96, 96, (g, w, h) => { g.font = '76px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(x.e, 48, 54); }), depthWrite: false, transparent: true }));
+const camRight = new THREE.Vector3(), tagOff = new THREE.Vector3(), YAX = new THREE.Vector3(0, 1, 0);
+function updateTag(e, dt) { // 닉네임표와 이모지를 알파카 머리 위에
+  const ms = e.mesh, kind = e === me ? 'm' : e.human ? 'h' : 'b', key = e.name + '|' + kind;
+  if (ms.tagKey !== key) { if (ms.tag) { ms.root.remove(ms.tag); ms.tag.material.map.dispose(); ms.tag.material.dispose(); } ms.tag = nameTag(e.name, kind); ms.tag.position.set(0, 1.72, 0); ms.root.add(ms.tag); ms.tagKey = key; }
+  ms.tag.visible = phase !== 'lobby';
+  if (e.emoT > 0) {
+    e.emoT -= dt;
+    if (!ms.emo) { ms.emo = new THREE.Sprite(emoMats[1]); ms.emo.renderOrder = 6; ms.root.add(ms.emo); }
+    ms.emo.material = emoMats[e.emoK] || emoMats[5]; ms.emo.visible = ms.tag.visible;
+    const pop = 1 + Math.max(0, (e.emoT - 2.7) / 0.3) * 0.5, sc = 0.42 * pop;
+    ms.emo.scale.set(sc, sc, 1);
+    tagOff.copy(camRight).applyAxisAngle(YAX, -ms.root.rotation.y).multiplyScalar(ms.tag.userData.hw + 0.24);
+    ms.emo.position.set(tagOff.x, 1.72 + Math.sin(now2 / 140) * 0.02, tagOff.z);
+  } else if (ms.emo) ms.emo.visible = false;
+}
+let now2 = 0;
+function emote(e, k) {
+  if (!e || !EMOS[k] || (e.emoCd || 0) > clock) return;
+  e.emoCd = clock + 0.7; e.emoK = k; e.emoT = 3;
+  if (mode === 'host' && net) net.all({ t: 'emo', id: e.id, k });
+}
 const lblMe = label('나', '#2b2340'), lblFirst = label('1등', '#f59f00'), lblCard = label('카드', '#7048e8');
 lblFirst.visible = lblCard.visible = false;
 const rope = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 12 }, () => new THREE.Vector3())), new THREE.LineBasicMaterial({ color: '#7a4a24' }));
@@ -308,7 +341,7 @@ function beep(f, d = 0.12, type = 'sine', v = 0.08, f2) {
 }
 
 // ---------- 게임 상태 ----------
-let myReady = false; // 친구 방 손님의 레디 상태
+let myReady = false, hostOpen = false; // 친구 방 손님의 레디 상태, 방장 방이 열렸는지
 let Q = [], qs = [], round = 0, phase = 'loading', pt = 0, speed = 1, camMode = 'follow';
 let pending = null, roundFx = {}, roundFirst = null, judgeStage = 0, lastBeep = -1;
 let mode = 'solo', net = null, roomCode = '', roster = [], pickDeadline = 0, pickHand = null, sendT = 0;
@@ -687,6 +720,7 @@ function judgeTick() {
       else if (out) say(h, `${out}마리가 떨어졌어요`, 1.8);
     }
     judgeSounds(out);
+    for (const e of ents) if (!e.human && Math.random() < 0.05) emote(e, e.alive ? (Math.random() < 0.5 ? 5 : 3) : (Math.random() < 0.5 ? 2 : 4)); // AI도 가끔 감정 표현
   }
   if (judgeStage === 2 && pt > 3.3) { judgeStage = 3; endRound(); }
 }
@@ -873,6 +907,7 @@ addEventListener('keydown', ev0 => {
   if (ev.key === 'j' || ev.key === 'J') { act('spit'); ev.preventDefault(); }
   if (ev.key === 'l' || ev.key === 'L') { act('jump'); ev.preventDefault(); }
   if (ev.key === 'b' || ev.key === 'B') { act('turn'); ev.preventDefault(); }
+  if (/^[1-5]$/.test(ev.key) && document.activeElement === document.body) sendEmo(+ev.key);
   if (ev.key === ' ' || ev.key === 'k' || ev.key === 'K') { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); act('kick'); ev.preventDefault(); }
 });
 let keyOrder = null;
@@ -903,6 +938,9 @@ $('kick').addEventListener('pointerdown', ev => { ev.preventDefault(); act('kick
 $('spit').addEventListener('pointerdown', ev => { ev.preventDefault(); act('spit'); });
 $('jumpB').addEventListener('pointerdown', ev => { ev.preventDefault(); act('jump'); });
 $('turnB').addEventListener('pointerdown', ev => { ev.preventDefault(); act('turn'); });
+$('emoBtn').addEventListener('click', ev => { ev.preventDefault(); $('emoBar').classList.toggle('hide'); });
+$('emoBar').innerHTML = EMOS.map((x, i) => x ? `<button data-k="${i}" aria-label="${x.n}">${x.e}<small>${x.n}</small></button>` : '').join('');
+[...$('emoBar').children].forEach(b => b.addEventListener('click', ev => { ev.preventDefault(); sendEmo(+b.dataset.k); }));
 function turnOnly() { return padDir ? padTurn : shiftHeld; }
 function heldDir() {
   if (padDir) return padDir;
@@ -1007,12 +1045,13 @@ function render(dt, now) {
     goldE.mesh.mat.emissive.setRGB(0.35 + Math.sin(now / 150) * 0.2, 0.25 + Math.sin(now / 150) * 0.12, 0);
   } else sparkle.visible = false;
   for (const sp of spits) { if (sp.t < 0) continue; const m = sp.m; m.visible = true; const u = Math.min(1, sp.t / sp.d); m.position.set(sp.a.x + (sp.b.x - sp.a.x) * u, sp.a.y + (sp.b.y - sp.a.y) * u + Math.sin(u * Math.PI) * 0.25, sp.a.z + (sp.b.z - sp.a.z) * u); }
-  if (lblSpit.visible) { lblSpitT -= dt; if (lblSpitT <= 0 || !lblSpit.userData.e) lblSpit.visible = false; else put(lblSpit, lblSpit.userData.e, 1.9); }
+  if (lblSpit.visible) { lblSpitT -= dt; if (lblSpitT <= 0 || !lblSpit.userData.e) lblSpit.visible = false; else put(lblSpit, lblSpit.userData.e, 2.5); }
   // 이름표
   put = (s, e, h) => { if (!e || !e.mesh || !e.mesh.root.visible) { s.visible = false; return; } s.position.set(e.rx, (e.mesh.root.position.y) + h * (e.size > 1 ? 2.7 : 1), e.rz); };
-  if (me && me.mesh) { lblMe.visible = phase !== 'lobby' && me.mesh.root.visible; put(lblMe, me, 1.75); }
-  if (lblFirst.visible) put(lblFirst, lblFirst.userData.e, 2.2);
-  if (lblCard.visible) put(lblCard, lblCard.userData.e, lblCard.userData.e === me ? 2.2 : 1.75);
+  lblMe.visible = false; now2 = now; camRight.setFromMatrixColumn(camera.matrixWorld, 0); camRight.y = 0; camRight.normalize();
+  for (const e of ents) if (e.mesh) updateTag(e, dt);
+  if (lblFirst.visible) put(lblFirst, lblFirst.userData.e, 2.15);
+  if (lblCard.visible) put(lblCard, lblCard.userData.e, lblCard.userData.e === lblFirst.userData.e && lblFirst.visible ? 2.5 : 2.15);
   // 목줄
   const holder = ents.find(e => e.alive && e.leashOn >= 0);
   if (holder && phase !== 'lobby') {
@@ -1047,6 +1086,12 @@ function snapshot() {
   return { t: 's', q: Q[round - 1] ? Q[round - 1].id : -1, ph: phase, pt: +pt.toFixed(2), r: round, js: judgeStage, g: goldE ? goldE.id : -1, f: lblFirst.visible && lblFirst.userData.e ? lblFirst.userData.e.id : -1, c: lblCard.visible && lblCard.userData.e ? lblCard.userData.e.id : -1,
     e: ents.map(e => [e.gx, e.gy, Math.max(0, dirCode(e)), e.size, (e.alive ? 1 : 0) | (e.shield ? 2 : 0) | (e.frozen ? 4 : 0) | (e.ghost ? 8 : 0) | (e.fast ? 16 : 0) | (e.dance ? 32 : 0) | (e.stun > 0 ? 64 : 0), e.score, e.kc % 1000, e.sc % 1000, Math.max(0, Math.round(e.spitBan * 10)), e.leashOn, e.flc % 1000, (e.jc || 0) % 1000]) };
 }
+function sendEmo(k) { // 내 알파카 머리 위에 감정 이모지
+  if (!me || !EMOS[k] || phase === 'lobby') return;
+  $('emoBar').classList.add('hide');
+  if (mode === 'client') { if ((me.emoCd || 0) > performance.now() / 1000) return; me.emoCd = performance.now() / 1000 + 0.7; me.emoK = k; me.emoT = 3; if (net) net.send({ t: 'emo', k }); return; }
+  emote(me, k);
+}
 function act(kind) {
   if (!me || phase !== 'answer') return;
   if (mode === 'client') { if (net) net.send({ t: kind }); return; }
@@ -1056,6 +1101,9 @@ const cleanName = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().
 const cleanColor = c => /^#[0-9a-f]{6}$/i.test(c) ? c : '#f6ead7';
 const cleanHat = h => HATS.some(x => x.id === h) ? h : 'none';
 function uniqName(n, pid) { let m = n, k = 2; while (roster.some(p => p.pid !== pid && p.name === m) || BOTS.includes(m)) m = n.slice(0, 8) + k++; return m; }
+document.addEventListener('visibilitychange', () => { // 다른 앱에 갔다 오면 연결 서버에 다시 붙어요
+  try { if (document.visibilityState === 'visible' && net && net.peer && net.peer.disconnected && !net.peer.destroyed) net.peer.reconnect(); } catch (e) {}
+});
 function transport() { return window.__oxTransport ? window.__oxTransport() : peerTransport(); }
 function peerTransport() { // PeerJS: 방장 = 'alpacaox-코드', 손님은 방장에게 직접 연결
   const T = { conns: {}, peer: null };
@@ -1071,23 +1119,28 @@ function peerTransport() { // PeerJS: 방장 = 'alpacaox-코드', 손님은 방�
       c.on('error', () => {});
     });
   };
-  T.join = (code, cb) => {
+  T.join = (code, cb) => { // 방장이 잠깐 다른 앱에 가 있어도 붙을 때까지 몇 번 다시 시도해요
     const peer = T.peer = new Peer({ debug: 0 });
-    peer.on('error', er => cb.error(er && er.type || 'error'));
-    peer.on('open', () => {
+    let done = false, tries = 0;
+    const attempt = () => {
+      if (done || T.closed || peer.destroyed) return;
+      tries++; cb.status && cb.status(tries);
       const c = peer.connect('alpacaox-' + code.toLowerCase(), { reliable: true, serialization: 'json' });
-      T.conns.host = c;
-      c.on('open', () => cb.open());
-      c.on('data', d => cb.msg('host', d));
-      c.on('close', () => cb.close());
-      c.on('error', () => cb.error('peer-unavailable'));
-    });
+      const to = setTimeout(() => { if (!done && !c.open) { try { c.close(); } catch (e) {} attempt(); } }, 6000);
+      c.on('open', () => { if (done) { try { c.close(); } catch (e) {} return; } clearTimeout(to); done = true; T.conns.host = c; cb.open(); });
+      c.on('data', d => { if (T.conns.host === c) cb.msg('host', d); });
+      c.on('close', () => { if (T.conns.host === c) cb.close(); });
+      c.on('error', () => {});
+    };
+    peer.on('open', attempt);
+    peer.on('error', er => { const t = er && er.type || 'error'; if (t === 'peer-unavailable' && !done) return; if (!done || t === 'browser-incompatible') cb.error(t); });
+    peer.on('disconnected', () => { try { if (!T.closed) peer.reconnect(); } catch (e) {} });
   };
   T.send = m => { const c = T.conns.host; if (c && c.open) c.send(m); };
   T.to = (pid, m) => { const c = T.conns[pid]; if (c && c.open) c.send(m); };
   T.all = m => { for (const k in T.conns) { const c = T.conns[k]; if (c.open) c.send(m); } };
   T.kick = pid => { const c = T.conns[pid]; if (c) c.close(); };
-  T.close = () => { try { T.peer && T.peer.destroy(); } catch (e) {} };
+  T.close = () => { T.closed = true; try { T.peer && T.peer.destroy(); } catch (e) {} };
   return T;
 }
 function netNote(t, warn) { $('netNote').textContent = t; $('netNote').classList.toggle('warn', !!warn); }
@@ -1107,9 +1160,9 @@ function makeRoom() {
   mode = 'host'; net = transport(); netNote('방을 여는 중…');
   const myNet = net; let opened = false;
   clearTimeout(netTimer); netTimer = setTimeout(() => { if (!opened && net === myNet) { closeNet(); netNote('연결 서버가 응답하지 않아 방을 열지 못했어요. 잠시 뒤 다시 하거나 다른 인터넷으로 해 주세요.', true); } }, 15000);
-  roster = [{ pid: 'host', name: myName(), color: P.color, hat: P.hat }];
+  roster = [{ pid: 'host', name: myName(), color: P.color, hat: P.hat }]; renderRoom();
   net.host(roomCode, {
-    open: () => { opened = true; clearTimeout(netTimer); netNote(''); renderRoom(); },
+    open: () => { opened = true; hostOpen = true; clearTimeout(netTimer); netNote(''); renderRoom(); },
     error: t => { if (opened && t !== 'unavailable-id' && t !== 'browser-incompatible') return; clearTimeout(netTimer); if (t === 'unavailable-id' && !opened) { net.close(); net = null; mode = 'solo'; makeRoom(); } else { closeNet(); netNote(t === 'browser-incompatible' ? '이 브라우저는 친구 방을 지원하지 않아요. 크롬이나 사파리 최신 버전으로 열어 주세요.' : `방을 열지 못했어요(${String(t).slice(0, 30)}). 인터넷 연결을 확인하고 다시 해 주세요.`, true); } },
     leave: pid => onLeave(pid),
     msg: (pid, m) => hostMsg(pid, m),
@@ -1133,6 +1186,7 @@ function hostMsg(pid, m) {
   else if (m.t === 'useice') { const t = ents[m.target | 0], ok = useIce(e, t); if (!ok && e.ice) net.to(pid, { t: 'ice', on: e.ice }); }
   else if (m.t === 'jump') jump(e);
   else if (m.t === 'turn') turnAround(e);
+  else if (m.t === 'emo') emote(e, m.k | 0);
   else if (m.t === 'pick' && phase === 'pick' && pickHand && roundFirst === e) {
     const type = pickHand.includes(m.type) ? m.type : pick(pickHand), tg = ents[m.target];
     pending = { holder: e.id, type, target: CARDS[type].cat ? (m.target >= 0 && m.target < CATS.length ? m.target | 0 : 0) : null };
@@ -1151,22 +1205,23 @@ function joinRoom(code) {
   if (!code || net) { if (!code) netNote('방 코드를 넣어 주세요.'); return; }
   if (netBlocked()) return;
   mode = 'client'; net = transport(); roomCode = code; roster = []; netNote('방에 들어가는 중…'); renderRoom();
-  const timer = setTimeout(() => { if (mode === 'client' && !roster.length) { closeNet(); netNote('방장에게 연결하지 못했어요. 방장이 방을 열어 둔 채인지 확인하고 다시 들어가기를 눌러 주세요. 계속 안 되면 와이파이나 데이터를 바꿔 보세요.', true); } }, 20000);
+  const timer = setTimeout(() => { if (mode === 'client' && !roster.length) { closeNet(); netNote('방장에게 연결하지 못했어요. 방장이 게임 화면을 켜 둔 채인지 확인하고 들어가기를 다시 눌러 주세요. 계속 안 되면 와이파이나 데이터를 바꿔 보세요.', true); } }, 60000);
   net.join(code, {
-    open: () => net.send({ t: 'hello', name: myName(), color: P.color, hat: P.hat }),
+    open: () => { netNote('방장과 연결됐어요. 대기실 정보를 받는 중…'); net.send({ t: 'hello', name: myName(), color: P.color, hat: P.hat }); },
+    status: n => { if (n > 1) netNote(`방장을 찾는 중… (${n}번째 시도) 방장이 게임 화면을 켜 두어야 들어갈 수 있어요`); },
     error: t => { clearTimeout(timer); closeNet(); netNote(t === 'peer-unavailable' ? '방을 찾지 못했어요. 코드를 확인하거나 방장이 방을 열어 두었는지 확인해 주세요.' : t === 'browser-incompatible' ? '이 브라우저는 친구 방을 지원하지 않아요. 크롬이나 사파리 최신 버전으로 열어 주세요.' : `연결하지 못했어요(${String(t).slice(0, 30)}). 인터넷 연결을 확인해 주세요.`, true); },
     close: () => { clearTimeout(timer); if (mode === 'client') leaveRoom('방장이 방을 닫았어요'); },
     msg: (from, m) => { if (from === 'host') clientMsg(m); },
   });
 }
-function closeNet() { if (net) net.close(); net = null; mode = 'solo'; roster = []; roomCode = ''; myReady = false; renderRoom(); }
+function closeNet() { if (net) net.close(); net = null; mode = 'solo'; roster = []; roomCode = ''; myReady = false; hostOpen = false; renderRoom(); }
 function leaveRoom(msg) {
   closeNet();
   if (phase !== 'lobby') { $('mRes').classList.add('hide'); $('mCard').classList.add('hide'); $('mTgt').classList.add('hide'); openLobby(); }
   netNote(msg || '');
 }
 function renderRoom() {
-  const inRoom = !!net && (mode === 'host' || roster.length);
+  const inRoom = !!net && (mode === 'host' ? hostOpen : roster.length > 0);
   $('roomJoin').classList.toggle('hide', inRoom);
   $('roomBox').classList.toggle('hide', !inRoom);
   $('botsBox').classList.toggle('hide', mode === 'client');
@@ -1174,8 +1229,8 @@ function renderRoom() {
   $('bots').max = String(PLAYERS - nH); if (P.bots > PLAYERS - nH) { P.bots = PLAYERS - nH; save(); }
   const total = mode === 'client' ? nH + (roomBots | 0) : nH + P.bots;
   const guests = mode === 'host' ? roster.filter(p => p.pid !== 'host') : [], nReady = guests.filter(p => p.ready).length, waitReady = guests.length > 0 && nReady < guests.length;
-  $('start').disabled = mode === 'client' || waitReady;
-  $('start').textContent = mode === 'client' && !inRoom ? '방에 들어가는 중…' : mode === 'client' ? (myReady ? '준비 완료! 방장이 시작하기를 기다려요' : '레디를 누르면 준비돼요') : waitReady ? `친구가 모두 레디하면 시작할 수 있어요 (${nReady}/${guests.length}명 준비)` : `게임 시작 (${total}마리)`;
+  $('start').disabled = mode === 'client' || waitReady || (mode === 'host' && !hostOpen);
+  $('start').textContent = mode === 'host' && !hostOpen ? '방을 여는 중…' : mode === 'client' && !inRoom ? '방에 들어가는 중…' : mode === 'client' ? (myReady ? '준비 완료! 방장이 시작하기를 기다려요' : '레디를 누르면 준비돼요') : waitReady ? `친구가 모두 레디하면 시작할 수 있어요 (${nReady}/${guests.length}명 준비)` : `게임 시작 (${total}마리)`;
   $('readyBtn').classList.toggle('hide', !(mode === 'client' && inRoom));
   $('readyBtn').textContent = myReady ? '레디 취소' : '레디'; $('readyBtn').classList.toggle('on', myReady);
   $('botsLbl').textContent = `· ${P.bots}마리 (사람까지 ${nH + P.bots}마리)`;
@@ -1184,7 +1239,7 @@ function renderRoom() {
   const link = location.origin + location.pathname + '?room=' + roomCode;
   $('invite').value = link;
   $('roster').innerHTML = roster.map(p => `<li><i style="background:${cleanColor(p.color)}"></i><span>${esc(p.name)}</span>${p.host || p.pid === 'host' ? '<b>방장</b>' : p.ready ? '<b class="rdy">준비 완료</b>' : '<b class="wt">준비 중</b>'}</li>`).join('');
-  $('roomNote').textContent = mode === 'host' ? `친구에게 방 코드나 링크를 보내 주세요. 사람 ${nH}명, AI ${P.bots}마리` : `사람 ${nH}명, AI ${roomBots}마리로 시작해요`;
+  $('roomNote').textContent = mode === 'host' ? `친구에게 방 코드나 링크를 보내 주세요. 친구가 들어올 때까지 이 화면을 켜 두세요. 사람 ${nH}명, AI ${P.bots}마리` : `사람 ${nH}명, AI ${roomBots}마리로 시작해요`;
 }
 let roomBots = 0;
 $('readyBtn').onclick = () => { if (mode !== 'client' || !net) return; myReady = !myReady; net.send({ t: 'ready', on: myReady }); beep(myReady ? 720 : 420, 0.1, 'triangle', 0.05); renderRoom(); };
@@ -1198,6 +1253,7 @@ function clientMsg(m) {
   else if (m.t === 'ban') banner(String(m.h || ''), Math.min(4, +m.d || 2));
   else if (m.t === 'drop' && fields[m.k]) fields[m.k].drop = 1;
   else if (m.t === 'ice') showIceBtn(m.on);
+  else if (m.t === 'emo') { const e = ents[m.id | 0]; if (e && EMOS[m.k | 0] && e !== me) { e.emoK = m.k | 0; e.emoT = 3; } }
   else if (m.t === 'cards' && Array.isArray(m.hand)) { const hand = m.hand.filter(k => CARDS[k]).slice(0, 3); if (hand.length === 3) openCards(hand, (type, target) => net && net.send({ t: 'pick', type, target })); }
   else if (m.t === 'end' && Array.isArray(m.es)) {
     const earned = new Map();
