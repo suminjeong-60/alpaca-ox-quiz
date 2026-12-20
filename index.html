@@ -40,6 +40,25 @@ button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.18)}
 .spk button span{display:block;font-size:30px;line-height:1.1}
 .spk button small{display:block;font:11px "Gowun Dodum",sans-serif;color:#6a6280;margin-top:3px}
 .spk button.on{background:#dff0ff;box-shadow:0 0 0 3px var(--o)}
+#spDesc{display:grid;gap:6px;background:#fff;border-radius:14px;padding:10px 12px;margin:10px 0 0;color:#4b4560}
+#spDesc .spn{font:20px Jua,sans-serif;color:var(--ink)}
+#spDesc .spf{font-size:14px}
+#spDesc .skl{font-size:14px;line-height:1.45}
+#spDesc .skl b{font:16px Jua,sans-serif;color:var(--ink);margin-right:6px}
+#spDesc kbd{font:11px "Gowun Dodum",sans-serif;background:#f1ecdf;border:1px solid #ddd3bd;border-radius:6px;padding:0 5px;margin-right:4px}
+#spDesc small{font-size:12px;color:#8b84a0}
+#lvBox{display:flex;gap:12px;align-items:center;background:#fff;border-radius:14px;padding:10px 12px;margin:10px 0}
+#lvClover{width:52px;height:52px;flex:none}
+#lvBox>div{flex:1;min-width:0}
+#lvName{font:17px Jua,sans-serif}
+#lvGauge{height:14px;background:#efe8d6;border-radius:8px;overflow:hidden;margin:5px 0 3px}
+#lvBar{display:block;height:100%;width:0;background:linear-gradient(90deg,#8ce99a,#2f9e44);border-radius:8px;transition:width .6s}
+#lvTxt{font-size:12px;color:#6a6280}
+img.clv{width:1.25em;height:1.25em;vertical-align:-0.25em;margin-right:3px}
+.sp{animation:twinkle 1.6s ease-in-out infinite}
+@keyframes twinkle{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35) drop-shadow(0 0 5px #fff3bf)}}
+@media(prefers-reduced-motion:reduce){.sp{animation:none}}
+.xpres{font-size:16px;margin:4px 0}
 .hats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .hats button{font-size:15px;padding:8px 6px;line-height:1.2}
 .hats button small{display:block;font:12px "Gowun Dodum",sans-serif;color:#6a6280;margin-top:2px}
@@ -151,8 +170,9 @@ body.spec #joy,body.spec #kick,body.spec #spit,body.spec #jumpB,body.spec #turnB
   <p class="cash hide" id="fsNote"></p>
   <h3>내 캐릭터</h3>
   <input id="nm" maxlength="10" placeholder="이름 (10자까지)" aria-label="내 캐릭터 이름">
+  <div id="lvBox"><canvas id="lvClover" width="96" height="96" role="img"></canvas><div><b id="lvName"></b><div id="lvGauge" role="progressbar" aria-label="다음 레벨까지 경험치" aria-valuemin="0" aria-valuemax="100"><i id="lvBar"></i></div><span id="lvTxt"></span></div></div>
   <div class="spk" id="spk"></div>
-  <p class="cash" id="spDesc"></p>
+  <div id="spDesc"></div>
   <h3>색깔</h3>
   <div class="sw" id="sw"></div>
   <h3>모자 가게 <span class="cash" id="cash"></span></h3>

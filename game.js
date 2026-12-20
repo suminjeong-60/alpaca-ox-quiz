@@ -47,6 +47,70 @@ const SPECIES = {
 };
 const SP_KEYS = Object.keys(SPECIES);
 const cleanSp = k => SPECIES[k] ? k : 'alpaca';
+// 대기실 캐릭터 설명: 숫자는 위 상수와 기술 코드에서 가져와요
+const SP_INFO = {
+  alpaca: { f: '가장 흔한 캐릭터예요. 뒤는 뒷발로, 앞은 침으로 견제해요.', a: `뒤 칸의 캐릭터를 1칸 밀고 1초 굳혀요. 덩치가 커지면 뒤쪽 3칸을 한 번에 차요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `앞 ${SPIT_RANGE}칸 안에서 처음 만나는 캐릭터를 ${SPIT_BAN}초 마비시켜요. ${SPIT_CD}초마다 쓸 수 있어요.` },
+  cat: { f: '바로 앞을 밀어내고, 붐비는 곳에서 둘레를 한꺼번에 묶는 데 강해요.', a: `바로 앞 캐릭터를 1칸 밀고 1초 굳혀요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `꼬리를 세우고 등을 굽혀 몸 둘레 1칸(대각선까지 8방향)의 캐릭터를 모두 ${SPIT_BAN}초 마비시켜요. ${SPIT_CD}초마다 쓸 수 있어요.` },
+  bichon: { f: '지나간 길에 오줌을 남겨 뒤따라오는 캐릭터를 미끄러뜨리고, 짖어서 앞줄을 통째로 묶어요.', a: '뒤 칸에 오줌을 남겨요(한 번에 3개까지, 판이 끝나면 사라져요). 밟은 캐릭터는 가던 방향으로 1칸 미끄러져요. 3초마다 쓸 수 있어요.', b: `짖는 소리가 정면으로 퍼져 앞 ${SPIT_RANGE}칸 안의 캐릭터를 모두 ${SPIT_BAN}초 마비시켜요. ${SPIT_CD}초마다 쓸 수 있어요.` },
+  bird: { f: '옆에 붙은 캐릭터를 양쪽으로 밀어내요. 부리는 바로 앞 1칸에만 닿아요.', a: `양 날개 옆의 캐릭터를 1칸씩 밀고 1초 굳혀요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `몸을 숙여 바로 앞 1칸의 캐릭터를 부리로 두 번 쪼아 ${SPIT_BAN}초 마비시켜요. ${SPIT_CD}초마다 쓸 수 있어요.` },
+  lizard: { f: '다른 캐릭터 등에 올라타 같이 움직이고, 긴 혀로 멀리 있는 캐릭터를 묶고 느리게 해요.', a: '바로 앞 캐릭터 위에 3초 동안 올라타 같이 움직여요. 내려오고 5초가 지나면 다시 쓸 수 있어요.', b: `혀로 앞 ${SPIT_RANGE}칸 안에서 처음 만나는 캐릭터를 아래서 위로 핥아 ${SPIT_BAN}초 마비시키고, 그동안 움직이는 속도를 절반으로 늦춰요. ${SPIT_CD}초마다 쓸 수 있어요.` },
+  mole: { f: '땅속으로 숨어 다른 캐릭터 밑을 뚫고 지나가요. 땅속에 있는 동안은 다른 캐릭터의 기술에 맞지 않아요.', a: '3초 동안 땅속으로 들어가 다른 캐릭터 밑을 뚫고 다녀요. 나온 뒤 3초가 지나면 다시 들어갈 수 있어요. 마비 중에는 땅속에 1.5초만 있어요.', b: '땅속에서 일찍 나와요. 나올 자리에 누가 있으면 튀어 올라 빈 칸까지 날아가고, 그곳이 벽 밖이면 탈락해요.' },
+};
+// ---------- 경험치와 클로버 레벨 ----------
+// 색마다 한잎→두잎→세잎→네잎. 색이 한 단계 오를 때마다 그 색을 채우는 경험치는 전 색의 두 배, 같은 색 안에서도 잎이 늘수록 더 많이 필요해요.
+// 금색 네잎(최고) = 하루 20시간씩 1년(약 8판/시간 × 판당 평균 약 185점)에 맞춘 약 1,100만 경험치
+const CL_TIERS = [
+  { n: '흰색', f: '#ffffff', s: '#8f98a3' },
+  { n: '노란색', f: '#ffd43b', s: '#c99700' },
+  { n: '초록색', f: '#51cf66', s: '#2b8a3e' },
+  { n: '파란색', f: '#4dabf7', s: '#1864ab' },
+  { n: '빨간색', f: '#ff6b6b', s: '#c92a2a' },
+  { n: '보라색', f: '#b197fc', s: '#6741d9' },
+  { n: '반짝이는 동색', f: ['#ffd8a8', '#d9822b', '#8a4b16'], s: '#6e3a10', sp: '#ffe8cc' },
+  { n: '반짝이는 은색', f: ['#ffffff', '#ced4da', '#868e96'], s: '#5c636a', sp: '#ffffff' },
+  { n: '반짝이는 금색', f: ['#fff9db', '#fcc419', '#e8590c'], s: '#a35200', sp: '#fff3bf' },
+];
+const CL_LEAF = ['한잎', '두잎', '세잎', '네잎'], CL_W = [1, 1.25, 1.5, 1.75], CL_BASE = 4650, LV_MAX = CL_TIERS.length * 4;
+const LV_NEED = [0, 0]; // LV_NEED[L] = L레벨이 되는 데 필요한 누적 경험치(1레벨 = 흰색 한잎, 0부터)
+for (let L = 1; L < LV_MAX; L++) { const k = Math.floor((L - 1) / 4), n = (L - 1) % 4; LV_NEED[L + 1] = LV_NEED[L] + Math.round(CL_BASE * 2 ** k * CL_W[n] / 10) * 10; }
+const lvOf = xp => { let L = 1; while (L < LV_MAX && xp >= LV_NEED[L + 1]) L++; return L; };
+const cleanLv = v => Math.max(0, Math.min(LV_MAX, v | 0));
+const lvTier = L => CL_TIERS[Math.floor((Math.max(1, L) - 1) / 4)];
+const lvName = L => `${lvTier(L).n} ${CL_LEAF[(Math.max(1, L) - 1) % 4]}클로버`;
+P.xp = Math.max(0, Math.floor(+P.xp || 0));
+const myLv = () => lvOf(P.xp);
+function drawClover(g, cx, cy, r, L) { // 2D 캔버스에 클로버 그리기
+  if (!L) return;
+  const t = lvTier(L), n = (L - 1) % 4 + 1;
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+  g.strokeStyle = t.s; g.lineWidth = Math.max(1.5, r * 0.15);
+  g.beginPath(); g.moveTo(cx, cy); g.quadraticCurveTo(cx + r * 0.3, cy + r * 0.55, cx + r * 0.15, cy + r * 0.98); g.stroke(); // 줄기
+  const angs = [[-90], [-150, -30], [-90, 30, 150], [-135, -45, 45, 135]][n - 1], lr = r * (n === 1 ? 0.78 : n === 2 ? 0.6 : n === 3 ? 0.54 : 0.5);
+  for (const a of angs) {
+    g.save(); g.translate(cx, cy); g.rotate(a * Math.PI / 180 + Math.PI / 2);
+    let fill = t.f; // 동·은·금은 잎마다 금속처럼 밝은 곳에서 어두운 곳으로
+    if (Array.isArray(t.f)) { const gr = g.createLinearGradient && g.createLinearGradient(-lr * 0.6, -lr * 1.1, lr * 0.6, 0); if (gr && gr.addColorStop) { gr.addColorStop(0, t.f[0]); gr.addColorStop(0.5, t.f[1]); gr.addColorStop(1, t.f[2]); fill = gr; } else fill = t.f[1]; }
+    g.beginPath(); g.moveTo(0, 0); // 하트 모양 잎(뾰족한 끝이 가운데)
+    g.bezierCurveTo(-lr * 0.95, -lr * 0.35, -lr * 0.8, -lr * 1.2, 0, -lr * 0.88);
+    g.bezierCurveTo(lr * 0.8, -lr * 1.2, lr * 0.95, -lr * 0.35, 0, 0);
+    g.closePath(); g.fillStyle = fill; g.fill(); g.lineWidth = Math.max(1, r * 0.09); g.strokeStyle = t.s; g.stroke();
+    g.restore();
+  }
+  if (t.sp) { // 반짝이: 작은 별 두 개
+    g.fillStyle = '#ffffff'; g.strokeStyle = t.s; g.lineWidth = Math.max(0.8, r * 0.05);
+    for (const [dx, dy, s] of [[-0.62, -0.7, 0.42], [0.62, -0.05, 0.3]]) {
+      const x = cx + dx * r, y = cy + dy * r, q = s * r;
+      g.beginPath(); g.moveTo(x, y - q); g.quadraticCurveTo(x, y, x + q, y); g.quadraticCurveTo(x, y, x, y + q); g.quadraticCurveTo(x, y, x - q, y); g.quadraticCurveTo(x, y, x, y - q); g.fill(); g.stroke();
+    }
+  }
+  g.restore();
+}
+const clvImgs = {};
+function cloverImg(L) { // 목록에 넣을 작은 클로버 그림
+  L = cleanLv(L); if (!L) return '';
+  if (clvImgs[L] === undefined) { clvImgs[L] = ''; try { const c = document.createElement('canvas'); c.width = c.height = 48; drawClover(c.getContext('2d'), 24, 23, 19, L); clvImgs[L] = c.toDataURL() || ''; } catch (e) {} }
+  return clvImgs[L] ? `<img class="clv${lvTier(L).sp ? ' sp' : ''}" src="${clvImgs[L]}" alt="${lvName(L)}" title="${lvName(L)} (Lv ${L})">` : '';
+}
 const botSp = () => Math.random() < 0.4 ? 'alpaca' : pick(SP_KEYS.slice(1)); // AI 캐릭터는 섞어서
 const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
 const CARDS = {
@@ -588,22 +652,31 @@ function label(text, bg) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false })); s.scale.set(1.5, 0.42, 1); s.renderOrder = 10; scene.add(s); return s;
 }
 // 머리 위 닉네임과 감정 이모지
-function nameTag(text, kind) {
-  const c = document.createElement('canvas'), g = c.getContext('2d'), font = '30px Jua, sans-serif';
-  g.font = font; const tw = Math.max(30, Math.ceil(g.measureText(text).width || text.length * 26)); c.width = tw + 28; c.height = 46;
+function nameTag(text, kind, lv) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), font = '30px Jua, sans-serif', cl = lv ? 38 : 0;
+  g.font = font; const tw = Math.max(30, Math.ceil(g.measureText(text).width || text.length * 26)); c.width = tw + 28 + cl; c.height = 46;
   const bg = kind === 'm' ? '#2b2340' : kind === 'h' ? '#7048e8' : 'rgba(255,255,255,0.88)';
   g.fillStyle = bg; g.beginPath(); g.roundRect ? g.roundRect(2, 2, c.width - 4, 42, 20) : g.rect(2, 2, c.width - 4, 42); g.fill();
-  g.font = font; g.fillStyle = kind === 'b' ? '#2b2340' : '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, c.width / 2, 25);
+  g.font = font; g.fillStyle = kind === 'b' ? '#2b2340' : '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, (c.width + cl) / 2, 25);
+  if (lv) drawClover(g, 26, 20, 16, lv); // 이름 앞 클로버
   const tx = new THREE.CanvasTexture(c), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthWrite: false, transparent: true }));
-  const h = 0.3; s.scale.set(h * c.width / 46, h, 1); s.userData.hw = s.scale.x / 2; s.renderOrder = 5; return s;
+  const h = 0.3; s.scale.set(h * c.width / 46, h, 1); s.userData.hw = s.scale.x / 2; s.userData.clx = lv ? (26 / c.width - 0.5) * s.scale.x : 0; s.renderOrder = 5; return s;
 }
 const EMOS = [null, { e: '😠', n: '화남' }, { e: '😢', n: '슬픔' }, { e: '😂', n: '웃음' }, { e: '😫', n: '좌절' }, { e: '😄', n: '기쁨' }];
 const emoMats = EMOS.map(x => x && new THREE.SpriteMaterial({ map: tex(96, 96, (g, w, h) => { g.font = '76px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(x.e, 48, 54); }), depthWrite: false, transparent: true }));
+const clvSparkMat = new THREE.SpriteMaterial({ map: tex(64, 64, (g, w, h) => { const gr = g.createRadialGradient && g.createRadialGradient(32, 32, 0, 32, 32, 30); if (gr && gr.addColorStop) { gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,250,220,0.9)'); gr.addColorStop(1, 'rgba(255,240,180,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); } g.fillStyle = '#fff'; g.beginPath(); g.moveTo(32, 2); g.quadraticCurveTo(32, 32, 62, 32); g.quadraticCurveTo(32, 32, 32, 62); g.quadraticCurveTo(32, 32, 2, 32); g.quadraticCurveTo(32, 32, 32, 2); g.fill(); }), depthWrite: false, depthTest: false, transparent: true, blending: THREE.AdditiveBlending });
 const camRight = new THREE.Vector3(), tagOff = new THREE.Vector3(), YAX = new THREE.Vector3(0, 1, 0);
 function updateTag(e, dt) { // 닉네임표와 이모지를 알파카 머리 위에
-  const ms = e.mesh, kind = e === me ? 'm' : e.human ? 'h' : 'b', key = e.name + '|' + kind;
-  if (ms.tagKey !== key) { if (ms.tag) { ms.root.remove(ms.tag); ms.tag.material.map.dispose(); ms.tag.material.dispose(); } ms.tag = nameTag(e.name, kind); ms.tag.position.set(0, ms.G.tagY, 0); ms.root.add(ms.tag); ms.tagKey = key; }
+  const ms = e.mesh, kind = e === me ? 'm' : e.human ? 'h' : 'b', lv = cleanLv(e.lv), key = e.name + '|' + kind + '|' + lv;
+  if (ms.tagKey !== key) { if (ms.tag) { ms.root.remove(ms.tag); ms.tag.material.map.dispose(); ms.tag.material.dispose(); } ms.tag = nameTag(e.name, kind, lv); ms.tag.position.set(0, ms.G.tagY, 0); ms.root.add(ms.tag); ms.tagKey = key; }
   ms.tag.visible = phase !== 'lobby'; ms.tag.position.y = e.under ? 0.45 : ms.G.tagY;
+  const spk = lv && lvTier(lv).sp; // 동·은·금 클로버는 반짝반짝
+  if (spk && ms.tag.visible) {
+    if (!ms.spark) { ms.spark = new THREE.Sprite(clvSparkMat); ms.spark.renderOrder = 7; ms.root.add(ms.spark); }
+    const tw = Math.max(0, Math.sin(now2 / 260 + e.id)), sc = 0.05 + 0.13 * tw;
+    tagOff.copy(camRight).applyAxisAngle(YAX, -ms.root.rotation.y).multiplyScalar(ms.tag.userData.clx - 0.05);
+    ms.spark.visible = true; ms.spark.scale.set(sc, sc, 1); ms.spark.position.set(tagOff.x, ms.tag.position.y + 0.07, tagOff.z);
+  } else if (ms.spark) ms.spark.visible = false;
   if (e.emoT > 0) {
     e.emoT -= dt;
     if (!ms.emo) { ms.emo = new THREE.Sprite(emoMats[1]); ms.emo.renderOrder = 6; ms.root.add(ms.emo); }
@@ -780,7 +853,7 @@ function newGame() {
   for (const p of roster) p.ready = false; // 다음 판은 다시 레디
   for (const e of ents) scene.remove(e.mesh.root);
   goldE = null; spits.length = 0; spitPool.forEach(m => m.visible = false); fxClear();
-  occ.fill(-1); ents = []; clock = 0; round = 0; pending = null; speed = 1; puddles.clear();
+  occ.fill(-1); ents = []; clock = 0; round = 0; pending = null; speed = 1; puddles.clear(); xpDone = false;
   // 문제 20개: 최근에 나온 문제는 피해서 무작위
   const recent = new Set(store.seen.slice(-900));
   let pool = qs.filter(q => !recent.has(q.id)); if (pool.length < ROUNDS) pool = qs.slice();
@@ -791,7 +864,7 @@ function newGame() {
   const nH = 1 + seatsH.length, total = nH + Math.max(0, Math.min(PLAYERS - nH, P.bots | 0));
   for (let i = 0; i < total; i++) {
     const isP = i === 0, rm = i > 0 && i < nH ? seatsH[i - 1] : null, sp = isP ? cleanSp(P.sp) : rm ? cleanSp(rm.sp) : botSp(), color = isP ? P.color : rm ? rm.color : sp === 'alpaca' ? pick(PALETTE) : '#ffffff';
-    const e = { id: i, isPlayer: isP, human: isP || !!rm, remote: rm ? rm.pid : null, hat: isP ? P.hat : rm ? rm.hat : 'none', inp: null, kc: 0, sc: 0, flc: 0, name: isP ? myName() : rm ? rm.name : BOTS[i - nH], gx: 0, gy: 0, size: 1, fx: 0, fy: -1, alive: true, score: 0, firsts: 0, moveCd: 0, kickCd: 0, kickT: 0, spitCd: 0, spitT: 0, spitBan: 0, region: 'N', enter: Infinity, shield: false, leashBy: -1, leashOn: -1, fly: null, fall: null, out: 0, bot: {}, rx: 0, rz: 0, hop: 0, knock: 0, sp, ride: -1, rider: -1, under: 0, mesh: makeAlpacaMesh(color, sp), outRound: 0 };
+    const e = { id: i, isPlayer: isP, human: isP || !!rm, remote: rm ? rm.pid : null, hat: isP ? P.hat : rm ? rm.hat : 'none', inp: null, kc: 0, sc: 0, flc: 0, name: isP ? myName() : rm ? rm.name : BOTS[i - nH], gx: 0, gy: 0, size: 1, fx: 0, fy: -1, alive: true, score: 0, firsts: 0, moveCd: 0, kickCd: 0, kickT: 0, spitCd: 0, spitT: 0, spitBan: 0, region: 'N', enter: Infinity, shield: false, leashBy: -1, leashOn: -1, fly: null, fall: null, out: 0, bot: {}, rx: 0, rz: 0, hop: 0, knock: 0, sp, ride: -1, rider: -1, under: 0, mesh: makeAlpacaMesh(color, sp), outRound: 0, lv: isP ? myLv() : rm ? cleanLv(rm.lv) : 0 };
     ents.push(e);
   }
   me = ents[0];
@@ -801,7 +874,7 @@ function newGame() {
   for (const e of ents) { if (e === me) continue; while (k < neutral.length && !canPlace(e, neutral[k][0], neutral[k][1])) k++; place(e, neutral[k][0], neutral[k][1]); k++; }
   for (const e of ents) { e.rx = wx(e.gx); e.rz = wz(e.gy); e.fy = e.gy < H / 2 ? 1 : -1; }
   for (const e of ents) if (e.human) setHat(e, e.hat);
-  if (mode === 'host' && net) for (const e of ents) if (e.remote) net.to(e.remote, { t: 'start', you: e.id, qids: Q.map(q => q.id), seats: ents.map(f => ({ s: f.sp, n: f.name, c: '#' + f.mesh.mat.color.getHexString(), h: f.hat, hu: f.human ? 1 : 0, x: f.gx, y: f.gy })) });
+  if (mode === 'host' && net) for (const e of ents) if (e.remote) net.to(e.remote, { t: 'start', you: e.id, qids: Q.map(q => q.id), seats: ents.map(f => ({ s: f.sp, n: f.name, c: '#' + f.mesh.mat.color.getHexString(), h: f.hat, hu: f.human ? 1 : 0, x: f.gx, y: f.gy, l: f.lv || 0 })) });
   $('lobby').classList.add('hide'); $('hud').classList.remove('hide'); setKeysHint();
   $('spd').classList.add('hide'); $('quit').classList.add('hide');
   $('qtext').textContent = '곧 시작해요!'; $('qmeta').style.visibility = 'hidden'; $('qans').textContent = ''; timerShow('', 'read');
@@ -1314,7 +1387,7 @@ function endRound() {
     else { const type = pick(hand); pending = { holder: h.id, type, target: CARDS[type].cat ? Math.floor(Math.random() * CATS.length) : CARDS[type].t && others.length ? pick(others).id : null }; sayAll(`이번 판 1등 ${esc(h.name)}이(가) 카드를 뽑았어요<br>다음 판에 공개돼요`, 1.6); pickWait = 1.8; }
   } else { setPhase('pick'); pickWait = 0.6; }
 }
-let pickWait = 0, pickTimer = null;
+let pickWait = 0, pickTimer = null, xpDone = false;
 function openCards(hand, done) {
   const box = $('cards');
   box.innerHTML = hand.map((k, i) => `<button data-i="${i}" aria-label="${i + 1}번째 카드">?</button>`).join('');
@@ -1392,13 +1465,18 @@ function showResults(earned) {
     const key = e === me ? '@me' : e.name; const v = earned.get(e.id) || 0;
     store.rank[key] = (store.rank[key] || 0) + v;
   }
+  const lv0 = myLv(), gain = xpDone ? 0 : Math.max(0, me.score | 0);
+  if (!xpDone) { xpDone = true; P.xp += gain; } // 이번 판 내 점수만큼 경험치
+  const lv1 = myLv(); me.lv = lv1;
   store.games = (store.games || 0) + 1; save();
+  if (lv1 !== lv0) roomProfile(); // 친구 방에도 새 클로버를 알려요
+  const xpLine = `<p class="xpres">${cloverImg(lv1)} 경험치 +${gain.toLocaleString()}${lv1 > lv0 ? ` · <b>레벨 업! ${lvName(lv1)}(Lv ${lv1})가 됐어요</b>` : ` · ${lvName(lv1)} Lv ${lv1}`}</p>`;
   const myRank = surv.indexOf(me), myE = earned.get(me.id) || 0;
   const all = placeOrder(ents), win = all[0];
   const title = !surv.length ? (win === me ? '모두 탈락! 가장 오래 버틴 내가 1등이에요' : `모두 탈락했어요. ${esc(win.name)}이(가) 1등이에요`) : me.alive ? (myRank === 0 ? '우승! 최고의 알파카예요' : `끝까지 살아남았어요 (점수 ${myRank + 1}등)`) : `${me.outRound}번 문제에서 탈락했어요`;
-  const rows = all.slice(0, 10).map((e, i) => `<tr class="${e === me ? 'me' : ''}"><td>${i + 1}</td><td>${esc(e.name)}${e.alive ? '' : ` <small>(${e.outRound}번 탈락)</small>`}</td><td>${e.score}점</td><td>+${earned.get(e.id) || 0}P</td></tr>`).join('');
-  const meRow = all.indexOf(me) >= 10 ? `<tr class="me"><td>${all.indexOf(me) + 1}</td><td>${esc(me.name)}</td><td>${me.score}점</td><td>+${myE}P</td></tr>` : '';
-  $('res').innerHTML = `<h2>${title}</h2><p class="big">생존 ${surv.length}마리 · 내 점수 ${me.score}점 · 받은 포인트 +${myE}P</p><p class="cash">${surv.length ? '살아남으면 100P, 점수 1·2·3등은 100·50·20P를 더 받아요.' : '모두 탈락하면 가장 늦게 탈락한 순서(같으면 점수 순)로 1·2·3등이 100·50·20P를 받아요.'}</p><table>${rows}${meRow}</table><button class="main" id="toLobby">대기실로</button>`;
+  const rows = all.slice(0, 10).map((e, i) => `<tr class="${e === me ? 'me' : ''}"><td>${i + 1}</td><td>${cloverImg(e.lv)}${esc(e.name)}${e.alive ? '' : ` <small>(${e.outRound}번 탈락)</small>`}</td><td>${e.score}점</td><td>+${earned.get(e.id) || 0}P</td></tr>`).join('');
+  const meRow = all.indexOf(me) >= 10 ? `<tr class="me"><td>${all.indexOf(me) + 1}</td><td>${cloverImg(me.lv)}${esc(me.name)}</td><td>${me.score}점</td><td>+${myE}P</td></tr>` : '';
+  $('res').innerHTML = `<h2>${title}</h2><p class="big">생존 ${surv.length}마리 · 내 점수 ${me.score}점 · 받은 포인트 +${myE}P</p>${xpLine}<p class="cash">${surv.length ? '살아남으면 100P, 점수 1·2·3등은 100·50·20P를 더 받아요.' : '모두 탈락하면 가장 늦게 탈락한 순서(같으면 점수 순)로 1·2·3등이 100·50·20P를 받아요.'}</p><table>${rows}${meRow}</table><button class="main" id="toLobby">대기실로</button>`;
   $('mRes').classList.remove('hide');
   $('toLobby').onclick = () => { $('mRes').classList.add('hide'); openLobby(); };
 }
@@ -1411,14 +1489,30 @@ function renderRank() {
   list.sort((a, b) => b.v - a.v || (b.me - a.me));
   const mi = list.findIndex(x => x.me);
   const show = list.slice(0, 15); if (mi >= 15) show.push(list[mi]);
-  $('rank').innerHTML = `<ol>${show.map(x => `<li class="${x.me ? 'me' : ''}"><span class="n">${list.indexOf(x) + 1}</span><span>${esc(x.name)}${x.me ? '' : '<span class="bot">봇</span>'}</span><span>${x.v.toLocaleString()}P</span></li>`).join('')}</ol><p class="cash">게임 ${store.games || 0}판 · 이 기기에만 저장돼요</p>`;
+  $('rank').innerHTML = `<ol>${show.map(x => `<li class="${x.me ? 'me' : ''}"><span class="n">${list.indexOf(x) + 1}</span><span>${x.me ? cloverImg(myLv()) : ''}${esc(x.name)}${x.me ? '' : '<span class="bot">봇</span>'}</span><span>${x.v.toLocaleString()}P</span></li>`).join('')}</ol><p class="cash">게임 ${store.games || 0}판 · 이 기기에만 저장돼요</p>`;
 }
-function roomProfile() { if (mode === 'host' && roster[0]) { Object.assign(roster[0], { name: myName(), color: P.color, hat: P.hat, sp: P.sp }); sendRoster(); renderRoom(); } else if (mode === 'client' && net) net.send({ t: 'hello', name: myName(), color: P.color, hat: P.hat, sp: P.sp }); }
+function roomProfile() { if (mode === 'host' && roster[0]) { Object.assign(roster[0], { name: myName(), color: P.color, hat: P.hat, sp: P.sp, lv: myLv() }); sendRoster(); renderRoom(); } else if (mode === 'client' && net) net.send({ t: 'hello', name: myName(), color: P.color, hat: P.hat, sp: P.sp, lv: myLv() }); }
+function renderLevel() { // 대기실: 내 클로버와 경험치 게이지
+  const L = myLv(), t = lvTier(L), cv = $('lvClover');
+  if (cv) { try { const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); drawClover(g, 48, 46, 40, L); } catch (e) {} cv.classList.toggle('sp', !!t.sp); cv.setAttribute('aria-label', lvName(L)); }
+  $('lvName').textContent = `${lvName(L)} · Lv ${L}`;
+  if (L >= LV_MAX) { $('lvBar').style.width = '100%'; $('lvTxt').textContent = `최고 레벨이에요! 누적 경험치 ${P.xp.toLocaleString()}`; }
+  else {
+    const cur = P.xp - LV_NEED[L], need = LV_NEED[L + 1] - LV_NEED[L];
+    $('lvBar').style.width = (100 * cur / need).toFixed(1) + '%';
+    $('lvTxt').textContent = `경험치 ${cur.toLocaleString()} / ${need.toLocaleString()} · 다음: ${lvName(L + 1)}`;
+  }
+  $('lvGauge').setAttribute('aria-valuenow', L >= LV_MAX ? 100 : Math.floor(100 * (P.xp - LV_NEED[L]) / (LV_NEED[L + 1] - LV_NEED[L])));
+}
+function renderSpInfo() { // 고른 캐릭터 설명
+  const S = SPECIES[P.sp], I = SP_INFO[P.sp] || SP_INFO.alpaca;
+  $('spDesc').innerHTML = `<b class="spn">${S.i} ${esc(S.n)}</b><span class="spf">${esc(I.f)}</span><span class="skl"><b>${esc(S.A)}</b><kbd>스페이스</kbd> ${esc(I.a)}</span><span class="skl"><b>${esc(S.B)}</b><kbd>J</kbd> ${esc(I.b)}</span><small>마비되면 모든 기술과 점프를 못 해요(두더지는 점프만 못 하고 땅속 시간이 절반). 화면의 캐릭터는 스크롤하거나 끌어서 돌려 볼 수 있어요.</small>`;
+}
 function renderLobby() {
   $('nm').value = P.name;
   P.sp = cleanSp(P.sp);
   $('spk').innerHTML = SP_KEYS.map(k => `<button data-k="${k}" class="${P.sp === k ? 'on' : ''}"><span>${SPECIES[k].i}</span>${SPECIES[k].n}<small>${SPECIES[k].A} · ${SPECIES[k].B}</small></button>`).join('');
-  $('spDesc').textContent = SPECIES[P.sp].d + ' 화면의 캐릭터는 스크롤하거나 끌어서 돌려 볼 수 있어요.';
+  renderSpInfo(); renderLevel();
   [...$('spk').children].forEach(b => b.onclick = () => { if (P.sp === b.dataset.k) return; P.sp = b.dataset.k; save(); newPreview(); renderLobby(); roomProfile(); });
   $('bots').value = P.bots; $('botsLbl').textContent = `· ${P.bots}마리 (나까지 ${P.bots + 1}마리)`; $('start').textContent = `게임 시작 (${P.bots + 1}마리)`;
   $('sw').innerHTML = PALETTE.map(c => `<button data-c="${c}" style="background:${c}" class="${c === P.color ? 'on' : ''}" aria-label="색 ${c}"></button>`).join('') + `<label>직접 <input type="color" id="cc" value="${P.color}" aria-label="직접 고른 색"></label>`;
@@ -1460,10 +1554,10 @@ function newPreview() { // 대기실에서 보여줄 알파카들
     const s = i === 0 ? [11, 6] : freeCellNear(e, Math.floor(Math.random() * W), Math.floor(Math.random() * H), null);
     place(e, s[0], s[1]); e.rx = wx(e.gx); e.rz = wz(e.gy); e.fx = pick([-1, 0, 1]); e.fy = e.fx ? 0 : pick([-1, 1]);
   }
-  me = ents[0]; me.fx = 0; me.fy = 1; setHat(me, P.hat);
+  me = ents[0]; me.fx = 0; me.fy = 1; me.lv = myLv(); setHat(me, P.hat);
 }
 $('bots').addEventListener('input', ev => { P.bots = Math.max(0, Math.min(99, +ev.target.value | 0)); save(); renderRoom(); if (mode === 'host') sendRoster(); });
-$('nm').addEventListener('input', ev => { P.name = ev.target.value.slice(0, 10); save(); if (me) me.name = myName(); renderRank(); if (mode === 'host' && roster[0]) { roster[0].name = myName(); sendRoster(); renderRoom(); } else if (mode === 'client' && net) net.send({ t: 'hello', name: myName(), color: P.color, hat: P.hat, sp: P.sp }); });
+$('nm').addEventListener('input', ev => { P.name = ev.target.value.slice(0, 10); save(); if (me) me.name = myName(); renderRank(); if (mode === 'host' && roster[0]) { roster[0].name = myName(); sendRoster(); renderRoom(); } else if (mode === 'client' && net) net.send({ t: 'hello', name: myName(), color: P.color, hat: P.hat, sp: P.sp, lv: myLv() }); });
 $('start').onclick = () => {
   if (mode === 'client' || $('start').disabled) return;
   try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume && actx.resume(); } catch (e) {}
@@ -1799,7 +1893,7 @@ function makeRoom() {
   mode = 'host'; net = transport(); netNote('방을 여는 중…');
   const myNet = net; let opened = false;
   clearTimeout(netTimer); netTimer = setTimeout(() => { if (!opened && net === myNet) { closeNet(); netNote('연결 서버가 응답하지 않아 방을 열지 못했어요. 잠시 뒤 다시 하거나 다른 인터넷으로 해 주세요.', true); } }, 15000);
-  roster = [{ pid: 'host', name: myName(), color: P.color, hat: P.hat, sp: P.sp }]; renderRoom();
+  roster = [{ pid: 'host', name: myName(), color: P.color, hat: P.hat, sp: P.sp, lv: myLv() }]; renderRoom();
   net.host(roomCode, {
     open: () => { opened = true; hostOpen = true; clearTimeout(netTimer); netNote(''); renderRoom(); },
     error: t => { if (opened && t !== 'unavailable-id' && t !== 'browser-incompatible') return; clearTimeout(netTimer); if (t === 'unavailable-id' && !opened) { net.close(); net = null; mode = 'solo'; makeRoom(); } else { closeNet(); netNote(t === 'browser-incompatible' ? '이 브라우저는 친구 방을 지원하지 않아요. 크롬이나 사파리 최신 버전으로 열어 주세요.' : `방을 열지 못했어요(${String(t).slice(0, 30)}). 인터넷 연결을 확인하고 다시 해 주세요.`, true); } },
@@ -1813,7 +1907,7 @@ function hostMsg(pid, m) {
     if (phase !== 'lobby' && phase !== 'result') { net.to(pid, { t: 'busy' }); return; }
     if (roster.length >= 12 && !roster.some(p => p.pid === pid)) { net.to(pid, { t: 'full' }); return; }
     const p = roster.find(x => x.pid === pid) || (roster.push({ pid }), roster[roster.length - 1]);
-    p.name = uniqName(cleanName(m.name), pid); p.color = cleanColor(m.color); p.hat = cleanHat(m.hat); p.sp = cleanSp(m.sp);
+    p.name = uniqName(cleanName(m.name), pid); p.color = cleanColor(m.color); p.hat = cleanHat(m.hat); p.sp = cleanSp(m.sp); p.lv = cleanLv(m.lv);
     sendRoster(); renderRoom(); return;
   }
   if (m.t === 'ready') { const p = roster.find(x => x.pid === pid); if (p && (phase === 'lobby' || phase === 'result')) { p.ready = !!m.on; sendRoster(); renderRoom(); } return; }
@@ -1838,7 +1932,7 @@ function onLeave(pid) {
   if (e) { e.remote = null; e.human = false; e.inp = null; if (e.alive) { sayAll(`${esc(e.name)}이(가) 나가서 AI가 대신해요`, 1.6); const q = Q[round - 1]; e.bot = { knows: q ? Math.random() < KNOW[q.stars] : true, react: 0, decided: false, side: null, tx: e.gx, ty: e.gy, stuck: 0, cd: 0.2 }; } }
   sendRoster(); renderRoom();
 }
-function sendRoster() { if (net && mode === 'host') net.all({ t: 'roster', code: roomCode, ps: roster.map(p => ({ s: p.sp, n: p.name, c: p.color, h: p.hat, host: p.pid === 'host' ? 1 : 0, r: p.pid === 'host' || p.ready ? 1 : 0 })), bots: P.bots }); }
+function sendRoster() { if (net && mode === 'host') net.all({ t: 'roster', code: roomCode, ps: roster.map(p => ({ s: p.sp, n: p.name, c: p.color, h: p.hat, l: p.lv || 0, host: p.pid === 'host' ? 1 : 0, r: p.pid === 'host' || p.ready ? 1 : 0 })), bots: P.bots }); }
 function joinRoom(code) {
   code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
   if (!code || net) { if (!code) netNote('방 코드를 넣어 주세요.'); return; }
@@ -1846,7 +1940,7 @@ function joinRoom(code) {
   mode = 'client'; net = transport(); roomCode = code; roster = []; netNote('방에 들어가는 중…'); renderRoom();
   const timer = setTimeout(() => { if (mode === 'client' && !roster.length) { closeNet(); netNote('방장에게 연결하지 못했어요. 방장이 게임 화면을 켜 둔 채인지 확인하고 들어가기를 다시 눌러 주세요. 계속 안 되면 와이파이나 데이터를 바꿔 보세요.', true); } }, 60000);
   net.join(code, {
-    open: () => { netNote('방장과 연결됐어요. 대기실 정보를 받는 중…'); net.send({ t: 'hello', name: myName(), color: P.color, hat: P.hat, sp: P.sp }); },
+    open: () => { netNote('방장과 연결됐어요. 대기실 정보를 받는 중…'); net.send({ t: 'hello', name: myName(), color: P.color, hat: P.hat, sp: P.sp, lv: myLv() }); },
     status: n => { if (n > 1) netNote(`방장을 찾는 중… (${n}번째 시도) 방장이 게임 화면을 켜 두어야 들어갈 수 있어요`); },
     error: t => { clearTimeout(timer); closeNet(); netNote(t === 'peer-unavailable' ? '방을 찾지 못했어요. 코드를 확인하거나 방장이 방을 열어 두었는지 확인해 주세요.' : t === 'browser-incompatible' ? '이 브라우저는 친구 방을 지원하지 않아요. 크롬이나 사파리 최신 버전으로 열어 주세요.' : `연결하지 못했어요(${String(t).slice(0, 30)}). 인터넷 연결을 확인해 주세요.`, true); },
     close: () => { clearTimeout(timer); if (mode === 'client') leaveRoom('방장이 방을 닫았어요'); },
@@ -1877,14 +1971,14 @@ function renderRoom() {
   $('roomTitle').textContent = `방 코드 ${roomCode}`;
   const link = location.origin + location.pathname + '?room=' + roomCode;
   $('invite').value = link;
-  $('roster').innerHTML = roster.map(p => `<li><i style="background:${cleanColor(p.color)}"></i><span>${(SPECIES[p.sp] || SPECIES.alpaca).i} ${esc(p.name)}</span>${p.host || p.pid === 'host' ? '<b>방장</b>' : p.ready ? '<b class="rdy">준비 완료</b>' : '<b class="wt">준비 중</b>'}</li>`).join('');
+  $('roster').innerHTML = roster.map(p => `<li><i style="background:${cleanColor(p.color)}"></i><span>${(SPECIES[p.sp] || SPECIES.alpaca).i} ${cloverImg(p.lv)}${esc(p.name)}</span>${p.host || p.pid === 'host' ? '<b>방장</b>' : p.ready ? '<b class="rdy">준비 완료</b>' : '<b class="wt">준비 중</b>'}</li>`).join('');
   $('roomNote').textContent = mode === 'host' ? `친구에게 방 코드나 링크를 보내 주세요. 친구가 들어올 때까지 이 화면을 켜 두세요. 사람 ${nH}명, AI ${P.bots}마리` : `사람 ${nH}명, AI ${roomBots}마리로 시작해요`;
 }
 let roomBots = 0;
 $('readyBtn').onclick = () => { if (mode !== 'client' || !net) return; myReady = !myReady; net.send({ t: 'ready', on: myReady }); beep(myReady ? 720 : 420, 0.1, 'triangle', 0.05); renderRoom(); };
 function clientMsg(m) {
   if (!m || typeof m !== 'object') return;
-  if (m.t === 'roster') { roster = (Array.isArray(m.ps) ? m.ps : []).slice(0, 12).map(p => ({ sp: cleanSp(p.s), name: cleanName(p.n), color: cleanColor(p.c), hat: cleanHat(p.h), host: !!p.host, ready: !!p.r })); roomBots = Math.max(0, Math.min(99, m.bots | 0)); netNote(''); renderRoom(); }
+  if (m.t === 'roster') { roster = (Array.isArray(m.ps) ? m.ps : []).slice(0, 12).map(p => ({ sp: cleanSp(p.s), name: cleanName(p.n), color: cleanColor(p.c), hat: cleanHat(p.h), lv: cleanLv(p.l), host: !!p.host, ready: !!p.r })); roomBots = Math.max(0, Math.min(99, m.bots | 0)); netNote(''); renderRoom(); }
   else if (m.t === 'busy') { leaveRoom('이 방은 지금 게임 중이에요. 끝나면 다시 들어와 주세요.'); }
   else if (m.t === 'full') { leaveRoom('방이 가득 찼어요.'); }
   else if (m.t === 'start') { myReady = false; for (const p of roster) p.ready = false; clientStart(m); }
@@ -1904,11 +1998,11 @@ function clientStart(m) {
   if (!Array.isArray(m.seats) || !Array.isArray(m.qids)) return;
   for (const e of ents) scene.remove(e.mesh.root);
   goldE = null; spits.length = 0; spitPool.forEach(x => x.visible = false); fxClear();
-  occ.fill(-1); ents = []; clock = 0; round = 0; speed = 1; puddles.clear();
+  occ.fill(-1); ents = []; clock = 0; round = 0; speed = 1; puddles.clear(); xpDone = false;
   const byId = new Map(qs.map(q => [q.id, q]));
   Q = m.qids.slice(0, ROUNDS).map(id => byId.get(id)).filter(Boolean);
   m.seats.slice(0, PLAYERS).forEach((st, i) => {
-    const e = { id: i, isPlayer: i === m.you, human: !!st.hu, remote: null, hat: cleanHat(st.h), name: cleanName(st.n), gx: st.x | 0, gy: st.y | 0, size: 1, fx: 0, fy: -1, alive: true, score: 0, firsts: 0, moveCd: 0, kickCd: 0, kickT: 0, spitCd: 0, spitT: 0, spitBan: 0, kc: 0, sc: 0, flc: 0, region: 'N', enter: Infinity, shield: false, leashBy: -1, leashOn: -1, fly: null, fall: null, bot: {}, rx: 0, rz: 0, hop: 0, knock: 0, sp: cleanSp(st.s), ride: -1, rider: -1, under: 0, mesh: makeAlpacaMesh(cleanColor(st.c), cleanSp(st.s)), outRound: 0 };
+    const e = { id: i, isPlayer: i === m.you, human: !!st.hu, remote: null, hat: cleanHat(st.h), name: cleanName(st.n), gx: st.x | 0, gy: st.y | 0, size: 1, fx: 0, fy: -1, alive: true, score: 0, firsts: 0, moveCd: 0, kickCd: 0, kickT: 0, spitCd: 0, spitT: 0, spitBan: 0, kc: 0, sc: 0, flc: 0, region: 'N', enter: Infinity, shield: false, leashBy: -1, leashOn: -1, fly: null, fall: null, bot: {}, rx: 0, rz: 0, hop: 0, knock: 0, sp: cleanSp(st.s), ride: -1, rider: -1, under: 0, mesh: makeAlpacaMesh(cleanColor(st.c), cleanSp(st.s)), outRound: 0, lv: cleanLv(st.l) };
     e.rx = wx(e.gx); e.rz = wz(e.gy); ents.push(e);
     if (e.human) setHat(e, e.hat);
   });
@@ -2000,6 +2094,6 @@ async function boot() {
   requestAnimationFrame(t => { last = t; loop(t); });
 }
 // 테스트·디버그용 훅
-window.__ox = { get model() { return alpacaModel; }, get models() { return models; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, occ: () => occ, W, H };
+window.__ox = { lvOf, LV_NEED, get xp() { return P.xp; }, get model() { return alpacaModel; }, get models() { return models; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, occ: () => occ, W, H };
 boot();
 }
