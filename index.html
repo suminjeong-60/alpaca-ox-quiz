@@ -146,8 +146,8 @@ body.spec #joy,body.spec #kick,body.spec #spit,body.spec #jumpB,body.spec #turnB
 .panel h2{margin:0 0 6px;font-size:30px}
 .cards{display:flex;gap:12px;justify-content:center;margin:16px 0;flex-wrap:wrap}
 .cards button{width:130px;height:180px;border-radius:16px;background:linear-gradient(160deg,#6c4cd6,#ff6fa5);color:#fff;font-size:44px;padding:8px}
-.cards button.open{background:#fff;color:var(--ink);font-size:20px;box-shadow:0 0 0 4px var(--acc)}
-.cards button.open small{display:block;font:13px/1.35 "Gowun Dodum",sans-serif;margin-top:8px;color:#4b4560}
+.cards button.open{background:#fff;color:var(--ink);font-size:20px;box-shadow:0 0 0 4px var(--acc);overflow:hidden;word-break:keep-all;overflow-wrap:anywhere;line-height:1.2;padding:8px 6px}
+.cards button.open small{display:block;font:13px/1.3 "Gowun Dodum",sans-serif;margin-top:6px;color:#4b4560}
 .tgt{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin-top:10px;max-height:46vh;overflow-y:auto}
 .tgt button{font-size:15px;padding:8px}
 #res table{width:100%;border-collapse:collapse;margin:10px 0;font-size:15px}
@@ -201,16 +201,16 @@ body.spec #joy,body.spec #kick,body.spec #spit,body.spec #jumpB,body.spec #turnB
     <li>문제를 4초 읽고, 10초 안에 O 땅(왼쪽)이나 X 땅(오른쪽)으로 가요.</li>
     <li>틀린 쪽과 가운데 길에 있으면 떨어져요.</li>
     <li>정답 칸에 가장 먼저 들어가 계속 버틴 알파카가 그 판 1등이고, 카드 3장 중 하나를 뽑아요. 카드는 다음 판 시작에 저절로 써져요.</li>
-    <li>카드: 1회 무적, 전체 생존, 반대로 보내기, 1등 날리기, 목줄, 덩치 커지기, 속도 2배, 관통, 종목 고르기, 얼음, 꽝.</li>
-    <li>L(폰은 점프 버튼)로 바라보는 앞 칸에 점프해요. 앞에 알파카가 있으면 밟고 빈 칸까지 넘어가요. 그 끝이 벽 밖이면 떨어져 탈락이에요(1초마다).</li>
+    <li>카드: 1회 무적, 전체 생존, 반대로 보내기, 1등 날리기, 목줄, 덩치 커지기, 속도 2배, 관통, 종목 고르기, 얼음, 보물상자 5개, 공포, 꽝.</li>
+    <li>L(폰은 점프 버튼)로 바라보는 앞 칸에 점프해요. 앞에 알파카가 있으면 밟고 빈 칸까지 넘어가요. 그 끝이 벽 밖이면 떨어져 탈락이에요(1초마다). 뱁새는 점프 중에 한 번 더 점프할 수 있어요.</li>
     <li>얼음 카드는 다음 문제가 끝나기 전에 '얼음 카드 쓰기'를 눌러 한 명을 얼려요. 언 알파카는 움직이지도, 밀리지도 않아요. 안 쓰면 사라져요.</li>
     <li>친구와 함께: 방을 만들고 방 코드나 링크를 보내면 친구가 들어와요. 방장 기기가 게임을 진행해요.</li>
-    <li>방향키(WASD)로 움직이고 스페이스로 뒷발차기를 해요. 뒤에 있는 알파카가 1칸 밀려나요(1초마다). 덩치가 커진 알파카는 뒤쪽 위·가운데·아래 3칸의 알파카를 한 번에 차요.</li>
+    <li>방향키(WASD)로 움직이고 스페이스로 뒷발차기를 해요. 뒤에 있는 알파카가 2칸 밀려나요(뒤가 막히면 1칸, 1초마다). 덩치가 커진 알파카는 뒤쪽 위·가운데·아래 3칸의 알파카를 한 번에 차요.</li>
     <li>캐릭터 6종: 알파카(뒷발차기·침뱉기), 고양이(냥냥펀치·하악질), 비숑(오줌싸기·짖기), 뱁새(날개치기·부리쪼기), 도마뱀(올라타기·낼름), 두더지(땅속으로·나오기). 스페이스·J 또는 오른쪽 아래 두 버튼으로 써요.</li>
     <li>B키나 조이스틱 위 "뒤로 돌기" 버튼을 누르면 그 자리에서 바로 뒤로 돌아요. 뒷발차기할 방향을 맞출 때 편해요.</li>
     <li>탈락하면 관전해요. 살아 있는 알파카를 누르거나 ◀ ▶로 골라 그 알파카를 따라 볼 수 있어요.</li>
     <li>정답을 맞힌 알파카는 다음 문제가 시작될 때까지 두 발로 서서 알파카 댄스를 춰요.</li>
-    <li>J로 침을 뱉어요. 앞쪽 3칸 안에서 처음 맞은 알파카는 5초 동안 땀을 흘리며 뒷발차기와 점프를 못 해요(침은 2초마다).</li>
+    <li>J로 침을 뱉어요. 앞쪽 3칸 안에서 처음 맞은 알파카는 5초 동안 땀을 흘리며 모든 기술과 점프를 못 해요(침은 2초마다).</li>
     <li>폰에서는 조이스틱을 살짝 밀면 방향만 바뀌고, 끝까지 밀면 움직여요.</li>
     <li>답을 고르는 동안 정답 칸에 가장 먼저 들어가 버티는 알파카가 금색으로 반짝여요. 1등이 바뀌면 금색도 옮겨 가요.</li>
     <li>끝까지 살아남으면 100포인트, 점수 1·2·3등은 100·50·20포인트를 더 받아요. 모두 탈락하면 그 자리에서 게임이 끝나고, 가장 늦게 탈락한 순서(같으면 점수 순)로 1·2·3등이 100·50·20포인트를 받아요.</li>
