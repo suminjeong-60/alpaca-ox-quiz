@@ -342,7 +342,7 @@ function beep(f, d = 0.12, type = 'sine', v = 0.08, f2) {
 
 // ---------- 게임 상태 ----------
 let myReady = false, hostOpen = false; // 친구 방 손님의 레디 상태, 방장 방이 열렸는지
-let Q = [], qs = [], round = 0, phase = 'loading', pt = 0, speed = 1, camMode = 'follow';
+let Q = [], qs = [], round = 0, phase = 'loading', pt = 0, speed = 1, camMode = 'follow', specE = null; // specE: 탈락 뒤 따라 볼 알파카
 let pending = null, roundFx = {}, roundFirst = null, judgeStage = 0, lastBeep = -1;
 let mode = 'solo', net = null, roomCode = '', roster = [], pickDeadline = 0, pickHand = null, sendT = 0;
 const keys = new Set();
@@ -380,7 +380,7 @@ function newGame() {
   $('lobby').classList.add('hide'); $('hud').classList.remove('hide');
   $('spd').classList.add('hide'); $('quit').classList.add('hide');
   $('qtext').textContent = '곧 시작해요!'; $('qmeta').style.visibility = 'hidden'; $('qans').textContent = ''; timerShow('', 'read');
-  camMode = 'follow';
+  camMode = 'follow'; specE = null;
   $('spd').textContent = '빠르게 ×3';
   setPhase('intro'); sayAll(`${ents.length}마리 알파카 입장 완료!<br>문제가 나오면 O 땅이나 X 땅으로 달려가요`, 2.8);
 }
@@ -669,6 +669,13 @@ function tapUse(id) { // 내가 고른 알파카에게 대상 카드 쓰기
   if (mode === 'client') { if (net) net.send({ t: 'useice', target: id }); }
   else useIce(me, t);
 }
+canvas.addEventListener('pointerdown', ev => { // 탈락했으면 누른 알파카를 따라 봐요
+  if (!me || me.alive || phase === 'lobby' || phase === 'result') return;
+  const r = canvas.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top, v = new THREE.Vector3();
+  let best = null, bd = Math.max(48, r.width * 0.06);
+  for (const e of ents) { if (!e.alive || !e.mesh.root.visible) continue; v.set(e.rx, e.mesh.root.position.y + 0.6 * (e.size > 1 ? 2.7 : 1), e.rz).project(camera); if (v.z > 1) continue; const d = Math.hypot((v.x + 1) / 2 * r.width - x, (1 - v.y) / 2 * r.height - y); if (d < bd) { bd = d; best = e; } }
+  if (best) { specE = best; specUI(); }
+});
 canvas.addEventListener('pointerdown', ev => { // 화면에서 알파카를 눌러 고르기
   if (!myCard || !me || !me.alive || (phase !== 'read' && phase !== 'answer' && phase !== 'cards')) return;
   const r = canvas.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top, v = new THREE.Vector3();
@@ -891,7 +898,19 @@ $('start').onclick = () => {
   try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume && actx.resume(); } catch (e) {}
   newGame();
 };
-$('cam').onclick = () => { camMode = camMode === 'follow' ? 'over' : 'follow'; };
+$('cam').onclick = () => { if (me && !me.alive) { specE = null; specUI(); return; } camMode = camMode === 'follow' ? 'over' : 'follow'; };
+// 탈락 뒤 관전: 살아 있는 알파카를 골라 따라 보기
+function specList() { return ents.filter(e => e.alive && e !== me).sort((a, b) => (b.human - a.human) || a.id - b.id); }
+function specStep(d) { const L = specList(); if (!L.length) { specE = null; specUI(); return; } const i = specE ? L.indexOf(specE) : -1; specE = L[((i < 0 ? (d > 0 ? -1 : 0) : i) + d + L.length) % L.length]; specUI(); }
+let specKey = '';
+function specUI() {
+  const on = !!me && !me.alive && phase !== 'lobby' && phase !== 'result' && phase !== 'intro';
+  if (specE && !specE.alive) { const L = specList(); specE = L.length ? L[0] : null; }
+  const key = on + '|' + (specE ? specE.id + specE.name : '-'); if (key === specKey) return; specKey = key;
+  $('specBar').classList.toggle('hide', !on); document.body.classList.toggle('spec', on); if (!on) return;
+  $('specName').textContent = specE ? `${specE.name} 따라 보는 중` : '전체 보기 · 알파카를 누르면 따라 봐요';
+}
+$('specPrev').onclick = () => specStep(-1); $('specNext').onclick = () => specStep(1); $('specAll').onclick = () => { specE = null; specUI(); };
 $('spd').onclick = () => { speed = speed === 1 ? 3 : 1; $('spd').textContent = speed === 1 ? '빠르게 ×3' : '보통 속도'; };
 $('quit').onclick = () => { if (mode === 'client') { leaveRoom('방에서 나왔어요'); return; } if (phase !== 'result') quickFinish(); };
 
@@ -985,6 +1004,7 @@ function update(dt) {
 function timerShow(t, cls) { const el = $('timer'); el.className = cls; el.innerHTML = t; }
 let hudT = 0;
 function hudTick() {
+  specUI();
   if (phase === 'lobby' || !me || !me.mesh) return;
   hudT -= 1; if (hudT > 0) return; hudT = 10;
   const alive = ents.filter(e => e.alive);
@@ -1062,8 +1082,8 @@ function render(dt, now) {
   const narrow = innerWidth / innerHeight < 0.8;
   if (phase === 'lobby' || phase === 'loading') {
     const a = now / 9000, r = 3.4; camPos.set(wx(11) + Math.sin(a) * r, 1.9, wz(6) + Math.cos(a) * r); camLook.set(wx(11), 0.75, wz(6));
-  } else if (camMode === 'follow' && me && me.alive) {
-    const big = me.size > 1 ? 1.8 : 1; camPos.set(me.rx * 0.85, (narrow ? 11 : 8) * big, me.rz + (narrow ? 9 : 8) * big); camLook.set(me.rx * 0.9, 0, me.rz - 1.5);
+  } else if ((camMode === 'follow' && me && me.alive) || (specE && specE.alive && me && !me.alive)) {
+    const f = me.alive ? me : specE, big = f.size > 1 ? 1.8 : 1; camPos.set(f.rx * 0.85, (narrow ? 11 : 8) * big, f.rz + (narrow ? 9 : 8) * big); camLook.set(f.rx * 0.9, 0, f.rz - 1.5);
   } else { camPos.set(0, narrow ? 46 : 21, narrow ? 24 : 15); camLook.set(0, 0, 0.5); }
   const lob = phase === 'lobby' || phase === 'loading', vw = innerWidth, vh = innerHeight;
   if (lob && !narrow && vw > 700) camera.setViewOffset(vw, vh, Math.min(220, vw * 0.25), 0, vw, vh);
@@ -1277,7 +1297,7 @@ function clientStart(m) {
   $('mRes').classList.add('hide'); $('lobby').classList.add('hide'); $('hud').classList.remove('hide');
   $('spd').classList.add('hide'); $('quit').classList.add('hide');
   $('qtext').textContent = '곧 시작해요!'; $('qmeta').style.visibility = 'hidden'; $('qans').textContent = ''; timerShow('', 'read');
-  camMode = 'follow'; cPhase = ''; lastRev = 0; setPhase('intro');
+  camMode = 'follow'; specE = null; cPhase = ''; lastRev = 0; setPhase('intro');
 }
 let cPhase = '', lastRev = 0, inKey = '', inT = 0;
 function applySnap(m) {
