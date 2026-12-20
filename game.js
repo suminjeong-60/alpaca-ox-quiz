@@ -3,7 +3,7 @@
 const W = 24, H = 14;            // 격자 크기 (칸)
 const O_X0 = 1, X_X0 = 13, F_Y0 = 2, FS = 10; // O 땅: x 1~10, X 땅: x 13~22, y 2~11 (각 10×10 = 100칸)
 const ROUNDS = 20, READ = 3, ANSWER = 10, PLAYERS = 100;
-const JUMP_CD = 1, KICK_CD = 1, MOVE_CD = 0.12, SPIT_CD = 1, SPIT_BAN = 5, SPIT_RANGE = 3;
+const JUMP_CD = 1, KICK_CD = 1, MOVE_CD = 0.12, SPIT_CD = 2, SPIT_BAN = 5, SPIT_RANGE = 3;
 const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
