@@ -36,13 +36,13 @@ const HATS = [
 const CARDS = {
   shield: { n: '1회 무적', d: '다음 판에 틀려도 한 번 살아남고, 뒷발차기에도 밀리지 않아요.', w: 15 },
   all: { n: '전체 생존', d: '다음 판은 아무도 떨어지지 않아요.', w: 8 },
-  send: { n: '반대로 보내기', d: '고른 한 명을 다음 판 판정 순간 반대쪽으로 보내요.', w: 15, t: true },
+  send: { n: '반대로 보내기', d: '다음 문제 동안 알파카 한 마리를 눌러서 바로 반대쪽으로 날려요. 안 쓰면 사라져요.', w: 15, t: true, v: '날릴' },
   fling: { n: '1등 날리기', d: '다음 판 정답 칸에 가장 먼저 들어간 한 명을 반대쪽으로 날려요.', w: 12 },
-  leash: { n: '목줄', d: '고른 한 명에게 목줄을 채워 다음 판 내내 끌고 다녀요.', w: 15, t: true },
+  leash: { n: '목줄', d: '다음 문제 동안 알파카 한 마리를 눌러서 목줄을 채우고 끌고 다녀요. 안 쓰면 사라져요.', w: 15, t: true, v: '목줄을 채울' },
   big: { n: '덩치 커지기', d: '다음 판 동안 9칸을 차지할 만큼 커져요. 뒷발차기로 뒤쪽 3칸을 한 번에 차요.', w: 15 },
   fast: { n: '속도 2배', d: '다음 판 동안 두 배 빠르게 움직여요.', w: 12 },
   ghost: { n: '관통', d: '다음 판 동안 다른 알파카를 뚫고 지나가요.', w: 10 },
-  ice: { n: '얼음', d: '다음 문제가 끝나기 전에 원할 때 한 명을 그 자리에 얼려요. 안 쓰면 사라져요.', w: 12 },
+  ice: { n: '얼음', d: '다음 문제 동안 알파카 한 마리를 눌러서 그 자리에 얼려요. 안 쓰면 사라져요.', w: 12, t: true, v: '얼릴' },
   cat: { n: '종목 고르기', d: '다음 문제의 종목을 직접 골라요.', w: 12, cat: true },
   blank: { n: '꽝', d: '아무 일도 일어나지 않아요.', w: 20 },
 };
@@ -159,94 +159,57 @@ for (let i = 0; i < 12; i++) { const c = new THREE.Group(); for (let k = 0; k < 
 
 // ---------- 알파카 모델 ----------
 function M(x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) { return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)); }
-function hash3(x, y, z) { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); }
-// 부품 하나: 모양을 옮기고, 털 울퉁불퉁함·털빛 얼룩·아래쪽 그늘을 꼭짓점 색에 굽는다
-function part(geo, m, c, o = {}) {
-  const g = geo.clone();
-  const p = g.attributes.position;
-  if (o.fluff) for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + (hash3(Math.round(x * 50), Math.round(y * 50), Math.round(z * 50)) - 0.5) * o.fluff; p.setXYZ(i, x * k, y * k, z * k); }
-  g.applyMatrix4(m);
-  const n = p.count, col = new Float32Array(n * 3), cc = new THREE.Color(c), nr = g.attributes.normal;
-  for (let i = 0; i < n; i++) {
-    const ny = nr.getY(i), y = p.getY(i);
-    let k = o.flat ? 1 : 0.8 + 0.2 * (ny * 0.5 + 0.5); // 아래를 향한 면은 살짝 어둡게
-    if (!o.flat && y < 0.42) k *= 0.86 + 0.14 * Math.max(0, y / 0.42); // 배·다리 안쪽 그늘
-    if (o.fluff) k *= 0.93 + 0.07 * hash3(Math.round(p.getX(i) * 40), Math.round(y * 40), Math.round(p.getZ(i) * 40)); // 털빛 얼룩
-    col[i * 3] = cc.r * k; col[i * 3 + 1] = cc.g * k; col[i * 3 + 2] = cc.b * k;
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  return g;
-}
+function part(geo, m, c) { const g = geo.toNonIndexed(); g.applyMatrix4(m); const n = g.attributes.position.count, col = new Float32Array(n * 3), cc = new THREE.Color(c); for (let i = 0; i < n; i++) { col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b; } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g; }
 function merge(list) {
-  const out = new THREE.BufferGeometry(); let n = 0, ni = 0; list.forEach(g => { n += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; });
+  const out = new THREE.BufferGeometry(); let n = 0; list.forEach(g => n += g.attributes.position.count);
   for (const name of ['position', 'normal', 'color']) { const arr = new Float32Array(n * 3); let o = 0; for (const g of list) { arr.set(g.attributes[name].array, o); o += g.attributes[name].array.length; } out.setAttribute(name, new THREE.BufferAttribute(arr, 3)); }
-  const idx = new (n > 65535 ? Uint32Array : Uint16Array)(ni); let o = 0, base = 0;
-  for (const g of list) { if (g.index) for (let i = 0; i < g.index.count; i++) idx[o++] = g.index.array[i] + base; else for (let i = 0; i < g.attributes.position.count; i++) idx[o++] = i + base; base += g.attributes.position.count; }
-  out.setIndex(new THREE.BufferAttribute(idx, 1)); out.computeBoundingSphere();
   return out;
 }
-const SPH = new THREE.SphereGeometry(1, 18, 14), PUF = new THREE.SphereGeometry(1, 12, 9), SML = new THREE.SphereGeometry(1, 10, 8);
-const LEG = new THREE.CylinderGeometry(1, 0.8, 1, 12, 1), NECK = new THREE.CylinderGeometry(0.75, 1, 1, 14, 3), EAR = new THREE.SphereGeometry(1, 10, 8);
-const WH = '#ffffff', CR = '#fff0dc', DK = '#2a2330', HF = '#5a463c', PK = '#ff9db5', EYEW = '#ffffff';
-const F = { fluff: 0.07 }, F2 = { fluff: 0.04 };
-const fleece = [];
-// 몸통 털 뭉치: 타원 몸통 위를 덮는 둥근 송이들
-for (let ring = 0; ring < 3; ring++) for (let k = 0; k < [8, 7, 4][ring]; k++) {
-  const a = (k / [8, 7, 4][ring]) * Math.PI * 2 + ring * 0.45, lat = [0.3, 0.85, 1.35][ring];
-  const x = Math.sin(a) * Math.cos(lat - 0.4) * 0.3, z = Math.cos(a) * Math.cos(lat - 0.4) * 0.36 - 0.02, y = 0.5 + Math.sin(lat - 0.4) * 0.26;
-  if (y < 0.36) continue;
-  const r = [0.15, 0.15, 0.13][ring] + hash3(ring, k, 1) * 0.03;
-  fleece.push(part(PUF, M(x, y, z, r, r * 0.9, r), WH, F));
-}
+const SPH = new THREE.SphereGeometry(1, 14, 10), CYL = new THREE.CylinderGeometry(1, 1, 1, 8), CONE = new THREE.ConeGeometry(1, 1, 8);
+const WH = '#ffffff', DK = '#2a2330', SN = '#fff1dc', PK = '#ff9db5';
+const CR = '#fff0dc', EAR = new THREE.SphereGeometry(1, 10, 8);
 const bodyGeo = merge([
-  part(SPH, M(0, 0.5, -0.02, 0.34, 0.3, 0.42), WH, F2),
-  ...fleece,
-  part(PUF, M(0, 0.58, 0.3, 0.2, 0.2, 0.16), WH, F),             // 가슴 털
-  part(PUF, M(0, 0.62, -0.44, 0.1, 0.1, 0.09), WH, F),           // 꼬리
-  part(SML, M(0, 0.67, -0.5, 0.07, 0.07, 0.06), WH, F),
-  // 목과 목털
-  part(NECK, M(0, 0.82, 0.25, 0.13, 0.46, 0.13, 0.22), WH, F2),
-  part(PUF, M(0, 0.72, 0.31, 0.13, 0.12, 0.11), WH, F), part(PUF, M(0, 0.86, 0.32, 0.11, 0.1, 0.09), WH, F),
-  // 머리
-  part(SPH, M(0, 1.05, 0.3, 0.2, 0.19, 0.19), WH, F2),
-  part(PUF, M(0.12, 1.0, 0.32, 0.1, 0.1, 0.1), WH, F2), part(PUF, M(-0.12, 1.0, 0.32, 0.1, 0.1, 0.1), WH, F2), // 볼살
-  // 머리 위 복슬 앞머리
-  part(PUF, M(0, 1.21, 0.27, 0.12, 0.09, 0.11), WH, F), part(PUF, M(0.08, 1.18, 0.34, 0.08, 0.07, 0.07), WH, F),
-  part(PUF, M(-0.08, 1.18, 0.34, 0.08, 0.07, 0.07), WH, F), part(PUF, M(0, 1.17, 0.39, 0.07, 0.06, 0.06), WH, F),
-  part(PUF, M(0, 1.2, 0.17, 0.09, 0.08, 0.08), WH, F),
+  // 몸통(예전 매끈한 모양)
+  part(SPH, M(0, 0.5, 0, 0.36, 0.32, 0.42), WH),
+  part(SPH, M(0.18, 0.62, 0.05, 0.2, 0.18, 0.22), WH), part(SPH, M(-0.18, 0.62, -0.05, 0.2, 0.18, 0.22), WH), part(SPH, M(0, 0.7, -0.15, 0.22, 0.17, 0.22), WH),
+  part(CYL, M(0, 0.8, 0.24, 0.12, 0.42, 0.12, 0.25), WH),
+  part(SPH, M(0, 0.56, -0.42, 0.09, 0.09, 0.09), WH),
+  // 얼굴(새 얼굴): 둥근 머리와 볼살, 작은 앞머리 한 송이
+  part(SPH, M(0, 1.05, 0.3, 0.2, 0.19, 0.19), WH),
+  part(SPH, M(0.12, 1.0, 0.32, 0.1, 0.1, 0.1), WH), part(SPH, M(-0.12, 1.0, 0.32, 0.1, 0.1, 0.1), WH),
+  part(SPH, M(0, 1.2, 0.28, 0.12, 0.08, 0.11), WH),
   // 주둥이, 코, 입
   part(SPH, M(0, 0.975, 0.45, 0.115, 0.085, 0.1), CR),
-  part(SML, M(0, 1.005, 0.545, 0.026, 0.018, 0.014), DK, { flat: 1 }),
-  part(SML, M(0.022, 0.948, 0.537, 0.022, 0.009, 0.01, 0, 0, 0.5), DK, { flat: 1 }), part(SML, M(-0.022, 0.948, 0.537, 0.022, 0.009, 0.01, 0, 0, -0.5), DK, { flat: 1 }),
-  // 눈과 반짝이
-  part(SML, M(0.092, 1.075, 0.455, 0.036, 0.044, 0.026), DK, { flat: 1 }), part(SML, M(-0.092, 1.075, 0.455, 0.036, 0.044, 0.026), DK, { flat: 1 }),
-  part(SML, M(0.082, 1.09, 0.478, 0.012, 0.014, 0.008), EYEW, { flat: 1 }), part(SML, M(-0.102, 1.09, 0.478, 0.012, 0.014, 0.008), EYEW, { flat: 1 }),
-  part(SML, M(0.145, 1.0, 0.425, 0.042, 0.026, 0.02), PK, { flat: 1 }), part(SML, M(-0.145, 1.0, 0.425, 0.042, 0.026, 0.02), PK, { flat: 1 }),
-  // 바나나 모양 귀
+  part(SPH, M(0, 1.005, 0.545, 0.026, 0.018, 0.014), DK),
+  part(SPH, M(0.022, 0.948, 0.537, 0.022, 0.009, 0.01, 0, 0, 0.5), DK), part(SPH, M(-0.022, 0.948, 0.537, 0.022, 0.009, 0.01, 0, 0, -0.5), DK),
+  // 눈과 반짝이, 분홍 볼
+  part(SPH, M(0.092, 1.075, 0.455, 0.036, 0.044, 0.026), DK), part(SPH, M(-0.092, 1.075, 0.455, 0.036, 0.044, 0.026), DK),
+  part(SPH, M(0.082, 1.09, 0.478, 0.012, 0.014, 0.008), WH), part(SPH, M(-0.102, 1.09, 0.478, 0.012, 0.014, 0.008), WH),
+  part(SPH, M(0.145, 1.0, 0.425, 0.042, 0.026, 0.02), PK), part(SPH, M(-0.145, 1.0, 0.425, 0.042, 0.026, 0.02), PK),
+  // 바나나 모양 귀와 분홍 속귀
   part(EAR, M(0.135, 1.27, 0.24, 0.045, 0.1, 0.035, -0.15, 0, -0.35), WH), part(EAR, M(-0.135, 1.27, 0.24, 0.045, 0.1, 0.035, -0.15, 0, 0.35), WH),
-  part(EAR, M(0.138, 1.27, 0.268, 0.025, 0.07, 0.012, -0.15, 0, -0.35), PK, { flat: 1 }), part(EAR, M(-0.138, 1.27, 0.268, 0.025, 0.07, 0.012, -0.15, 0, 0.35), PK, { flat: 1 }),
+  part(EAR, M(0.138, 1.27, 0.268, 0.025, 0.07, 0.012, -0.15, 0, -0.35), PK), part(EAR, M(-0.138, 1.27, 0.268, 0.025, 0.07, 0.012, -0.15, 0, 0.35), PK),
 ]);
-// 앞다리 하나(어깨를 축으로 매달아 춤출 때 팔처럼 움직여요). 몸통 안쪽까지 올라가고 어깨 털로 이음
+// 앞다리 하나(어깨를 축으로 매달아 춤출 때 팔처럼 움직여요). 몸통 안까지 올라가 끊김 없이 이어져요
 const armGeo = merge([
-  part(LEG, M(0, 0.24, 0.2, 0.072, 0.42, 0.072), WH),
-  part(PUF, M(0, 0.34, 0.2, 0.105, 0.11, 0.105), WH, F),
-  part(SML, M(0, 0.035, 0.215, 0.078, 0.045, 0.088), HF),
+  part(CYL, M(0, 0.21, 0.2, 0.065, 0.42, 0.065), WH),
+  part(SPH, M(0, 0.3, 0.2, 0.085, 0.085, 0.085), WH),
+  part(SPH, M(0, 0.0, 0.22, 0.07, 0.035, 0.08), DK),
 ]).translate(0, -0.42, -0.2);
-const legGeo = merge([ // 엉덩이를 축으로 매단 뒷다리
-  part(LEG, M(0.15, 0.23, -0.2, 0.072, 0.4, 0.072), WH), part(LEG, M(-0.15, 0.23, -0.2, 0.072, 0.4, 0.072), WH),
-  part(PUF, M(0.15, 0.33, -0.21, 0.11, 0.12, 0.11), WH, F), part(PUF, M(-0.15, 0.33, -0.21, 0.11, 0.12, 0.11), WH, F),
-  part(SML, M(0.15, 0.035, -0.185, 0.078, 0.045, 0.088), HF), part(SML, M(-0.15, 0.035, -0.185, 0.078, 0.045, 0.088), HF),
-]).translate(0, -0.29, 0.2);
+const legGeo = merge([ // 엉덩이를 축으로 매단 뒷다리, 몸통 안까지 올라가 이어져요
+  part(CYL, M(0.16, -0.07, 0, 0.065, 0.42, 0.065), WH), part(CYL, M(-0.16, -0.07, 0, 0.065, 0.42, 0.065), WH),
+  part(SPH, M(0.16, -0.01, 0, 0.085, 0.085, 0.085), WH), part(SPH, M(-0.16, -0.01, 0, 0.085, 0.085, 0.085), WH),
+  part(SPH, M(0.16, -0.28, 0.02, 0.07, 0.035, 0.08), DK), part(SPH, M(-0.16, -0.28, 0.02, 0.07, 0.035, 0.08), DK),
+]);
 const shadowGeo = new THREE.CircleGeometry(0.4, 16), shadowMat = new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.22, depthWrite: false });
 const bubbleGeo = new THREE.SphereGeometry(0.75, 18, 12), bubbleMat = new THREE.MeshLambertMaterial({ color: '#7fdcff', transparent: true, opacity: 0.32, depthWrite: false });
 const matCache = {};
-const SPEC = new THREE.Color('#1a1a1a');
 function makeAlpacaMesh(color) {
   const root = new THREE.Group(), pose = new THREE.Group();
-  const mat = new THREE.MeshPhongMaterial({ color, vertexColors: true, shininess: 6, specular: SPEC }); // 털이 부드럽게 보이도록 픽셀 단위 음영
+  const mat = new THREE.MeshLambertMaterial({ color, vertexColors: true });
   const body = new THREE.Mesh(bodyGeo, mat); pose.add(body);
   const legs = new THREE.Mesh(legGeo, mat); legs.position.set(0, 0.29, -0.2); pose.add(legs);
-  const arms = [1, -1].map(sd => { const a = new THREE.Mesh(armGeo, mat); a.position.set(0.15 * sd, 0.42, 0.2); a.userData.sd = sd; pose.add(a); return a; });
+  const arms = [1, -1].map(sd => { const a = new THREE.Mesh(armGeo, mat); a.position.set(0.16 * sd, 0.42, 0.2); a.userData.sd = sd; pose.add(a); return a; });
   const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; root.add(sh);
   root.add(pose); scene.add(root);
   return { root, pose, legs, arms, mat, hat: null, bubble: null };
@@ -262,7 +225,7 @@ function hatMesh(id) {
 }
 function setHat(e, id) {
   const ms = e.mesh; if (ms.hat) { ms.pose.remove(ms.hat); ms.hat = null; }
-  if (id && id !== 'none') { ms.hat = hatMesh(id); ms.hat.position.set(0, 1.29, 0.27); ms.pose.add(ms.hat); }
+  if (id && id !== 'none') { ms.hat = hatMesh(id); ms.hat.position.set(0, 1.26, 0.27); ms.pose.add(ms.hat); }
 }
 function setBubble(e, on) { const ms = e.mesh; if (on && !ms.bubble) { ms.bubble = new THREE.Mesh(bubbleGeo, bubbleMat); ms.bubble.position.y = 0.6; ms.pose.add(ms.bubble); } if (!on && ms.bubble) { ms.pose.remove(ms.bubble); ms.bubble = null; } }
 
@@ -418,13 +381,6 @@ function startRound() {
     if (h.alive) {
       if (pending.type === 'shield') { h.shield = true; setBubble(h, true); msgs.push(`${esc(h.name)}의 <b>1회 무적</b> 발동!`); }
       else if (pending.type === 'all') { roundFx.all = true; msgs.push(`${esc(h.name)}의 <b>전체 생존</b> 발동! 이번 판은 아무도 떨어지지 않아요`); }
-      else if (pending.type === 'send' && t && t.alive) { roundFx.send = { h: h.id, t: t.id }; msgs.push(`${esc(h.name)}의 <b>반대로 보내기</b>!<br>판정 순간 ${esc(t.name)}을(를) 반대쪽으로 보내요`); }
-      else if (pending.type === 'fling') { roundFx.fling = h.id; msgs.push(`${esc(h.name)}의 <b>1등 날리기</b>!<br>정답 칸에 가장 먼저 들어간 알파카를 날려요`); }
-      else if (pending.type === 'leash' && t && t.alive) {
-        const spot = freeCellNear(t, h.gx, h.gy + 1, null);
-        if (spot) place(t, spot[0], spot[1]);
-        t.leashBy = h.id; h.leashOn = t.id; msgs.push(`${esc(h.name)}의 <b>목줄</b>!<br>${esc(t.name)}이(가) 끌려다녀요`);
-      }
       else if (pending.type === 'big') {
         let best = null, bd = 1e9;
         for (let y = h.gy - 3; y <= h.gy + 1; y++) for (let x = h.gx - 3; x <= h.gx + 1; x++) if (canPlace(h, x, y, 3)) { const d = Math.abs(x + 1 - h.gx) + Math.abs(y + 1 - h.gy); if (d < bd) { bd = d; best = [x, y]; } }
@@ -435,7 +391,7 @@ function startRound() {
       else if (pending.type === 'blank') msgs.push(`${esc(h.name)}의 카드는 <b>꽝</b>이었어요`);
       else if (pending.type === 'fast') { h.fast = true; msgs.push(`${esc(h.name)}의 <b>속도 2배</b>! 이번 문제 동안 두 배 빨라요`); }
       else if (pending.type === 'ghost') { setOcc(h, -1); h.ghost = true; msgs.push(`${esc(h.name)}의 <b>관통</b>!<br>이번 문제 동안 다른 알파카를 뚫고 지나가요`); }
-      else if (pending.type === 'ice') { h.ice = true; h.iceAt = rnd(1.5, 8); msgs.push(`${esc(h.name)}이(가) <b>얼음</b> 카드를 들고 있어요!<br>이번 문제가 끝나기 전에 한 명을 얼릴 수 있어요`); iceNotify(h, true); }
+      else if (c && c.t) { h.ice = pending.type; h.iceAt = rnd(1.5, 8); msgs.push(`${esc(h.name)}이(가) <b>${c.n}</b> 카드를 들고 있어요!<br>이번 문제 동안 알파카를 눌러서 바로 써요`); iceNotify(h, pending.type); }
       else if (pending.type === 'cat') msgs.push(`${esc(h.name)}의 <b>종목 고르기</b>!<br>이번 문제는 '${esc(q.cat)}' 종목이에요`);
       if (msgs.length) { lblCard.visible = true; lblCard.userData.e = h; }
     }
@@ -454,7 +410,7 @@ function showQuestion(q) {
 
 // ---------- 이동·뒷발차기 ----------
 function tryMove(e, dx, dy) {
-  if (e.frozen) return false;
+  if (e.frozen || e.stun > 0) return false; // 얼었거나 뒷발에 맞아 굳은 동안은 못 움직여요
   e.fx = dx; e.fy = dy;
   if (e.leashBy >= 0 || !e.alive || e.fly) return false;
   if (canPlace(e, e.gx + dx, e.gy + dy)) { place(e, e.gx + dx, e.gy + dy); e.hop = 1; if (e.leashOn >= 0) pull(ents[e.leashOn]); return true; }
@@ -486,7 +442,9 @@ function kick(e) {
   for (const id of hit) {
     const t = ents[id];
     if (t.shield || t.frozen) { t.knock = 0.25; continue; }
-    if (canPlace(t, t.gx + bx, t.gy + by)) { place(t, t.gx + bx, t.gy + by); t.knock = 0.3; pushed = true; if (t.human) say(t, `${esc(e.name)}에게 뒷발로 차였어요!`, 1.2); }
+    t.stun = 1; // 맞으면 1초 동안 굳어요
+    if (canPlace(t, t.gx + bx, t.gy + by)) { place(t, t.gx + bx, t.gy + by); t.knock = 0.3; pushed = true; }
+    if (t.human) say(t, `${esc(e.name)}에게 뒷발로 차였어요!<br>1초 동안 굳었어요`, 1.2);
   }
   if (e.size > 1 && hit.size > 1 && e.human) say(e, `뒷발차기로 ${hit.size}마리를 한 번에 찼어요!`, 1);
   if (e.isPlayer || hit.has(0)) beep(pushed ? 180 : 120, 0.12, 'square', 0.06);
@@ -532,7 +490,7 @@ function squeeze(e, dx, dy) { // 붐비는 곳에서 봇끼리 자리를 바꿔 
 }
 function botTick(e, dt) {
   const b = e.bot, q = Q[round - 1];
-  if (e.ice && pt > (e.iceAt || 3)) { const others = ents.filter(f => f.alive && f !== e && !f.frozen); if (others.length) useIce(e, pick(others)); }
+  if (e.ice && pt > (e.iceAt || 3)) { const others = ents.filter(f => f.alive && f !== e && !f.frozen && (e.ice !== 'send' || f.region !== 'N') && (e.ice !== 'leash' || (f.leashBy < 0 && f.leashOn < 0 && !f.ghost))); if (others.length) useIce(e, pick(others)); else e.iceAt = pt + 1; }
   if (!b || e.leashBy >= 0 || e.fly) return;
   if (!b.decided) { if (pt < b.react) return; b.decided = true; b.side = b.knows ? q.a : (q.a === 'O' ? 'X' : 'O'); pickTarget(e); }
   if (b.follower && !b.followed && pt > 6) {
@@ -612,11 +570,11 @@ function jumpLanding(e) { // 앞 칸부터 알파카를 밟고 넘어가 처음 
   return null;
 }
 function turnAround(e) { // 그 자리에서 바로 뒤로 돌기
-  if (phase !== 'answer' || !e.alive || e.frozen || e.fly || e.jump) return;
+  if (phase !== 'answer' || !e.alive || e.frozen || e.stun > 0 || e.fly || e.jump) return;
   e.fx = -e.fx || 0; e.fy = -e.fy || 0; e.hop = 1;
 }
 function jump(e) {
-  if (phase !== 'answer' || !e.alive || e.fly || e.jumpCd > 0 || e.frozen || e.leashBy >= 0) return;
+  if (phase !== 'answer' || !e.alive || e.fly || e.jumpCd > 0 || e.frozen || e.stun > 0 || e.leashBy >= 0) return;
   if (e.spitBan > 0) { if (e.human && (e !== me || bannerT <= 0.3)) say(e, `침을 맞아서 ${Math.ceil(e.spitBan)}초 동안 점프를 못 해요`, 1); return; }
   const L = jumpLanding(e); if (!L) return;
   e.jumpCd = JUMP_CD; e.jc = (e.jc || 0) + 1;
@@ -640,19 +598,59 @@ function eliminate(e, why) {
   if (e.human) say(e, why, 2.4);
   if (e === me) { beep(400, 0.8, 'sine', 0.08, 90); if (mode === 'solo') $('spd').classList.remove('hide'); $('quit').textContent = mode === 'solo' ? '대기실로' : '방 나가기'; $('quit').classList.toggle('hide', mode === 'host'); camMode = 'over'; }
 }
+// 대상 카드(반대로 보내기·목줄·얼음): 문제 중에 알파카를 눌러 바로 발동
 function useIce(h, t) {
   if (!h || !t || !h.ice || !h.alive || !t.alive || t === h || (phase !== 'read' && phase !== 'answer' && phase !== 'cards')) return false;
-  h.ice = false; iceNotify(h, false); t.frozen = true; t.knock = 0.3;
-  sayAll(`${esc(h.name)}이(가) ${esc(t.name)}을(를) 얼렸어요!<br>이번 문제 동안 꼼짝 못 해요`, 2);
-  beep(1300, 0.3, 'triangle', 0.05, 600);
+  const k = h.ice, fail = msg => { if (h.human) say(h, msg, 1.4); return false; };
+  if (k === 'ice') {
+    t.frozen = true; t.knock = 0.3;
+    sayAll(`${esc(h.name)}이(가) ${esc(t.name)}을(를) 얼렸어요!<br>이번 문제 동안 꼼짝 못 해요`, 2);
+    beep(1300, 0.3, 'triangle', 0.05, 600);
+  } else if (k === 'send') {
+    if (t.region === 'N') return fail(`${esc(t.name)}은(는) 가운데 길에 있어서 못 날려요.<br>O나 X 땅에 있는 알파카를 눌러 주세요`);
+    if (t.leashBy >= 0 && ents[t.leashBy]) { ents[t.leashBy].leashOn = -1; t.leashBy = -1; }
+    if (t.leashOn >= 0 && ents[t.leashOn]) { ents[t.leashOn].leashBy = -1; t.leashOn = -1; }
+    const wasFrozen = t.frozen; t.frozen = false;
+    if (!flyOpposite(t)) { t.frozen = wasFrozen; return fail('반대쪽에 빈자리가 없어서 못 날려요'); }
+    t.frozen = wasFrozen;
+    sayAll(`${esc(h.name)}의 <b>반대로 보내기</b>!<br>${esc(t.name)}이(가) 반대쪽으로 날아가요`, 2);
+  } else if (k === 'leash') {
+    if (h.leashOn >= 0 || h.leashBy >= 0) return fail('지금은 목줄을 채울 수 없어요');
+    if (t.leashBy >= 0 || t.leashOn >= 0 || t.fly) return fail(`${esc(t.name)}은(는) 이미 목줄에 묶여 있어요`);
+    if (t.ghost) return fail(`${esc(t.name)}은(는) 관통 중이라 목줄을 못 채워요`);
+    const spot = freeCellNear(t, h.gx, h.gy + 1, null);
+    if (spot) place(t, spot[0], spot[1]);
+    t.leashBy = h.id; h.leashOn = t.id;
+    sayAll(`${esc(h.name)}의 <b>목줄</b>!<br>${esc(t.name)}을(를) 끌고 다녀요`, 2);
+    beep(520, 0.2, 'triangle', 0.05);
+  } else return false;
+  h.ice = false; iceNotify(h, false);
   return true;
 }
-function iceNotify(h, on) { if (h === me) showIceBtn(on); else if (h.remote && net) net.to(h.remote, { t: 'ice', on }); }
-function showIceBtn(on) { $('iceBtn').classList.toggle('hide', !on); if (!on && !$('mTgt').classList.contains('hide') && iceChoosing) { $('mTgt').classList.add('hide'); clearInterval(pickTimer); iceChoosing = false; } }
+function iceNotify(h, on) { if (h === me) showIceBtn(on); else if (h.remote && net) net.to(h.remote, { t: 'ice', on: on || false }); }
+let myCard = false; // 내가 들고 있는 대상 카드 종류
+function showIceBtn(on) { myCard = CARDS[on] && CARDS[on].t ? on : false; $('iceBtn').classList.toggle('hide', !myCard); if (myCard) { $('iceBtn').textContent = `${CARDS[myCard].n} 쓰기: 알파카 누르기`; banner(`<b>${CARDS[myCard].n}</b> 카드를 쓸 수 있어요!<br>${CARDS[myCard].v} 알파카를 화면에서 눌러 주세요`, 2.4); } if (!on && !$('mTgt').classList.contains('hide') && iceChoosing) { $('mTgt').classList.add('hide'); clearInterval(pickTimer); iceChoosing = false; } }
 let iceChoosing = false;
+function tapUse(id) { // 내가 고른 알파카에게 대상 카드 쓰기
+  const t = ents[id]; if (!myCard || !t) return;
+  if (mode === 'client') { if (net) net.send({ t: 'useice', target: id }); }
+  else useIce(me, t);
+}
+canvas.addEventListener('pointerdown', ev => { // 화면에서 알파카를 눌러 고르기
+  if (!myCard || !me || !me.alive || (phase !== 'read' && phase !== 'answer' && phase !== 'cards')) return;
+  const r = canvas.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top, v = new THREE.Vector3();
+  let best = null, bd = Math.max(44, r.width * 0.05);
+  for (const e of ents) {
+    if (!e.alive || e === me || !e.mesh.root.visible) continue;
+    v.set(e.rx, e.mesh.root.position.y + 0.6 * (e.size > 1 ? 2.7 : 1), e.rz).project(camera); if (v.z > 1) continue;
+    const d = Math.hypot((v.x + 1) / 2 * r.width - x, (1 - v.y) / 2 * r.height - y); if (d < bd) { bd = d; best = e; }
+  }
+  if (best) { ev.preventDefault(); tapUse(best.id); } else banner(`${CARDS[myCard].v} 알파카를 정확히 눌러 주세요`, 1.2);
+});
 function chooseIce() {
   iceChoosing = true;
-  openTargets('ice', (k, id) => { iceChoosing = false; if (id == null) { banner('얼릴 알파카가 없어요', 1.2); return; } if (mode === 'client') { if (net) net.send({ t: 'useice', target: id }); showIceBtn(false); } else useIce(me, ents[id]); }, true);
+  if (!myCard) return;
+  openTargets(myCard, (k, id) => { iceChoosing = false; if (id == null) { banner('고를 알파카가 없어요', 1.2); return; } tapUse(id); }, true);
 }
 function judgeTick() {
   const q = Q[round - 1];
@@ -725,7 +723,7 @@ function openCards(hand, done) {
     if (chosen) return; chosen = true; clearInterval(pickTimer);
     const k = hand[i], c = CARDS[k], b = box.children[i];
     b.classList.add('open'); b.innerHTML = `${c.n}<small>${c.d}</small>`; beep(780, 0.18, 'triangle');
-    setTimeout(() => { $('mCard').classList.add('hide'); if (c.cat) openCats(k, done); else if (c.t) openTargets(k, done); else done(k, null); }, 1400);
+    setTimeout(() => { $('mCard').classList.add('hide'); if (c.cat) openCats(k, done); else done(k, null); }, 1400);
   };
   [...box.children].forEach((b, i) => b.onclick = () => choose(i));
   clearInterval(pickTimer);
@@ -756,7 +754,7 @@ function openTargets(k, done, noAuto) {
   $('tgtLeft').textContent = `${left}초 안에 고르지 않으면 무작위로 정해요`;
   clearInterval(pickTimer);
   pickTimer = setInterval(() => { left--; $('tgtLeft').textContent = `${left}초 안에 고르지 않으면 무작위로 정해요`; if (left <= 0) set(pick(list).id); }, 1000);
-  if (noAuto) { clearInterval(pickTimer); $('tgtLeft').textContent = '얼릴 알파카를 고르세요. 이번 문제가 끝나면 카드가 사라져요.'; }
+  if (noAuto) { clearInterval(pickTimer); $('tgtLeft').textContent = `${CARDS[k].v} 알파카를 고르세요. 화면에서 알파카를 직접 눌러도 돼요. 이번 문제가 끝나면 카드가 사라져요.`; }
 }
 
 // 탈락 후 대기실로 나가면 남은 판을 빠르게 계산
@@ -922,7 +920,7 @@ function update(dt) {
   if (mode === 'client') { clientUpdate(dt); return; }
   pt += dt; clock += dt;
   if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').classList.remove('on'); }
-  for (const e of ents) { if (e.moveCd > 0) e.moveCd -= dt; if (e.kickCd > 0) e.kickCd -= dt; if (e.spitCd > 0) e.spitCd -= dt; if (e.spitBan > 0) e.spitBan -= dt; if (e.jumpCd > 0) e.jumpCd -= dt; }
+  for (const e of ents) { if (e.moveCd > 0) e.moveCd -= dt; if (e.kickCd > 0) e.kickCd -= dt; if (e.spitCd > 0) e.spitCd -= dt; if (e.spitBan > 0) e.spitBan -= dt; if (e.jumpCd > 0) e.jumpCd -= dt; if (e.stun > 0) e.stun -= dt; }
   spitTick(dt);
   if (phase === 'intro' && pt > 3) startRound();
   else if (phase === 'cards' && pt > 2.4) { setPhase('read'); showQuestion(Q[round - 1]); }
@@ -983,6 +981,7 @@ function render(dt, now) {
       for (const d of ms.sweat.children) { const u = (now / 700 + d.userData.ph) % 1; d.position.set(d.userData.sx * (1 + u * 0.4), 1.18 - u * 0.45, 0.3 - u * 0.05); d.scale.setScalar(u < 0.8 ? 1 : (1 - u) * 5); }
       ms.pose.rotation.z = Math.sin(now / 45) * 0.05; // 덜덜 떨기
     } else { if (ms.drop) ms.drop.visible = false; if (ms.sweat) ms.sweat.visible = false; if (!e.fly) ms.pose.rotation.z = 0; }
+    if (e.stun > 0 && e.alive && !e.dance) ms.pose.rotation.z = Math.sin(now / 55) * 0.14; // 뒷발에 맞아 비틀
     // 정답 알파카 댄스: 두 발로 일어서서 좌우로 흔들기
     const dancing = e.dance && e.alive && !e.fly && !e.jump && !e.fall && !(e.frozen) && e.kickT <= 0 && e.spitT <= 0;
     if (dancing) {
@@ -1046,7 +1045,7 @@ const DIRN = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const dirCode = e => DIRN.findIndex(d => d[0] === e.fx && d[1] === e.fy);
 function snapshot() {
   return { t: 's', q: Q[round - 1] ? Q[round - 1].id : -1, ph: phase, pt: +pt.toFixed(2), r: round, js: judgeStage, g: goldE ? goldE.id : -1, f: lblFirst.visible && lblFirst.userData.e ? lblFirst.userData.e.id : -1, c: lblCard.visible && lblCard.userData.e ? lblCard.userData.e.id : -1,
-    e: ents.map(e => [e.gx, e.gy, Math.max(0, dirCode(e)), e.size, (e.alive ? 1 : 0) | (e.shield ? 2 : 0) | (e.frozen ? 4 : 0) | (e.ghost ? 8 : 0) | (e.fast ? 16 : 0) | (e.dance ? 32 : 0), e.score, e.kc % 1000, e.sc % 1000, Math.max(0, Math.round(e.spitBan * 10)), e.leashOn, e.flc % 1000, (e.jc || 0) % 1000]) };
+    e: ents.map(e => [e.gx, e.gy, Math.max(0, dirCode(e)), e.size, (e.alive ? 1 : 0) | (e.shield ? 2 : 0) | (e.frozen ? 4 : 0) | (e.ghost ? 8 : 0) | (e.fast ? 16 : 0) | (e.dance ? 32 : 0) | (e.stun > 0 ? 64 : 0), e.score, e.kc % 1000, e.sc % 1000, Math.max(0, Math.round(e.spitBan * 10)), e.leashOn, e.flc % 1000, (e.jc || 0) % 1000]) };
 }
 function act(kind) {
   if (!me || phase !== 'answer') return;
@@ -1091,17 +1090,27 @@ function peerTransport() { // PeerJS: 방장 = 'alpacaox-코드', 손님은 방�
   T.close = () => { try { T.peer && T.peer.destroy(); } catch (e) {} };
   return T;
 }
-function netNote(t) { $('netNote').textContent = t; }
+function netNote(t, warn) { $('netNote').textContent = t; $('netNote').classList.toggle('warn', !!warn); }
+const SITE = 'https://suminjeong-60.github.io/alpaca-ox-quiz/';
+function netBlocked() { // 친구 방을 못 여는 이유를 바로 알려요
+  if (window.__oxTransport) return false;
+  if (inClaude) { netNote(`이 Claude 페이지에서는 친구 방을 만들 수 없어요. 게임 웹사이트 ${SITE} 에서 만들어 주세요.`, true); return true; }
+  if (!window.Peer) { netNote('친구 방 연결 도구를 불러오지 못했어요. 새로고침하거나 다른 인터넷(와이파이·데이터)으로 다시 해 주세요.', true); return true; }
+  return false;
+}
+let netTimer = 0;
 const inClaude = (() => { try { return !!window.claude || /claude\.(ai|site)$|claudeusercontent/.test(location.hostname); } catch (e) { return true; } })();
 function makeRoom() {
   if (net) return;
-  if ((inClaude || !window.Peer) && !window.__oxTransport) { netNote('여기서는 친구 방을 쓸 수 없어요. 게임 웹사이트에서 열어 주세요.'); return; }
+  if (netBlocked()) return;
   const AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; roomCode = Array.from({ length: 5 }, () => AB[Math.floor(Math.random() * AB.length)]).join('');
   mode = 'host'; net = transport(); netNote('방을 여는 중…');
+  const myNet = net; let opened = false;
+  clearTimeout(netTimer); netTimer = setTimeout(() => { if (!opened && net === myNet) { closeNet(); netNote('연결 서버가 응답하지 않아 방을 열지 못했어요. 잠시 뒤 다시 하거나 다른 인터넷으로 해 주세요.', true); } }, 15000);
   roster = [{ pid: 'host', name: myName(), color: P.color, hat: P.hat }];
   net.host(roomCode, {
-    open: () => { netNote(''); renderRoom(); },
-    error: t => { if (t === 'unavailable-id') { net.close(); net = null; mode = 'solo'; makeRoom(); } else { netNote('방을 열지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.'); closeNet(); } },
+    open: () => { opened = true; clearTimeout(netTimer); netNote(''); renderRoom(); },
+    error: t => { if (opened && t !== 'unavailable-id' && t !== 'browser-incompatible') return; clearTimeout(netTimer); if (t === 'unavailable-id' && !opened) { net.close(); net = null; mode = 'solo'; makeRoom(); } else { closeNet(); netNote(t === 'browser-incompatible' ? '이 브라우저는 친구 방을 지원하지 않아요. 크롬이나 사파리 최신 버전으로 열어 주세요.' : `방을 열지 못했어요(${String(t).slice(0, 30)}). 인터넷 연결을 확인하고 다시 해 주세요.`, true); } },
     leave: pid => onLeave(pid),
     msg: (pid, m) => hostMsg(pid, m),
   });
@@ -1121,13 +1130,12 @@ function hostMsg(pid, m) {
   if (m.t === 'in') { const d = Array.isArray(m.d) ? DIRN.find(x => x[0] === m.d[0] && x[1] === m.d[1]) : null; e.inp = { d: d || null, turn: !!m.turn }; }
   else if (m.t === 'kick') { if (phase === 'answer') kick(e); }
   else if (m.t === 'spit') { if (phase === 'answer') spit(e); }
-  else if (m.t === 'useice') useIce(e, ents[m.target | 0]);
+  else if (m.t === 'useice') { const t = ents[m.target | 0], ok = useIce(e, t); if (!ok && e.ice) net.to(pid, { t: 'ice', on: e.ice }); }
   else if (m.t === 'jump') jump(e);
   else if (m.t === 'turn') turnAround(e);
   else if (m.t === 'pick' && phase === 'pick' && pickHand && roundFirst === e) {
     const type = pickHand.includes(m.type) ? m.type : pick(pickHand), tg = ents[m.target];
-    pending = { holder: e.id, type, target: CARDS[type].cat ? (m.target >= 0 && m.target < CATS.length ? m.target | 0 : 0) : CARDS[type].t && tg && tg.alive && tg !== e ? tg.id : null };
-    if (CARDS[type].t && pending.target == null) { const others = ents.filter(x => x.alive && x !== e); if (others.length) pending.target = pick(others).id; }
+    pending = { holder: e.id, type, target: CARDS[type].cat ? (m.target >= 0 && m.target < CATS.length ? m.target | 0 : 0) : null };
     pickHand = null; pickWait = 0.8;
   }
 }
@@ -1141,12 +1149,12 @@ function sendRoster() { if (net && mode === 'host') net.all({ t: 'roster', code:
 function joinRoom(code) {
   code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
   if (!code || net) { if (!code) netNote('방 코드를 넣어 주세요.'); return; }
-  if ((inClaude || !window.Peer) && !window.__oxTransport) { netNote('여기서는 친구 방을 쓸 수 없어요. 게임 웹사이트에서 열어 주세요.'); return; }
-  mode = 'client'; net = transport(); roomCode = code; roster = []; netNote('방에 들어가는 중…');
-  const timer = setTimeout(() => { if (mode === 'client' && !roster.length) { netNote('방을 찾지 못했어요. 코드를 확인해 주세요.'); closeNet(); } }, 15000);
+  if (netBlocked()) return;
+  mode = 'client'; net = transport(); roomCode = code; roster = []; netNote('방에 들어가는 중…'); renderRoom();
+  const timer = setTimeout(() => { if (mode === 'client' && !roster.length) { closeNet(); netNote('방장에게 연결하지 못했어요. 방장이 방을 열어 둔 채인지 확인하고 다시 들어가기를 눌러 주세요. 계속 안 되면 와이파이나 데이터를 바꿔 보세요.', true); } }, 20000);
   net.join(code, {
     open: () => net.send({ t: 'hello', name: myName(), color: P.color, hat: P.hat }),
-    error: t => { clearTimeout(timer); netNote(t === 'peer-unavailable' ? '방을 찾지 못했어요. 코드를 확인해 주세요.' : '연결하지 못했어요. 인터넷 연결을 확인해 주세요.'); closeNet(); },
+    error: t => { clearTimeout(timer); closeNet(); netNote(t === 'peer-unavailable' ? '방을 찾지 못했어요. 코드를 확인하거나 방장이 방을 열어 두었는지 확인해 주세요.' : t === 'browser-incompatible' ? '이 브라우저는 친구 방을 지원하지 않아요. 크롬이나 사파리 최신 버전으로 열어 주세요.' : `연결하지 못했어요(${String(t).slice(0, 30)}). 인터넷 연결을 확인해 주세요.`, true); },
     close: () => { clearTimeout(timer); if (mode === 'client') leaveRoom('방장이 방을 닫았어요'); },
     msg: (from, m) => { if (from === 'host') clientMsg(m); },
   });
@@ -1167,7 +1175,7 @@ function renderRoom() {
   const total = mode === 'client' ? nH + (roomBots | 0) : nH + P.bots;
   const guests = mode === 'host' ? roster.filter(p => p.pid !== 'host') : [], nReady = guests.filter(p => p.ready).length, waitReady = guests.length > 0 && nReady < guests.length;
   $('start').disabled = mode === 'client' || waitReady;
-  $('start').textContent = mode === 'client' ? (myReady ? '준비 완료! 방장이 시작하기를 기다려요' : '레디를 누르면 준비돼요') : waitReady ? `친구가 모두 레디하면 시작할 수 있어요 (${nReady}/${guests.length}명 준비)` : `게임 시작 (${total}마리)`;
+  $('start').textContent = mode === 'client' && !inRoom ? '방에 들어가는 중…' : mode === 'client' ? (myReady ? '준비 완료! 방장이 시작하기를 기다려요' : '레디를 누르면 준비돼요') : waitReady ? `친구가 모두 레디하면 시작할 수 있어요 (${nReady}/${guests.length}명 준비)` : `게임 시작 (${total}마리)`;
   $('readyBtn').classList.toggle('hide', !(mode === 'client' && inRoom));
   $('readyBtn').textContent = myReady ? '레디 취소' : '레디'; $('readyBtn').classList.toggle('on', myReady);
   $('botsLbl').textContent = `· ${P.bots}마리 (사람까지 ${nH + P.bots}마리)`;
@@ -1189,7 +1197,7 @@ function clientMsg(m) {
   else if (m.t === 's') applySnap(m);
   else if (m.t === 'ban') banner(String(m.h || ''), Math.min(4, +m.d || 2));
   else if (m.t === 'drop' && fields[m.k]) fields[m.k].drop = 1;
-  else if (m.t === 'ice') showIceBtn(!!m.on);
+  else if (m.t === 'ice') showIceBtn(m.on);
   else if (m.t === 'cards' && Array.isArray(m.hand)) { const hand = m.hand.filter(k => CARDS[k]).slice(0, 3); if (hand.length === 3) openCards(hand, (type, target) => net && net.send({ t: 'pick', type, target })); }
   else if (m.t === 'end' && Array.isArray(m.es)) {
     const earned = new Map();
@@ -1231,7 +1239,7 @@ function applySnap(m) {
     e.gx = gx | 0; e.gy = gy | 0; e.size = size === 3 ? 3 : 1; const d = DIRN[dc] || DIRN[0]; e.fx = d[0]; e.fy = d[1];
     const alive = !!(fl & 1); if (e.alive && !alive) { e.alive = false; if (e.jump) e.fallAfterJump = true; else e.fall = { v: 0, y: 0 }; e.outRound = round; if (e === me) { beep(400, 0.8, 'sine', 0.08, 90); $('quit').textContent = '방 나가기'; $('quit').classList.remove('hide'); camMode = 'over'; } } else if (!e.alive && alive) { e.alive = true; e.fall = null; }
     const sh = !!(fl & 2); if (sh !== e.shield) { e.shield = sh; setBubble(e, sh); }
-    e.frozen = !!(fl & 4); e.ghost = !!(fl & 8); e.fast = !!(fl & 16); e.dance = !!(fl & 32);
+    e.frozen = !!(fl & 4); e.ghost = !!(fl & 8); e.fast = !!(fl & 16); e.dance = !!(fl & 32); e.stun = fl & 64 ? 0.5 : 0;
     e.score = score | 0;
     if (e.flcSeen && kc !== e.kc) e.kickT = 0.35; e.kc = kc;
     if (e.flcSeen && sc !== e.sc) spitFx(e, clientFront(e), false); e.sc = sc;
@@ -1286,10 +1294,11 @@ async function boot() {
   } catch (e) { $('loading').textContent = '문제를 불러오지 못했어요. 새로고침해 주세요.'; return; }
   $('loading').classList.add('hide');
   newPreview(); openLobby();
+  if (inClaude && !window.__oxTransport) netBlocked();
   try { const rc = new URLSearchParams(location.search).get('room'); if (rc) { $('code').value = rc.toUpperCase().slice(0, 6); setTimeout(() => joinRoom(rc), 400); } } catch (e) {}
   requestAnimationFrame(t => { last = t; loop(t); });
 }
 // 테스트·디버그용 훅
-window.__ox = { makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, setSpeed: s => speed = s, quickFinish, occ: () => occ, W, H };
+window.__ox = { makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, setSpeed: s => speed = s, quickFinish, occ: () => occ, W, H };
 boot();
 }
