@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>알파카 OX 퀴즈</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="claude:search" content="동그란 알파카 100마리가 3D 운동장의 O 땅과 X 땅으로 뛰어가 20문제를 푸는 OX 퀴즈 서바이벌 게임이에요. 방향키로 움직이고 뒷발차기로 다른 알파카를 밀어내며, 1등은 카드를 뽑아 다음 판에 써요. 3000문제, 별 다섯 개 난이도, 누적 랭킹, 알파카 색과 모자 꾸미기가 있어요. 큐플레이 OX 퀴즈 같은 배틀로얄 퀴즈 게임이에요.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
@@ -31,6 +35,11 @@ button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.18)}
 .sw button.on{box-shadow:0 0 0 3px var(--ink)}
 .sw label{display:flex;align-items:center;gap:6px;font-size:14px}
 .sw input[type=color]{width:44px;height:40px;border:0;background:none;padding:0}
+.spk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.spk button{font-size:16px;padding:8px 4px;line-height:1.15}
+.spk button span{display:block;font-size:30px;line-height:1.1}
+.spk button small{display:block;font:11px "Gowun Dodum",sans-serif;color:#6a6280;margin-top:3px}
+.spk button.on{background:#dff0ff;box-shadow:0 0 0 3px var(--o)}
 .hats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .hats button{font-size:15px;padding:8px 6px;line-height:1.2}
 .hats button small{display:block;font:12px "Gowun Dodum",sans-serif;color:#6a6280;margin-top:2px}
@@ -93,6 +102,25 @@ button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.18)}
 body.spec #joy,body.spec #kick,body.spec #spit,body.spec #jumpB,body.spec #turnB{display:none!important}
 #spit{position:absolute;right:140px;bottom:22px;width:84px;height:84px;border-radius:50%;background:#8fe3ff;font-size:17px;pointer-events:auto;line-height:1.1}
 .keys{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:rgba(255,253,248,.85);border-radius:10px;padding:4px 12px;font-size:14px}
+#fsBtn{width:100%;margin:2px 0 6px;background:#e7f5ff}
+/* 가로로 눕힌 폰: 게임 화면을 넓게 */
+@media (orientation:landscape) and (max-height:520px){
+#qbox{top:6px;width:min(620px,calc(100% - 270px));padding:6px 12px 8px;border-radius:14px}
+#qtext{font-size:18px;margin-top:2px}#qmeta{font-size:12px}#qans{font-size:13px}
+#timer{top:6px;right:8px;width:48px;height:48px;font-size:22px}
+#timer.read{font-size:12px}
+#side{top:6px;left:6px;font-size:12px;min-width:0;padding:5px 9px}#side ol{display:none}
+#banner{top:88px;font-size:15px;width:min(620px,calc(100% - 270px))}
+#tools{top:60px;right:8px;gap:6px}#tools button{font-size:13px;padding:6px 10px;min-height:36px}
+#joy{left:14px;bottom:12px;width:118px;height:118px}#knob{width:52px;height:52px;margin:-26px 0 0 -26px}
+#turnB{left:40px;bottom:138px;width:64px;height:46px;font-size:14px}
+#kick{right:14px;bottom:14px;width:88px;height:88px;font-size:17px}
+#spit{right:110px;bottom:10px;width:66px;height:66px;font-size:14px}
+#jumpB{right:22px;bottom:110px;width:60px;height:60px;font-size:14px}
+#emoBox{right:104px;bottom:84px;flex-direction:row-reverse;align-items:center}#emoBar{flex-direction:row}#emoBtn{width:46px;height:46px;font-size:24px}
+#specBar{bottom:8px}.keys{display:none}
+.panel{max-height:96vh;padding:12px}.cards button{width:110px;height:140px}
+}
 /* 모달 */
 .modal{position:fixed;inset:0;background:rgba(30,24,48,.55);display:grid;place-items:center;z-index:20;padding:16px}
 .panel{background:var(--card);border-radius:22px;padding:20px;width:min(560px,100%);max-height:92vh;overflow-y:auto;text-align:center}
@@ -119,9 +147,13 @@ body.spec #joy,body.spec #kick,body.spec #spit,body.spec #jumpB,body.spec #turnB
 <section id="lobby" class="hide">
   <h1>알파카 <b>O</b><i>X</i> 퀴즈</h1>
   <p class="sub">최대 100마리 알파카와 함께 20문제를 버티면 승리예요.</p>
-  <h3>내 알파카</h3>
-  <input id="nm" maxlength="10" placeholder="이름 (10자까지)" aria-label="내 알파카 이름">
-  <h3>털 색깔</h3>
+  <button id="fsBtn">📺 가로 전체화면으로 하기</button>
+  <p class="cash hide" id="fsNote"></p>
+  <h3>내 캐릭터</h3>
+  <input id="nm" maxlength="10" placeholder="이름 (10자까지)" aria-label="내 캐릭터 이름">
+  <div class="spk" id="spk"></div>
+  <p class="cash" id="spDesc"></p>
+  <h3>색깔</h3>
   <div class="sw" id="sw"></div>
   <h3>모자 가게 <span class="cash" id="cash"></span></h3>
   <div class="hats" id="hats"></div>
@@ -154,6 +186,7 @@ body.spec #joy,body.spec #kick,body.spec #spit,body.spec #jumpB,body.spec #turnB
     <li>얼음 카드는 다음 문제가 끝나기 전에 '얼음 카드 쓰기'를 눌러 한 명을 얼려요. 언 알파카는 움직이지도, 밀리지도 않아요. 안 쓰면 사라져요.</li>
     <li>친구와 함께: 방을 만들고 방 코드나 링크를 보내면 친구가 들어와요. 방장 기기가 게임을 진행해요.</li>
     <li>방향키(WASD)로 움직이고 스페이스로 뒷발차기를 해요. 뒤에 있는 알파카가 1칸 밀려나요(1초마다). 덩치가 커진 알파카는 뒤쪽 위·가운데·아래 3칸의 알파카를 한 번에 차요.</li>
+    <li>캐릭터 6종: 알파카(뒷발차기·침뱉기), 고양이(냥냥펀치·하악질), 비숑(오줌싸기·짖기), 뱁새(날개치기·부리쪼기), 도마뱀(올라타기·낼름), 두더지(땅속으로·나오기). 스페이스·J 또는 오른쪽 아래 두 버튼으로 써요.</li>
     <li>B키나 조이스틱 위 "뒤로 돌기" 버튼을 누르면 그 자리에서 바로 뒤로 돌아요. 뒷발차기할 방향을 맞출 때 편해요.</li>
     <li>탈락하면 관전해요. 살아 있는 알파카를 누르거나 ◀ ▶로 골라 그 알파카를 따라 볼 수 있어요.</li>
     <li>정답을 맞힌 알파카는 다음 문제가 시작될 때까지 두 발로 서서 알파카 댄스를 춰요.</li>
@@ -169,7 +202,7 @@ body.spec #joy,body.spec #kick,body.spec #spit,body.spec #jumpB,body.spec #turnB
   <div id="timer"></div>
   <div id="side"><div>생존 <b id="alive"></b></div><div>내 점수 <b id="myscore"></b></div><div id="myst"></div><ol id="top5"></ol></div>
   <div id="banner"></div>
-  <div id="tools"><button id="iceBtn" class="hide" style="background:#bfeeff">얼음 카드 쓰기</button><button id="cam">시점 바꾸기</button><button id="spd" class="hide">빠르게 ×3</button><button id="quit" class="hide">대기실로</button></div>
+  <div id="tools"><button id="fsBtn2">전체화면</button><button id="iceBtn" class="hide" style="background:#bfeeff">얼음 카드 쓰기</button><button id="cam">시점 바꾸기</button><button id="spd" class="hide">빠르게 ×3</button><button id="quit" class="hide">대기실로</button></div>
   <div id="joy" class="hide" aria-label="이동 조이스틱"><div id="knob"></div></div>
   <button id="kick" class="hide">뒷발<br>차기</button>
   <button id="spit" class="hide">침<br>뱉기</button>
