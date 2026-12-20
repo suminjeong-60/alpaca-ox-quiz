@@ -394,14 +394,19 @@ const matCache = {};
 // ---------- 3D 알파카 모델(alpaca-game.glb: 자세한 모양 hi + 가벼운 모양 lo, 텍스처 하나) ----------
 // 한 번만 불러와 모든 알파카가 같은 모양·텍스처를 나눠 써요. 못 불러오면 예전 도형 알파카를 그대로 써요.
 let alpacaModel = null;
-const MODEL_H = 1.35, HI_MAX = 12; // 알파카 키(예전 도형 알파카와 같은 높이), 자세한 모양으로 그릴 가까운 알파카 수
+const MODEL_H = 1.35, HI_MAX = 12; // 알파카 키(예전 도형 알파카와 같은 높이), 자세한 모양으로 그릴 가까운 캐릭터 수
+// 직접 만든 3D 모델이 있는 캐릭터: 파일, 키, 머리 위치 같은 자리 정보. 못 불러오면 그 캐릭터만 도형으로 그려요
+const MODEL_SPECS = { alpaca: { url: 'alpaca-game.glb', h: MODEL_H, g: 'alpaca3d' }, cat: { url: 'cat-game.glb', h: 1.2, g: 'cat3d' }, bichon: { url: 'bichon-game.glb', h: 1.2, g: 'bichon3d' } };
+const models = {};
+SPECIES_GEO.cat3d = { tagY: 1.42, hat: [1.07, 0.04], head: [0.85, 0.3], mouth: 0.54, top: 1.1, sweatW: 1.7, kickTilt: 0.35 };
+SPECIES_GEO.bichon3d = { tagY: 1.42, hat: [1.16, 0.07], head: [0.86, 0.26], mouth: 0.63, top: 1.18, sweatW: 1.9, kickTilt: 0.35 };
 SPECIES_GEO.alpaca3d = { tagY: 1.72, hat: [1.21, 0.08], head: [1.05, 0.21], mouth: 0.77, top: 1.24, sweatW: 2, kickTilt: 0.5 };
 async function modelBytes(url) { // 웹사이트는 .glb 그대로, Claude 페이지는 .glb를 못 올려서 같은 내용을 글자(base64)로 바꾼 .txt
   try { const res = await fetch(url); if (res.ok) return await res.arrayBuffer(); } catch (e) {}
   const res = await fetch(url.replace(/\.glb$/, '.b64.txt')); if (!res.ok) throw new Error('model ' + res.status);
   const bin = atob((await res.text()).trim()), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer;
 }
-async function loadAlpacaModel(url) {
+async function loadAlpacaModel(url, H = MODEL_H) {
   const buf = await modelBytes(url), dv = new DataView(buf);
   if (dv.getUint32(0, true) !== 0x46546C67) throw new Error('not glb');
   const jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), bo = 20 + jl + 8;
@@ -414,7 +419,7 @@ async function loadAlpacaModel(url) {
     if (pr.attributes.NORMAL != null) g.setAttribute('normal', new THREE.BufferAttribute(acc(pr.attributes.NORMAL), 3)); else g.computeVertexNormals();
     return g; });
   // 크기·바닥 높이를 예전 알파카에 맞춰요: 발바닥 y=0, 키 MODEL_H, 몸 가운데가 원점, 얼굴은 +z(앞)
-  geos[0].computeBoundingBox(); const bb = geos[0].boundingBox, k = MODEL_H / (bb.max.y - bb.min.y), cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2;
+  geos[0].computeBoundingBox(); const bb = geos[0].boundingBox, k = H / (bb.max.y - bb.min.y), cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2;
   for (const g of geos) { g.translate(-cx, -bb.min.y, -cz); g.scale(k, k, k); g.computeBoundingSphere(); }
   const im = J.images[0], blob = new Blob([bytes(im.bufferView)], { type: im.mimeType || 'image/png' });
   const img = new Image(), src = URL.createObjectURL(blob); img.src = src; await img.decode(); URL.revokeObjectURL(src);
@@ -422,7 +427,7 @@ async function loadAlpacaModel(url) {
   return { hi: geos[0], lo: geos[1] || geos[0], tex };
 }
 function makeAlpacaMesh(color, sp = 'alpaca') {
-  if (cleanSp(sp) === 'alpaca' && alpacaModel) return makeModelAlpaca(color);
+  if (models[cleanSp(sp)]) return makeModelAlpaca(color, cleanSp(sp));
   const G = SPECIES_GEO[cleanSp(sp)];
   const root = new THREE.Group(), pose = new THREE.Group();
   const mat = new THREE.MeshLambertMaterial({ color, vertexColors: true });
@@ -433,10 +438,10 @@ function makeAlpacaMesh(color, sp = 'alpaca') {
   root.add(pose); scene.add(root);
   return { root, pose, legs, arms, mat, G, hat: null, bubble: null };
 }
-function makeModelAlpaca(color) { // 사용자가 만든 3D 알파카: 뼈대가 없어서 몸 전체로 움직여요
-  const G = SPECIES_GEO.alpaca3d, root = new THREE.Group(), pose = new THREE.Group();
-  const mat = new THREE.MeshLambertMaterial({ color, map: alpacaModel.tex });
-  const hi = new THREE.Mesh(alpacaModel.hi, mat), lo = new THREE.Mesh(alpacaModel.lo, mat); lo.visible = false; pose.add(hi, lo);
+function makeModelAlpaca(color, sp = 'alpaca') { // 사용자가 만든 3D 캐릭터(알파카·고양이·비숑): 뼈대가 없어서 몸 전체로 움직여요
+  const M = models[sp], G = SPECIES_GEO[MODEL_SPECS[sp].g], root = new THREE.Group(), pose = new THREE.Group();
+  const mat = new THREE.MeshLambertMaterial({ color, map: M.tex });
+  const hi = new THREE.Mesh(M.hi, mat), lo = new THREE.Mesh(M.lo, mat); lo.visible = false; pose.add(hi, lo);
   const legs = new THREE.Group(); pose.add(legs); // 움직이는 다리가 없어서 빈 자리만
   const arms = [1, -1].map(sd => { const a = new THREE.Group(); a.userData.sd = sd; pose.add(a); return a; });
   const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; sh.scale.set(1.05, 1.25, 1); root.add(sh);
@@ -1449,14 +1454,14 @@ function render(dt, now) {
     const ang = Math.atan2(e.fx, e.fy), cur = ms.root.rotation.y, dA = Math.atan2(Math.sin(ang - cur), Math.cos(ang - cur)); ms.root.rotation.y = cur + dA * Math.min(1, dt * 14);
     if (e.kickT > 0) { e.kickT -= dt; const u = 1 - e.kickT / 0.35, a = Math.sin(u * Math.PI), sp = e.sp || 'alpaca'; // 기술1 동작
       if (sp === 'alpaca') { ms.legs.rotation.x = a * 1.5; ms.pose.rotation.x = a * (ms.G.kickTilt || 0.35); }
-      else if (sp === 'cat') { for (const r of ms.arms) r.rotation.x = -a * 1.7; ms.pose.rotation.x = -a * 0.2; }
+      else if (sp === 'cat') { for (const r of ms.arms) r.rotation.x = -a * 1.7; ms.pose.rotation.x = -a * (ms.model ? 0.3 : 0.2); }
       else if (sp === 'bird') { for (const r of ms.arms) r.rotation.z = r.userData.sd * a * 1.4; }
       else if (sp === 'bichon') { ms.legs.rotation.x = a * 0.6; ms.pose.rotation.z = a * 0.25; }
       else if (sp === 'lizard') { ms.pose.rotation.x = -a * 0.5; }
       else { for (const r of ms.arms) r.rotation.x = a * 1.2; ms.pose.rotation.z = Math.sin(u * 20) * 0.1; }
     } else { ms.legs.rotation.x *= 0.8; ms.pose.rotation.x *= 0.8; }
     if (e.knock > 0) { e.knock -= dt; ms.pose.position.y = Math.sin(e.knock * 20) * 0.05; } else ms.pose.position.y = 0;
-    if (e.spitT > 0) { e.spitT -= dt; const u = 1 - e.spitT / 0.4; ms.pose.rotation.x = u < 0.45 ? -0.35 * (u / 0.45) : -0.35 + 0.75 * Math.sin((u - 0.45) / 0.55 * Math.PI); ms.pose.position.z = u < 0.45 ? -0.06 : 0.12 * Math.sin((u - 0.45) / 0.55 * Math.PI); } else ms.pose.position.z = 0;
+    if (e.spitT > 0) { e.spitT -= dt; const u = 1 - e.spitT / 0.4; ms.pose.rotation.x = u < 0.45 ? -0.35 * (u / 0.45) : -0.35 + 0.75 * Math.sin((u - 0.45) / 0.55 * Math.PI); ms.pose.position.z = u < 0.45 ? -0.06 : 0.12 * Math.sin((u - 0.45) / 0.55 * Math.PI); } else ms.pose.position.z = ms.model && e.sp === 'cat' && e.kickT > 0 ? Math.sin((1 - e.kickT / 0.35) * Math.PI) * 0.18 : 0; // 모델 고양이 펀치는 몸 전체로 앞으로
     if (e.spitBan > 0 && e.alive) {
       if (!ms.drop) { ms.drop = new THREE.Mesh(dropGeo, dropMat); ms.drop.position.set(0.05, ms.G.head[0] + 0.19, ms.G.head[1] - 0.13); ms.pose.add(ms.drop); }
       if (!ms.sweat) { ms.sweat = new THREE.Group(); for (let i = 0; i < 4; i++) { const d = new THREE.Mesh(sweatGeo, sweatMat); d.userData.ph = i / 4; d.userData.sx = (i % 2 ? 1 : -1) * (0.2 + (i > 1 ? 0.05 : 0)); ms.sweat.add(d); } ms.pose.add(ms.sweat); }
@@ -1794,8 +1799,8 @@ $('copyInv').onclick = () => { const v = $('invite').value; try { navigator.clip
 
 // ---------- 시작 ----------
 async function boot() {
-  const modelP = Promise.race([loadAlpacaModel('alpaca-game.glb'), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 8000))])
-    .then(m => { alpacaModel = m; }, err => { alpacaModel = null; console.warn('알파카 모델을 못 불러와서 도형 알파카를 써요', err); });
+  const modelP = Promise.all(Object.entries(MODEL_SPECS).map(([sp, m]) => Promise.race([loadAlpacaModel(m.url, m.h), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 10000))])
+    .then(r => { models[sp] = r; if (sp === 'alpaca') alpacaModel = r; }, err => { delete models[sp]; console.warn(SPECIES[sp].n + ' 모델을 못 불러와서 도형 캐릭터를 써요', err); })));
   try {
     const res = await fetch('questions.json');
     qs = await res.json();
@@ -1808,6 +1813,6 @@ async function boot() {
   requestAnimationFrame(t => { last = t; loop(t); });
 }
 // 테스트·디버그용 훅
-window.__ox = { get model() { return alpacaModel; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, occ: () => occ, W, H };
+window.__ox = { get model() { return alpacaModel; }, get models() { return models; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, occ: () => occ, W, H };
 boot();
 }
