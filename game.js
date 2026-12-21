@@ -2442,42 +2442,119 @@ document.addEventListener('visibilitychange', () => { // 다른 앱에 갔다 �
 let wakeLock = null;
 function keepAwake(on) { try { if (on && navigator.wakeLock && !wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').then(w => { wakeLock = w; w.addEventListener('release', () => { wakeLock = null; }); }, () => {}); else if (!on && wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {} }
 function transport() { return window.__oxTransport ? window.__oxTransport() : peerTransport(); }
-function peerTransport() { // PeerJS: 방장 = 'alpacaox-코드', 손님은 방장에게 직접 연결
-  const T = { conns: {}, peer: null };
+// 아주 작은 MQTT(3.1.1) 웹소켓 클라이언트: 연결·구독·보내기(QoS 0)만
+function mqttLite(url, onReady, onFail) {
+  const enc = new TextEncoder(), dec = new TextDecoder(), subs = [];
+  const C = { ok: false, closed: false, onmsg: null, onclose: null };
+  let ws; try { ws = new WebSocket(url, 'mqtt'); } catch (e) { setTimeout(() => onFail && onFail('ws'), 0); C.closed = true; C.sub = C.pub = C.close = () => {}; return C; }
+  ws.binaryType = 'arraybuffer';
+  const vlen = n => { const o = []; do { let b = n % 128; n = Math.floor(n / 128); if (n > 0) b |= 128; o.push(b); } while (n > 0); return o; };
+  const str = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
+  const pkt = (h, body) => { const a = new Uint8Array(1 + vlen(body.length).length + body.length); const L = vlen(body.length); a[0] = h; a.set(L, 1); a.set(body, 1 + L.length); return a; };
+  const send = a => { try { if (ws.readyState === 1) ws.send(a); } catch (e) {} };
+  let pid = 1, buf = new Uint8Array(0), ping = 0;
+  const cid = 'aox' + Math.random().toString(36).slice(2, 12);
+  ws.onopen = () => send(pkt(0x10, [...str('MQTT'), 4, 2, 0, 30, ...str(cid)]));
+  ws.onmessage = ev => {
+    const d = new Uint8Array(ev.data), nb = new Uint8Array(buf.length + d.length); nb.set(buf); nb.set(d, buf.length); buf = nb;
+    for (;;) {
+      if (buf.length < 2) break; let mul = 1, len = 0, i = 1, b;
+      do { if (i >= buf.length) return; b = buf[i++]; len += (b & 127) * mul; mul *= 128; } while (b & 128);
+      if (buf.length < i + len) break;
+      const h0 = buf[0], t = h0 >> 4, body = buf.subarray(i, i + len); buf = buf.slice(i + len);
+      if (t === 2) { if (body[1] === 0) { C.ok = true; ping = setInterval(() => send(new Uint8Array([0xc0, 0])), 20000); onReady && onReady(C); } else { fail('refused'); C.close(); } }
+      else if (t === 3) { const tl = (body[0] << 8) | body[1], topic = dec.decode(body.subarray(2, 2 + tl)), off = 2 + tl + (((h0 >> 1) & 3) ? 2 : 0); if (C.onmsg) C.onmsg(topic, dec.decode(body.subarray(off))); }
+    }
+  };
+  let failed = false; const fail = e => { if (!failed) { failed = true; onFail && onFail(e); } };
+  ws.onerror = () => { if (!C.ok) fail('ws'); };
+  ws.onclose = () => { clearInterval(ping); const was = C.ok; C.ok = false; if (!C.closed && C.onclose) C.onclose(); if (!was && !C.closed) fail('closed'); C.closed = true; };
+  C.sub = topic => { const id = pid++ & 0xffff || 1; send(pkt(0x82, [id >> 8, id & 255, ...str(topic), 0])); };
+  C.pub = (topic, s) => { const t = str(topic), p = enc.encode(s), body = new Uint8Array(t.length + p.length); body.set(t); body.set(p, t.length); send(pkt(0x30, body)); };
+  C.close = () => { if (C.closed) return; C.closed = true; clearInterval(ping); send(new Uint8Array([0xe0, 0])); try { ws.close(); } catch (e) {} };
+  return C;
+}
+
+// 친구 방 연결: 먼저 직접 연결(PeerJS), 5초 안에 안 되면 무료 공개 중계 서버(MQTT)로 이어요
+const RELAYS = () => window.__oxRelays || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+const RELAY_NS = 'aox1/';
+function peerTransport() {
+  const T = { conns: {}, peer: null, relays: [], sn: 0 };
   T.host = (code, cb) => {
-    const peer = T.peer = new Peer('alpacaox-' + code.toLowerCase(), { debug: 0 });
-    peer.on('open', () => cb.open());
-    peer.on('error', er => cb.error(er && er.type || 'error'));
-    peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
-    peer.on('connection', c => {
-      c.on('open', () => { T.conns[c.peer] = c; });
-      c.on('data', d => cb.msg(c.peer, d));
-      c.on('close', () => { delete T.conns[c.peer]; cb.leave(c.peer); });
-      c.on('error', () => {});
-    });
+    const rt = RELAY_NS + code.toLowerCase(); let opened = false, peerFail = null, rFail = 0;
+    const open = () => { if (!opened) { opened = true; cb.open(); } };
+    const failCheck = () => { if (!opened && peerFail && rFail >= RELAYS().length) cb.error(peerFail); };
+    if (window.Peer) {
+      try {
+        const peer = T.peer = new Peer('alpacaox-' + code.toLowerCase(), { debug: 0 });
+        peer.on('open', open);
+        peer.on('error', er => { const t = er && er.type || 'error'; if (t === 'unavailable-id') { cb.error(t); return; } if (!peerFail) peerFail = t; failCheck(); });
+        peer.on('disconnected', () => { try { if (!T.closed) peer.reconnect(); } catch (e) {} });
+        peer.on('connection', c => {
+          c.on('open', () => { T.conns[c.peer] = c; });
+          c.on('data', d => cb.msg(c.peer, d));
+          c.on('close', () => { if (T.conns[c.peer] === c) { delete T.conns[c.peer]; cb.leave(c.peer); } });
+          c.on('error', () => {});
+        });
+      } catch (e) { peerFail = 'browser-incompatible'; }
+    } else peerFail = 'browser-incompatible';
+    const relayIn = (R, p) => {
+      let o; try { o = JSON.parse(p); } catch (e) { return; }
+      if (!o || typeof o.f !== 'string' || o.f.length > 24) return; const pid = 'r-' + o.f; let c = T.conns[pid];
+      if (o.hi) { if (!c) c = T.conns[pid] = { open: true, relay: true, send: m => c.R.pub(rt + '/c/' + o.f, JSON.stringify(m)), close: () => { if (T.conns[pid] === c) { delete T.conns[pid]; cb.leave(pid); } } }; c.R = R; c.last = Date.now(); c.send({ t: '_ok' }); return; }
+      if (!c) return; c.R = R; c.last = Date.now();
+      if (o.bye) { c.close(); return; }
+      if (o.m && typeof o.m === 'object' && o.m.t !== '_p') cb.msg(pid, o.m);
+    };
+    for (const u of RELAYS()) { const R = mqttLite(u, () => { R.sub(rt + '/h'); open(); }, () => { rFail++; failCheck(); }); R.onmsg = (tp, p) => relayIn(R, p); T.relays.push(R); }
+    T.rTimer = setInterval(() => { const now = Date.now(); for (const k in T.conns) { const c = T.conns[k]; if (!c.relay) continue; if (now - c.last > 15000) c.close(); else if (now - (c.lp || 0) > 3000) { c.lp = now; c.send({ t: '_p' }); } } }, 1000);
+    setTimeout(failCheck, 0);
   };
   T.join = (code, cb) => { // 방장이 잠깐 다른 앱에 가 있어도 붙을 때까지 몇 번 다시 시도해요
-    const peer = T.peer = new Peer({ debug: 0 });
-    let done = false, tries = 0;
+    const rt = RELAY_NS + code.toLowerCase(); let done = false, tries = 0, relayOn = false;
+    const startRelay = () => { // 직접 연결이 안 되면 중계 서버로
+      if (done || relayOn || T.closed) return; relayOn = true; cb.status && cb.status(-1);
+      const me = Math.random().toString(36).slice(2, 12);
+      for (const u of RELAYS()) {
+        const R = mqttLite(u, () => { if (done) { R.close(); return; } R.sub(rt + '/c/' + me); const hi = () => { if (!done && !R.closed) { R.pub(rt + '/h', JSON.stringify({ f: me, hi: 1 })); setTimeout(hi, 2500); } }; hi(); }, () => {});
+        R.onmsg = (tp, p) => {
+          let m; try { m = JSON.parse(p); } catch (e) { return; } if (!m || typeof m !== 'object') return;
+          if (!done && m.t === '_ok') {
+            done = true; T.R = R; T.last = Date.now(); for (const o of T.relays) if (o !== R) o.close();
+            if (T.peer) { try { T.peer.destroy(); } catch (e) {} }
+            T.conns.host = { open: true, relay: true, send: x => R.pub(rt + '/h', JSON.stringify({ f: me, m: x })) };
+            T.bye = () => R.pub(rt + '/h', JSON.stringify({ f: me, bye: 1 }));
+            T.rTimer = setInterval(() => { if (T.closed) return; if (Date.now() - T.last > 15000 || R.closed) { clearInterval(T.rTimer); if (T.conns.host && T.conns.host.relay) { T.conns.host = null; cb.close(); } } else R.pub(rt + '/h', JSON.stringify({ f: me, m: { t: '_p' } })); }, 3000);
+            cb.open(); return;
+          }
+          if (T.R === R) { T.last = Date.now(); if (m.t !== '_ok' && m.t !== '_p') cb.msg('host', m); }
+        };
+        T.relays.push(R);
+      }
+    };
+    let peer = null;
+    try { if (window.Peer) peer = T.peer = new Peer({ debug: 0 }); } catch (e) { peer = null; }
+    if (!peer) { startRelay(); return; }
     const attempt = () => {
       if (done || T.closed || peer.destroyed) return;
       tries++; cb.status && cb.status(tries);
       const c = peer.connect('alpacaox-' + code.toLowerCase(), { reliable: true, serialization: 'json' });
       const to = setTimeout(() => { if (!done && !c.open) { try { c.close(); } catch (e) {} attempt(); } }, 6000);
-      c.on('open', () => { if (done) { try { c.close(); } catch (e) {} return; } clearTimeout(to); done = true; T.conns.host = c; cb.open(); });
+      c.on('open', () => { if (done) { try { c.close(); } catch (e) {} return; } clearTimeout(to); done = true; for (const o of T.relays) o.close(); T.conns.host = c; cb.open(); });
       c.on('data', d => { if (T.conns.host === c) cb.msg('host', d); });
       c.on('close', () => { if (T.conns.host === c) cb.close(); });
       c.on('error', () => {});
     };
     peer.on('open', attempt);
-    peer.on('error', er => { const t = er && er.type || 'error'; if (t === 'peer-unavailable' && !done) return; if (!done || t === 'browser-incompatible') cb.error(t); });
-    peer.on('disconnected', () => { try { if (!T.closed) peer.reconnect(); } catch (e) {} });
+    peer.on('error', () => { if (!done) startRelay(); }); // 직접 연결 서버가 안 되면 바로 중계 서버로
+    peer.on('disconnected', () => { try { if (!T.closed && !done) peer.reconnect(); } catch (e) {} });
+    setTimeout(startRelay, 5000);
   };
   T.send = m => { const c = T.conns.host; if (c && c.open) c.send(m); };
   T.to = (pid, m) => { const c = T.conns[pid]; if (c && c.open) c.send(m); };
-  T.all = m => { for (const k in T.conns) { const c = T.conns[k]; if (c.open) c.send(m); } };
+  T.all = m => { const sn = m && m.t === 's' ? ++T.sn : 0; for (const k in T.conns) { const c = T.conns[k]; if (!c.open) continue; if (c.relay && sn && sn % 2) continue; c.send(m); } }; // 중계로 붙은 손님은 장면을 절반만 보내요
   T.kick = pid => { const c = T.conns[pid]; if (c) c.close(); };
-  T.close = () => { T.closed = true; try { T.peer && T.peer.destroy(); } catch (e) {} };
+  T.close = () => { T.closed = true; try { T.bye && T.bye(); } catch (e) {} clearInterval(T.rTimer); for (const R of T.relays) R.close(); try { T.peer && T.peer.destroy(); } catch (e) {} };
   return T;
 }
 function netNote(t, warn) { $('netNote').textContent = t; $('netNote').classList.toggle('warn', !!warn); const l = $('lnet'); if (l) { l.textContent = t; l.classList.toggle('warn', !!warn); } }
@@ -2485,7 +2562,7 @@ const SITE = 'https://suminjeong-60.github.io/alpaca-ox-quiz/';
 function netBlocked() { // 친구 방을 못 여는 이유를 바로 알려요
   if (window.__oxTransport) return false;
   if (inClaude) { netNote(`이 Claude 페이지에서는 친구 방을 만들 수 없어요. 게임 웹사이트 ${SITE} 에서 만들어 주세요.`, true); return true; }
-  if (!window.Peer) { netNote('친구 방 연결 도구를 불러오지 못했어요. 새로고침하거나 다른 인터넷(와이파이·데이터)으로 다시 해 주세요.', true); return true; }
+  if (false) { netNote('친구 방 연결 도구를 불러오지 못했어요. 새로고침하거나 다른 인터넷(와이파이·데이터)으로 다시 해 주세요.', true); return true; }
   return false;
 }
 let netTimer = 0;
@@ -2545,7 +2622,7 @@ function joinRoom(code) {
   const timer = setTimeout(() => { if (mode === 'client' && !roster.length) { closeNet(); netNote('방장에게 연결하지 못했어요. 방장이 게임 화면을 켜 둔 채인지 확인하고 들어가기를 다시 눌러 주세요. 계속 안 되면 와이파이나 데이터를 바꿔 보세요.', true); } }, 120000);
   net.join(code, {
     open: () => { netNote('방장과 연결됐어요. 대기실 정보를 받는 중…'); net.send(helloMsg()); keepAwake(true); },
-    status: n => { if (n > 1) netNote(`방장을 찾는 중… (${n}번째 시도) 방장이 게임 화면을 켜 두어야 들어갈 수 있어요`); },
+    status: n => { if (n === -1) netNote('직접 연결이 안 돼서 중계 서버로 연결하는 중… 잠시만 기다려 주세요'); else if (n > 1) netNote(`방장을 찾는 중… (${n}번째 시도) 방장이 게임 화면을 켜 두어야 들어갈 수 있어요`); },
     error: t => { clearTimeout(timer); closeNet(); netNote(t === 'peer-unavailable' ? '방을 찾지 못했어요. 코드를 확인하거나 방장이 방을 열어 두었는지 확인해 주세요.' : t === 'browser-incompatible' ? '이 브라우저는 친구 방을 지원하지 않아요. 크롬이나 사파리 최신 버전으로 열어 주세요.' : `연결하지 못했어요(${String(t).slice(0, 30)}). 인터넷 연결을 확인해 주세요.`, true); },
     close: () => { clearTimeout(timer); if (mode === 'client') leaveRoom('방장이 방을 닫았어요'); },
     msg: (from, m) => { if (from === 'host') clientMsg(m); },
@@ -2578,7 +2655,7 @@ function renderRoom() {
   $('botsLbl').textContent = `· ${P.bots}마리 (사람까지 ${nH + P.bots}마리)`;
   $('roomTitle').textContent = netOn ? `방 코드 ${roomCode}` : mode === 'client' ? '방에 들어가는 중…' : '내 방';
   if (netOn) $('invite').value = location.origin + location.pathname + '?room=' + roomCode;
-  const list = roster.length ? roster : [{ pid: 'host', name: myName(), color: myColor(), sp: P.sp, lv: myLv(), uid: P.uid, team: P.team }];
+  const list = roster.length ? roster : [{ pid: mode === 'client' ? 'me' : 'host', name: myName(), color: myColor(), sp: P.sp, lv: myLv(), uid: P.uid, team: P.team }];
   $('roster').innerHTML = list.map(p => { const fr = p.uid && p.uid !== P.uid ? (store.friends[p.uid] ? '<b class="frd">친구</b>' : `<button class="addFr" data-u="${p.uid}">친구 추가</button>`) : '';
     return `<li><i style="background:${cleanColor(p.color)}"></i><span>${(SPECIES[p.sp] || SPECIES.alpaca).i} ${cloverImg(p.lv)}${esc(p.name)}${gameMode === 'team' ? ` <b class="tm ${p.team === 'W' ? 'W' : 'B'}">${TEAMS[p.team === 'W' ? 'W' : 'B'].n}</b>` : ''}</span>${fr}${p.host || p.pid === 'host' ? '<b>방장</b>' : p.ready ? '<b class="rdy">준비 완료</b>' : '<b class="wt">준비 중</b>'}</li>`; }).join('');
   [...$('roster').querySelectorAll('.addFr')].forEach(b => b.onclick = () => { const p = roster.find(x => x.uid === b.dataset.u); if (p) { addFriend(p); renderRoom(); } });
