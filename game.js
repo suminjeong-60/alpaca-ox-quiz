@@ -121,7 +121,7 @@ function cloverImg(L) { // 목록에 넣을 작은 클로버 그림
   if (clvImgs[L] === undefined) { clvImgs[L] = ''; try { const c = document.createElement('canvas'); c.width = c.height = 48; drawClover(c.getContext('2d'), 24, 23, 19, L); clvImgs[L] = c.toDataURL() || ''; } catch (e) {} }
   return clvImgs[L] ? `<img class="clv${lvTier(L).sp ? ' sp' : ''}" src="${clvImgs[L]}" alt="${lvName(L)}" title="${lvName(L)} (Lv ${L})">` : '';
 }
-const botSp = () => Math.random() < 0.4 ? 'alpaca' : pick(SP_KEYS.slice(1)); // AI 캐릭터는 섞어서
+const botSp = () => 'alpaca'; // AI는 모두 알파카
 const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
 const CARDS = {
   shield: { n: '1회 무적', d: '다음 판에 틀려도 한 번 살아남고, 뒷발차기에도 밀리지 않아요.', w: 15 },
@@ -137,9 +137,11 @@ const CARDS = {
   chest5: { n: '보물상자 5개', d: '다음 판에 보물상자 5개가 하늘에서 떨어져요. 마비 효과 3번에 열려 하트가 나와요.', w: 12 },
   fear: { n: '공포', d: '다음 판 동안 내 정면 바로 앞 캐릭터가 뒷걸음질로 밀려나요. 뒤에 붙은 캐릭터도 같이 밀려요.', w: 12 },
   map: { n: '맵 선택', d: '다음 문제부터 경기장을 직접 골라요. 게임이 끝날 때까지 그 경기장이에요.', w: 12, map: true },
+  cheat: { n: '컨닝페이퍼', d: '다음 문제가 나올 때 정답을 나만 미리 봐요.', w: 10 },
+  revive: { n: '부활', d: '다음 문제 동안 탈락해서 관전 중인 캐릭터 한 명을 골라 살려요. 나간 사람은 못 살리고, 그 문제가 끝날 때까지 안 쓰면 사라져요.', w: 10, t: true, v: '살릴', dead: true },
   blank: { n: '꽝', d: '아무 일도 일어나지 않아요.', w: 20 },
 };
-const drawCard = (blankX = 1) => { const ks = Object.keys(CARDS), wt = k => CARDS[k].w * (k === 'blank' ? blankX : 1); let s = ks.reduce((a, k) => a + wt(k), 0) * Math.random(); for (const k of ks) { s -= wt(k); if (s <= 0) return k; } return 'blank'; }; // 하트 카드는 꽝 확률 2배(blankX 2)
+const drawCard = (blankX = 1, no = '') => { const ks = Object.keys(CARDS).filter(k => k !== no), wt = k => CARDS[k].w * (k === 'blank' ? blankX : 1); let s = ks.reduce((a, k) => a + wt(k), 0) * Math.random(); for (const k of ks) { s -= wt(k); if (s <= 0) return k; } return 'blank'; }; // 하트 카드는 꽝 확률 2배(blankX 2)
 const CATS = ['역사', '수도', '과학', '수학', '상식', '넌센스', '영어', '속담·사자성어'];
 const KNOW = [0, 0.97, 0.93, 0.88, 0.8, 0.7]; // 봇이 별점별로 정답을 알 확률
 
@@ -152,6 +154,7 @@ let ents = [], me = null, clock = 0;
 
 function cellsOf(e, x = e.gx, y = e.gy, s = e.size) { const c = []; for (let i = 0; i < s; i++) for (let j = 0; j < s; j++) c.push([x + i, y + j]); return c; }
 function canPlace(e, x, y, s = e.size) {
+  if (giant && !giant.open) for (const [cx, cy] of cellsOf(e, x, y, s)) if (inGiant(cx, cy)) return false; // 거대 보물상자 자리는 못 가요
   if (e.ghost || e.under) return x >= 0 && y >= 0 && x + s <= W && y + s <= H; // 관통·땅속은 겹쳐도 돼요
   for (const [cx, cy] of cellsOf(e, x, y, s)) {
     if (cx < 0 || cy < 0 || cx >= W || cy >= H) return false;
@@ -987,7 +990,7 @@ function newGame() {
   for (const p of roster) p.ready = false; // 다음 판은 다시 레디
   for (const e of ents) scene.remove(e.mesh.root);
   goldE = null; spits.length = 0; spitPool.forEach(m => m.visible = false); fxClear(); setShrink(0); storms = []; chests = []; clearSilver();
-  occ.fill(-1); ents = []; clock = 0; round = 0; pending = null; heartCards = []; speed = 1; puddles.clear(); xpDone = false;
+  occ.fill(-1); ents = []; clock = 0; round = 0; pending = null; heartCards = []; hidReset(); speed = 1; puddles.clear(); xpDone = false;
   // 문제 20개: 최근에 나온 문제는 피해서 무작위
   const recent = new Set(store.seen.slice(-900));
   let pool = qs.filter(q => !recent.has(q.id)); if (pool.length < ROUNDS) pool = qs.slice();
@@ -1056,7 +1059,7 @@ function heartTick() { // 하트 칸을 지나가거나 그 칸에 있으면 얻
   if (!(phase === 'cards' || phase === 'read' || phase === 'answer')) return;
   for (const c of chests) { if (!c.open || c.taken) continue;
     for (const e of ents) { if (!e.alive || e.under || e.fly || e.fall || e.heart || c.x < e.gx || c.x >= e.gx + e.size || c.y < e.gy || c.y >= e.gy + e.size) continue;
-      c.taken = true; e.heart = true; addSilver(e); const ck = drawCard(2), cc = CARDS[ck], others = ents.filter(f => f.alive && f !== e);
+      c.taken = true; e.heart = true; addSilver(e); const ck = drawCard(2, 'shield'), cc = CARDS[ck], others = ents.filter(f => f.alive && f !== e);
       heartCards.push({ holder: e.id, type: ck, target: cc.cat ? Math.floor(Math.random() * CATS.length) : cc.map ? ARENA_KEYS.indexOf(pick(ARENA_KEYS.filter(x => x !== arena))) : cc.t && others.length ? pick(others).id : null });
       sayAll(`${esc(e.name)}이(가) 하트를 얻었어요! 이번 문제는 무조건 살아남아요<br>하트에서 <b>${cc.n}</b> 카드가 나왔어요${ck === 'blank' ? '' : '. 다음 문제에 발동해요'}`, 2.2); if (e === me) beep(1046, 0.3, 'triangle', 0.06, 1568); break; } }
 }
@@ -1267,6 +1270,132 @@ function arenaDraw(now) {
   for (let i = n; i < carrierObjs.length; i++) if (carrierObjs[i]) carrierObjs[i].g.visible = false;
 }
 
+// ---------- 히든 스테이지: 4·5번 문제 사이 반타작, 9·10번 사이 거대 보물상자 ----------
+const HID1_AFTER = 4, HID2_AFTER = 9, HID1_T = 12, HID2_T = 26, COIN_T = 8, GS = 9, GIANT_HITS = 20, COIN_XP = { g: 5, s: 3, b: 1 };
+let hidden = 0, hidL = 0, hidDone = {}, giant = null, coins = null; const hidWhite = new Set();
+function hidReset() { hidden = 0; hidL = 0; hidDone = {}; giant = null; coins = null; hidWhite.clear(); }
+const inGiant = (x, y) => giant && !giant.open && x >= giant.x && x < giant.x + GS && y >= giant.y && y < giant.y + GS;
+function hidLim() { if (mode === 'client') return hidL || ANSWER; return hidden === 1 ? HID1_T : giant && giant.openT != null ? giant.openT + COIN_T : HID2_T; }
+function hidText() {
+  $('qmeta').style.visibility = 'hidden';
+  if (hidden === 1) { $('qtext').innerHTML = `히든 스테이지: 반타작!<br>흰 타일 위에 서야 살아남아요 (흰 타일 ${hidWhite.size}칸)`; $('qans').textContent = '퀴즈는 없어요'; }
+  else { $('qtext').innerHTML = `히든 스테이지: 거대 보물상자!<br>${GIANT_HITS}번 공격하면 금·은·동 코인이 쏟아져요`; $('qans').textContent = '금 5 · 은 3 · 동 1 경험치'; }
+}
+function nextStage() { // 문제 사이: 히든 스테이지가 있으면 먼저
+  if (hidden) { hidden = 0; hidWhite.clear(); giant = null; coins = null; if (!ents.some(e => e.alive)) { finishGame(); return; } }
+  else if (round === HID1_AFTER && !hidDone[1]) { startHidden(1); return; }
+  else if (round === HID2_AFTER && !hidDone[2]) { startHidden(2); return; }
+  startRound();
+}
+function startHidden(k) {
+  hidDone[k] = true; hidden = k; giant = null; coins = null; hidWhite.clear();
+  roundFx = {}; roundFirst = null; judgeStage = 0; setGold(null); storms = []; af = afNew(); chests = []; lblFirst.visible = false;
+  for (const e of ents) { e.dance = false; e.shock = 0; e._gk = e.kc || 0; e._gs = e.sc || 0; if (!e.human && e.alive) e.bot = { cd: rnd(0.15, 0.26), stuck: 0 }; }
+  if (k === 1) { // 체스판 흰 칸 중 살아남은 수의 절반(반올림)만 열려요
+    const want = Math.max(1, Math.round(ents.filter(e => e.alive).length / 2)), cand = [];
+    for (const f of ['O', 'X']) { const [x0, y0, n] = fieldBox(f); for (let y = y0; y < y0 + n; y++) for (let x = x0; x < x0 + n; x++) if ((x + y) % 2 === 0) cand.push(y * W + x); }
+    for (const i of shuffle(cand).slice(0, want)) hidWhite.add(i);
+    sayAll(`히든 스테이지: <b>반타작</b>!<br>흰 타일 ${hidWhite.size}칸 위에 서야 살아남아요`, 3);
+  } else { // 가운데 9×9 거대 보물상자: 그 자리의 캐릭터는 밀려나요
+    giant = { x: Math.floor((W - GS) / 2), y: Math.floor((H - GS) / 2), hits: 0, open: false, openT: null, shake: 0 };
+    for (const e of ents) { if (!e.alive) continue; if (!cellsOf(e).some(([x, y]) => inGiant(x, y))) continue;
+      if (e.ride >= 0) dismount(e); if (e.rideC) dismountC(e); if (e.under) { e.under = 0; }
+      const spot = freeCellNear(e, e.gx, e.gy, null, e.size); if (!spot) continue; const fx = e.rx, fz = e.rz; place(e, spot[0], spot[1]); e.jump = { fx, fz, t: 0, d: 0.45, h: 1.2 }; e.jc = (e.jc || 0) + 1; }
+    sayAll(`히든 스테이지: <b>거대 보물상자</b>!<br>${GIANT_HITS}번 공격하면 금·은·동 코인이 쏟아져요`, 3);
+  }
+  setPhase('answer'); lastBeep = -1; hidText(); beep(523, 0.25, 'triangle', 0.06, 1046);
+}
+function giantNear(e) { // 상자 바로 옆(8방향)이거나, 바라보는 방향 3칸 안에 상자가 있으면 공격으로 쳐요
+  if (!giant) return false;
+  for (const [x, y] of cellsOf(e)) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (inGiant(x + dx, y + dy)) return true;
+  for (let k = 1; k <= 3; k++) if (inGiant(e.gx + e.fx * k, e.gy + e.fy * k)) return true;
+  return false;
+}
+function hidTick(dt) { // 방장: 히든 스테이지 판정
+  if (hidden === 2 && giant) {
+    if (!giant.open) {
+      for (const e of ents) { const n = Math.max(0, (e.kc || 0) - (e._gk || 0)) + Math.max(0, (e.sc || 0) - (e._gs || 0)); e._gk = e.kc || 0; e._gs = e.sc || 0;
+        if (n && e.alive && pt > 1.2 && giantNear(e)) { giant.hits += n; giant.shake = 0.3; if (e === me) beep(300, 0.08, 'square', 0.04); } }
+      if (giant.hits >= GIANT_HITS) { giant.open = true; giant.openT = pt; coins = Array.from({ length: W * H }, () => { const r = Math.random(); return r < 0.1 ? 'g' : r < 0.4 ? 's' : 'b'; });
+        sayAll('거대 보물상자가 열렸어요! 금·은·동 코인이 쏟아져요<br>코인 위를 지나가면 주워요', 2.4); beep(880, 0.4, 'triangle', 0.06, 1760); }
+    }
+    if (coins && pt > giant.openT + 0.9) for (const e of ents) { if (!e.alive || e.under || e.fly) continue; for (const [x, y] of cellsOf(e)) { const i = y * W + x, c = coins[i]; if (!c) continue; coins[i] = 0; e.coinXp = (e.coinXp || 0) + COIN_XP[c]; e.coinN = (e.coinN || 0) + 1; if (e === me && e.coinN % 3 === 1) beep(c === 'g' ? 1568 : c === 's' ? 1318 : 1046, 0.06, 'triangle', 0.03); } }
+  }
+}
+function hidEnd() {
+  if (hidden === 1) {
+    let out = 0;
+    for (const e of ents) { if (!e.alive) continue; const [cx, cy] = centerCell(e); if (hidWhite.has(cy * W + cx) && !e.under) continue; out++; e.heart = false; eliminate(e, '검은 타일에 있어서 떨어졌어요!<br>반타작에서 탈락이에요'); }
+    sayAll(`반타작 끝! ${out}마리가 떨어졌어요`, 2.4); for (const hh of humans()) if (hh.alive) say(hh, `흰 타일에서 살아남았어요! ${out}마리가 떨어졌어요`, 2.4); judgeSounds(out);
+  } else {
+    if (!giant || !giant.open) sayAll('시간 안에 거대 보물상자를 열지 못했어요', 2.2);
+    for (const hh of humans()) say(hh, giant && giant.open ? `코인 ${hh.coinN || 0}개, 경험치 +${hh.coinXp || 0}을 모았어요<br>게임이 끝나면 더해 줘요` : '시간 안에 거대 보물상자를 열지 못했어요', 2.4);
+    if (giant) giant.gone = true; coins = null;
+  }
+  for (const e of ents) if (e.ice) { e.ice = false; iceNotify(e, false); }
+  setPhase('pick'); pickWait = 2.6; timerShow('', 'read');
+}
+function hidBot(e, dt) { // AI: 반타작은 가까운 흰 칸으로, 보물상자는 옆에 붙어 침 뱉기, 열리면 코인 줍기
+  if (e.leashBy >= 0 || e.fly || e.moveCd > 0) return;
+  const b = e.bot || (e.bot = { cd: 0.2, stuck: 0 }); e.moveCd = (b.cd || 0.2) * cdMul(e);
+  let want = null;
+  if (hidden === 1) { if (pt < 0.4 + (e.id % 7) * 0.12) return; const [cx, cy] = centerCell(e); if (hidWhite.has(cy * W + cx)) return; want = i => hidWhite.has(i) && occ[i] < 0; }
+  else if (giant && !giant.open) {
+    if (giantNear(e) && pt > 1.2) { if (e.gx + e.size <= giant.x) { e.fx = 1; e.fy = 0; } else if (e.gx >= giant.x + GS) { e.fx = -1; e.fy = 0; } else if (e.gy + e.size <= giant.y) { e.fx = 0; e.fy = 1; } else { e.fx = 0; e.fy = -1; }
+      if (e.spitCd <= 0 && e.spitBan <= 0 && Math.random() < 0.6) skillB(e); return; }
+    want = i => { const x = i % W, y = (i / W) | 0; return occ[i] < 0 && !inGiant(x, y) && (inGiant(x + 1, y) || inGiant(x - 1, y) || inGiant(x, y + 1) || inGiant(x, y - 1)); };
+  } else if (coins) want = i => coins[i] && occ[i] < 0;
+  if (!want) return;
+  let best = null, bd = 1e9; for (let i = 0; i < W * H; i++) { if (!want(i)) continue; const d = Math.abs(i % W - e.gx) + Math.abs(((i / W) | 0) - e.gy) + Math.random() * 1.5; if (d < bd) { bd = d; best = i; } }
+  if (best == null) return; const dx = Math.sign(best % W - e.gx), dy = Math.sign(((best / W) | 0) - e.gy);
+  const dirs = Math.abs(best % W - e.gx) >= Math.abs(((best / W) | 0) - e.gy) ? [[dx, 0], [0, dy]] : [[0, dy], [dx, 0]];
+  for (const [mx, my] of dirs) if ((mx || my) && tryMove(e, mx, my)) { b.stuck = 0; return; }
+  b.stuck += b.cd || 0.2; if (b.stuck > 0.6) { const [mx, my] = pick([[1, 0], [-1, 0], [0, 1], [0, -1]]); tryMove(e, mx, my); }
+}
+function hidSnap() { return hidden ? { hd: hidden, hl: +hidLim().toFixed(2), hw: hidden === 1 ? [...hidWhite] : undefined, gc: giant ? [giant.x, giant.y, giant.hits, giant.open ? 1 : 0, giant.openT == null ? -1 : +giant.openT.toFixed(2), giant.gone ? 1 : 0] : undefined, cn: coins ? coins.map(c => c || '-').join('') : undefined } : { hd: 0 }; }
+function hidFromSnap(m) {
+  const was = hidden; hidden = m.hd === 1 || m.hd === 2 ? m.hd : 0; hidL = +m.hl || 0;
+  if (!hidden) { if (was) { hidWhite.clear(); giant = null; coins = null; } return; }
+  if (Array.isArray(m.hw)) { hidWhite.clear(); for (const i of m.hw.slice(0, W * H)) hidWhite.add(i | 0); }
+  if (Array.isArray(m.gc)) { const [x, y, hits, op, ot, gone] = m.gc; if (!giant) giant = { x: x | 0, y: y | 0, hits: 0, open: false, openT: null, shake: 0 }; if ((hits | 0) > giant.hits) giant.shake = 0.3; giant.hits = hits | 0; giant.open = !!op; giant.openT = ot >= 0 ? +ot : null; giant.gone = !!gone; }
+  coins = typeof m.cn === 'string' && m.cn.length === W * H ? [...m.cn].map(c => c === 'g' || c === 's' || c === 'b' ? c : 0) : (giant && giant.open && !giant.gone ? coins : null);
+  if (!was) hidText();
+}
+// 그리기
+let hidTiles = null, giantObj = null, coinMesh = null; const _hm = new THREE.Matrix4(), _hq = new THREE.Quaternion(), _hs = new THREE.Vector3(), _hp = new THREE.Vector3(), _hc = new THREE.Color();
+function hidDraw(now, dt) {
+  const show = hidden && (phase === 'answer' || phase === 'pick' || phase === 'judge');
+  // 반타작 타일
+  if (show && hidden === 1) {
+    if (!hidTiles) { hidTiles = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.94, 0.94).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff' }), 2 * FS * FS); hidTiles.frustumCulled = false; scene.add(hidTiles); }
+    let n = 0; for (const f of ['O', 'X']) { const [x0, y0, m] = fieldBox(f); for (let y = y0; y < y0 + m; y++) for (let x = x0; x < x0 + m; x++) { const wht = hidWhite.has(y * W + x), pulse = wht ? 1 : 1;
+      _hm.makeTranslation(wx(x), 0.018, wz(y)); hidTiles.setMatrixAt(n, _hm); hidTiles.setColorAt(n, _hc.set(wht ? '#ffffff' : '#1f1c27')); n++; } }
+    hidTiles.count = n; hidTiles.instanceMatrix.needsUpdate = true; if (hidTiles.instanceColor) hidTiles.instanceColor.needsUpdate = true; hidTiles.visible = true;
+  } else if (hidTiles) hidTiles.visible = false;
+  // 거대 보물상자
+  if (show && hidden === 2 && giant && !giant.gone && !(giant.open && giant.openT != null && pt > giant.openT + 1.2)) {
+    if (!giantObj) { const G = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(GS - 0.2, 2.2, GS - 0.2), chestWood); body.position.y = 1.1; G.add(body);
+      for (const x of [-2.6, 2.6]) { const band = new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.25, GS), chestGold); band.position.set(x, 1.1, 0); G.add(band); }
+      const lidG = new THREE.Group(), lid = new THREE.Mesh(new THREE.CylinderGeometry(GS / 2 - 0.1, GS / 2 - 0.1, GS - 0.2, 24, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), chestWood); lid.scale.set(1, 0.45, 1); lid.position.z = GS / 2 - 0.1; lidG.add(lid);
+      const lock = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.3, 0.3), chestGold); lock.position.set(0, -0.2, GS - 0.05); lidG.add(lock); lidG.position.set(0, 2.2, -GS / 2 + 0.1); G.add(lidG);
+      scene.add(G); giantObj = { G, lidG }; }
+    const o = giantObj, drop = Math.max(0, 1 - pt / 1.2); if (giant.shake > 0) giant.shake = Math.max(0, giant.shake - dt);
+    o.G.visible = true; o.G.position.set(wx(giant.x) + (GS - 1) / 2 + Math.sin(now / 25) * 0.12 * (giant.shake / 0.3), 14 * drop * drop, wz(giant.y) + (GS - 1) / 2);
+    const op = giant.open && giant.openT != null ? Math.min(1, (pt - giant.openT) / 0.6) : 0; o.lidG.rotation.x = -1.9 * op; o.G.scale.setScalar(1 - 0.6 * Math.max(0, (pt - (giant.openT || 0) - 0.6) / 0.6) * (giant.open ? 1 : 0));
+  } else if (giantObj) giantObj.G.visible = false;
+  // 코인
+  if (show && hidden === 2 && coins && giant && giant.openT != null) {
+    if (!coinMesh) { coinMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 14).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#3a2a00' }), W * H); coinMesh.frustumCulled = false; scene.add(coinMesh); }
+    const cx = wx(giant.x) + (GS - 1) / 2, cz = wz(giant.y) + (GS - 1) / 2, a = pt - giant.openT;
+    for (let i = 0; i < W * H; i++) { const c = coins[i], x = wx(i % W), z = wz((i / W) | 0), u = Math.max(0, Math.min(1, (a - 0.3 - ((i * 37) % 60) / 100) / 0.6));
+      if (!c || u <= 0) { _hs.set(0, 0, 0); } else _hs.set(1, 1, 1);
+      _hp.set(cx + (x - cx) * u, 0.3 + Math.sin(u * Math.PI) * 2.5, cz + (z - cz) * u); _hq.setFromAxisAngle(_up, now / 300 + i); _hm.compose(_hp, _hq, _hs); coinMesh.setMatrixAt(i, _hm);
+      coinMesh.setColorAt(i, _hc.set(c === 'g' ? '#ffcf3a' : c === 's' ? '#e3e9f2' : '#cd7f45')); }
+    coinMesh.instanceMatrix.needsUpdate = true; if (coinMesh.instanceColor) coinMesh.instanceColor.needsUpdate = true; coinMesh.visible = true;
+    if (hidden === 2 && giant) $('qans').textContent = '코인 위를 지나가면 주워요';
+  } else { if (coinMesh) coinMesh.visible = false; if (show && hidden === 2 && giant && !giant.open) $('qans').textContent = `공격 ${giant.hits}/${GIANT_HITS}`; }
+}
+
 let bannerT = 0;
 function banner(html, t = 2.2) { const b = $('banner'), q = $('qbox').getBoundingClientRect(); b.style.top = Math.round((q.bottom || 140) + 6) + 'px'; b.innerHTML = html; b.classList.add('on'); bannerT = t; }
 function say(e, html, t) { if (!e) return; if (e === me) banner(html, t); else if (e.remote && net) net.to(e.remote, { t: 'ban', h: html, d: t }); }
@@ -1307,6 +1436,7 @@ function startRound() {
       else if (p.type === 'chest5') { for (let i = 0; i < 5; i++) chestNew(true); msgs.push(`${esc(h.name)}의 <b>보물상자 5개</b>! 하늘에서 보물상자가 떨어져요`); }
       else if (p.type === 'fear') { h.fear = true; h.fearCd = 0; msgs.push(`${esc(h.name)}의 <b>공포</b>! 이번 문제 동안 정면 앞 캐릭터가 뒷걸음질쳐요`); }
       else if (p.type === 'blank') msgs.push(`${esc(h.name)}의 카드는 <b>꽝</b>이었어요`);
+      else if (p.type === 'cheat') { h.cheatR = round; h.cheatA = q.a; if (h.bot) h.bot.knows = true; if (h.remote && net) net.to(h.remote, { t: 'cheat', r: round, a: q.a }); msgs.push(`${esc(h.name)}의 <b>컨닝페이퍼</b>! 이번 문제 정답은 ${esc(h.name)}만 봐요`); }
       else if (p.type === 'fast') { h.fast = true; msgs.push(`${esc(h.name)}의 <b>속도 2배</b>! 이번 문제 동안 두 배 빨라요`); }
       else if (p.type === 'ghost') { setOcc(h, -1); h.ghost = true; msgs.push(`${esc(h.name)}의 <b>관통</b>!<br>이번 문제 동안 다른 알파카를 뚫고 지나가요`); }
       else if (c && c.t) { h.ice = p.type; h.iceAt = rnd(1.5, 8); msgs.push(`${esc(h.name)}이(가) <b>${c.n}</b> 카드를 들고 있어요!<br>이번 문제 동안 알파카를 눌러서 바로 써요`); iceNotify(h, p.type); }
@@ -1326,6 +1456,7 @@ function showQuestion(q) {
   $('qcat').textContent = q.cat;
   $('qstar').textContent = '★'.repeat(q.stars) + '☆'.repeat(5 - q.stars);
   $('qtext').textContent = q.q; $('qans').textContent = '';
+  if (me && me.alive && me.cheatR === round && me.cheatA) $('qans').innerHTML = `컨닝페이퍼: 정답은 <b>${me.cheatA === 'O' ? 'O' : 'X'}</b>`;
 }
 
 // ---------- 이동·뒷발차기 ----------
@@ -1550,7 +1681,8 @@ function squeeze(e, dx, dy) { // 붐비는 곳에서 봇끼리 자리를 바꿔 
 }
 function botTick(e, dt) {
   const b = e.bot, q = Q[round - 1];
-  if (e.ice && pt > (e.iceAt || 3)) { const others = ents.filter(f => f.alive && f !== e && !f.frozen && (e.ice !== 'send' || f.region !== 'N') && (e.ice !== 'leash' || (f.leashBy < 0 && f.leashOn < 0 && !f.ghost))); if (others.length) useIce(e, pick(others)); else e.iceAt = pt + 1; }
+  if (e.ice === 'revive' && pt > (e.iceAt || 3)) { const d = ents.filter(f => !f.alive && !f.left); if (d.length) useIce(e, pick(d)); }
+  if (e.ice && e.ice !== 'revive' && pt > (e.iceAt || 3)) { const others = ents.filter(f => f.alive && f !== e && !f.frozen && (e.ice !== 'send' || f.region !== 'N') && (e.ice !== 'leash' || (f.leashBy < 0 && f.leashOn < 0 && !f.ghost))); if (others.length) useIce(e, pick(others)); else e.iceAt = pt + 1; }
   if (!b || e.leashBy >= 0 || e.fly) return;
   if (!b.decided) { if (pt < b.react) return; b.decided = true; b.side = b.knows ? q.a : (q.a === 'O' ? 'X' : 'O'); pickTarget(e); }
   if (b.follower && !b.followed && pt > 6) {
@@ -1670,7 +1802,8 @@ function eliminate(e, why) {
 }
 // 대상 카드(반대로 보내기·목줄·얼음): 문제 중에 알파카를 눌러 바로 발동
 function useIce(h, t) {
-  if (!h || !t || !h.ice || !h.alive || !t.alive || t === h || (phase !== 'read' && phase !== 'answer' && phase !== 'cards')) return false;
+  if (!h || !t || !h.ice || !h.alive || t === h || (phase !== 'read' && phase !== 'answer' && phase !== 'cards')) return false;
+  if (h.ice === 'revive' ? t.alive || t.left : !t.alive) return false; // 부활: 탈락해서 관전 중인 캐릭터만, 나간 사람은 안 돼요
   const k = h.ice, fail = msg => { if (h.human) say(h, msg, 1.4); return false; };
   if (t.under) return fail(`${esc(t.name)}은(는) 땅속에 있어서 고를 수 없어요`);
   if (t.ride >= 0 && k !== 'ice') dismount(t);
@@ -1695,13 +1828,21 @@ function useIce(h, t) {
     t.leashBy = h.id; h.leashOn = t.id;
     sayAll(`${esc(h.name)}의 <b>목줄</b>!<br>${esc(t.name)}을(를) 끌고 다녀요`, 2);
     beep(520, 0.2, 'triangle', 0.05);
+  } else if (k === 'revive') {
+    const spot = freeCellNear(t, 11 + (t.id % 2), 7, 'N') || freeCellNear(t, h.gx, h.gy, null); if (!spot) return fail('살아날 빈자리가 없어요');
+    t.alive = true; t.fall = null; t.fallAfterJump = false; t.outRound = 0; t.size = 1; t.dance = false; t.frozen = false; place(t, spot[0], spot[1]); t.rx = wx(t.gx); t.rz = wz(t.gy); t.jump = { fx: t.rx, fz: t.rz, t: 0, d: 0.6, h: 2.2 }; t.jc = (t.jc || 0) + 1; if (t.mesh) t.mesh.root.visible = true;
+    if (!t.human) { const q = Q[round - 1]; t.bot = { knows: q ? Math.random() < KNOW[q.stars] : true, react: rnd(0.2, 1), follower: false, flipper: false, decided: false, side: null, tx: t.gx, ty: t.gy, stuck: 0, cd: rnd(0.14, 0.24) }; }
+    if (t === me) revivedMe();
+    if (t.human) say(t, `${esc(h.name)}이(가) 부활시켜 줬어요! 다시 달려요`, 2);
+    sayAll(`${esc(h.name)}의 <b>부활</b>! ${esc(t.name)}이(가) 다시 살아났어요`, 2); beep(990, 0.3, 'triangle', 0.05, 1480);
   } else return false;
   h.ice = false; iceNotify(h, false);
   return true;
 }
+function revivedMe() { camMode = 'follow'; specE = null; $('quit').classList.add('hide'); $('spd').classList.add('hide'); }
 function iceNotify(h, on) { if (h === me) showIceBtn(on); else if (h.remote && net) net.to(h.remote, { t: 'ice', on: on || false }); }
 let myCard = false; // 내가 들고 있는 대상 카드 종류
-function showIceBtn(on) { myCard = CARDS[on] && CARDS[on].t ? on : false; $('iceBtn').classList.toggle('hide', !myCard); if (myCard) { $('iceBtn').textContent = `${CARDS[myCard].n} 쓰기: 알파카 누르기`; banner(`<b>${CARDS[myCard].n}</b> 카드를 쓸 수 있어요!<br>${CARDS[myCard].v} 알파카를 화면에서 눌러 주세요`, 2.4); } if (!on && !$('mTgt').classList.contains('hide') && iceChoosing) { $('mTgt').classList.add('hide'); clearInterval(pickTimer); iceChoosing = false; } }
+function showIceBtn(on) { myCard = CARDS[on] && CARDS[on].t ? on : false; $('iceBtn').classList.toggle('hide', !myCard); if (myCard) { $('iceBtn').textContent = CARDS[myCard].dead ? `${CARDS[myCard].n} 쓰기: 살릴 캐릭터 고르기` : `${CARDS[myCard].n} 쓰기: 알파카 누르기`; banner(CARDS[myCard].dead ? `<b>${CARDS[myCard].n}</b> 카드를 쓸 수 있어요!<br>버튼을 눌러 살릴 캐릭터를 골라 주세요` : `<b>${CARDS[myCard].n}</b> 카드를 쓸 수 있어요!<br>${CARDS[myCard].v} 알파카를 화면에서 눌러 주세요`, 2.4); } if (!on && !$('mTgt').classList.contains('hide') && iceChoosing) { $('mTgt').classList.add('hide'); clearInterval(pickTimer); iceChoosing = false; } }
 let iceChoosing = false;
 let lobbyAng = 0, lobbyDrag = null;
 canvas.addEventListener('wheel', ev => { if (phase !== 'lobby') return; ev.preventDefault(); lobbyAng += (ev.deltaY || ev.deltaX) * 0.004; }, { passive: false });
@@ -1721,7 +1862,7 @@ canvas.addEventListener('pointerdown', ev => { // 탈락했으면 누른 알파�
   if (best) { specE = best; specUI(); }
 });
 canvas.addEventListener('pointerdown', ev => { // 화면에서 알파카를 눌러 고르기
-  if (!myCard || !me || !me.alive || (phase !== 'read' && phase !== 'answer' && phase !== 'cards')) return;
+  if (!myCard || !me || !me.alive || (phase !== 'read' && phase !== 'answer' && phase !== 'cards') || (CARDS[myCard] && CARDS[myCard].dead)) return;
   const r = canvas.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top, v = new THREE.Vector3();
   let best = null, bd = Math.max(44, r.width * 0.05);
   for (const e of ents) {
@@ -1847,7 +1988,7 @@ function openMaps(k, done) { // 맵 선택 카드: 지금 경기장을 뺀 6곳 
   pickTimer = setInterval(() => { left--; $('tgtLeft').textContent = `${left}초 안에 고르지 않으면 무작위로 정해요`; if (left <= 0) set(pick(list)); }, 1000);
 }
 function openTargets(k, done, noAuto) {
-  const list = ents.filter(e => e.alive && e !== me);
+  const list = CARDS[k] && CARDS[k].dead ? ents.filter(e => !e.alive && !e.left) : ents.filter(e => e.alive && e !== me);
   if (!list.length) { done(k, null); return; }
   $('tgtTitle').textContent = `${CARDS[k].n}: 누구에게 쓸까요?`;
   const box = $('tgt');
@@ -1884,9 +2025,9 @@ function placeOrder(list) { // 순위: 끝까지 살아남은 캐릭터 먼저(�
 function finishGame() {
   clearInterval(pickTimer); setPhase('result');
   const order = placeOrder(ents), earned = new Map(), xpm = new Map();
-  order.forEach((e, i) => { const v = (e.alive ? 100 : 0) + ([100, 50, 20][i] || 0); if (v) earned.set(e.id, v); xpm.set(e.id, i < 3 ? XP_TOP[i] : XP_LAST); }); // 살아남으면 100P, 1·2·3등은 100·50·20P 더
+  order.forEach((e, i) => { const v = (e.alive ? 100 : 0) + ([100, 50, 20][i] || 0); if (v) earned.set(e.id, v); xpm.set(e.id, (i < 3 ? XP_TOP[i] : XP_LAST) + (e.coinXp || 0)); }); // 거대 보물상자 코인 경험치는 탈락해도 더해요 // 살아남으면 100P, 1·2·3등은 100·50·20P 더
   if (gameMode === 'team') { const T = teamResult(); earned.clear(); for (const e of ents) earned.set(e.id, e.team === T.win ? 150 : e.alive ? 100 : 0); } // 팀전: 이긴 팀 전원 150P(개인전 2등과 같아요), 진 팀은 살아남으면 100P
-  if (mode === 'host' && net) net.all({ t: 'end', es: ents.map(e => [e.score, e.alive ? 1 : 0, e.outRound || 0, earned.get(e.id) || 0, xpm.get(e.id) || XP_LAST, e.correct || 0, e.hits || 0]) });
+  if (mode === 'host' && net) net.all({ t: 'end', es: ents.map(e => [e.score, e.alive ? 1 : 0, e.outRound || 0, earned.get(e.id) || 0, xpm.get(e.id) || XP_LAST, e.correct || 0, e.hits || 0, e.coinXp || 0]) });
   showResults(earned, xpm);
 }
 function teamResult() { // 팀 점수 합이 높은 팀이 우승, 같으면 마지막 1등의 팀
@@ -1905,7 +2046,7 @@ function showResults(earned, xpm) {
   const lv1 = myLv(); me.lv = lv1;
   store.games = (store.games || 0) + 1; save();
   roomProfile(); // 친구 방에도 새 클로버·경험치를 알려요
-  const xpLine = `<p class="xpres">${cloverImg(lv1)} 경험치 +${gain.toLocaleString()}${lv1 > lv0 ? ` · <b>레벨 업! ${lvName(lv1)}(Lv ${lv1})가 됐어요</b>` : ` · ${lvName(lv1)} Lv ${lv1}`}</p>`;
+  const xpLine = `<p class="xpres">${cloverImg(lv1)} 경험치 +${gain.toLocaleString()}${me.coinXp ? `(코인 +${me.coinXp})` : ''}${lv1 > lv0 ? ` · <b>레벨 업! ${lvName(lv1)}(Lv ${lv1})가 됐어요</b>` : ` · ${lvName(lv1)} Lv ${lv1}`}</p>`;
   const myRank = surv.indexOf(me), myE = earned.get(me.id) || 0;
   const all = placeOrder(ents), win = all[0];
   const title = !surv.length ? (win === me ? '모두 탈락! 가장 오래 버틴 내가 1등이에요' : `모두 탈락했어요. ${esc(win.name)}이(가) 1등이에요`) : me.alive ? (myRank === 0 ? '우승! 최고의 알파카예요' : `끝까지 살아남았어요 (${myRank + 1}등)`) : `${me.outRound}번 문제에서 탈락했어요`;
@@ -1972,7 +2113,7 @@ function renderLobby() {
   renderRank(); renderRoom();
 }
 function openLobby() {
-  lobbyAng = 0; applyArena(''); af = afNew();
+  lobbyAng = 0; applyArena(''); af = afNew(); hidReset();
   showIceBtn(false);
   setPhase('lobby'); clearInterval(pickTimer); pickHand = null;
   if (mode === 'host') setTimeout(sendRoster, 50);
@@ -2105,21 +2246,23 @@ function update(dt) {
   else if (phase === 'cards' && pt > 2.4) { setPhase('read'); showQuestion(Q[round - 1]); }
   else if (phase === 'read') { timerShow(`읽는 중<br>${Math.ceil(READ - pt)}`, 'read'); if (pt >= READ) { setPhase('answer'); planStorm(); planArena(); beep(1046, 0.15, 'triangle'); lastBeep = -1; } }
   else if (phase === 'answer') {
-    const left = Math.max(0, ANSWER - pt); timerShow(Math.ceil(left), left <= 3 ? 'hurry' : '');
+    const LIM = hidden ? hidLim() : ANSWER, left = Math.max(0, LIM - pt); timerShow(Math.ceil(left), left <= 3 ? 'hurry' : '');
     const s = Math.ceil(left); if (s <= 3 && s !== lastBeep && s > 0) { lastBeep = s; beep(740, 0.09, 'square', 0.04); }
     if (me.alive && me.moveCd <= 0) { const d = heldDir(); if (d) { if (me.frozen) {} else if (turnOnly()) { me.fx = d[0]; me.fy = d[1]; } else { tryMove(me, d[0], d[1]); me.moveCd = MOVE_CD * cdMul(me); } } }
-    for (const e of ents) if (!e.human && e.alive) botTick(e, dt);
+    for (const e of ents) if (!e.human && e.alive) { if (hidden) hidBot(e, dt); else botTick(e, dt); }
     for (const e of ents) if (e.remote && e.alive && e.inp && e.inp.d && e.moveCd <= 0) { if (e.frozen) {} else if (e.inp.turn) { e.fx = e.inp.d[0]; e.fy = e.inp.d[1]; } else { tryMove(e, e.inp.d[0], e.inp.d[1]); e.moveCd = MOVE_CD * cdMul(e); } }
-    setGold(firstIn(Q[round - 1].a, -1)); // 지금 정답 칸에 가장 먼저 들어와 버티는 알파카가 금색
+    if (!hidden) setGold(firstIn(Q[round - 1].a, -1)); // 지금 정답 칸에 가장 먼저 들어와 버티는 알파카가 금색
     for (const e of ents) if (e.alive && e.leashBy >= 0) { e.pullT = (e.pullT || 0) - dt; if (e.pullT <= 0) { e.pullT = 0.15; pull(e); } }
-    if (pt < ANSWER && !ents.some(e => e.alive)) pt = ANSWER; // 문제 중에 모두 떨어지면 바로 판정
-    if (pt >= ANSWER) for (const e of ents) if (e.under && e.alive) emerge(e); // 판정 전에 땅속 두더지는 나와요
-    if (pt >= ANSWER) { setPhase('judge'); timerShow('0', 'hurry'); for (const e of ents) if (e.ice) { e.ice = false; iceNotify(e, false); } }
+    if (hidden) hidTick(dt);
+    if (pt < LIM && !ents.some(e => e.alive)) pt = LIM; // 문제 중에 모두 떨어지면 바로 판정
+    if (pt >= LIM) for (const e of ents) if (e.under && e.alive) emerge(e); // 판정 전에 땅속 두더지는 나와요
+    if (pt >= LIM && hidden) hidEnd();
+    else if (pt >= LIM) { setPhase('judge'); timerShow('0', 'hurry'); for (const e of ents) if (e.ice) { e.ice = false; iceNotify(e, false); } }
   }
   else if (phase === 'judge') judgeTick();
   else if (phase === 'pick') {
     if (pickHand && clock > pickDeadline) { const h = roundFirst, type = pick(pickHand), others = ents.filter(e => e.alive && e !== h); pending = { holder: h.id, type, target: CARDS[type].cat ? Math.floor(Math.random() * CATS.length) : CARDS[type].map ? ARENA_KEYS.indexOf(pick(ARENA_KEYS.filter(x => x !== arena))) : CARDS[type].t && others.length ? pick(others).id : null }; pickHand = null; pickWait = 0.5; }
-    pickWait -= dt; if (pickWait <= 0) startRound();
+    pickWait -= dt; if (pickWait <= 0) nextStage();
   }
   if (mode === 'host' && net) { sendT -= dt; if (sendT <= 0) { sendT = 0.08; net.all(snapshot()); } }
   if (touch && me) skillButtons(false);
@@ -2230,7 +2373,7 @@ function render(dt, now) {
     if (!(e.shock > 0) && gameMode !== 'team') { const v = 0.28 + Math.sin(now / 150) * 0.14; e.mesh.mat.emissive.setRGB(v, v * 1.02, v * 1.1); } }
     silverMat.size = 0.16 + Math.abs(Math.sin(now / 160)) * 0.14; silverMat.opacity = 0.65 + Math.sin(now / 90) * 0.3;
     for (let k = si; k < silverSparks.length; k++) silverSparks[k].visible = false; }
-  fxTick(dt); stormDraw(now); arenaDraw(now); chestDraw(dt, now);
+  fxTick(dt); stormDraw(now); arenaDraw(now); hidDraw(now, dt); chestDraw(dt, now);
   for (const sp of spits) { if (sp.t < 0 || !sp.m) continue; const m = sp.m; m.visible = true; const u = Math.min(1, sp.t / sp.d); m.position.set(sp.a.x + (sp.b.x - sp.a.x) * u, sp.a.y + (sp.b.y - sp.a.y) * u + Math.sin(u * Math.PI) * 0.25, sp.a.z + (sp.b.z - sp.a.z) * u); }
   if (lblSpit.visible) { lblSpitT -= dt; if (lblSpitT <= 0 || !lblSpit.userData.e) lblSpit.visible = false; else put(lblSpit, lblSpit.userData.e, 2.5); }
   // 이름표
@@ -2275,7 +2418,7 @@ const DIRN = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const dirCode = e => DIRN.findIndex(d => d[0] === e.fx && d[1] === e.fy);
 function snapshot() {
   return { t: 's', q: Q[round - 1] ? Q[round - 1].id : -1, ph: phase, pt: +pt.toFixed(2), r: round, js: judgeStage, g: goldE ? goldE.id : -1, f: lblFirst.visible && lblFirst.userData.e ? lblFirst.userData.e.id : -1, c: lblCard.visible && lblCard.userData.e ? lblCard.userData.e.id : -1,
-    e: ents.map(e => [e.gx, e.gy, Math.max(0, dirCode(e)), e.size, (e.alive ? 1 : 0) | (e.shield ? 2 : 0) | (e.frozen ? 4 : 0) | (e.ghost ? 8 : 0) | (e.fast ? 16 : 0) | (e.dance ? 32 : 0) | (e.stun > 0 ? 64 : 0) | (e.under ? 128 : 0) | (e.slow > 0 ? 256 : 0) | (e.shock > 0 ? 512 : 0) | (e.heart ? 1024 : 0) | (e.rideC ? 2048 : 0), e.score, e.kc % 1000, e.sc % 1000, Math.max(0, Math.round(e.spitBan * 10)), e.leashOn, e.flc % 1000, (e.jc || 0) % 1000, e.ride >= 0 ? e.ride : -1]), pd: [...puddles.keys()], ch: chests.map(c => [c.x, c.y, c.open ? (c.taken ? 3 : 2) : c.hits, c.id]) };
+    e: ents.map(e => [e.gx, e.gy, Math.max(0, dirCode(e)), e.size, (e.alive ? 1 : 0) | (e.shield ? 2 : 0) | (e.frozen ? 4 : 0) | (e.ghost ? 8 : 0) | (e.fast ? 16 : 0) | (e.dance ? 32 : 0) | (e.stun > 0 ? 64 : 0) | (e.under ? 128 : 0) | (e.slow > 0 ? 256 : 0) | (e.shock > 0 ? 512 : 0) | (e.heart ? 1024 : 0) | (e.rideC ? 2048 : 0), e.score, e.kc % 1000, e.sc % 1000, Math.max(0, Math.round(e.spitBan * 10)), e.leashOn, e.flc % 1000, (e.jc || 0) % 1000, e.ride >= 0 ? e.ride : -1]), ...hidSnap(), pd: [...puddles.keys()], ch: chests.map(c => [c.x, c.y, c.open ? (c.taken ? 3 : 2) : c.hits, c.id]) };
 }
 function sendEmo(k) { // 내 알파카 머리 위에 감정 이모지
   if (!me || !EMOS[k] || phase === 'lobby') return;
@@ -2387,7 +2530,7 @@ function hostMsg(pid, m) {
 function onLeave(pid) {
   const i = roster.findIndex(p => p.pid === pid); if (i > 0) roster.splice(i, 1);
   const e = ents.find(x => x.remote === pid);
-  if (e) { e.remote = null; e.human = false; e.inp = null; if (e.alive) { sayAll(`${esc(e.name)}이(가) 나가서 AI가 대신해요`, 1.6); const q = Q[round - 1]; e.bot = { knows: q ? Math.random() < KNOW[q.stars] : true, react: 0, decided: false, side: null, tx: e.gx, ty: e.gy, stuck: 0, cd: 0.2 }; } }
+  if (e) { e.remote = null; e.human = false; e.inp = null; e.left = true; if (e.alive) { sayAll(`${esc(e.name)}이(가) 나가서 AI가 대신해요`, 1.6); const q = Q[round - 1]; e.bot = { knows: q ? Math.random() < KNOW[q.stars] : true, react: 0, decided: false, side: null, tx: e.gx, ty: e.gy, stuck: 0, cd: 0.2 }; } }
   sendRoster(); renderRoom();
 }
 function sendRoster() { if (net && mode === 'host') net.all({ t: 'roster', code: roomCode, ps: roster.map(p => ({ s: p.sp, n: p.name, c: p.color, h: p.hat, l: p.lv || 0, host: p.pid === 'host' ? 1 : 0, r: p.pid === 'host' || p.ready ? 1 : 0, u: p.uid || '', x: p.xp || 0, rp: p.rep || null, tm: p.team || 'B' })), bots: P.bots, gm: gameMode }); }
@@ -2491,6 +2634,7 @@ function clientMsg(m) {
   else if (m.t === 'drop' && fields[m.k]) fields[m.k].drop = 1;
   else if (m.t === 'storm' && Array.isArray(m.c)) storms = m.c.slice(0, 20).filter(Array.isArray).map(a => ({ x: a[0] | 0, y: a[1] | 0, t0: (a[2] | 0) / 100, hit: true }));
   else if (m.t === 'afx') afFromMsg(m);
+  else if (m.t === 'cheat' && me && (m.a === 'O' || m.a === 'X')) { me.cheatR = m.r | 0; me.cheatA = m.a; if (Q[round - 1] && (phase === 'read' || phase === 'answer') && round === me.cheatR) showQuestion(Q[round - 1]); }
   else if (m.t === 'arena' && ARENAS[m.a]) applyArena(m.a);
   else if (m.t === 'grab') { const e = ents[m.i | 0]; if (e && (m.k === 'eagle' || m.k === 'claw')) e.fly = { fx: e.rx, fz: e.rz, t: 0, d: GRAB_D, c: m.k, tx: wx(Math.max(0, Math.min(W - 1, m.x | 0))), tz: wz(Math.max(0, Math.min(H - 1, m.y | 0))) }; }
   else if (m.t === 'ice') showIceBtn(m.on);
@@ -2498,7 +2642,7 @@ function clientMsg(m) {
   else if (m.t === 'cards' && Array.isArray(m.hand)) { const hand = m.hand.filter(k => CARDS[k]).slice(0, 3); if (hand.length === 3) openCards(hand, (type, target) => net && net.send({ t: 'pick', type, target })); }
   else if (m.t === 'end' && Array.isArray(m.es)) {
     const earned = new Map();
-    const xpm = new Map(); m.es.forEach((a, i) => { const e = ents[i]; if (!e || !Array.isArray(a)) return; e.score = a[0] | 0; if (!a[1] && e.alive) { e.alive = false; } e.outRound = a[2] | 0; earned.set(i, a[3] | 0); xpm.set(i, Math.max(0, Math.min(XP_TOP[0], a[4] | 0)) || XP_LAST); e.correct = a[5] | 0; e.hits = a[6] | 0; });
+    const xpm = new Map(); m.es.forEach((a, i) => { const e = ents[i]; if (!e || !Array.isArray(a)) return; e.score = a[0] | 0; if (!a[1] && e.alive) { e.alive = false; } e.outRound = a[2] | 0; earned.set(i, a[3] | 0); xpm.set(i, Math.max(0, Math.min(XP_TOP[0] + 5 * W * H, a[4] | 0)) || XP_LAST); e.correct = a[5] | 0; e.hits = a[6] | 0; e.coinXp = Math.max(0, Math.min(5 * W * H, a[7] | 0)); });
     showResults(earned, xpm);
   }
 }
@@ -2508,7 +2652,7 @@ function clientStart(m) {
   goldE = null; spits.length = 0; spitPool.forEach(x => x.visible = false); fxClear(); setShrink(0); storms = []; chests = []; clearSilver();
   occ.fill(-1); ents = []; clock = 0; round = 0; speed = 1; puddles.clear(); xpDone = false;
   const byId = new Map(qs.map(q => [q.id, q]));
-  Q = m.qids.slice(0, ROUNDS).map(id => byId.get(id)).filter(Boolean); gameMode = m.gm === 'team' ? 'team' : 'solo'; applyArena(ARENAS[m.ar] ? m.ar : 'jungle'); af = afNew();
+  Q = m.qids.slice(0, ROUNDS).map(id => byId.get(id)).filter(Boolean); gameMode = m.gm === 'team' ? 'team' : 'solo'; applyArena(ARENAS[m.ar] ? m.ar : 'jungle'); af = afNew(); hidReset();
   m.seats.slice(0, PLAYERS).forEach((st, i) => {
     const e = { id: i, isPlayer: i === m.you, human: !!st.hu, remote: null, hat: cleanHat(st.h), name: cleanName(st.n), gx: st.x | 0, gy: st.y | 0, size: 1, fx: 0, fy: -1, alive: true, score: 0, firsts: 0, moveCd: 0, kickCd: 0, kickT: 0, spitCd: 0, spitT: 0, spitBan: 0, kc: 0, sc: 0, flc: 0, region: 'N', enter: Infinity, shield: false, leashBy: -1, leashOn: -1, fly: null, fall: null, bot: {}, rx: 0, rz: 0, hop: 0, knock: 0, sp: cleanSp(st.s), ride: -1, rider: -1, under: 0, mesh: makeAlpacaMesh(cleanColor(st.c), cleanSp(st.s)), outRound: 0, lv: cleanLv(st.l), team: st.tm === 'B' || st.tm === 'W' ? st.tm : null };
     e.rx = wx(e.gx); e.rz = wz(e.gy); ents.push(e);
@@ -2525,6 +2669,7 @@ function applySnap(m) {
   if (mode !== 'client' || !Array.isArray(m.e) || !ents.length) return;
   const newRound = (m.r | 0) !== round; round = Math.max(0, Math.min(ROUNDS, m.r | 0)); judgeStage = m.js | 0; setShrink(Math.floor((Math.max(1, round) - 1) / SHR_EVERY)); if (newRound) { storms = []; af = afNew(); }
   if (round > 0 && Q[round - 1] && m.q !== Q[round - 1].id) { const nq = qs.find(x => x.id === m.q); if (nq) { Q[round - 1] = nq; if (phase === 'read' || phase === 'answer') showQuestion(nq); } }
+  hidFromSnap(m);
   if (m.ph !== phase || newRound) { const prev = phase; phase = String(m.ph); pt = +m.pt || 0; onClientPhase(prev); }
   else if (Math.abs(pt - m.pt) > 0.3) pt = +m.pt || 0;
   m.e.forEach((a, i) => {
@@ -2534,7 +2679,7 @@ function applySnap(m) {
     if (flc !== e.flc) { if (e.flcSeen) e.fly = { fx: e.rx, fz: e.rz, t: 0, d: 0.75 }; e.flc = flc; }
     if ((gx !== e.gx || gy !== e.gy) && !e.fly && !e.jump) e.hop = 1;
     e.gx = gx | 0; e.gy = gy | 0; e.size = size === 3 ? 3 : 1; const d = DIRN[dc] || DIRN[0]; e.fx = d[0]; e.fy = d[1];
-    const alive = !!(fl & 1); if (e.alive && !alive) { e.alive = false; if (e.jump) e.fallAfterJump = true; else e.fall = { v: 0, y: 0 }; e.outRound = round; if (e === me) { beep(400, 0.8, 'sine', 0.08, 90); $('quit').textContent = '방 나가기'; $('quit').classList.remove('hide'); camMode = 'over'; } } else if (!e.alive && alive) { e.alive = true; e.fall = null; }
+    const alive = !!(fl & 1); if (e.alive && !alive) { e.alive = false; if (e.jump) e.fallAfterJump = true; else e.fall = { v: 0, y: 0 }; e.outRound = round; if (e === me) { beep(400, 0.8, 'sine', 0.08, 90); $('quit').textContent = '방 나가기'; $('quit').classList.remove('hide'); camMode = 'over'; } } else if (!e.alive && alive) { e.alive = true; e.fall = null; if (e === me) revivedMe(); }
     const sh = !!(fl & 2); if (sh !== e.shield) { e.shield = sh; setBubble(e, sh); }
     e.frozen = !!(fl & 4); e.ghost = !!(fl & 8); e.fast = !!(fl & 16); e.dance = !!(fl & 32); e.stun = fl & 64 ? 0.5 : 0; e.under = fl & 128 ? 1 : 0; e.slow = fl & 256 ? 1 : 0; e.shock = fl & 512 ? 1 : 0; e.heart = !!(fl & 1024); e.onChest = !!(fl & 2048); e.ride = Number.isInteger(rd) && ents[rd] ? rd : -1;
     e.score = score | 0;
@@ -2560,7 +2705,7 @@ function onClientPhase(prev) {
   const q = Q[round - 1];
   if (phase === 'read' && q) showQuestion(q);
   else if (phase === 'cards') { $('qmeta').style.visibility = 'hidden'; $('qtext').textContent = `${round}번 문제 전에 카드가 발동해요`; $('qans').textContent = ''; timerShow('', 'read'); }
-  else if (phase === 'answer') { if (q && prev !== 'read') showQuestion(q); beep(1046, 0.15, 'triangle'); lastBeep = -1; }
+  else if (phase === 'answer') { if (hidden) hidText(); else if (q && prev !== 'read') showQuestion(q); beep(1046, 0.15, 'triangle'); lastBeep = -1; }
 }
 function clientUpdate(dt) {
   pt += dt; clock += dt;
@@ -2569,7 +2714,7 @@ function clientUpdate(dt) {
   spitTick(dt);
   if (phase === 'read') timerShow(`읽는 중<br>${Math.max(1, Math.ceil(READ - pt))}`, 'read');
   else if (phase === 'answer') {
-    const left = Math.max(0, ANSWER - pt); timerShow(Math.ceil(left), left <= 3 ? 'hurry' : '');
+    const left = Math.max(0, (hidden ? hidLim() : ANSWER) - pt); timerShow(Math.ceil(left), left <= 3 ? 'hurry' : '');
     const s2 = Math.ceil(left); if (s2 <= 3 && s2 !== lastBeep && s2 > 0) { lastBeep = s2; beep(740, 0.09, 'square', 0.04); }
   }
   // 내 입력을 방장에게
@@ -2615,6 +2760,6 @@ async function boot() {
   requestAnimationFrame(t => { last = t; loop(t); });
 }
 // 테스트·디버그용 훅
-window.__ox = { get heartCards() { return heartCards; }, drawCard, CARDS, setPending2(p) { pending = p; }, startRound, get arena() { return arena; }, get af() { return af; }, applyArena, planArena, grabOne, pushChain, ARENAS, get chests() { return chests; }, silvers, chestNew, fearTick, jump, emerge, eliminate, get storms() { return storms; }, fieldBox, fields, lvOf, LV_NEED, get xp() { return P.xp; }, get model() { return alpacaModel; }, get models() { return models; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, occ: () => occ, W, H };
+window.__ox = { get hidden() { return hidden; }, get giant() { return giant; }, get coins() { return coins; }, hidWhite, startHidden, useIce, get heartCards() { return heartCards; }, drawCard, CARDS, setPending2(p) { pending = p; }, startRound, get arena() { return arena; }, get af() { return af; }, applyArena, planArena, grabOne, pushChain, ARENAS, get chests() { return chests; }, silvers, chestNew, fearTick, jump, emerge, eliminate, get storms() { return storms; }, fieldBox, fields, lvOf, LV_NEED, get xp() { return P.xp; }, get model() { return alpacaModel; }, get models() { return models; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, occ: () => occ, W, H };
 boot();
 }
