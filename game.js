@@ -2437,7 +2437,10 @@ const cleanHat = h => HATS.some(x => x.id === h) ? h : 'none';
 function uniqName(n, pid) { let m = n, k = 2; while (roster.some(p => p.pid !== pid && p.name === m) || BOTS.includes(m)) m = n.slice(0, 8) + k++; return m; }
 document.addEventListener('visibilitychange', () => { // 다른 앱에 갔다 오면 연결 서버에 다시 붙어요
   try { if (document.visibilityState === 'visible' && net && net.peer && net.peer.disconnected && !net.peer.destroyed) net.peer.reconnect(); } catch (e) {}
+  if (document.visibilityState === 'visible' && net) keepAwake(true);
 });
+let wakeLock = null;
+function keepAwake(on) { try { if (on && navigator.wakeLock && !wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').then(w => { wakeLock = w; w.addEventListener('release', () => { wakeLock = null; }); }, () => {}); else if (!on && wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {} }
 function transport() { return window.__oxTransport ? window.__oxTransport() : peerTransport(); }
 function peerTransport() { // PeerJS: 방장 = 'alpacaox-코드', 손님은 방장에게 직접 연결
   const T = { conns: {}, peer: null };
@@ -2477,7 +2480,7 @@ function peerTransport() { // PeerJS: 방장 = 'alpacaox-코드', 손님은 방�
   T.close = () => { T.closed = true; try { T.peer && T.peer.destroy(); } catch (e) {} };
   return T;
 }
-function netNote(t, warn) { $('netNote').textContent = t; $('netNote').classList.toggle('warn', !!warn); }
+function netNote(t, warn) { $('netNote').textContent = t; $('netNote').classList.toggle('warn', !!warn); const l = $('lnet'); if (l) { l.textContent = t; l.classList.toggle('warn', !!warn); } }
 const SITE = 'https://suminjeong-60.github.io/alpaca-ox-quiz/';
 function netBlocked() { // 친구 방을 못 여는 이유를 바로 알려요
   if (window.__oxTransport) return false;
@@ -2496,7 +2499,7 @@ function makeRoom() {
   clearTimeout(netTimer); netTimer = setTimeout(() => { if (!opened && net === myNet) { closeNet(); netNote('연결 서버가 응답하지 않아 방을 열지 못했어요. 잠시 뒤 다시 하거나 다른 인터넷으로 해 주세요.', true); } }, 15000);
   roster = [{ pid: 'host', name: myName(), color: myColor(), hat: P.hat, sp: P.sp, lv: myLv(), uid: P.uid, xp: P.xp | 0, rep: myRep(), team: P.team }]; renderRoom();
   net.host(roomCode, {
-    open: () => { opened = true; hostOpen = true; clearTimeout(netTimer); netNote(''); renderRoom(); },
+    open: () => { opened = true; hostOpen = true; clearTimeout(netTimer); netNote('방이 열렸어요. 친구에게 초대를 보낸 뒤 이 게임 화면으로 돌아와 켜 두세요.'); keepAwake(true); renderRoom(); },
     error: t => { if (opened && t !== 'unavailable-id' && t !== 'browser-incompatible') return; clearTimeout(netTimer); if (t === 'unavailable-id' && !opened) { net.close(); net = null; mode = 'solo'; makeRoom(); } else { closeNet(); netNote(t === 'browser-incompatible' ? '이 브라우저는 친구 방을 지원하지 않아요. 크롬이나 사파리 최신 버전으로 열어 주세요.' : `방을 열지 못했어요(${String(t).slice(0, 30)}). 인터넷 연결을 확인하고 다시 해 주세요.`, true); } },
     leave: pid => onLeave(pid),
     msg: (pid, m) => hostMsg(pid, m),
@@ -2539,16 +2542,16 @@ function joinRoom(code) {
   if (!code || net) { if (!code) netNote('방 코드를 넣어 주세요.'); return; }
   if (netBlocked()) return;
   mode = 'client'; net = transport(); roomCode = code; roster = []; netNote('방에 들어가는 중…'); renderRoom();
-  const timer = setTimeout(() => { if (mode === 'client' && !roster.length) { closeNet(); netNote('방장에게 연결하지 못했어요. 방장이 게임 화면을 켜 둔 채인지 확인하고 들어가기를 다시 눌러 주세요. 계속 안 되면 와이파이나 데이터를 바꿔 보세요.', true); } }, 60000);
+  const timer = setTimeout(() => { if (mode === 'client' && !roster.length) { closeNet(); netNote('방장에게 연결하지 못했어요. 방장이 게임 화면을 켜 둔 채인지 확인하고 들어가기를 다시 눌러 주세요. 계속 안 되면 와이파이나 데이터를 바꿔 보세요.', true); } }, 120000);
   net.join(code, {
-    open: () => { netNote('방장과 연결됐어요. 대기실 정보를 받는 중…'); net.send(helloMsg()); },
+    open: () => { netNote('방장과 연결됐어요. 대기실 정보를 받는 중…'); net.send(helloMsg()); keepAwake(true); },
     status: n => { if (n > 1) netNote(`방장을 찾는 중… (${n}번째 시도) 방장이 게임 화면을 켜 두어야 들어갈 수 있어요`); },
     error: t => { clearTimeout(timer); closeNet(); netNote(t === 'peer-unavailable' ? '방을 찾지 못했어요. 코드를 확인하거나 방장이 방을 열어 두었는지 확인해 주세요.' : t === 'browser-incompatible' ? '이 브라우저는 친구 방을 지원하지 않아요. 크롬이나 사파리 최신 버전으로 열어 주세요.' : `연결하지 못했어요(${String(t).slice(0, 30)}). 인터넷 연결을 확인해 주세요.`, true); },
     close: () => { clearTimeout(timer); if (mode === 'client') leaveRoom('방장이 방을 닫았어요'); },
     msg: (from, m) => { if (from === 'host') clientMsg(m); },
   });
 }
-function closeNet() { if (net) net.close(); net = null; mode = 'solo'; roster = []; roomCode = ''; myReady = false; hostOpen = false; renderRoom(); }
+function closeNet() { keepAwake(false); if (net) net.close(); net = null; mode = 'solo'; roster = []; roomCode = ''; myReady = false; hostOpen = false; renderRoom(); }
 function setView(v) { view = v; if (v === 'main') { gameMode = 'solo'; if (me && phase === 'lobby') me.mesh.mat.color.set(myColor()); } renderRoom(); }
 function leaveRoom(msg) {
   closeNet(); view = 'main'; gameMode = 'solo'; if (me && phase === 'lobby') me.mesh.mat.color.set(myColor());
@@ -2601,7 +2604,7 @@ function inviteFriend(f) {
   if (!f) return; if (!ok) { $('frNote').textContent = '친구 초대는 게임 웹사이트에서 연 방에서 할 수 있어요.'; return; }
   const url = $('invite').value, text = `${myName()}의 알파카 OX 퀴즈 방이에요. 방 코드 ${roomCode}`;
   const done = m => { $('frNote').textContent = m; };
-  try { if (navigator.share) { navigator.share({ title: '알파카 OX 퀴즈', text, url }).then(() => done(`${f.name}에게 보낼 초대를 열었어요.`), () => {}); return; } } catch (e) {}
+  try { if (navigator.share) { navigator.share({ title: '알파카 OX 퀴즈', text, url }).then(() => done(`${f.name}에게 보낼 초대를 열었어요. 보낸 뒤 이 화면으로 돌아와 켜 두세요.`), () => {}); return; } } catch (e) {}
   try { navigator.clipboard.writeText(url).then(() => done(`초대 링크를 복사했어요. ${f.name}에게 보내 주세요.`), () => done('링크 복사가 안 돼요. 방 코드를 알려 주세요: ' + roomCode)); } catch (e) { done('방 코드를 알려 주세요: ' + roomCode); }
 }
 function openFriend(uid) {
@@ -2752,11 +2755,13 @@ async function boot() {
     const res = await fetch('questions.json');
     qs = await res.json();
   } catch (e) { clearInterval(slowT); $('ltxt').textContent = '문제를 불러오지 못했어요. 새로고침해 주세요.'; return; }
+  let rcJoined = false;
+  try { const rc = new URLSearchParams(location.search).get('room'); if (rc && !(inClaude && !window.__oxTransport)) { $('code').value = rc.toUpperCase().slice(0, 6); view = 'room'; joinRoom(rc); rcJoined = true; } } catch (e) {}
   await modelP; clearInterval(slowT);
   $('loading').classList.add('hide');
   newPreview(); openLobby(); booted = true; preloadArenas();
   if (inClaude && !window.__oxTransport) netBlocked();
-  try { const rc = new URLSearchParams(location.search).get('room'); if (rc) { $('code').value = rc.toUpperCase().slice(0, 6); setTimeout(() => { view = 'room'; joinRoom(rc); renderRoom(); }, 400); } } catch (e) {}
+  try { const rc = new URLSearchParams(location.search).get('room'); if (rc && !rcJoined) { $('code').value = rc.toUpperCase().slice(0, 6); setTimeout(() => { view = 'room'; joinRoom(rc); renderRoom(); }, 400); } else if (rcJoined) { view = 'room'; renderRoom(); } } catch (e) {}
   requestAnimationFrame(t => { last = t; loop(t); });
 }
 // 테스트·디버그용 훅

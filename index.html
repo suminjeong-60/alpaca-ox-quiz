@@ -23,7 +23,7 @@ button.main{background:var(--acc);font-size:21px}
 button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.18)}
 .hide{display:none!important}
 #loading{position:fixed;inset:0;display:grid;place-items:end center;padding-bottom:9vh;font:28px Jua,sans-serif;background:var(--sky) center/cover no-repeat;z-index:50}
-.lbox{width:min(440px,84vw);text-align:center;background:rgba(255,255,255,.86);border-radius:20px;padding:12px 18px 10px;box-shadow:0 6px 24px rgba(60,40,20,.25)}.lbox p{margin:8px 0}#ltxt{font-size:24px;line-height:1.35}.lbar{height:22px;border-radius:12px;background:#fff;border:3px solid #3b3a36;overflow:hidden}#lfill{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd257,#ff9f43);transition:width .25s}.lrow{font-size:20px}#lcnt{color:#555;font-size:17px}
+.lbox{width:min(440px,84vw);text-align:center;background:rgba(255,255,255,.86);border-radius:20px;padding:12px 18px 10px;box-shadow:0 6px 24px rgba(60,40,20,.25)}.lbox p{margin:8px 0}#ltxt{font-size:24px;line-height:1.35}.lbar{height:22px;border-radius:12px;background:#fff;border:3px solid #3b3a36;overflow:hidden}#lfill{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd257,#ff9f43);transition:width .25s}.lrow{font-size:20px}#lnet{font-size:15px;color:#4b4560;margin:4px 0 0;line-height:1.35}#lnet:empty{display:none}#lnet.warn{color:#c0392b}#lcnt{color:#555;font-size:17px}
 /* 대기실 */
 #lobby{position:fixed;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--card);overflow-y:auto;padding:22px 20px 30px;box-shadow:-6px 0 30px rgba(0,0,0,.15);z-index:10}
 #lobby h1{font-size:40px;line-height:1.05;margin:0 0 4px;color:var(--ink)}
@@ -176,7 +176,7 @@ body.spec #joy,body.spec #kick,body.spec #spit,body.spec #jumpB,body.spec #turnB
 </head>
 <body>
 <canvas id="cv"></canvas>
-<div id="loading"><div class="lbox"><p id="ltxt">알파카들을 깨우는 중…</p><div class="lbar" role="progressbar" aria-label="불러오기"><i id="lfill"></i></div><p class="lrow"><b id="lpct">0%</b> <span id="lcnt"></span></p></div></div>
+<div id="loading"><div class="lbox"><p id="ltxt">알파카들을 깨우는 중…</p><div class="lbar" role="progressbar" aria-label="불러오기"><i id="lfill"></i></div><p class="lrow"><b id="lpct">0%</b> <span id="lcnt"></span></p><p id="lnet"></p></div></div>
 <script>document.getElementById('loading').style.backgroundImage = 'url(load-' + (1 + Math.floor(Math.random() * 3)) + '.jpg)';</script>
 
 <section id="lobby" class="hide">
