@@ -2348,18 +2348,27 @@ $('code').addEventListener('keydown', ev => { if (ev.key === 'Enter') joinRoom($
 $('copyInv').onclick = () => { const v = $('invite').value; try { navigator.clipboard.writeText(v).then(() => { $('copyInv').textContent = '복사했어요'; }, () => { $('invite').select(); }); } catch (e) { $('invite').select(); } };
 
 // ---------- 시작 ----------
+let booted = false;
+function lateModel(sp) { // 늦게 도착한 3D 캐릭터: 대기실이면 바로, 게임 중이면 다음 판부터
+  if (!booted) return;
+  if (phase === 'lobby' && mode !== 'client') { newPreview(); renderLobby(); }
+  else if (phase === 'lobby' || phase === 'result') { for (const e of ents) if (e.sp === sp && e.mesh && !e.mesh.model) { const c = '#' + e.mesh.mat.color.getHexString(); scene.remove(e.mesh.root); e.mesh = makeAlpacaMesh(c, sp); if (e.human) setHat(e, e.hat); } }
+}
 async function boot() {
   const nM = Object.keys(MODEL_SPECS).length; let doneM = 0;
   const tick = () => { doneM++; if (!$('loading').classList.contains('hide')) $('loading').textContent = `캐릭터 불러오는 중… ${doneM}/${nM}`; };
-  const modelP = Promise.all(Object.entries(MODEL_SPECS).map(([sp, m]) => Promise.race([loadAlpacaModel(m.url, m.h), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 20000))])
-    .then(r => { models[sp] = r; if (sp === 'alpaca') alpacaModel = r; tick(); }, err => { delete models[sp]; tick(); console.warn(SPECIES[sp].n + ' 모델을 못 불러와서 도형 캐릭터를 써요', err); })));
+  // 3D 캐릭터는 60초까지 기다리고, 그래도 늦게 오면 받는 대로 바꿔 끼워요(느린 인터넷에서 옛 도형 캐릭터로 남지 않게)
+  const modelP = Promise.all(Object.entries(MODEL_SPECS).map(([sp, m]) => { const load = loadAlpacaModel(m.url, m.h);
+    load.then(r => { if (!models[sp]) { models[sp] = r; if (sp === 'alpaca') alpacaModel = r; lateModel(sp); } }, () => {});
+    return Promise.race([load, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 60000))])
+    .then(r => { models[sp] = r; if (sp === 'alpaca') alpacaModel = r; tick(); }, err => { delete models[sp]; tick(); console.warn(SPECIES[sp].n + ' 모델이 늦어서 잠깐 도형 캐릭터를 써요', err); }); }));
   try {
     const res = await fetch('questions.json');
     qs = await res.json();
   } catch (e) { $('loading').textContent = '문제를 불러오지 못했어요. 새로고침해 주세요.'; return; }
   await modelP;
   $('loading').classList.add('hide');
-  newPreview(); openLobby();
+  newPreview(); openLobby(); booted = true;
   if (inClaude && !window.__oxTransport) netBlocked();
   try { const rc = new URLSearchParams(location.search).get('room'); if (rc) { $('code').value = rc.toUpperCase().slice(0, 6); setTimeout(() => { view = 'room'; joinRoom(rc); renderRoom(); }, 400); } } catch (e) {}
   requestAnimationFrame(t => { last = t; loop(t); });
