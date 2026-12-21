@@ -2444,7 +2444,7 @@ function keepAwake(on) { try { if (on && navigator.wakeLock && !wakeLock && docu
 function transport() { return window.__oxTransport ? window.__oxTransport() : peerTransport(); }
 // 아주 작은 MQTT(3.1.1) 웹소켓 클라이언트: 연결·구독·보내기(QoS 0)만
 function mqttLite(url, onReady, onFail) {
-  const enc = new TextEncoder(), dec = new TextDecoder(), subs = [];
+  const enc = new TextEncoder(), dec = new TextDecoder();
   const C = { ok: false, closed: false, onmsg: null, onclose: null };
   let ws; try { ws = new WebSocket(url, 'mqtt'); } catch (e) { setTimeout(() => onFail && onFail('ws'), 0); C.closed = true; C.sub = C.pub = C.close = () => {}; return C; }
   ws.binaryType = 'arraybuffer';
@@ -2452,72 +2452,102 @@ function mqttLite(url, onReady, onFail) {
   const str = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
   const pkt = (h, body) => { const a = new Uint8Array(1 + vlen(body.length).length + body.length); const L = vlen(body.length); a[0] = h; a.set(L, 1); a.set(body, 1 + L.length); return a; };
   const send = a => { try { if (ws.readyState === 1) ws.send(a); } catch (e) {} };
-  let pid = 1, buf = new Uint8Array(0), ping = 0;
+  let pid = 1, buf = new Uint8Array(0), ping = 0, last = Date.now();
   const cid = 'aox' + Math.random().toString(36).slice(2, 12);
+  const dead = why => { // 끊겼거나 응답이 없으면 정리하고 알려요(바깥에서 다시 이어요)
+    if (C.closed) return; C.closed = true; clearInterval(ping); clearTimeout(cto); const was = C.ok; C.ok = false;
+    ws.onclose = ws.onmessage = ws.onerror = null; try { ws.close(); } catch (e) {}
+    if (was) { C.onclose && C.onclose(); } else onFail && onFail(why || 'closed');
+  };
+  const cto = setTimeout(() => { if (!C.ok) dead('timeout'); }, 10000); // 10초 안에 연결이 안 되면 실패
   ws.onopen = () => send(pkt(0x10, [...str('MQTT'), 4, 2, 0, 30, ...str(cid)]));
   ws.onmessage = ev => {
+    last = Date.now();
     const d = new Uint8Array(ev.data), nb = new Uint8Array(buf.length + d.length); nb.set(buf); nb.set(d, buf.length); buf = nb;
     for (;;) {
       if (buf.length < 2) break; let mul = 1, len = 0, i = 1, b;
       do { if (i >= buf.length) return; b = buf[i++]; len += (b & 127) * mul; mul *= 128; } while (b & 128);
       if (buf.length < i + len) break;
       const h0 = buf[0], t = h0 >> 4, body = buf.subarray(i, i + len); buf = buf.slice(i + len);
-      if (t === 2) { if (body[1] === 0) { C.ok = true; ping = setInterval(() => send(new Uint8Array([0xc0, 0])), 20000); onReady && onReady(C); } else { fail('refused'); C.close(); } }
+      if (t === 2) { if (body[1] === 0) { C.ok = true; clearTimeout(cto); ping = setInterval(() => { if (Date.now() - last > 50000) dead('stale'); else send(new Uint8Array([0xc0, 0])); }, 15000); onReady && onReady(C); } else dead('refused'); }
       else if (t === 3) { const tl = (body[0] << 8) | body[1], topic = dec.decode(body.subarray(2, 2 + tl)), off = 2 + tl + (((h0 >> 1) & 3) ? 2 : 0); if (C.onmsg) C.onmsg(topic, dec.decode(body.subarray(off))); }
     }
   };
-  let failed = false; const fail = e => { if (!failed) { failed = true; onFail && onFail(e); } };
-  ws.onerror = () => { if (!C.ok) fail('ws'); };
-  ws.onclose = () => { clearInterval(ping); const was = C.ok; C.ok = false; if (!C.closed && C.onclose) C.onclose(); if (!was && !C.closed) fail('closed'); C.closed = true; };
+  ws.onerror = () => { if (!C.ok) dead('ws'); };
+  ws.onclose = () => dead('closed');
   C.sub = topic => { const id = pid++ & 0xffff || 1; send(pkt(0x82, [id >> 8, id & 255, ...str(topic), 0])); };
   C.pub = (topic, s) => { const t = str(topic), p = enc.encode(s), body = new Uint8Array(t.length + p.length); body.set(t); body.set(p, t.length); send(pkt(0x30, body)); };
-  C.close = () => { if (C.closed) return; C.closed = true; clearInterval(ping); send(new Uint8Array([0xe0, 0])); try { ws.close(); } catch (e) {} };
+  C.close = () => { if (C.closed) return; C.closed = true; clearInterval(ping); clearTimeout(cto); send(new Uint8Array([0xe0, 0])); ws.onclose = ws.onmessage = ws.onerror = null; try { ws.close(); } catch (e) {} };
   return C;
 }
 
 // Supabase 실시간(Broadcast) 웹소켓 클라이언트: 표·데이터는 쓰지 않고 방 안 메시지만 주고받아요
+// 주제(topic) 하나가 채널 하나예요. 받는 사람만 그 채널에 들어가서, 메시지가 필요한 사람에게만 가요
 function sbLite(base, key, onReady, onFail) {
   const C = { ok: false, closed: false, onmsg: null, onclose: null }, chans = {};
-  let ws, ref = 0, hb = 0, failed = false;
-  const fail = e => { if (!failed) { failed = true; onFail && onFail(e); } };
+  let ws, ref = 0, hb = 0, last = Date.now();
   const url = base.replace(/^http/, 'ws').replace(/\/+$/, '') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(key) + '&vsn=1.0.0';
-  try { ws = new WebSocket(url); } catch (e) { setTimeout(() => fail('ws'), 0); C.closed = true; C.sub = C.pub = C.close = () => {}; return C; }
+  try { ws = new WebSocket(url); } catch (e) { setTimeout(() => onFail && onFail('ws'), 0); C.closed = true; C.sub = C.pub = C.close = () => {}; return C; }
   const send = o => { try { if (ws.readyState === 1) ws.send(JSON.stringify(o)); } catch (e) {} };
-  const split = t => { const i = t.indexOf('/', t.indexOf('/') + 1); return [t.slice(0, i).replace(/\//g, '-'), t.slice(i + 1).replace(/\//g, '_')]; }; // aox1/abcde/c/xy → 채널 aox1-abcde, 이벤트 c_xy
+  const dead = why => {
+    if (C.closed) return; C.closed = true; clearInterval(hb); clearTimeout(cto); const was = C.ok; C.ok = false;
+    ws.onclose = ws.onmessage = ws.onerror = null; try { ws.close(); } catch (e) {}
+    if (was) { C.onclose && C.onclose(); } else onFail && onFail(why || 'closed');
+  };
+  const cto = setTimeout(() => { if (!C.ok) dead('timeout'); }, 10000);
+  const cname = t => t.replace(/\//g, '-'); // aox1/abcde/c/xy → 채널 aox1-abcde-c-xy
   const join = c => { c.jr = String(++ref); c.joined = false; const p = { config: { broadcast: { ack: false, self: false }, presence: { key: '' }, postgres_changes: [], private: false } }; if (/^eyJ/.test(key)) p.access_token = key; send({ topic: 'realtime:' + c.n, event: 'phx_join', payload: p, ref: c.jr, join_ref: c.jr }); };
-  const chan = n => { let c = chans[n]; if (!c) { c = chans[n] = { n, q: [], evs: {} }; join(c); } return c; };
-  ws.onopen = () => { C.ok = true; hb = setInterval(() => send({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++ref) }), 25000); onReady && onReady(C); };
+  const chan = t => { const n = cname(t); let c = chans[n]; if (!c) { c = chans[n] = { n, t, q: [], sub: false }; join(c); } return c; };
+  ws.onopen = () => { C.ok = true; clearTimeout(cto); hb = setInterval(() => { if (Date.now() - last > 70000) dead('stale'); else send({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++ref) }); }, 25000); onReady && onReady(C); };
   ws.onmessage = ev => {
+    last = Date.now();
     let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (!m || typeof m.topic !== 'string') return;
     const c = chans[m.topic.replace(/^realtime:/, '')]; if (!c) return;
     if (m.event === 'phx_reply' && m.ref === c.jr) { if (m.payload && m.payload.status === 'ok') { c.joined = true; for (const x of c.q) { x.join_ref = c.jr; send(x); } c.q = []; } else setTimeout(() => !C.closed && join(c), 3000); return; }
     if (m.event === 'phx_error' || m.event === 'phx_close') { if (!C.closed) setTimeout(() => !C.closed && join(c), 1000); return; }
-    if (m.event === 'broadcast' && m.payload && C.onmsg) { const t = c.evs[m.payload.event], p = m.payload.payload; if (t && p && typeof p.s === 'string') C.onmsg(t, p.s); }
+    if (m.event === 'broadcast' && m.payload && c.sub && C.onmsg) { const p = m.payload.payload; if (p && typeof p.s === 'string') C.onmsg(c.t, p.s); }
   };
-  ws.onerror = () => { if (!C.ok) fail('ws'); };
-  ws.onclose = () => { clearInterval(hb); const was = C.ok; C.ok = false; if (!C.closed && C.onclose) C.onclose(); if (!was && !C.closed) fail('closed'); C.closed = true; };
-  C.sub = t => { const [n, e] = split(t); chan(n).evs[e] = t; };
-  C.pub = (t, s) => { const [n, e] = split(t), c = chan(n), o = { topic: 'realtime:' + n, event: 'broadcast', payload: { type: 'broadcast', event: e, payload: { s } }, ref: String(++ref), join_ref: c.jr }; if (c.joined) send(o); else if (c.q.length < 40) c.q.push(o); };
-  C.close = () => { if (C.closed) return; C.closed = true; clearInterval(hb); for (const n in chans) send({ topic: 'realtime:' + n, event: 'phx_leave', payload: {}, ref: String(++ref), join_ref: chans[n].jr }); try { ws.close(); } catch (e) {} };
+  ws.onerror = () => { if (!C.ok) dead('ws'); };
+  ws.onclose = () => dead('closed');
+  C.sub = t => { chan(t).sub = true; };
+  C.pub = (t, s) => { const c = chan(t), o = { topic: 'realtime:' + c.n, event: 'broadcast', payload: { type: 'broadcast', event: 'm', payload: { s } }, ref: String(++ref), join_ref: c.jr }; if (c.joined) send(o); else if (c.q.length < 40) c.q.push(o); };
+  C.close = () => { if (C.closed) return; C.closed = true; clearInterval(hb); clearTimeout(cto); for (const n in chans) send({ topic: 'realtime:' + n, event: 'phx_leave', payload: {}, ref: String(++ref), join_ref: chans[n].jr }); ws.onclose = ws.onmessage = ws.onerror = null; try { ws.close(); } catch (e) {} };
   return C;
 }
 const relayClient = (u, ok, no) => typeof u === 'object' && u ? sbLite(u.sb, u.k, ok, no) : mqttLite(u, ok, no);
+// 끊기면 저절로 다시 잇는 중계 연결(휴대폰에서 다른 앱에 다녀와도 방이 살아 있게)
+const liveRelays = new Set();
+function keepRelay(u, onUp, onDown) {
+  const P = { ok: false, closed: false, failed: false, onmsg: null, subs: [], cur: null }; let tries = 0, tm = 0;
+  const go = () => {
+    tm = 0; if (P.closed) return;
+    const R = relayClient(u, () => { if (R !== P.cur || P.closed) return; tries = 0; P.ok = true; P.failed = false; for (const t of P.subs) R.sub(t); onUp && onUp(P); }, () => down(R));
+    R.onclose = () => down(R); R.onmsg = (t, p) => { if (R === P.cur && P.onmsg) P.onmsg(t, p); }; P.cur = R;
+  };
+  const down = R => { if (R !== P.cur || R.gone) return; R.gone = true; const was = P.ok; P.ok = false; if (!was) P.failed = true; onDown && onDown(P); if (!P.closed) tm = setTimeout(go, Math.min(15000, 1000 * 2 ** Math.min(tries++, 4))); };
+  P.sub = t => { if (!P.subs.includes(t)) P.subs.push(t); if (P.ok) P.cur.sub(t); };
+  P.pub = (t, s) => { if (P.ok) P.cur.pub(t, s); };
+  P.wake = () => { if (!P.closed && !P.ok && tm) { clearTimeout(tm); go(); } }; // 화면이 다시 켜지면 바로 다시 이어요
+  P.close = () => { P.closed = true; clearTimeout(tm); liveRelays.delete(P); if (P.cur) P.cur.close(); };
+  liveRelays.add(P); go(); return P;
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') for (const P of liveRelays) P.wake(); });
 
-// 친구 방 연결: 먼저 직접 연결(PeerJS), 5초 안에 안 되면 무료 공개 중계 서버(MQTT)로 이어요
-const SB_URL = '', SB_KEY = ''; // Supabase 프로젝트 주소와 공개(publishable/anon) 키: 브라우저에 넣어도 되는 키예요
-const RELAYS = () => window.__oxRelays || [...(SB_URL && SB_KEY ? [{ sb: SB_URL, k: SB_KEY }] : []), 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
-const RELAY_NS = 'aox1/', BUILD = '12-21 22:50';
+// 친구 방 연결: 직접 연결(PeerJS)과 중계 서버(Supabase 실시간 + 무료 공개 MQTT)를 함께 써요. 먼저 붙는 쪽으로 들어가요
+const SB_URL = 'https://itcyydbdcxgegvsbcgmv.supabase.co', SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml0Y3l5ZGJkY3hnZWd2c2JjZ212Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQxMjY1NzMsImV4cCI6MjEwOTcwMjU3M30.6HJwqOe49_5TbFn3puQ4WZgM5t9AJLRUxbJYHZ_eEsU'; // 공개(anon) 키: 브라우저에 넣어도 되는 키예요. 실시간 방송만 써요
+const RELAYS = () => window.__oxRelays || [{ sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+const RELAY_NS = 'aox1/', BUILD = '12-22 00:40', RELAY_TO = 25000;
 function peerTransport() {
   const T = { conns: {}, peer: null, relays: [], sn: 0 };
   T.host = (code, cb) => {
-    const rt = RELAY_NS + code.toLowerCase(); let opened = false, peerFail = null, rFail = 0;
+    const rt = RELAY_NS + code.toLowerCase(); let opened = false, peerFail = null;
     const open = () => { if (!opened) { opened = true; cb.open(); } };
-    const failCheck = () => { if (!opened && peerFail && rFail >= RELAYS().length) cb.error(peerFail); };
+    const failCheck = () => { if (!opened && peerFail && T.relays.every(p => p.failed)) cb.error(peerFail); };
     if (window.Peer) {
       try {
         const peer = T.peer = new Peer('alpacaox-' + code.toLowerCase(), { debug: 0 });
         peer.on('open', open);
-        peer.on('error', er => { const t = er && er.type || 'error'; if (t === 'unavailable-id') { cb.error(t); return; } if (!peerFail) peerFail = t; failCheck(); });
+        peer.on('error', er => { const t = er && er.type || 'error'; if (t === 'unavailable-id') { peerFail = t; cb.error(t); return; } if (!peerFail) peerFail = t; failCheck(); });
         peer.on('disconnected', () => { try { if (!T.closed) peer.reconnect(); } catch (e) {} });
         peer.on('connection', c => {
           c.on('open', () => { T.conns[c.peer] = c; });
@@ -2535,18 +2565,21 @@ function peerTransport() {
       if (o.bye) { c.close(); return; }
       if (o.m && typeof o.m === 'object' && o.m.t !== '_p') cb.msg(pid, o.m);
     };
-    let rOk = 0; const rs = () => cb.relay && cb.relay(rOk, rFail, RELAYS().length, !peerFail);
-    for (const u of RELAYS()) { const R = relayClient(u, () => { R.sub(rt + '/h'); rOk++; rs(); open(); }, () => { rFail++; rs(); failCheck(); }); R.onmsg = (tp, p) => relayIn(R, p); T.relays.push(R); }
-    T.rTimer = setInterval(() => { const now = Date.now(); for (const k in T.conns) { const c = T.conns[k]; if (!c.relay) continue; if (now - c.last > 15000) c.close(); else if (now - (c.lp || 0) > 3000) { c.lp = now; c.send({ t: '_p' }); } } }, 1000);
+    const rs = () => cb.relay && cb.relay(T.relays.filter(p => p.ok).length, T.relays.filter(p => p.failed).length, T.relays.length, !peerFail);
+    for (const u of RELAYS()) { const R = keepRelay(u, () => { rs(); open(); }, () => { rs(); failCheck(); }); R.sub(rt + '/h'); R.onmsg = (tp, p) => relayIn(R, p); T.relays.push(R); }
+    T.rTimer = setInterval(() => { const now = Date.now(); for (const k in T.conns) { const c = T.conns[k]; if (!c.relay) continue; if (now - c.last > RELAY_TO) c.close(); else if (now - (c.lp || 0) > 3000) { c.lp = now; c.send({ t: '_p' }); } } }, 1000);
     setTimeout(failCheck, 0);
   };
-  T.join = (code, cb) => { // 방장이 잠깐 다른 앱에 가 있어도 붙을 때까지 몇 번 다시 시도해요
+  T.join = (code, cb) => { // 방장이 잠깐 다른 앱에 가 있어도 붙을 때까지 계속 다시 시도해요
     const rt = RELAY_NS + code.toLowerCase(); let done = false, tries = 0, relayOn = false;
-    const startRelay = () => { // 직접 연결이 안 되면 중계 서버로
+    const startRelay = () => { // 중계 서버로도 같이 찾아요
       if (done || relayOn || T.closed) return; relayOn = true; cb.status && cb.status(-1);
-      const me = Math.random().toString(36).slice(2, 12); let jOk = 0, jFail = 0; const js = () => { if (!done) cb.status && cb.status(-2, jOk, jFail, RELAYS().length); };
+      const me = Math.random().toString(36).slice(2, 12);
+      const js = () => { if (!done) cb.status && cb.status(-2, T.relays.filter(p => p.ok).length, T.relays.filter(p => p.failed && !p.ok).length, T.relays.length); };
       for (const u of RELAYS()) {
-        const R = relayClient(u, () => { if (done) { R.close(); return; } jOk++; js(); R.sub(rt + '/c/' + me); const hi = () => { if (!done && !R.closed) { R.pub(rt + '/h', JSON.stringify({ f: me, hi: 1 })); setTimeout(hi, 2500); } }; hi(); }, () => { jFail++; js(); });
+        const R = keepRelay(u, () => { if (done && T.R !== R) { R.close(); return; } js(); if (!done) R.pub(rt + '/h', JSON.stringify({ f: me, hi: 1 })); }, js);
+        R.sub(rt + '/c/' + me);
+        const hi = () => { if (done || R.closed) return; R.pub(rt + '/h', JSON.stringify({ f: me, hi: 1 })); setTimeout(hi, 2500); }; setTimeout(hi, 2500);
         R.onmsg = (tp, p) => {
           let m; try { m = JSON.parse(p); } catch (e) { return; } if (!m || typeof m !== 'object') return;
           if (!done && m.t === '_ok') {
@@ -2554,10 +2587,10 @@ function peerTransport() {
             if (T.peer) { try { T.peer.destroy(); } catch (e) {} }
             T.conns.host = { open: true, relay: true, send: x => R.pub(rt + '/h', JSON.stringify({ f: me, m: x })) };
             T.bye = () => R.pub(rt + '/h', JSON.stringify({ f: me, bye: 1 }));
-            T.rTimer = setInterval(() => { if (T.closed) return; if (Date.now() - T.last > 15000 || R.closed) { clearInterval(T.rTimer); if (T.conns.host && T.conns.host.relay) { T.conns.host = null; cb.close(); } } else R.pub(rt + '/h', JSON.stringify({ f: me, m: { t: '_p' } })); }, 3000);
+            T.rTimer = setInterval(() => { if (T.closed) return; if (Date.now() - T.last > RELAY_TO) { clearInterval(T.rTimer); if (T.conns.host && T.conns.host.relay) { T.conns.host = null; R.close(); cb.close(); } } else if (R.ok) R.pub(rt + '/h', JSON.stringify({ f: me, m: { t: '_p' } })); }, 3000);
             cb.open(); return;
           }
-          if (T.R === R) { T.last = Date.now(); if (m.t !== '_ok' && m.t !== '_p') cb.msg('host', m); }
+          if (T.R === R) { T.last = Date.now(); if (m.t === '_ok') R.pub(rt + '/h', JSON.stringify({ f: me, m: { t: '_p' } })); else if (m.t !== '_p') cb.msg('host', m); }
         };
         T.relays.push(R);
       }
@@ -2578,7 +2611,7 @@ function peerTransport() {
     peer.on('open', attempt);
     peer.on('error', () => { if (!done) startRelay(); }); // 직접 연결 서버가 안 되면 바로 중계 서버로
     peer.on('disconnected', () => { try { if (!T.closed && !done) peer.reconnect(); } catch (e) {} });
-    setTimeout(startRelay, 2000);
+    setTimeout(startRelay, 1500);
   };
   T.send = m => { const c = T.conns.host; if (c && c.open) c.send(m); };
   T.to = (pid, m) => { const c = T.conns[pid]; if (c && c.open) c.send(m); };
@@ -2600,7 +2633,10 @@ const inClaude = (() => { try { return !!window.claude || /claude\.(ai|site)$|cl
 function makeRoom() {
   if (net) return;
   if (netBlocked()) return;
-  const AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; roomCode = Array.from({ length: 5 }, () => AB[Math.floor(Math.random() * AB.length)]).join('');
+  const AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let old = null; try { old = JSON.parse(sessionStorage.getItem('aoxRoom')); } catch (e) {}
+  const reuse = old && typeof old.c === 'string' && /^[A-Z2-9]{5}$/.test(old.c) && Date.now() - old.t < 30 * 60000 && !makeRoom.fresh; makeRoom.fresh = false;
+  roomCode = reuse ? old.c : Array.from({ length: 5 }, () => AB[Math.floor(Math.random() * AB.length)]).join('');
+  try { sessionStorage.setItem('aoxRoom', JSON.stringify({ c: roomCode, t: Date.now() })); } catch (e) {}
   mode = 'host'; net = transport(); netNote('방을 여는 중…');
   const myNet = net; let opened = false;
   clearTimeout(netTimer); netTimer = setTimeout(() => { if (!opened && net === myNet) { closeNet(); netNote('연결 서버가 응답하지 않아 방을 열지 못했어요. 잠시 뒤 다시 하거나 다른 인터넷으로 해 주세요.', true); } }, 15000);
@@ -2608,7 +2644,7 @@ function makeRoom() {
   net.host(roomCode, {
     open: () => { opened = true; hostOpen = true; clearTimeout(netTimer); netNote('방이 열렸어요. 친구에게 초대를 보낸 뒤 이 게임 화면으로 돌아와 켜 두세요.'); keepAwake(true); renderRoom(); },
     relay: (ok, fail, n, peerOk) => { if (!hostOpen) return; netNote(`방이 열렸어요. 초대를 보낸 뒤 이 화면으로 돌아와 켜 두세요. (직접 연결 ${peerOk ? '준비됨' : '안 됨'} · 중계 서버 ${ok}/${n})`, !peerOk && !ok); },
-    error: t => { if (opened && t !== 'unavailable-id' && t !== 'browser-incompatible') return; clearTimeout(netTimer); if (t === 'unavailable-id' && !opened) { net.close(); net = null; mode = 'solo'; makeRoom(); } else { closeNet(); netNote(t === 'browser-incompatible' ? '이 브라우저는 친구 방을 지원하지 않아요. 크롬이나 사파리 최신 버전으로 열어 주세요.' : `방을 열지 못했어요(${String(t).slice(0, 30)}). 인터넷 연결을 확인하고 다시 해 주세요.`, true); } },
+    error: t => { if (opened && t !== 'unavailable-id' && t !== 'browser-incompatible') return; clearTimeout(netTimer); if (t === 'unavailable-id' && reuse) return; if (t === 'unavailable-id' && !opened) { net.close(); net = null; mode = 'solo'; makeRoom.fresh = true; makeRoom(); } else { closeNet(); netNote(t === 'browser-incompatible' ? '이 브라우저는 친구 방을 지원하지 않아요. 크롬이나 사파리 최신 버전으로 열어 주세요.' : `방을 열지 못했어요(${String(t).slice(0, 30)}). 인터넷 연결을 확인하고 다시 해 주세요.`, true); } },
     leave: pid => onLeave(pid),
     msg: (pid, m) => hostMsg(pid, m),
   });
@@ -2659,7 +2695,7 @@ function joinRoom(code) {
     msg: (from, m) => { if (from === 'host') clientMsg(m); },
   });
 }
-function closeNet() { keepAwake(false); if (net) net.close(); net = null; mode = 'solo'; roster = []; roomCode = ''; myReady = false; hostOpen = false; renderRoom(); }
+function closeNet() { try { sessionStorage.removeItem('aoxRoom'); } catch (e) {} keepAwake(false); if (net) net.close(); net = null; mode = 'solo'; roster = []; roomCode = ''; myReady = false; hostOpen = false; renderRoom(); }
 function setView(v) { view = v; if (v === 'main') { gameMode = 'solo'; if (me && phase === 'lobby') me.mesh.mat.color.set(myColor()); } renderRoom(); }
 function leaveRoom(msg) {
   closeNet(); view = 'main'; gameMode = 'solo'; if (me && phase === 'lobby') me.mesh.mat.color.set(myColor());
