@@ -134,11 +134,12 @@ const CARDS = {
   ghost: { n: '관통', d: '다음 판 동안 다른 알파카를 뚫고 지나가요.', w: 10 },
   ice: { n: '얼음', d: '다음 문제 동안 알파카 한 마리를 눌러서 그 자리에 얼려요. 안 쓰면 사라져요.', w: 12, t: true, v: '얼릴' },
   cat: { n: '종목 고르기', d: '다음 문제의 종목을 직접 골라요.', w: 12, cat: true },
-  chest5: { n: '보물상자 5개', d: '다음 판에 보물상자 5개가 하늘에서 떨어져요. 마비 효과 2번에 열려 하트가 나와요.', w: 12 },
+  chest5: { n: '보물상자 5개', d: '다음 판에 보물상자 5개가 하늘에서 떨어져요. 마비 효과 3번에 열려 하트가 나와요.', w: 12 },
   fear: { n: '공포', d: '다음 판 동안 내 정면 바로 앞 캐릭터가 뒷걸음질로 밀려나요. 뒤에 붙은 캐릭터도 같이 밀려요.', w: 12 },
+  map: { n: '맵 선택', d: '다음 문제부터 경기장을 직접 골라요. 게임이 끝날 때까지 그 경기장이에요.', w: 12, map: true },
   blank: { n: '꽝', d: '아무 일도 일어나지 않아요.', w: 20 },
 };
-const drawCard = () => { const ks = Object.keys(CARDS); let s = ks.reduce((a, k) => a + CARDS[k].w, 0) * Math.random(); for (const k of ks) { s -= CARDS[k].w; if (s <= 0) return k; } return 'blank'; };
+const drawCard = (blankX = 1) => { const ks = Object.keys(CARDS), wt = k => CARDS[k].w * (k === 'blank' ? blankX : 1); let s = ks.reduce((a, k) => a + wt(k), 0) * Math.random(); for (const k of ks) { s -= wt(k); if (s <= 0) return k; } return 'blank'; }; // 하트 카드는 꽝 확률 2배(blankX 2)
 const CATS = ['역사', '수도', '과학', '수학', '상식', '넌센스', '영어', '속담·사자성어'];
 const KNOW = [0, 0.97, 0.93, 0.88, 0.8, 0.7]; // 봇이 별점별로 정답을 알 확률
 
@@ -280,6 +281,7 @@ function applyArena(k) {
   backdrop.visible = !!A;
   if (A) { const t = arenaTex(k), mt = backdrop.material; if (t.ok) { mt.map = t; mt.color.set('#ffffff'); } else { mt.map = null; mt.color.set(A.sky); } mt.needsUpdate = true; }
 }
+function setArenaAll(k) { applyArena(k); if (mode === 'host' && net) net.all({ t: 'arena', a: k }); }
 function preloadArenas() { for (const k of ARENA_KEYS) arenaTex(k); }
 for (let i = 0; i < 12; i++) { const c = new THREE.Group(); for (let k = 0; k < 4; k++) { const s = new THREE.Mesh(new THREE.SphereGeometry(rnd(1.5, 2.6), 10, 8), cMat); s.position.set(k * 1.8, rnd(-0.4, 0.5), rnd(-0.6, 0.6)); c.add(s); } c.position.set(rnd(-90, 90), rnd(18, 30), rnd(-80, 30)); scene.add(c); clouds.push(c); }
 
@@ -971,6 +973,7 @@ function beep(f, d = 0.12, type = 'sine', v = 0.08, f2) {
 // ---------- 게임 상태 ----------
 let myReady = false, hostOpen = false; // 친구 방 손님의 레디 상태, 방장 방이 열렸는지
 let Q = [], qs = [], round = 0, phase = 'loading', pt = 0, speed = 1, camMode = 'follow', specE = null; // specE: 탈락 뒤 따라 볼 알파카
+let heartCards = []; // 하트에서 나온 카드: 다음 문제 시작에 발동
 let pending = null, roundFx = {}, roundFirst = null, judgeStage = 0, lastBeep = -1;
 let mode = 'solo', net = null, roomCode = '', roster = [], pickDeadline = 0, pickHand = null, sendT = 0;
 const keys = new Set();
@@ -984,7 +987,7 @@ function newGame() {
   for (const p of roster) p.ready = false; // 다음 판은 다시 레디
   for (const e of ents) scene.remove(e.mesh.root);
   goldE = null; spits.length = 0; spitPool.forEach(m => m.visible = false); fxClear(); setShrink(0); storms = []; chests = []; clearSilver();
-  occ.fill(-1); ents = []; clock = 0; round = 0; pending = null; speed = 1; puddles.clear(); xpDone = false;
+  occ.fill(-1); ents = []; clock = 0; round = 0; pending = null; heartCards = []; speed = 1; puddles.clear(); xpDone = false;
   // 문제 20개: 최근에 나온 문제는 피해서 무작위
   const recent = new Set(store.seen.slice(-900));
   let pool = qs.filter(q => !recent.has(q.id)); if (pool.length < ROUNDS) pool = qs.slice();
@@ -1023,7 +1026,7 @@ function setShrink(n) { // 땅 크기: n줄씩 안쪽으로
   for (const e of ents) updateRegion(e); return true;
 }
 let storms = [];
-let chests = [], chestSeq = 0; const silvers = new Set(); // 퀴즈마다 보물상자(카드로 5개 더): 마비 효과 2번 맞으면 열려 하트, 하트를 얻으면 그 퀴즈는 무조건 살아남아요
+const CHEST_HITS = 3; let chests = [], chestSeq = 0; const silvers = new Set(); // 퀴즈마다 보물상자(카드로 5개 더): 마비 효과 3번 맞으면 열려 하트, 하트를 얻으면 그 퀴즈는 무조건 살아남아요
 const chestAtC = (x, y) => chests.find(c => !c.open && c.x === x && c.y === y) || null, chestAt = (x, y) => !!chestAtC(x, y);
 function chestNew(drop) {
   let x, y, g = 0;
@@ -1046,14 +1049,16 @@ function chestFling(c) { // 두더지가 밑에서 튀어나오면 무작위 방
 }
 function chestHit(from, c) {
   if (!c || c.open || !chests.includes(c)) return; c.hits++; c.shake = 0.4;
-  if (c.hits >= 2) { c.open = true; sayAll('보물상자가 열렸어요! 하트를 먼저 가져가면 이번 문제는 무조건 살아남아요', 2); beep(880, 0.25, 'triangle', 0.05, 1320); }
+  if (c.hits >= CHEST_HITS) { c.open = true; sayAll('보물상자가 열렸어요! 하트를 먼저 가져가면 이번 문제는 무조건 살아남고 카드도 한 장 받아요', 2); beep(880, 0.25, 'triangle', 0.05, 1320); }
   else if (from && from.isPlayer) beep(300, 0.12, 'square', 0.04);
 }
 function heartTick() { // 하트 칸을 지나가거나 그 칸에 있으면 얻어요
   if (!(phase === 'cards' || phase === 'read' || phase === 'answer')) return;
   for (const c of chests) { if (!c.open || c.taken) continue;
     for (const e of ents) { if (!e.alive || e.under || e.fly || e.fall || e.heart || c.x < e.gx || c.x >= e.gx + e.size || c.y < e.gy || c.y >= e.gy + e.size) continue;
-      c.taken = true; e.heart = true; addSilver(e); sayAll(`${esc(e.name)}이(가) 하트를 얻었어요! 이번 문제는 무조건 살아남아요`, 1.8); if (e === me) beep(1046, 0.3, 'triangle', 0.06, 1568); break; } }
+      c.taken = true; e.heart = true; addSilver(e); const ck = drawCard(2), cc = CARDS[ck], others = ents.filter(f => f.alive && f !== e);
+      heartCards.push({ holder: e.id, type: ck, target: cc.cat ? Math.floor(Math.random() * CATS.length) : cc.map ? ARENA_KEYS.indexOf(pick(ARENA_KEYS.filter(x => x !== arena))) : cc.t && others.length ? pick(others).id : null });
+      sayAll(`${esc(e.name)}이(가) 하트를 얻었어요! 이번 문제는 무조건 살아남아요<br>하트에서 <b>${cc.n}</b> 카드가 나왔어요${ck === 'blank' ? '' : '. 다음 문제에 발동해요'}`, 2.2); if (e === me) beep(1046, 0.3, 'triangle', 0.06, 1568); break; } }
 }
 function addSilver(e) { // 하트를 얻은 캐릭터: 1등 금색과 같은 반짝임, 색만 은색
   if (!e || !e.mesh || silvers.has(e)) return; silvers.add(e);
@@ -1274,8 +1279,9 @@ function startRound() {
   let q = Q[round - 1];
   roundFx = {}; roundFirst = null; judgeStage = 0; setGold(null); storms = []; af = afNew(); chests = []; clearSilver(); for (const e of ents) e.heart = false; for (const e of ents) { e.dance = false; e.shock = 0; }
   const shrunk = setShrink(Math.floor((round - 1) / SHR_EVERY)); chestNew(false); const shrMsg = shrunk ? `O·X 땅이 네 방향에서 한 줄씩 줄었어요! 이제 ${FS - 2 * SHR}×${FS - 2 * SHR}칸이에요` : '';
-  if (pending && pending.type === 'cat' && ents[pending.holder] && ents[pending.holder].alive) {
-    const cat = CATS[pending.target] || pick(CATS), used = new Set(Q.map(x => x.id)), recent = new Set(store.seen.slice(-900));
+  const catP = [pending, ...heartCards].find(p => p && p.type === 'cat' && ents[p.holder] && ents[p.holder].alive);
+  if (catP) {
+    const cat = CATS[catP.target] || pick(CATS), used = new Set(Q.map(x => x.id)), recent = new Set(store.seen.slice(-900));
     let pool = qs.filter(x => x.cat === cat && !used.has(x.id) && !recent.has(x.id)); if (!pool.length) pool = qs.filter(x => x.cat === cat && !used.has(x.id));
     if (pool.length) { Q[round - 1] = q = pick(pool); store.seen.push(q.id); }
   }
@@ -1284,31 +1290,32 @@ function startRound() {
     const knows = Math.random() < KNOW[q.stars];
     e.bot = { knows, react: rnd(0.3, 3.8), follower: Math.random() < 0.12, flipper: Math.random() < 0.04, decided: false, side: null, tx: e.gx, ty: e.gy, stuck: 0, cd: rnd(0.14, 0.24) };
   }
-  // 카드 효과 발동
+  // 카드 효과 발동 (1등이 고른 카드, 하트에서 나온 카드)
   const msgs = [];
-  if (pending) {
-    const h = ents[pending.holder], t = pending.target != null ? ents[pending.target] : null, c = CARDS[pending.type];
+  for (const p of [pending, ...heartCards]) if (p && ents[p.holder]) {
+    const h = ents[p.holder], t = p.target != null ? ents[p.target] : null, c = CARDS[p.type];
     if (h.alive) {
-      if (pending.type === 'shield') { h.shield = true; setBubble(h, true); msgs.push(`${esc(h.name)}의 <b>1회 무적</b> 발동!`); }
-      else if (pending.type === 'all') { roundFx.all = true; msgs.push(`${esc(h.name)}의 <b>전체 생존</b> 발동! 이번 판은 아무도 떨어지지 않아요`); }
-      else if (pending.type === 'big') {
+      if (p.type === 'shield') { h.shield = true; setBubble(h, true); msgs.push(`${esc(h.name)}의 <b>1회 무적</b> 발동!`); }
+      else if (p.type === 'all') { roundFx.all = true; msgs.push(`${esc(h.name)}의 <b>전체 생존</b> 발동! 이번 판은 아무도 떨어지지 않아요`); }
+      else if (p.type === 'big') {
         let best = null, bd = 1e9;
         for (let y = h.gy - 3; y <= h.gy + 1; y++) for (let x = h.gx - 3; x <= h.gx + 1; x++) if (canPlace(h, x, y, 3)) { const d = Math.abs(x + 1 - h.gx) + Math.abs(y + 1 - h.gy); if (d < bd) { bd = d; best = [x, y]; } }
         if (!best) best = freeCellNear(h, h.gx - 1, h.gy - 1, null, 3);
         if (best) { place(h, best[0], best[1], 3); msgs.push(`${esc(h.name)}의 <b>덩치 커지기</b>! 9칸을 차지해요`); }
         else msgs.push(`${esc(h.name)}의 덩치 커지기… 자리가 없어 실패했어요`);
       }
-      else if (pending.type === 'chest5') { for (let i = 0; i < 5; i++) chestNew(true); msgs.push(`${esc(h.name)}의 <b>보물상자 5개</b>! 하늘에서 보물상자가 떨어져요`); }
-      else if (pending.type === 'fear') { h.fear = true; h.fearCd = 0; msgs.push(`${esc(h.name)}의 <b>공포</b>! 이번 문제 동안 정면 앞 캐릭터가 뒷걸음질쳐요`); }
-      else if (pending.type === 'blank') msgs.push(`${esc(h.name)}의 카드는 <b>꽝</b>이었어요`);
-      else if (pending.type === 'fast') { h.fast = true; msgs.push(`${esc(h.name)}의 <b>속도 2배</b>! 이번 문제 동안 두 배 빨라요`); }
-      else if (pending.type === 'ghost') { setOcc(h, -1); h.ghost = true; msgs.push(`${esc(h.name)}의 <b>관통</b>!<br>이번 문제 동안 다른 알파카를 뚫고 지나가요`); }
-      else if (c && c.t) { h.ice = pending.type; h.iceAt = rnd(1.5, 8); msgs.push(`${esc(h.name)}이(가) <b>${c.n}</b> 카드를 들고 있어요!<br>이번 문제 동안 알파카를 눌러서 바로 써요`); iceNotify(h, pending.type); }
-      else if (pending.type === 'cat') msgs.push(`${esc(h.name)}의 <b>종목 고르기</b>!<br>이번 문제는 '${esc(q.cat)}' 종목이에요`);
+      else if (p.type === 'chest5') { for (let i = 0; i < 5; i++) chestNew(true); msgs.push(`${esc(h.name)}의 <b>보물상자 5개</b>! 하늘에서 보물상자가 떨어져요`); }
+      else if (p.type === 'fear') { h.fear = true; h.fearCd = 0; msgs.push(`${esc(h.name)}의 <b>공포</b>! 이번 문제 동안 정면 앞 캐릭터가 뒷걸음질쳐요`); }
+      else if (p.type === 'blank') msgs.push(`${esc(h.name)}의 카드는 <b>꽝</b>이었어요`);
+      else if (p.type === 'fast') { h.fast = true; msgs.push(`${esc(h.name)}의 <b>속도 2배</b>! 이번 문제 동안 두 배 빨라요`); }
+      else if (p.type === 'ghost') { setOcc(h, -1); h.ghost = true; msgs.push(`${esc(h.name)}의 <b>관통</b>!<br>이번 문제 동안 다른 알파카를 뚫고 지나가요`); }
+      else if (c && c.t) { h.ice = p.type; h.iceAt = rnd(1.5, 8); msgs.push(`${esc(h.name)}이(가) <b>${c.n}</b> 카드를 들고 있어요!<br>이번 문제 동안 알파카를 눌러서 바로 써요`); iceNotify(h, p.type); }
+      else if (p.type === 'cat') msgs.push(`${esc(h.name)}의 <b>종목 고르기</b>!<br>이번 문제는 '${esc(q.cat)}' 종목이에요`);
+      else if (p.type === 'map') { const k = ARENA_KEYS[p.target] || pick(ARENA_KEYS.filter(x => x !== arena)); setArenaAll(k); msgs.push(`${esc(h.name)}의 <b>맵 선택</b>! 이번 문제부터 <b>${ARENAS[k].n}</b> 경기장이에요<br>${ARENAS[k].tip}`); }
       if (msgs.length) { lblCard.visible = true; lblCard.userData.e = h; }
     }
-    pending = null;
   }
+  pending = null; heartCards = [];
   if (shrMsg) { if (msgs.length) msgs.unshift(shrMsg); else sayAll(shrMsg, 2.4); }
   if (msgs.length) { sayAll(msgs.join('<br>'), 2.4); beep(660, 0.2, 'triangle'); setPhase('cards'); $('qmeta').style.visibility = 'hidden'; $('qtext').textContent = `${round}번 문제 전에 카드가 발동해요`; $('qans').textContent = ''; timerShow('', 'read'); }
   else { setPhase('read'); showQuestion(q); }
@@ -1790,7 +1797,7 @@ function endRound() {
     const others = ents.filter(e => e.alive && e !== h);
     if (h.isPlayer) { pickWait = 1e9; openCards(hand, (type, target) => { pending = { holder: me.id, type, target }; pickWait = target != null ? 1.2 : 0.3; }); }
     else if (h.remote && net) { pickWait = 1e9; pickHand = hand; pickDeadline = clock + 22; net.to(h.remote, { t: 'cards', hand }); sayAll(`이번 판 1등 ${esc(h.name)}이(가) 카드를 고르고 있어요`, 2); }
-    else { const type = pick(hand); pending = { holder: h.id, type, target: CARDS[type].cat ? Math.floor(Math.random() * CATS.length) : CARDS[type].t && others.length ? pick(others).id : null }; sayAll(`이번 판 1등 ${esc(h.name)}이(가) 카드를 뽑았어요<br>다음 판에 공개돼요`, 1.6); pickWait = 1.8; }
+    else { const type = pick(hand); pending = { holder: h.id, type, target: CARDS[type].cat ? Math.floor(Math.random() * CATS.length) : CARDS[type].map ? ARENA_KEYS.indexOf(pick(ARENA_KEYS.filter(x => x !== arena))) : CARDS[type].t && others.length ? pick(others).id : null }; sayAll(`이번 판 1등 ${esc(h.name)}이(가) 카드를 뽑았어요<br>다음 판에 공개돼요`, 1.6); pickWait = 1.8; }
   } else { setPhase('pick'); pickWait = 0.6; }
 }
 let pickWait = 0, pickTimer = null, xpDone = false;
@@ -1809,7 +1816,7 @@ function openCards(hand, done) {
     if (chosen) return; chosen = true; clearInterval(pickTimer);
     const k = hand[i], c = CARDS[k], b = box.children[i];
     b.classList.add('open'); b.innerHTML = `${c.n}<small>${c.d}</small>`; fitCard(b); beep(780, 0.18, 'triangle');
-    setTimeout(() => { $('mCard').classList.add('hide'); if (c.cat) openCats(k, done); else done(k, null); }, 1400);
+    setTimeout(() => { $('mCard').classList.add('hide'); if (c.cat) openCats(k, done); else if (c.map) openMaps(k, done); else done(k, null); }, 1400);
   };
   [...box.children].forEach((b, i) => b.onclick = () => choose(i));
   clearInterval(pickTimer);
@@ -1826,6 +1833,18 @@ function openCats(k, done) {
   $('tgtLeft').textContent = `${left}초 안에 고르지 않으면 무작위로 정해요`;
   clearInterval(pickTimer);
   pickTimer = setInterval(() => { left--; $('tgtLeft').textContent = `${left}초 안에 고르지 않으면 무작위로 정해요`; if (left <= 0) set(Math.floor(Math.random() * CATS.length)); }, 1000);
+}
+function openMaps(k, done) { // 맵 선택 카드: 지금 경기장을 뺀 6곳 중에서
+  $('tgtTitle').textContent = '다음 문제부터 쓸 경기장을 골라요';
+  const box = $('tgt'), list = ARENA_KEYS.filter(x => x !== arena);
+  box.innerHTML = list.map(x => `<button data-k="${x}">${ARENAS[x].n}</button>`).join('');
+  $('mTgt').classList.remove('hide');
+  let left = 10, fin = false;
+  const set = x => { if (fin) return; fin = true; clearInterval(pickTimer); $('mTgt').classList.add('hide'); banner(`다음 문제부터 '${ARENAS[x].n}' 경기장이에요`, 1.4); done(k, ARENA_KEYS.indexOf(x)); };
+  [...box.children].forEach(b => b.onclick = () => set(b.dataset.k));
+  $('tgtLeft').textContent = `${left}초 안에 고르지 않으면 무작위로 정해요`;
+  clearInterval(pickTimer);
+  pickTimer = setInterval(() => { left--; $('tgtLeft').textContent = `${left}초 안에 고르지 않으면 무작위로 정해요`; if (left <= 0) set(pick(list)); }, 1000);
 }
 function openTargets(k, done, noAuto) {
   const list = ents.filter(e => e.alive && e !== me);
@@ -2099,7 +2118,7 @@ function update(dt) {
   }
   else if (phase === 'judge') judgeTick();
   else if (phase === 'pick') {
-    if (pickHand && clock > pickDeadline) { const h = roundFirst, type = pick(pickHand), others = ents.filter(e => e.alive && e !== h); pending = { holder: h.id, type, target: CARDS[type].cat ? Math.floor(Math.random() * CATS.length) : CARDS[type].t && others.length ? pick(others).id : null }; pickHand = null; pickWait = 0.5; }
+    if (pickHand && clock > pickDeadline) { const h = roundFirst, type = pick(pickHand), others = ents.filter(e => e.alive && e !== h); pending = { holder: h.id, type, target: CARDS[type].cat ? Math.floor(Math.random() * CATS.length) : CARDS[type].map ? ARENA_KEYS.indexOf(pick(ARENA_KEYS.filter(x => x !== arena))) : CARDS[type].t && others.length ? pick(others).id : null }; pickHand = null; pickWait = 0.5; }
     pickWait -= dt; if (pickWait <= 0) startRound();
   }
   if (mode === 'host' && net) { sendT -= dt; if (sendT <= 0) { sendT = 0.08; net.all(snapshot()); } }
@@ -2361,7 +2380,7 @@ function hostMsg(pid, m) {
   else if (m.t === 'emo') emote(e, m.k | 0);
   else if (m.t === 'pick' && phase === 'pick' && pickHand && roundFirst === e) {
     const type = pickHand.includes(m.type) ? m.type : pick(pickHand), tg = ents[m.target];
-    pending = { holder: e.id, type, target: CARDS[type].cat ? (m.target >= 0 && m.target < CATS.length ? m.target | 0 : 0) : null };
+    pending = { holder: e.id, type, target: CARDS[type].cat ? (m.target >= 0 && m.target < CATS.length ? m.target | 0 : 0) : CARDS[type].map ? (m.target >= 0 && m.target < ARENA_KEYS.length ? m.target | 0 : -1) : null };
     pickHand = null; pickWait = 0.8;
   }
 }
@@ -2472,6 +2491,7 @@ function clientMsg(m) {
   else if (m.t === 'drop' && fields[m.k]) fields[m.k].drop = 1;
   else if (m.t === 'storm' && Array.isArray(m.c)) storms = m.c.slice(0, 20).filter(Array.isArray).map(a => ({ x: a[0] | 0, y: a[1] | 0, t0: (a[2] | 0) / 100, hit: true }));
   else if (m.t === 'afx') afFromMsg(m);
+  else if (m.t === 'arena' && ARENAS[m.a]) applyArena(m.a);
   else if (m.t === 'grab') { const e = ents[m.i | 0]; if (e && (m.k === 'eagle' || m.k === 'claw')) e.fly = { fx: e.rx, fz: e.rz, t: 0, d: GRAB_D, c: m.k, tx: wx(Math.max(0, Math.min(W - 1, m.x | 0))), tz: wz(Math.max(0, Math.min(H - 1, m.y | 0))) }; }
   else if (m.t === 'ice') showIceBtn(m.on);
   else if (m.t === 'emo') { const e = ents[m.id | 0]; if (e && EMOS[m.k | 0] && e !== me) { e.emoK = m.k | 0; e.emoT = 3; } }
@@ -2595,6 +2615,6 @@ async function boot() {
   requestAnimationFrame(t => { last = t; loop(t); });
 }
 // 테스트·디버그용 훅
-window.__ox = { get arena() { return arena; }, get af() { return af; }, applyArena, planArena, grabOne, pushChain, ARENAS, get chests() { return chests; }, silvers, chestNew, fearTick, jump, emerge, eliminate, get storms() { return storms; }, fieldBox, fields, lvOf, LV_NEED, get xp() { return P.xp; }, get model() { return alpacaModel; }, get models() { return models; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, occ: () => occ, W, H };
+window.__ox = { get heartCards() { return heartCards; }, drawCard, CARDS, setPending2(p) { pending = p; }, startRound, get arena() { return arena; }, get af() { return af; }, applyArena, planArena, grabOne, pushChain, ARENAS, get chests() { return chests; }, silvers, chestNew, fearTick, jump, emerge, eliminate, get storms() { return storms; }, fieldBox, fields, lvOf, LV_NEED, get xp() { return P.xp; }, get model() { return alpacaModel; }, get models() { return models; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, occ: () => occ, W, H };
 boot();
 }
