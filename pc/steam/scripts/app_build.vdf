@@ -1,0 +1,21 @@
+"AppBuild"
+{
+	"AppID" "0000000"
+	"Desc" "Alpaca OX Quiz PC 1.0.0"
+	"ContentRoot" "..\content\"
+	"BuildOutput" "..\output\"
+	"SetLive" ""
+	"Depots"
+	{
+		"0000001"
+		{
+			"FileMapping"
+			{
+				"LocalPath" "windows\*"
+				"DepotPath" "."
+				"recursive" "1"
+			}
+			"FileExclusion" "*.pdb"
+		}
+	}
+}
