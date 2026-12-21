@@ -483,13 +483,22 @@ SPECIES_GEO.lizard3d = { tagY: 1.16, hat: [0.93, 0.15], head: [0.72, 0.32], mout
 SPECIES_GEO.mole3d = { tagY: 1.22, hat: [0.97, 0.03], head: [0.72, 0.32], mouth: 0.6, top: 0.95, sweatW: 1.7, kickTilt: 0.35 };
 SPECIES_GEO.bichon3d = { tagY: 1.42, hat: [1.16, 0.07], head: [0.86, 0.26], mouth: 0.63, top: 1.18, sweatW: 1.9, kickTilt: 0.35 };
 SPECIES_GEO.alpaca3d = { tagY: 1.72, hat: [1.21, 0.08], head: [1.05, 0.21], mouth: 0.77, top: 1.24, sweatW: 2, kickTilt: 0.5 };
-async function modelBytes(url) { // 웹사이트는 .glb 그대로, Claude 페이지는 .glb를 못 올려서 같은 내용을 글자(base64)로 바꾼 .txt
-  try { const res = await fetch(url); if (res.ok) return await res.arrayBuffer(); } catch (e) {}
-  const res = await fetch(url.replace(/\.glb$/, '.b64.txt')); if (!res.ok) throw new Error('model ' + res.status);
-  const bin = atob((await res.text()).trim()), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer;
+// 불러오기 게이지용: 파일 크기(바이트). 웹사이트는 .glb, Claude 페이지는 .b64.txt
+const MODEL_BYTES = { 'alpaca-game.glb': 917680, 'alpaca-game.b64.txt': 1223576, 'cat-game.glb': 1689208, 'cat-game.b64.txt': 2252280, 'bichon-game.glb': 1592160, 'bichon-game.b64.txt': 2122880, 'bird-game.glb': 2135668, 'bird-game.b64.txt': 2847560, 'lizard-game.glb': 2080952, 'lizard-game.b64.txt': 2774604, 'mole-game.glb': 1964420, 'mole-game.b64.txt': 2619228 };
+async function readProg(res, name, onProg) { // 받는 만큼 onProg(0~1) 알려 주며 끝까지 읽기
+  const total = MODEL_BYTES[name] || (res.headers && +res.headers.get('content-length')) || 0;
+  if (!res.body || !res.body.getReader || !onProg) { const b = res.arrayBuffer ? new Uint8Array(await res.arrayBuffer()) : new TextEncoder().encode(await res.text()); onProg && onProg(1); return b; }
+  const rd = res.body.getReader(), parts = []; let got = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; if (total) onProg(Math.min(0.99, got / total)); }
+  const out = new Uint8Array(got); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } onProg(1); return out;
 }
-async function loadAlpacaModel(url, H = MODEL_H) {
-  const buf = await modelBytes(url), dv = new DataView(buf);
+async function modelBytes(url, onProg) { // 웹사이트는 .glb 그대로, Claude 페이지는 .glb를 못 올려서 같은 내용을 글자(base64)로 바꾼 .txt
+  try { const res = await fetch(url); if (res.ok) { const b = await readProg(res, url, onProg); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); } } catch (e) {}
+  const t = url.replace(/\.glb$/, '.b64.txt'), res = await fetch(t); if (!res.ok) throw new Error('model ' + res.status);
+  const bin = atob(new TextDecoder().decode(await readProg(res, t, onProg)).trim()), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer;
+}
+async function loadAlpacaModel(url, H = MODEL_H, onProg) {
+  const buf = await modelBytes(url, onProg), dv = new DataView(buf);
   if (dv.getUint32(0, true) !== 0x46546C67) throw new Error('not glb');
   const jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), bo = 20 + jl + 8;
   const bytes = i => { const v = J.bufferViews[i], o = bo + (v.byteOffset || 0); return buf.slice(o, o + v.byteLength); };
@@ -2351,15 +2360,20 @@ $('copyInv').onclick = () => { const v = $('invite').value; try { navigator.clip
 let booted = false;
 async function boot() {
   const nM = Object.keys(MODEL_SPECS).length; let doneM = 0, slow = false; const t0 = performance.now();
-  const show = () => { if ($('loading').classList.contains('hide')) return; $('loading').textContent = (slow ? '인터넷이 느려서 조금 더 걸려요. 3D 캐릭터를 계속 불러오는 중… ' : '캐릭터 불러오는 중… ') + `${doneM}/${nM}`; };
+  const frac = {}; for (const sp in MODEL_SPECS) frac[sp] = 0; let shownPct = 0;
+  const show = () => { if ($('loading').classList.contains('hide')) return;
+    $('ltxt').textContent = slow ? '인터넷이 느려서 조금 더 걸려요. 3D 캐릭터를 계속 불러오는 중…' : '알파카들을 깨우는 중…';
+    let sum = 0; for (const sp in frac) sum += frac[sp]; const pct = Math.max(shownPct, Math.floor(sum / nM * 100)); shownPct = pct; // 게이지는 뒤로 가지 않아요
+    $('lfill').style.width = pct + '%'; $('lpct').textContent = pct + '%'; $('lcnt').textContent = `캐릭터 ${doneM}/${nM}`; };
+  show();
   const slowT = setInterval(() => { if (!slow && performance.now() - t0 > 20000) { slow = true; show(); } }, 1000);
   // 옛 도형 캐릭터는 절대 쓰지 않아요: 3D 캐릭터가 모두 올 때까지 불러오기 화면을 두고, 실패하면 자동으로 다시 받아요
-  const loadRetry = async (sp, m) => { for (let k = 0; ; k++) { try { return await loadAlpacaModel(m.url, m.h); } catch (e) { slow = true; show(); console.warn(SPECIES[sp].n + ' 3D 캐릭터를 다시 불러와요', e); await new Promise(r => setTimeout(r, Math.min(10000, 2000 * (k + 1)))); } } };
-  const modelP = Promise.all(Object.entries(MODEL_SPECS).map(([sp, m]) => loadRetry(sp, m).then(r => { models[sp] = r; if (sp === 'alpaca') alpacaModel = r; doneM++; show(); })));
+  const loadRetry = async (sp, m) => { for (let k = 0; ; k++) { try { return await loadAlpacaModel(m.url, m.h, f => { if (f > frac[sp]) { frac[sp] = f; show(); } }); } catch (e) { slow = true; show(); console.warn(SPECIES[sp].n + ' 3D 캐릭터를 다시 불러와요', e); await new Promise(r => setTimeout(r, Math.min(10000, 2000 * (k + 1)))); } } };
+  const modelP = Promise.all(Object.entries(MODEL_SPECS).map(([sp, m]) => loadRetry(sp, m).then(r => { models[sp] = r; if (sp === 'alpaca') alpacaModel = r; frac[sp] = 1; doneM++; show(); })));
   try {
     const res = await fetch('questions.json');
     qs = await res.json();
-  } catch (e) { $('loading').textContent = '문제를 불러오지 못했어요. 새로고침해 주세요.'; return; }
+  } catch (e) { clearInterval(slowT); $('ltxt').textContent = '문제를 불러오지 못했어요. 새로고침해 주세요.'; return; }
   await modelP; clearInterval(slowT);
   $('loading').classList.add('hide');
   newPreview(); openLobby(); booted = true;
