@@ -1,4 +1,5 @@
 // 알파카 OX 퀴즈 — Three.js 브라우저 게임 (봇 99마리 + 나)
+{ const L = document.getElementById('loading'); if (L && !L.style.backgroundImage) L.style.backgroundImage = 'url(load-' + (1 + Math.floor(Math.random() * 3)) + '.jpg)'; } // 불러오기 배경 그림(페이지 안 스크립트가 막힌 곳 대비)
 {
 const W = 24, H = 14;            // 격자 크기 (칸)
 const O_X0 = 1, X_X0 = 13, F_Y0 = 2, FS = 10; // O 땅: x 1~10, X 땅: x 13~22, y 2~11 (각 10×10 = 100칸)
