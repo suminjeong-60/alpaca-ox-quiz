@@ -2475,9 +2475,38 @@ function mqttLite(url, onReady, onFail) {
   return C;
 }
 
+// Supabase 실시간(Broadcast) 웹소켓 클라이언트: 표·데이터는 쓰지 않고 방 안 메시지만 주고받아요
+function sbLite(base, key, onReady, onFail) {
+  const C = { ok: false, closed: false, onmsg: null, onclose: null }, chans = {};
+  let ws, ref = 0, hb = 0, failed = false;
+  const fail = e => { if (!failed) { failed = true; onFail && onFail(e); } };
+  const url = base.replace(/^http/, 'ws').replace(/\/+$/, '') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(key) + '&vsn=1.0.0';
+  try { ws = new WebSocket(url); } catch (e) { setTimeout(() => fail('ws'), 0); C.closed = true; C.sub = C.pub = C.close = () => {}; return C; }
+  const send = o => { try { if (ws.readyState === 1) ws.send(JSON.stringify(o)); } catch (e) {} };
+  const split = t => { const i = t.indexOf('/', t.indexOf('/') + 1); return [t.slice(0, i).replace(/\//g, '-'), t.slice(i + 1).replace(/\//g, '_')]; }; // aox1/abcde/c/xy → 채널 aox1-abcde, 이벤트 c_xy
+  const join = c => { c.jr = String(++ref); c.joined = false; const p = { config: { broadcast: { ack: false, self: false }, presence: { key: '' }, postgres_changes: [], private: false } }; if (/^eyJ/.test(key)) p.access_token = key; send({ topic: 'realtime:' + c.n, event: 'phx_join', payload: p, ref: c.jr, join_ref: c.jr }); };
+  const chan = n => { let c = chans[n]; if (!c) { c = chans[n] = { n, q: [], evs: {} }; join(c); } return c; };
+  ws.onopen = () => { C.ok = true; hb = setInterval(() => send({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++ref) }), 25000); onReady && onReady(C); };
+  ws.onmessage = ev => {
+    let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (!m || typeof m.topic !== 'string') return;
+    const c = chans[m.topic.replace(/^realtime:/, '')]; if (!c) return;
+    if (m.event === 'phx_reply' && m.ref === c.jr) { if (m.payload && m.payload.status === 'ok') { c.joined = true; for (const x of c.q) { x.join_ref = c.jr; send(x); } c.q = []; } else setTimeout(() => !C.closed && join(c), 3000); return; }
+    if (m.event === 'phx_error' || m.event === 'phx_close') { if (!C.closed) setTimeout(() => !C.closed && join(c), 1000); return; }
+    if (m.event === 'broadcast' && m.payload && C.onmsg) { const t = c.evs[m.payload.event], p = m.payload.payload; if (t && p && typeof p.s === 'string') C.onmsg(t, p.s); }
+  };
+  ws.onerror = () => { if (!C.ok) fail('ws'); };
+  ws.onclose = () => { clearInterval(hb); const was = C.ok; C.ok = false; if (!C.closed && C.onclose) C.onclose(); if (!was && !C.closed) fail('closed'); C.closed = true; };
+  C.sub = t => { const [n, e] = split(t); chan(n).evs[e] = t; };
+  C.pub = (t, s) => { const [n, e] = split(t), c = chan(n), o = { topic: 'realtime:' + n, event: 'broadcast', payload: { type: 'broadcast', event: e, payload: { s } }, ref: String(++ref), join_ref: c.jr }; if (c.joined) send(o); else if (c.q.length < 40) c.q.push(o); };
+  C.close = () => { if (C.closed) return; C.closed = true; clearInterval(hb); for (const n in chans) send({ topic: 'realtime:' + n, event: 'phx_leave', payload: {}, ref: String(++ref), join_ref: chans[n].jr }); try { ws.close(); } catch (e) {} };
+  return C;
+}
+const relayClient = (u, ok, no) => typeof u === 'object' && u ? sbLite(u.sb, u.k, ok, no) : mqttLite(u, ok, no);
+
 // 친구 방 연결: 먼저 직접 연결(PeerJS), 5초 안에 안 되면 무료 공개 중계 서버(MQTT)로 이어요
-const RELAYS = () => window.__oxRelays || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
-const RELAY_NS = 'aox1/';
+const SB_URL = '', SB_KEY = ''; // Supabase 프로젝트 주소와 공개(publishable/anon) 키: 브라우저에 넣어도 되는 키예요
+const RELAYS = () => window.__oxRelays || [...(SB_URL && SB_KEY ? [{ sb: SB_URL, k: SB_KEY }] : []), 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+const RELAY_NS = 'aox1/', BUILD = '12-21 22:50';
 function peerTransport() {
   const T = { conns: {}, peer: null, relays: [], sn: 0 };
   T.host = (code, cb) => {
@@ -2506,7 +2535,8 @@ function peerTransport() {
       if (o.bye) { c.close(); return; }
       if (o.m && typeof o.m === 'object' && o.m.t !== '_p') cb.msg(pid, o.m);
     };
-    for (const u of RELAYS()) { const R = mqttLite(u, () => { R.sub(rt + '/h'); open(); }, () => { rFail++; failCheck(); }); R.onmsg = (tp, p) => relayIn(R, p); T.relays.push(R); }
+    let rOk = 0; const rs = () => cb.relay && cb.relay(rOk, rFail, RELAYS().length, !peerFail);
+    for (const u of RELAYS()) { const R = relayClient(u, () => { R.sub(rt + '/h'); rOk++; rs(); open(); }, () => { rFail++; rs(); failCheck(); }); R.onmsg = (tp, p) => relayIn(R, p); T.relays.push(R); }
     T.rTimer = setInterval(() => { const now = Date.now(); for (const k in T.conns) { const c = T.conns[k]; if (!c.relay) continue; if (now - c.last > 15000) c.close(); else if (now - (c.lp || 0) > 3000) { c.lp = now; c.send({ t: '_p' }); } } }, 1000);
     setTimeout(failCheck, 0);
   };
@@ -2514,9 +2544,9 @@ function peerTransport() {
     const rt = RELAY_NS + code.toLowerCase(); let done = false, tries = 0, relayOn = false;
     const startRelay = () => { // 직접 연결이 안 되면 중계 서버로
       if (done || relayOn || T.closed) return; relayOn = true; cb.status && cb.status(-1);
-      const me = Math.random().toString(36).slice(2, 12);
+      const me = Math.random().toString(36).slice(2, 12); let jOk = 0, jFail = 0; const js = () => { if (!done) cb.status && cb.status(-2, jOk, jFail, RELAYS().length); };
       for (const u of RELAYS()) {
-        const R = mqttLite(u, () => { if (done) { R.close(); return; } R.sub(rt + '/c/' + me); const hi = () => { if (!done && !R.closed) { R.pub(rt + '/h', JSON.stringify({ f: me, hi: 1 })); setTimeout(hi, 2500); } }; hi(); }, () => {});
+        const R = relayClient(u, () => { if (done) { R.close(); return; } jOk++; js(); R.sub(rt + '/c/' + me); const hi = () => { if (!done && !R.closed) { R.pub(rt + '/h', JSON.stringify({ f: me, hi: 1 })); setTimeout(hi, 2500); } }; hi(); }, () => { jFail++; js(); });
         R.onmsg = (tp, p) => {
           let m; try { m = JSON.parse(p); } catch (e) { return; } if (!m || typeof m !== 'object') return;
           if (!done && m.t === '_ok') {
@@ -2537,7 +2567,7 @@ function peerTransport() {
     if (!peer) { startRelay(); return; }
     const attempt = () => {
       if (done || T.closed || peer.destroyed) return;
-      tries++; cb.status && cb.status(tries);
+      tries++; if (!relayOn) cb.status && cb.status(tries); // 중계로 넘어간 뒤엔 중계 상태만 보여요
       const c = peer.connect('alpacaox-' + code.toLowerCase(), { reliable: true, serialization: 'json' });
       const to = setTimeout(() => { if (!done && !c.open) { try { c.close(); } catch (e) {} attempt(); } }, 6000);
       c.on('open', () => { if (done) { try { c.close(); } catch (e) {} return; } clearTimeout(to); done = true; for (const o of T.relays) o.close(); T.conns.host = c; cb.open(); });
@@ -2548,7 +2578,7 @@ function peerTransport() {
     peer.on('open', attempt);
     peer.on('error', () => { if (!done) startRelay(); }); // 직접 연결 서버가 안 되면 바로 중계 서버로
     peer.on('disconnected', () => { try { if (!T.closed && !done) peer.reconnect(); } catch (e) {} });
-    setTimeout(startRelay, 5000);
+    setTimeout(startRelay, 2000);
   };
   T.send = m => { const c = T.conns.host; if (c && c.open) c.send(m); };
   T.to = (pid, m) => { const c = T.conns[pid]; if (c && c.open) c.send(m); };
@@ -2577,6 +2607,7 @@ function makeRoom() {
   roster = [{ pid: 'host', name: myName(), color: myColor(), hat: P.hat, sp: P.sp, lv: myLv(), uid: P.uid, xp: P.xp | 0, rep: myRep(), team: P.team }]; renderRoom();
   net.host(roomCode, {
     open: () => { opened = true; hostOpen = true; clearTimeout(netTimer); netNote('방이 열렸어요. 친구에게 초대를 보낸 뒤 이 게임 화면으로 돌아와 켜 두세요.'); keepAwake(true); renderRoom(); },
+    relay: (ok, fail, n, peerOk) => { if (!hostOpen) return; netNote(`방이 열렸어요. 초대를 보낸 뒤 이 화면으로 돌아와 켜 두세요. (직접 연결 ${peerOk ? '준비됨' : '안 됨'} · 중계 서버 ${ok}/${n})`, !peerOk && !ok); },
     error: t => { if (opened && t !== 'unavailable-id' && t !== 'browser-incompatible') return; clearTimeout(netTimer); if (t === 'unavailable-id' && !opened) { net.close(); net = null; mode = 'solo'; makeRoom(); } else { closeNet(); netNote(t === 'browser-incompatible' ? '이 브라우저는 친구 방을 지원하지 않아요. 크롬이나 사파리 최신 버전으로 열어 주세요.' : `방을 열지 못했어요(${String(t).slice(0, 30)}). 인터넷 연결을 확인하고 다시 해 주세요.`, true); } },
     leave: pid => onLeave(pid),
     msg: (pid, m) => hostMsg(pid, m),
@@ -2622,7 +2653,7 @@ function joinRoom(code) {
   const timer = setTimeout(() => { if (mode === 'client' && !roster.length) { closeNet(); netNote('방장에게 연결하지 못했어요. 방장이 게임 화면을 켜 둔 채인지 확인하고 들어가기를 다시 눌러 주세요. 계속 안 되면 와이파이나 데이터를 바꿔 보세요.', true); } }, 120000);
   net.join(code, {
     open: () => { netNote('방장과 연결됐어요. 대기실 정보를 받는 중…'); net.send(helloMsg()); keepAwake(true); },
-    status: n => { if (n === -1) netNote('직접 연결이 안 돼서 중계 서버로 연결하는 중… 잠시만 기다려 주세요'); else if (n > 1) netNote(`방장을 찾는 중… (${n}번째 시도) 방장이 게임 화면을 켜 두어야 들어갈 수 있어요`); },
+    status: (n, a, b, c) => { if (n === -1) netNote('직접 연결이 안 돼서 중계 서버로 연결하는 중… 잠시만 기다려 주세요'); else if (n === -2) netNote(a ? `중계 서버 ${a}/${c}곳에 연결했어요. 방장 응답을 기다리는 중… 방장도 새로고침한 최신 버전이어야 해요` : b >= c ? '중계 서버에 하나도 연결할 수 없어요. 이 브라우저나 인터넷이 막고 있어요. 크롬에서 열어 보거나 와이파이·데이터를 바꿔 보세요.' : '중계 서버에 연결하는 중…', a === 0 && b >= c); else if (n > 1) netNote(`방장을 찾는 중… (${n}번째 시도) 방장이 게임 화면을 켜 두어야 들어갈 수 있어요`); },
     error: t => { clearTimeout(timer); closeNet(); netNote(t === 'peer-unavailable' ? '방을 찾지 못했어요. 코드를 확인하거나 방장이 방을 열어 두었는지 확인해 주세요.' : t === 'browser-incompatible' ? '이 브라우저는 친구 방을 지원하지 않아요. 크롬이나 사파리 최신 버전으로 열어 주세요.' : `연결하지 못했어요(${String(t).slice(0, 30)}). 인터넷 연결을 확인해 주세요.`, true); },
     close: () => { clearTimeout(timer); if (mode === 'client') leaveRoom('방장이 방을 닫았어요'); },
     msg: (from, m) => { if (from === 'host') clientMsg(m); },
