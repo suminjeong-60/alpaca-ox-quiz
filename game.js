@@ -72,8 +72,16 @@ const SPECIES = {
   bird: { n: '뱁새', i: '🐦', A: '날개치기', B: '부리쪼기', Al: '날개<br>치기', Bl: '부리<br>쪼기', Bs: '콕!', d: '점프 중에 한 번 더 점프할 수 있어요(2단 점프). 양 날개 옆 캐릭터를 1칸씩 밀고, 몸을 숙여 바로 앞 캐릭터를 부리로 두 번 쪼아 5초 묶어요.' },
   lizard: { n: '도마뱀', i: '🦎', A: '올라타기', B: '낼름', Al: '올라<br>타기', Bl: '낼름', Bs: '낼름!', d: '앞 캐릭터 위에 3초 올라타 같이 움직여요(5초 대기). 혀로 앞 캐릭터를 아래서 위로 핥으면 5초 동안 묶이고 절반 속도로 느려져요.' },
   mole: { n: '두더지', i: '🐹', A: '땅속으로', B: '나오기', Al: '땅속<br>으로', Bl: '나오기', Bs: '', d: '3초 동안 땅속에서 다른 캐릭터를 뚫고 다니고, 나오기로 일찍 나와요. 위에 누가 있으면 튀어 올라 옆으로 날아가요. 침에 맞으면 5초 동안 땅속 시간이 절반이에요.' },
+  penguin: { n: '펭귄', i: '🐧', b: 'bird', A: '날개치기', B: '부리쪼기', Al: '날개<br>치기', Bl: '부리<br>쪼기', Bs: '콕!', d: '양 날개 옆 캐릭터를 1칸씩 밀고, 몸을 숙여 바로 앞 캐릭터를 부리로 두 번 쪼아 5초 묶어요.' },
+  fox: { n: '여우', i: '🦊', b: 'cat', A: '앞발펀치', B: '캥캥', Al: '앞발<br>펀치', Bl: '캥캥', Bs: '캥!', d: '앞에 있는 캐릭터를 앞발로 1칸 밀고, 캥캥 울어 둘레 1칸의 캐릭터를 모두 5초 묶어요.' },
+  wolf: { n: '늑대', i: '🐺', b: 'bichon', A: '영역표시', B: '울부짖기', Al: '영역<br>표시', Bl: '울부<br>짖기', Bs: '아우!', d: '뒤 칸에 영역 표시를 남기면 밟은 캐릭터가 1칸 미끄러져요. 울부짖는 소리가 앞으로 퍼져 앞 3칸 안의 캐릭터를 모두 5초 묶어요.' },
+  rabbit: { n: '토끼', i: '🐰', b: 'alpaca', A: '뒷발차기', B: '콧김', Al: '뒷발<br>차기', Bl: '콧김', Bs: '흥!', d: '뒷발로 뒤에 있는 캐릭터를 2칸 밀고(뒤가 막히면 1칸), 콧김으로 앞 캐릭터를 5초 묶어요(기술·점프 금지).' },
+  kangaroo: { n: '캥거루', i: '🦘', b: 'cat', A: '펀치', B: '발구르기', Al: '펀치', Bl: '발<br>구르기', Bs: '쿵!', d: '앞에 있는 캐릭터를 펀치로 1칸 밀고, 발을 굴러 둘레 1칸의 캐릭터를 모두 5초 묶어요.' },
+  camel: { n: '낙타', i: '🐫', b: 'alpaca', A: '뒷발차기', B: '침뱉기', Al: '뒷발<br>차기', Bl: '침<br>뱉기', Bs: '퉤!', d: '뒷발로 뒤에 있는 캐릭터를 2칸 밀고(뒤가 막히면 1칸), 침으로 앞 캐릭터를 5초 묶어요(기술·점프 금지).' },
+  snake: { n: '뱀', i: '🐍', b: 'lizard', A: '올라타기', B: '날름', Al: '올라<br>타기', Bl: '날름', Bs: '쉭!', d: '앞 캐릭터 위에 3초 올라타 같이 움직여요(5초 대기). 혀로 앞 캐릭터를 핥으면 5초 동안 묶이고 절반 속도로 느려져요.' },
 };
 const SP_KEYS = Object.keys(SPECIES);
+const bsp = k => (SPECIES[k] && SPECIES[k].b) || k || 'alpaca'; // 기술·AI 습관·동작이 같은 원래 캐릭터
 const cleanSp = k => SPECIES[k] ? k : 'alpaca';
 // 대기실 캐릭터 설명: 숫자는 위 상수와 기술 코드에서 가져와요
 const SP_INFO = {
@@ -84,6 +92,15 @@ const SP_INFO = {
   lizard: { f: '다른 캐릭터 등에 올라타 같이 움직이고, 긴 혀로 멀리 있는 캐릭터를 묶고 느리게 해요.', a: '바로 앞 캐릭터 위에 3초 동안 올라타 같이 움직여요. 내려오고 5초가 지나면 다시 쓸 수 있어요.', b: `혀로 앞 ${SPIT_RANGE}칸 안에서 처음 만나는 캐릭터를 아래서 위로 핥아 ${SPIT_BAN}초 마비시키고, 그동안 움직이는 속도를 절반으로 늦춰요. ${SPIT_CD}초마다 쓸 수 있어요.` },
   mole: { f: '땅속으로 숨어 다른 캐릭터 밑을 뚫고 지나가요. 땅속에 있는 동안은 다른 캐릭터의 기술에 맞지 않아요.', a: '3초 동안 땅속으로 들어가 다른 캐릭터 밑을 뚫고 다녀요. 나온 뒤 3초가 지나면 다시 들어갈 수 있어요. 마비 중에는 땅속에 1.5초만 있어요.', b: '땅속에서 일찍 나와요. 나올 자리에 누가 있으면 튀어 올라 빈 칸까지 날아가고, 그곳이 벽 밖이면 탈락해요.' },
 };
+{ const T = (k, f, r) => { const s = SP_INFO[SPECIES[k].b]; SP_INFO[k] = { f, a: r(s.a), b: r(s.b) }; };
+  T('penguin', '옆에 붙은 캐릭터를 양쪽으로 밀어내요. 부리는 바로 앞 1칸에만 닿아요. 뱁새와 달리 2단 점프는 없어요.', s => s);
+  T('fox', '바로 앞을 밀어내고, 붐비는 곳에서 둘레를 한꺼번에 묶는 데 강해요.', s => s.replace('꼬리를 세우고 등을 굽혀', '캥캥 울어'));
+  T('wolf', '지나간 길에 영역 표시를 남겨 뒤따라오는 캐릭터를 미끄러뜨리고, 울부짖어 앞줄을 통째로 묶어요.', s => s.replace('오줌을', '영역 표시를').replace('짖는', '울부짖는'));
+  T('rabbit', '뒤는 뒷발로, 앞은 콧김으로 견제해요.', s => s);
+  T('kangaroo', '바로 앞을 펀치로 밀어내고, 붐비는 곳에서 발을 굴러 둘레를 한꺼번에 묶어요.', s => s.replace('꼬리를 세우고 등을 굽혀', '발을 굴러'));
+  T('camel', '뒤는 뒷발로, 앞은 침으로 견제해요.', s => s);
+  T('snake', '다른 캐릭터 등에 올라타 같이 움직이고, 혀로 멀리 있는 캐릭터를 묶고 느리게 해요.', s => s);
+}
 // ---------- 경험치와 클로버 레벨 ----------
 // 색마다 한잎→두잎→세잎→네잎. 색이 한 단계 오를 때마다 그 색을 채우는 경험치는 전 색의 약 2.19배, 같은 색 안에서도 잎이 늘수록 더 많이 필요해요.
 // 금색 네잎(최고) = 하루 20시간씩 8개월(시간당 약 7.9판 × 판당 평균 약 467 경험치, 4등 이하 451·1~3등 1,353·902·677)에 맞춘 약 1,794만 경험치. 첫 레벨 업은 꼴찌 20판(9,010)
@@ -537,16 +554,23 @@ const matCache = {};
 let alpacaModel = null;
 const MODEL_H = 1.35, HI_MAX = 12; // 알파카 키(예전 도형 알파카와 같은 높이), 자세한 모양으로 그릴 가까운 캐릭터 수
 // 직접 만든 3D 모델이 있는 캐릭터: 파일, 키, 머리 위치 같은 자리 정보. 못 불러오면 그 캐릭터만 도형으로 그려요
-const MODEL_SPECS = { alpaca: { url: 'alpaca-game.glb', h: MODEL_H, g: 'alpaca3d' }, cat: { url: 'cat-game.glb', h: 1.2, g: 'cat3d' }, bichon: { url: 'bichon-game.glb', h: 1.2, g: 'bichon3d' }, bird: { url: 'bird-game.glb', h: 1.15, g: 'bird3d' }, lizard: { url: 'lizard-game.glb', h: 0.95, g: 'lizard3d' }, mole: { url: 'mole-game.glb', h: 1.0, g: 'mole3d' } };
+const MODEL_SPECS = { alpaca: { url: 'alpaca-game.glb', h: MODEL_H, g: 'alpaca3d' }, cat: { url: 'cat-game.glb', h: 1.2, g: 'cat3d' }, bichon: { url: 'bichon-game.glb', h: 1.2, g: 'bichon3d' }, bird: { url: 'bird-game.glb', h: 1.15, g: 'bird3d' }, lizard: { url: 'lizard-game.glb', h: 0.95, g: 'lizard3d' }, mole: { url: 'mole-game.glb', h: 1.0, g: 'mole3d' }, penguin: { url: 'penguin-game.glb', h: 1.05, g: 'penguin3d' }, fox: { url: 'fox-game.glb', h: 1.15, g: 'fox3d' }, wolf: { url: 'wolf-game.glb', h: 1.2, g: 'wolf3d' }, rabbit: { url: 'rabbit-game.glb', h: 1.3, g: 'rabbit3d' }, kangaroo: { url: 'kangaroo-game.glb', h: 1.45, g: 'kangaroo3d' }, camel: { url: 'camel-game.glb', h: 1.4, g: 'camel3d' }, snake: { url: 'snake-game.glb', h: 1.2, g: 'snake3d' } };
 const models = {};
 SPECIES_GEO.cat3d = { tagY: 1.42, hat: [1.07, 0.04], head: [0.85, 0.3], mouth: 0.54, top: 1.1, sweatW: 1.7, kickTilt: 0.35 };
 SPECIES_GEO.bird3d = { tagY: 1.36, hat: [1.12, 0.02], head: [0.86, 0.3], mouth: 0.66, top: 1.1, sweatW: 1.6, kickTilt: 0.35 };
 SPECIES_GEO.lizard3d = { tagY: 1.16, hat: [0.93, 0.15], head: [0.72, 0.32], mouth: 0.5, top: 0.9, sweatW: 1.6, kickTilt: 0.35 };
 SPECIES_GEO.mole3d = { tagY: 1.22, hat: [0.97, 0.03], head: [0.72, 0.32], mouth: 0.6, top: 0.95, sweatW: 1.7, kickTilt: 0.35 };
 SPECIES_GEO.bichon3d = { tagY: 1.42, hat: [1.16, 0.07], head: [0.86, 0.26], mouth: 0.63, top: 1.18, sweatW: 1.9, kickTilt: 0.35 };
+SPECIES_GEO.penguin3d = { tagY: 1.28, hat: [0.98, 0.03], head: [0.72, 0.08], mouth: 0.66, top: 1.0, sweatW: 1.8, kickTilt: 0.35 };
+SPECIES_GEO.fox3d = { tagY: 1.4, hat: [0.93, 0.18], head: [0.72, 0.25], mouth: 0.58, top: 0.9, sweatW: 1.8, kickTilt: 0.35 };
+SPECIES_GEO.wolf3d = { tagY: 1.44, hat: [1.02, 0.2], head: [0.82, 0.28], mouth: 0.66, top: 0.95, sweatW: 1.8, kickTilt: 0.35 };
+SPECIES_GEO.rabbit3d = { tagY: 1.52, hat: [0.92, 0.16], head: [0.66, 0.2], mouth: 0.56, top: 0.85, sweatW: 1.6, kickTilt: 0.35 };
+SPECIES_GEO.kangaroo3d = { tagY: 1.66, hat: [1.12, 0.17], head: [0.98, 0.2], mouth: 0.9, top: 1.1, sweatW: 1.4, kickTilt: 0.35 };
+SPECIES_GEO.camel3d = { tagY: 1.62, hat: [1.3, 0.3], head: [1.1, 0.36], mouth: 1.0, top: 1.1, sweatW: 1.6, kickTilt: 0.35 };
+SPECIES_GEO.snake3d = { tagY: 1.44, hat: [1.18, 0.1], head: [0.96, 0.18], mouth: 0.88, top: 1.18, sweatW: 1.7, kickTilt: 0.35 };
 SPECIES_GEO.alpaca3d = { tagY: 1.72, hat: [1.21, 0.08], head: [1.05, 0.21], mouth: 0.77, top: 1.24, sweatW: 2, kickTilt: 0.5 };
 // 불러오기 게이지용: 파일 크기(바이트). 웹사이트는 .glb, Claude 페이지는 .b64.txt
-const MODEL_BYTES = { 'alpaca-game.glb': 917680, 'alpaca-game.b64.txt': 1223576, 'cat-game.glb': 1689208, 'cat-game.b64.txt': 2252280, 'bichon-game.glb': 1592160, 'bichon-game.b64.txt': 2122880, 'bird-game.glb': 2135668, 'bird-game.b64.txt': 2847560, 'lizard-game.glb': 2080952, 'lizard-game.b64.txt': 2774604, 'mole-game.glb': 1964420, 'mole-game.b64.txt': 2619228 };
+const MODEL_BYTES = { 'alpaca-game.glb': 917680, 'alpaca-game.b64.txt': 1223576, 'cat-game.glb': 1689208, 'cat-game.b64.txt': 2252280, 'bichon-game.glb': 1592160, 'bichon-game.b64.txt': 2122880, 'bird-game.glb': 2135668, 'bird-game.b64.txt': 2847560, 'lizard-game.glb': 2080952, 'lizard-game.b64.txt': 2774604, 'mole-game.glb': 1964420, 'mole-game.b64.txt': 2619228, 'penguin-game.glb': 1520240, 'penguin-game.b64.txt': 2026988, 'fox-game.glb': 1522240, 'fox-game.b64.txt': 2029656, 'wolf-game.glb': 1611544, 'wolf-game.b64.txt': 2148728, 'rabbit-game.glb': 1472856, 'rabbit-game.b64.txt': 1963808, 'kangaroo-game.glb': 1570476, 'kangaroo-game.b64.txt': 2093968, 'camel-game.glb': 1617524, 'camel-game.b64.txt': 2156700, 'snake-game.glb': 1512108, 'snake-game.b64.txt': 2016144 };
 async function readProg(res, name, onProg) { // 받는 만큼 onProg(0~1) 알려 주며 끝까지 읽기
   const total = MODEL_BYTES[name] || (res.headers && +res.headers.get('content-length')) || 0;
   if (!res.body || !res.body.getReader || !onProg) { const b = res.arrayBuffer ? new Uint8Array(await res.arrayBuffer()) : new TextEncoder().encode(await res.text()); onProg && onProg(1); return b; }
@@ -639,7 +663,7 @@ const bEnv = u => u < 0.2 ? Math.sin(u / 0.2 * Math.PI / 2) : u > 0.8 ? Math.sin
 const bThrust = u => u < 0.1 || u > 0.9 ? 0 : Math.max(0, Math.sin((u - 0.1) / 0.8 * 2 * Math.PI * 2 - Math.PI / 2) * 0.5 + 0.5); // 두 번 내밀기
 const RB = { head: 1, FL: 2, FR: 3, BL: 4, BR: 5, tail: 6, WL: 7, WR: 8 };
 function animRig(e, ms, dt, now, dancing) {
-  const sp = ms.sp, b = ms.bones, T = {}; // T[bone] = [rx, ry, rz]
+  const sp = bsp(ms.sp), b = ms.bones, T = {}; // T[bone] = [rx, ry, rz]
   const set = (k, x = 0, y = 0, z = 0) => { T[k] = [x, y, z]; };
   const add = (k, x = 0, y = 0, z = 0) => { const t = T[k] || [0, 0, 0]; T[k] = [t[0] + x, t[1] + y, t[2] + z]; };
   const t = now / 1000 + e.id * 0.37;
@@ -914,7 +938,7 @@ function peckTarget(e) { // 부리가 닿는 바로 앞 1칸
 }
 function bLabel(e) { lblSpit.visible = false; lblSpit = spitLabel(e.sp); lblSpit.visible = true; lblSpit.userData.e = e; lblSpitT = 0.8; }
 function skillBFx(e, real) { // real: 방장 화면(맞히기까지), 아니면 손님 화면용 모양만
-  const sp = e.sp || 'alpaca'; e.spitT = e.spitD = B_DUR[sp] || 0.4;
+  const sp = bsp(e.sp); e.spitT = e.spitD = B_DUR[sp] || 0.4;
   if (sp === 'alpaca' || sp === 'mole') { spitFx(e, real ? frontTarget(e) : clientFront(e), real); return; }
   let hit = [];
   if (sp === 'cat') { if (real) { for (const id of ringHits(e)) { hit.push(ents[id]); hitLater(e, ents[id], 0.25); } chestLater(e, 0.25, chestNear(e, ringCells(e))); } hissFx(e); }
@@ -1047,7 +1071,7 @@ function spitTick(dt) {
       if (t && t.alive) {
         if (t.shield) { t.knock = 0.2; continue; }
         if (t.under) continue; // 땅속 두더지는 안 맞아요
-        const fsp = ents[sp.from].sp || 'alpaca', fs = SPECIES[fsp] || SPECIES.alpaca;
+        const fsp0 = ents[sp.from].sp || 'alpaca', fsp = bsp(fsp0), fs = SPECIES[fsp0] || SPECIES.alpaca;
         t.spitBan = SPIT_BAN; t.knock = 0.25; t.banBy = fs.B; ents[sp.from].hits = (ents[sp.from].hits || 0) + 1; // 마비: 모든 기술 B와 같은 5초
         if (fsp === 'lizard') t.slow = SPIT_BAN; // 낼름: 마비 동안 이동 속도 절반
         if (t.human) { say(t, `${esc(ents[sp.from].name)}의 ${fs.B}에 당했어요!<br>5초 동안 ${t.sp === 'mole' ? '점프를 못 하고 땅속 시간이 절반이에요' : '모든 기술과 점프를 못 해요'}${fsp === 'lizard' ? '<br>움직임도 절반으로 느려져요' : ''}`, 1.6); if (t === me) beep(250, 0.25, 'sine', 0.06, 120); }
@@ -1641,7 +1665,7 @@ function pushHits(e, hit, dx, dy, how) { // 맞은 캐릭터를 (dx,dy)로 1칸 
 function banMsg(e, what) { if (e.human && (e !== me || bannerT <= 0.3)) say(e, `${e.banBy || '침'}에 당해서 ${Math.ceil(e.spitBan)}초 동안 ${josa(what, '을', '를')} 못 해요`, 1); }
 function skillA(e) { // 기술1: 캐릭터마다 달라요
   if (phase !== 'answer' || !e.alive || e.fly) return;
-  const sp = e.sp || 'alpaca';
+  const sp = bsp(e.sp);
   if (sp === 'mole') { if (e.under) emerge(e); else burrow(e); return; }
   if (e.kickCd > 0) return;
   if (e.spitBan > 0) { banMsg(e, SPECIES[sp].A); return; }
@@ -1846,7 +1870,7 @@ function botTick(e, dt) {
     }
   }
   // 앞에 누가 있으면 가끔 침뱉기
-  const sp = e.sp || 'alpaca';
+  const sp = bsp(e.sp);
   if (sp === 'mole') { if (!e.under && e.kickCd <= 0 && phase === 'answer' && b.stuck > 0.4 && Math.random() < dt * 3) burrow(e); return; }
   if (e.spitCd <= 0 && e.spitBan <= 0 && Math.random() < dt * 0.12) { if (sp === 'cat' ? ringHits(e).size : sp === 'bichon' ? lineHits(e, SPIT_RANGE).length : sp === 'bird' ? peckTarget(e) : (frontTarget(e).t || frontTarget(e).chest)) skillB(e); }
   // 기술1: 캐릭터마다 맞는 때에 가끔
@@ -2480,7 +2504,7 @@ function render(dt, now) {
     if (e.under && e.alive) { if (!ms.hole) { ms.hole = new THREE.Mesh(holeGeo, holeMat); ms.hole.rotation.x = -Math.PI / 2; ms.hole.position.y = 0.03; ms.root.add(ms.hole); } ms.hole.visible = true; ms.hole.scale.setScalar(1 + Math.sin(now / 90) * 0.06); } else if (ms.hole) ms.hole.visible = false;
     const sc = s === 1 ? 1 : 2.7; ms.root.scale.setScalar(sc + (ms.root.scale.x - sc) * 0.85);
     const ang = Math.atan2(e.fx, e.fy), cur = ms.root.rotation.y, dA = Math.atan2(Math.sin(ang - cur), Math.cos(ang - cur)); ms.root.rotation.y = cur + dA * Math.min(1, dt * 14);
-    if (e.kickT > 0) { e.kickT -= dt; const u = 1 - e.kickT / 0.35, a = Math.sin(u * Math.PI), sp = e.sp || 'alpaca'; // 기술1 동작
+    if (e.kickT > 0) { e.kickT -= dt; const u = 1 - e.kickT / 0.35, a = Math.sin(u * Math.PI), sp = bsp(e.sp); // 기술1 동작
       if (sp === 'alpaca') { ms.legs.rotation.x = a * 1.5; ms.pose.rotation.x = a * (ms.G.kickTilt || 0.35); }
       else if (sp === 'cat') { for (const r of ms.arms) r.rotation.x = -a * 1.7; ms.pose.rotation.x = -a * (ms.model ? 0.3 : 0.2); }
       else if (sp === 'bird') { for (const r of ms.arms) r.rotation.z = r.userData.sd * a * 1.4; if (ms.model && !ms.bones) ms.pose.rotation.z = Math.sin(u * 25) * 0.15 * a; }
@@ -2489,7 +2513,7 @@ function render(dt, now) {
       else { for (const r of ms.arms) r.rotation.x = a * 1.2; ms.pose.rotation.z = Math.sin(u * 20) * 0.1; }
     } else { ms.legs.rotation.x *= 0.8; ms.pose.rotation.x *= 0.8; }
     if (e.knock > 0) { e.knock -= dt; ms.pose.position.y = Math.abs(Math.sin(e.knock * 20)) * 0.05; } else ms.pose.position.y = 0;
-    if (e.spitT > 0) { e.spitT -= dt; const sp = e.sp || 'alpaca', u = Math.min(1, 1 - e.spitT / (e.spitD || 0.4)), env = bEnv(u);
+    if (e.spitT > 0) { e.spitT -= dt; const sp = bsp(e.sp), u = Math.min(1, 1 - e.spitT / (e.spitD || 0.4)), env = bEnv(u);
       if (sp === 'bird') { const th = bThrust(u); ms.pose.rotation.x = 0.32 * env + 0.15 * th; ms.pose.position.z = 0.18 * th; } // 부리쪼기: 몸을 숙이고 얼굴을 앞으로 두 번
       else if (sp === 'cat') { ms.pose.rotation.x = 0.05 * env; ms.pose.position.z = -0.06 * env; } // 하악질: 뒤로 살짝 물러서며 등 굽히기
       else if (sp === 'lizard') { ms.pose.rotation.x = 0.08 * env; ms.pose.position.z = 0.1 * env; } // 낼름: 앞으로 내밀기
@@ -2728,7 +2752,7 @@ const SB_URL = 'https://itcyydbdcxgegvsbcgmv.supabase.co', SB_KEY = 'eyJhbGciOiJ
 const CF_RELAY = ''; // Cloudflare 중계 주소(relay-cf 를 배포한 뒤 https://alpaca-ox-relay.<계정>.workers.dev 를 넣어요). 비어 있으면 안 써요
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY && { cf: CF_RELAY }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
-const RELAY_NS = 'aox1/', BUILD = '12-22 19:00', RELAY_TO = 25000;
+const RELAY_NS = 'aox1/', BUILD = '12-22 23:00', RELAY_TO = 25000;
 function peerTransport() {
   const T = { conns: {}, peer: null, relays: [], sn: 0 };
   T.host = (code, cb) => {
