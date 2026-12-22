@@ -1395,7 +1395,7 @@ const inGiant = (x, y) => giant && !giant.open && x >= giant.x && x < giant.x + 
 function hidLim() { if (mode === 'client') return hidL || ANSWER; return hidden === 1 ? HID1_T : giant && giant.openT != null ? giant.openT + COIN_T : HID2_T; }
 function hidText() {
   $('qmeta').style.visibility = 'hidden';
-  if (hidden === 1) { $('qtext').innerHTML = `히든 스테이지: 올라타자!<br>얼음 덩이에 점프로만 올라갈 수 있어요 (얼음 ${hidWhite.size}칸)`; $('qans').textContent = hidOut ? `못 올라간 캐릭터 중 ${hidOut}마리만 떨어져요` : '이번엔 아무도 안 떨어져요'; }
+  if (hidden === 1) { $('qtext').innerHTML = `히든 스테이지: 올라타자!<br>얼음 덩이에 점프로만 올라갈 수 있어요 (얼음 ${hidWhite.size}칸)`; $('qans').textContent = `얼음에 못 올라가면 탈락이에요 (${hidOut}마리 모자라요)`; }
   else { $('qtext').innerHTML = `히든 스테이지: 거대 보물상자!<br>${GIANT_HITS}번 공격하면 금·은·동 코인이 쏟아져요`; $('qans').textContent = '금 5 · 은 3 · 동 1 경험치'; }
 }
 function nextStage() { // 문제 사이: 히든 스테이지가 있으면 먼저
@@ -1412,7 +1412,7 @@ function startHidden(k) {
     const alive = ents.filter(e => e.alive).length; hidOut = Math.round(alive / 10);
     for (const e of ents) { if (e.ride >= 0) dismount(e); if (e.rideC) dismountC(e); }
     iceBlocks(alive - hidOut);
-    sayAll(`히든 스테이지: <b>올라타자</b>!<br>얼음 덩이에 점프로만 올라가요. ${hidOut ? `못 올라간 캐릭터 중 ${hidOut}마리만 떨어져요` : '이번엔 아무도 안 떨어져요'}`, 3);
+    sayAll(`히든 스테이지: <b>올라타자</b>!<br>얼음 덩이에 점프로만 올라가요. 얼음 ${hidWhite.size}칸, 못 올라가면 탈락이에요`, 3);
   } else { // 가운데 9×9 거대 보물상자: 그 자리의 캐릭터는 밀려나요
     giant = { x: Math.floor((W - GS) / 2), y: Math.floor((H - GS) / 2), hits: 0, open: false, openT: null, shake: 0 };
     for (const e of ents) { if (!e.alive) continue; if (!cellsOf(e).some(([x, y]) => inGiant(x, y))) continue;
@@ -1441,12 +1441,10 @@ function hidTick(dt) { // 방장: 히든 스테이지 판정
 }
 function hidEnd() {
   if (hidden === 1) {
-    // 얼음에 못 올라간 캐릭터 중 얼음에서 가장 먼 순서로 딱 hidOut마리만 떨어져요
-    const ice = [...hidWhite].map(i => [i % W, (i / W) | 0]), far = e => { const [cx, cy] = centerCell(e); let m = 1e9; for (const [x, y] of ice) m = Math.min(m, Math.abs(x - cx) + Math.abs(y - cy)); return m + Math.random() * 0.5; };
-    const off = ents.filter(e => e.alive && (e.under || !onIce(e))).map(e => [e, far(e)]).sort((a, b) => b[1] - a[1]);
+    // 얼음 칸은 살아남은 수의 10분의 1만큼 모자라요. 얼음에 못 올라간 캐릭터는 모두 떨어져요
     let out = 0;
-    for (const [e] of off.slice(0, hidOut)) { out++; e.heart = false; eliminate(e, '얼음 덩이에 못 올라가서 떨어졌어요!<br>올라타자에서 탈락이에요'); }
-    sayAll(`올라타자 끝! ${out}마리가 떨어졌어요`, 2.4); for (const hh of humans()) if (hh.alive) say(hh, onIce(hh) ? `얼음 위에서 살아남았어요! ${out}마리가 떨어졌어요` : `얼음엔 못 올라갔지만 살아남았어요! ${out}마리가 떨어졌어요`, 2.4); judgeSounds(out);
+    for (const e of ents.filter(e => e.alive && (e.under || !onIce(e)))) { out++; e.heart = false; eliminate(e, '얼음 덩이에 못 올라가서 떨어졌어요!<br>올라타자에서 탈락이에요'); }
+    sayAll(`올라타자 끝! ${out}마리가 떨어졌어요`, 2.4); for (const hh of humans()) if (hh.alive) say(hh, `얼음 위에서 살아남았어요! ${out}마리가 떨어졌어요`, 2.4); judgeSounds(out);
   } else {
     if (!giant || !giant.open) sayAll('시간 안에 거대 보물상자를 열지 못했어요', 2.2);
     for (const hh of humans()) say(hh, giant && giant.open ? `코인 ${hh.coinN || 0}개, 경험치 +${hh.coinXp || 0}을 모았어요<br>게임이 끝나면 더해 줘요` : '시간 안에 거대 보물상자를 열지 못했어요', 2.4);
@@ -2730,7 +2728,7 @@ const SB_URL = 'https://itcyydbdcxgegvsbcgmv.supabase.co', SB_KEY = 'eyJhbGciOiJ
 const CF_RELAY = ''; // Cloudflare 중계 주소(relay-cf 를 배포한 뒤 https://alpaca-ox-relay.<계정>.workers.dev 를 넣어요). 비어 있으면 안 써요
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY && { cf: CF_RELAY }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
-const RELAY_NS = 'aox1/', BUILD = '12-22 18:30', RELAY_TO = 25000;
+const RELAY_NS = 'aox1/', BUILD = '12-22 19:00', RELAY_TO = 25000;
 function peerTransport() {
   const T = { conns: {}, peer: null, relays: [], sn: 0 };
   T.host = (code, cb) => {
