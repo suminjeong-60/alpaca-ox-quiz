@@ -2605,7 +2605,33 @@ function sbLite(base, key, onReady, onFail) {
   C.close = () => { if (C.closed) return; C.closed = true; clearInterval(hb); clearTimeout(cto); for (const n in chans) send({ topic: 'realtime:' + n, event: 'phx_leave', payload: {}, ref: String(++ref), join_ref: chans[n].jr }); ws.onclose = ws.onmessage = ws.onerror = null; try { ws.close(); } catch (e) {} };
   return C;
 }
-const relayClient = (u, ok, no) => typeof u === 'object' && u ? sbLite(u.sb, u.k, ok, no) : mqttLite(u, ok, no);
+// Cloudflare 무료 중계(Workers + Durable Objects, relay-cf 폴더): 같은 방 코드는 같은 중계 객체에 붙어요
+function cfLite(base, room, onReady, onFail) {
+  const C = { ok: false, closed: false, onmsg: null, onclose: null };
+  let ws, hb = 0, last = Date.now();
+  const url = base.replace(/^http/, 'ws').replace(/\/+$/, '') + '/ws?room=' + encodeURIComponent(room);
+  try { ws = new WebSocket(url); } catch (e) { setTimeout(() => onFail && onFail('ws'), 0); C.closed = true; C.sub = C.pub = C.close = () => {}; return C; }
+  const send = s => { try { if (ws.readyState === 1) ws.send(s); } catch (e) {} };
+  const dead = why => {
+    if (C.closed) return; C.closed = true; clearInterval(hb); clearTimeout(cto); const was = C.ok; C.ok = false;
+    ws.onclose = ws.onmessage = ws.onerror = null; try { ws.close(); } catch (e) {}
+    if (was) { C.onclose && C.onclose(); } else onFail && onFail(why || 'closed');
+  };
+  const cto = setTimeout(() => { if (!C.ok) dead('timeout'); }, 10000);
+  ws.onopen = () => { C.ok = true; clearTimeout(cto); hb = setInterval(() => { if (Date.now() - last > 70000) dead('stale'); else send('ping'); }, 25000); onReady && onReady(C); }; // ping은 서버가 깨지 않고 바로 답해요(요금 없음)
+  ws.onmessage = ev => {
+    last = Date.now(); if (ev.data === 'pong') return;
+    let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+    if (m && typeof m.t === 'string' && typeof m.d === 'string' && C.onmsg) C.onmsg(m.t, m.d);
+  };
+  ws.onerror = () => { if (!C.ok) dead('ws'); };
+  ws.onclose = () => dead('closed');
+  C.sub = t => send(JSON.stringify({ s: t }));
+  C.pub = (t, s) => send(JSON.stringify({ p: t, d: s }));
+  C.close = () => { if (C.closed) return; C.closed = true; clearInterval(hb); clearTimeout(cto); ws.onclose = ws.onmessage = ws.onerror = null; try { ws.close(1000); } catch (e) {} };
+  return C;
+}
+const relayClient = (u, ok, no) => u && u.cf ? cfLite(u.cf, u.room, ok, no) : typeof u === 'object' && u ? sbLite(u.sb, u.k, ok, no) : mqttLite(u, ok, no);
 // 끊기면 저절로 다시 잇는 중계 연결(휴대폰에서 다른 앱에 다녀와도 방이 살아 있게)
 const liveRelays = new Set();
 function keepRelay(u, onUp, onDown) {
@@ -2626,8 +2652,10 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 // 친구 방 연결: 직접 연결(PeerJS)과 중계 서버(Supabase 실시간 + 무료 공개 MQTT)를 함께 써요. 먼저 붙는 쪽으로 들어가요
 const SB_URL = 'https://itcyydbdcxgegvsbcgmv.supabase.co', SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml0Y3l5ZGJkY3hnZWd2c2JjZ212Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQxMjY1NzMsImV4cCI6MjEwOTcwMjU3M30.6HJwqOe49_5TbFn3puQ4WZgM5t9AJLRUxbJYHZ_eEsU'; // 공개(anon) 키: 브라우저에 넣어도 되는 키예요. 실시간 방송만 써요
-const RELAYS = () => window.__oxRelays || [{ sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
-const RELAY_NS = 'aox1/', BUILD = '12-22 11:30', RELAY_TO = 25000;
+const CF_RELAY = ''; // Cloudflare 중계 주소(relay-cf 를 배포한 뒤 https://alpaca-ox-relay.<계정>.workers.dev 를 넣어요). 비어 있으면 안 써요
+// 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
+const RELAYS = code => (window.__oxRelays || [CF_RELAY && { cf: CF_RELAY }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
+const RELAY_NS = 'aox1/', BUILD = '12-22 17:30', RELAY_TO = 25000;
 function peerTransport() {
   const T = { conns: {}, peer: null, relays: [], sn: 0 };
   T.host = (code, cb) => {
@@ -2657,7 +2685,7 @@ function peerTransport() {
       if (o.m && typeof o.m === 'object' && o.m.t !== '_p') cb.msg(pid, o.m);
     };
     const rs = () => cb.relay && cb.relay(T.relays.filter(p => p.ok).length, T.relays.filter(p => p.failed).length, T.relays.length, !peerFail);
-    for (const u of RELAYS()) { const R = keepRelay(u, () => { rs(); open(); }, () => { rs(); failCheck(); }); R.sub(rt + '/h'); R.onmsg = (tp, p) => relayIn(R, p); T.relays.push(R); }
+    for (const u of RELAYS(code)) { const R = keepRelay(u, () => { rs(); open(); }, () => { rs(); failCheck(); }); R.sub(rt + '/h'); R.onmsg = (tp, p) => relayIn(R, p); T.relays.push(R); }
     T.rTimer = setInterval(() => { const now = Date.now(); for (const k in T.conns) { const c = T.conns[k]; if (!c.relay) continue; if (now - c.last > RELAY_TO) c.close(); else if (now - (c.lp || 0) > 3000) { c.lp = now; c.send({ t: '_p' }); } } }, 1000);
     setTimeout(failCheck, 0);
   };
@@ -2667,8 +2695,10 @@ function peerTransport() {
       if (done || relayOn || T.closed) return; relayOn = true; cb.status && cb.status(-1);
       const me = Math.random().toString(36).slice(2, 12);
       const js = () => { if (!done) cb.status && cb.status(-2, T.relays.filter(p => p.ok).length, T.relays.filter(p => p.failed && !p.ok).length, T.relays.length); };
-      for (const u of RELAYS()) {
-        const R = keepRelay(u, () => { if (done && T.R !== R) { R.close(); return; } js(); if (!done) R.pub(rt + '/h', JSON.stringify({ f: me, hi: 1 })); }, js);
+      const list = RELAYS(code), t0 = Date.now(); let cfR = null; // Cloudflare가 살아 있으면 다른 중계는 조금 늦게 인사해서 Cloudflare로 붙게 해요
+      for (const u of list) {
+        const R = keepRelay(u, () => { if (done && T.R !== R) { R.close(); return; } js(); if (done) return; const w = !u.cf && cfR && !cfR.failed ? 2000 - (Date.now() - t0) : 0; if (w > 0) setTimeout(() => { if (!done && R.ok) R.pub(rt + '/h', JSON.stringify({ f: me, hi: 1 })); }, w); else R.pub(rt + '/h', JSON.stringify({ f: me, hi: 1 })); }, js);
+        if (u.cf) cfR = R;
         R.sub(rt + '/c/' + me);
         const hi = () => { if (done || R.closed) return; R.pub(rt + '/h', JSON.stringify({ f: me, hi: 1 })); setTimeout(hi, 2500); }; setTimeout(hi, 2500);
         R.onmsg = (tp, p) => {
