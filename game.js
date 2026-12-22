@@ -178,6 +178,7 @@ let ents = [], me = null, clock = 0;
 function cellsOf(e, x = e.gx, y = e.gy, s = e.size) { const c = []; for (let i = 0; i < s; i++) for (let j = 0; j < s; j++) c.push([x + i, y + j]); return c; }
 function canPlace(e, x, y, s = e.size) {
   if (giant && !giant.open) for (const [cx, cy] of cellsOf(e, x, y, s)) if (inGiant(cx, cy)) return false; // 거대 보물상자 자리는 못 가요
+  if (hidden === 1 && iceBlocked(e, x, y, s)) return false; // 올라타자: 얼음 덩이는 점프로만 올라가요
   if (e.ghost || e.under) return x >= 0 && y >= 0 && x + s <= W && y + s <= H; // 관통·땅속은 겹쳐도 돼요
   for (const [cx, cy] of cellsOf(e, x, y, s)) {
     if (cx < 0 || cy < 0 || cx >= W || cy >= H) return false;
@@ -1360,15 +1361,41 @@ function arenaDraw(now) {
   for (let i = n; i < carrierObjs.length; i++) if (carrierObjs[i]) carrierObjs[i].g.visible = false;
 }
 
-// ---------- 히든 스테이지: 4·5번 문제 사이 반타작, 9·10번 사이 거대 보물상자 ----------
-const HID1_AFTER = 4, HID2_AFTER = 9, HID1_T = 12, HID2_T = 26, COIN_T = 8, GS = 9, GIANT_HITS = 20, COIN_XP = { g: 5, s: 3, b: 1 };
-let hidden = 0, hidL = 0, hidDone = {}, giant = null, coins = null; const hidWhite = new Set();
-function hidReset() { hidden = 0; hidL = 0; hidDone = {}; giant = null; coins = null; hidWhite.clear(); }
+// ---------- 히든 스테이지: 4·5번 문제 사이 올라타자(얼음 덩이), 9·10번 사이 거대 보물상자 ----------
+const HID1_AFTER = 4, HID2_AFTER = 9, HID1_T = 15, ICE_H = 0.5, BUMP_STUN = 2, HID2_T = 26, COIN_T = 8, GS = 9, GIANT_HITS = 20, COIN_XP = { g: 5, s: 3, b: 1 };
+let hidden = 0, hidL = 0, hidDone = {}, giant = null, coins = null, hidOut = 0; const hidWhite = new Set(); // 올라타자: hidWhite = 얼음 덩이 칸
+function hidReset() { hidden = 0; hidL = 0; hidDone = {}; giant = null; coins = null; hidOut = 0; hidWhite.clear(); }
+// 올라타자: 얼음 칸은 점프로만 올라가요. 얼음 위에 있는 캐릭터는 같은 덩이 안에서 걷거나 내려올 수 있어요
+const onIceCell = (x, y) => hidden === 1 && hidWhite.has(y * W + x);
+function onIce(e) { const [cx, cy] = centerCell(e); return onIceCell(cx, cy); }
+function iceBlocked(e, x, y, s) { // 얼음 칸으로 걸어서·밀려서 올라가려 하면 막아요
+  if (hidden !== 1 || !hidWhite.size || e._iceOK) return false;
+  let to = false; for (const [cx, cy] of cellsOf(e, x, y, s)) if (onIceCell(cx, cy)) { to = true; break; }
+  if (!to) return false;
+  for (const [cx, cy] of cellsOf(e)) if (onIceCell(cx, cy)) return false;
+  return true;
+}
+function iceBlocks(need) { // 흰 바닥에 직사각형 얼음 덩이를 need칸만큼. 덩이끼리는 옆으로 붙지 않게 한 칸 띄워요
+  const ice = hidWhite; ice.clear(); if (need <= 0) return;
+  const SZ = [[2, 1], [1, 2], [2, 2], [3, 1], [1, 3], [3, 2], [2, 3]];
+  const ok = (x, y, w, h, pass) => {
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const cx = x + i, cy = y + j;
+      if (cx < 0 || cy < 0 || cx >= W || cy >= H || ice.has(cy * W + cx)) return false;
+      if (chests.length && chestAt(cx, cy)) return false;
+      if (pass < 2 && occ[cy * W + cx] >= 0) return false;
+      if (pass < 1) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + dx, ny = cy + dy; if ((nx < x || nx >= x + w || ny < y || ny >= y + h) && nx >= 0 && ny >= 0 && nx < W && ny < H && ice.has(ny * W + nx)) return false; } }
+    return true; };
+  for (let pass = 0; pass < 3 && ice.size < need; pass++) for (let t = 0; t < 1500 && ice.size < need; t++) {
+    const rem = need - ice.size, cs = SZ.filter(([w, h]) => w * h <= rem), [w, h] = cs.length ? pick(cs) : [1, 1];
+    const x = Math.floor(Math.random() * (W - w + 1)), y = Math.floor(Math.random() * (H - h + 1));
+    if (ok(x, y, w, h, pass)) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) ice.add((y + j) * W + x + i);
+  }
+}
 const inGiant = (x, y) => giant && !giant.open && x >= giant.x && x < giant.x + GS && y >= giant.y && y < giant.y + GS;
 function hidLim() { if (mode === 'client') return hidL || ANSWER; return hidden === 1 ? HID1_T : giant && giant.openT != null ? giant.openT + COIN_T : HID2_T; }
 function hidText() {
   $('qmeta').style.visibility = 'hidden';
-  if (hidden === 1) { $('qtext').innerHTML = `히든 스테이지: 반타작!<br>흰 타일 위에 서야 살아남아요 (흰 타일 ${hidWhite.size}칸)`; $('qans').textContent = '퀴즈는 없어요'; }
+  if (hidden === 1) { $('qtext').innerHTML = `히든 스테이지: 올라타자!<br>얼음 덩이에 점프로만 올라갈 수 있어요 (얼음 ${hidWhite.size}칸)`; $('qans').textContent = hidOut ? `못 올라간 캐릭터 중 ${hidOut}마리만 떨어져요` : '이번엔 아무도 안 떨어져요'; }
   else { $('qtext').innerHTML = `히든 스테이지: 거대 보물상자!<br>${GIANT_HITS}번 공격하면 금·은·동 코인이 쏟아져요`; $('qans').textContent = '금 5 · 은 3 · 동 1 경험치'; }
 }
 function nextStage() { // 문제 사이: 히든 스테이지가 있으면 먼저
@@ -1378,14 +1405,14 @@ function nextStage() { // 문제 사이: 히든 스테이지가 있으면 먼저
   startRound();
 }
 function startHidden(k) {
-  hidDone[k] = true; hidden = k; giant = null; coins = null; hidWhite.clear();
+  hidDone[k] = true; hidden = k; giant = null; coins = null; hidWhite.clear(); hidOut = 0;
   roundFx = {}; roundFirst = null; judgeStage = 0; setGold(null); storms = []; af = afNew(); chests = []; lblFirst.visible = false;
   for (const e of ents) { e.dance = false; e.shock = 0; e._gk = e.kc || 0; e._gs = e.sc || 0; if (!e.human && e.alive) e.bot = { cd: rnd(0.15, 0.26), stuck: 0 }; }
-  if (k === 1) { // 체스판 흰 칸 중 살아남은 수의 절반(반올림)만 열려요
-    const want = Math.max(1, Math.round(ents.filter(e => e.alive).length / 2)), cand = [];
-    for (const f of ['O', 'X']) { const [x0, y0, n] = fieldBox(f); for (let y = y0; y < y0 + n; y++) for (let x = x0; x < x0 + n; x++) if ((x + y) % 2 === 0) cand.push(y * W + x); }
-    for (const i of shuffle(cand).slice(0, want)) hidWhite.add(i);
-    sayAll(`히든 스테이지: <b>반타작</b>!<br>흰 타일 ${hidWhite.size}칸 위에 서야 살아남아요`, 3);
+  if (k === 1) { // 올라타자: 살아남은 수의 10분의 1(반올림)만 떨어지게, 얼음 칸은 나머지 수만큼
+    const alive = ents.filter(e => e.alive).length; hidOut = Math.round(alive / 10);
+    for (const e of ents) { if (e.ride >= 0) dismount(e); if (e.rideC) dismountC(e); }
+    iceBlocks(alive - hidOut);
+    sayAll(`히든 스테이지: <b>올라타자</b>!<br>얼음 덩이에 점프로만 올라가요. ${hidOut ? `못 올라간 캐릭터 중 ${hidOut}마리만 떨어져요` : '이번엔 아무도 안 떨어져요'}`, 3);
   } else { // 가운데 9×9 거대 보물상자: 그 자리의 캐릭터는 밀려나요
     giant = { x: Math.floor((W - GS) / 2), y: Math.floor((H - GS) / 2), hits: 0, open: false, openT: null, shake: 0 };
     for (const e of ents) { if (!e.alive) continue; if (!cellsOf(e).some(([x, y]) => inGiant(x, y))) continue;
@@ -1414,9 +1441,12 @@ function hidTick(dt) { // 방장: 히든 스테이지 판정
 }
 function hidEnd() {
   if (hidden === 1) {
+    // 얼음에 못 올라간 캐릭터 중 얼음에서 가장 먼 순서로 딱 hidOut마리만 떨어져요
+    const ice = [...hidWhite].map(i => [i % W, (i / W) | 0]), far = e => { const [cx, cy] = centerCell(e); let m = 1e9; for (const [x, y] of ice) m = Math.min(m, Math.abs(x - cx) + Math.abs(y - cy)); return m + Math.random() * 0.5; };
+    const off = ents.filter(e => e.alive && (e.under || !onIce(e))).map(e => [e, far(e)]).sort((a, b) => b[1] - a[1]);
     let out = 0;
-    for (const e of ents) { if (!e.alive) continue; const [cx, cy] = centerCell(e); if (hidWhite.has(cy * W + cx) && !e.under) continue; out++; e.heart = false; eliminate(e, '검은 타일에 있어서 떨어졌어요!<br>반타작에서 탈락이에요'); }
-    sayAll(`반타작 끝! ${out}마리가 떨어졌어요`, 2.4); for (const hh of humans()) if (hh.alive) say(hh, `흰 타일에서 살아남았어요! ${out}마리가 떨어졌어요`, 2.4); judgeSounds(out);
+    for (const [e] of off.slice(0, hidOut)) { out++; e.heart = false; eliminate(e, '얼음 덩이에 못 올라가서 떨어졌어요!<br>올라타자에서 탈락이에요'); }
+    sayAll(`올라타자 끝! ${out}마리가 떨어졌어요`, 2.4); for (const hh of humans()) if (hh.alive) say(hh, onIce(hh) ? `얼음 위에서 살아남았어요! ${out}마리가 떨어졌어요` : `얼음엔 못 올라갔지만 살아남았어요! ${out}마리가 떨어졌어요`, 2.4); judgeSounds(out);
   } else {
     if (!giant || !giant.open) sayAll('시간 안에 거대 보물상자를 열지 못했어요', 2.2);
     for (const hh of humans()) say(hh, giant && giant.open ? `코인 ${hh.coinN || 0}개, 경험치 +${hh.coinXp || 0}을 모았어요<br>게임이 끝나면 더해 줘요` : '시간 안에 거대 보물상자를 열지 못했어요', 2.4);
@@ -1429,7 +1459,17 @@ function hidBot(e, dt) { // AI: 반타작은 가까운 흰 칸으로, 보물상�
   if (e.leashBy >= 0 || e.fly || e.moveCd > 0) return;
   const b = e.bot || (e.bot = { cd: 0.2, stuck: 0 }); e.moveCd = (b.cd || 0.2) * cdMul(e);
   let want = null;
-  if (hidden === 1) { if (pt < 0.4 + (e.id % 7) * 0.12) return; const [cx, cy] = centerCell(e); if (hidWhite.has(cy * W + cx)) return; want = i => hidWhite.has(i) && occ[i] < 0; }
+  if (hidden === 1) { if (pt < 0.4 + (e.id % 7) * 0.12 || e.stun > 0 || onIce(e) || e.ride >= 0 || e.rideC) return;
+    if (e.under) { jump(e); return; }
+    const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]]; let freeD = null, takenD = null;
+    for (const [dx, dy] of shuffle(DIRS4.slice())) { if (!edgeCells(e, dx, dy).some(([x, y]) => onIceCell(x, y))) continue;
+      e._iceOK = true; const fr = canPlace(e, e.gx + dx, e.gy + dy); e._iceOK = false;
+      if (fr) { freeD = [dx, dy]; break; } if (!takenD && edgeHits(e, dx, dy).size) takenD = [dx, dy]; }
+    const anyFree = [...hidWhite].some(i => occ[i] < 0);
+    const go = freeD || (!anyFree && takenD && Math.random() < 0.35 ? takenD : null);
+    if (go) { if (e.jumpCd > 0 || e.spitBan > 0) return; e.fx = go[0]; e.fy = go[1]; jump(e); return; }
+    const nearIce = (i, free) => { const x = i % W, y = (i / W) | 0; for (const [dx, dy] of DIRS4) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < W && ny < H && hidWhite.has(ny * W + nx) && (!free || occ[ny * W + nx] < 0)) return true; } return false; };
+    want = i => occ[i] < 0 && !hidWhite.has(i) && nearIce(i, anyFree); }
   else if (giant && !giant.open) {
     if (giantNear(e) && pt > 1.2) { if (e.gx + e.size <= giant.x) { e.fx = 1; e.fy = 0; } else if (e.gx >= giant.x + GS) { e.fx = -1; e.fy = 0; } else if (e.gy + e.size <= giant.y) { e.fx = 0; e.fy = 1; } else { e.fx = 0; e.fy = -1; }
       if (e.spitCd <= 0 && e.spitBan <= 0 && Math.random() < 0.6) skillB(e); return; }
@@ -1442,11 +1482,12 @@ function hidBot(e, dt) { // AI: 반타작은 가까운 흰 칸으로, 보물상�
   for (const [mx, my] of dirs) if ((mx || my) && tryMove(e, mx, my)) { b.stuck = 0; return; }
   b.stuck += b.cd || 0.2; if (b.stuck > 0.6) { const [mx, my] = pick([[1, 0], [-1, 0], [0, 1], [0, -1]]); tryMove(e, mx, my); }
 }
-function hidSnap() { return hidden ? { hd: hidden, hl: +hidLim().toFixed(2), hw: hidden === 1 ? [...hidWhite] : undefined, gc: giant ? [giant.x, giant.y, giant.hits, giant.open ? 1 : 0, giant.openT == null ? -1 : +giant.openT.toFixed(2), giant.gone ? 1 : 0] : undefined, cn: coins ? coins.map(c => c || '-').join('') : undefined } : { hd: 0 }; }
+function hidSnap() { return hidden ? { hd: hidden, hl: +hidLim().toFixed(2), hw: hidden === 1 ? [...hidWhite] : undefined, ho: hidden === 1 ? hidOut : undefined, gc: giant ? [giant.x, giant.y, giant.hits, giant.open ? 1 : 0, giant.openT == null ? -1 : +giant.openT.toFixed(2), giant.gone ? 1 : 0] : undefined, cn: coins ? coins.map(c => c || '-').join('') : undefined } : { hd: 0 }; }
 function hidFromSnap(m) {
   const was = hidden; hidden = m.hd === 1 || m.hd === 2 ? m.hd : 0; hidL = +m.hl || 0;
   if (!hidden) { if (was) { hidWhite.clear(); giant = null; coins = null; } return; }
   if (Array.isArray(m.hw)) { hidWhite.clear(); for (const i of m.hw.slice(0, W * H)) hidWhite.add(i | 0); }
+  if (m.ho != null) hidOut = Math.max(0, m.ho | 0);
   if (Array.isArray(m.gc)) { const [x, y, hits, op, ot, gone] = m.gc; if (!giant) giant = { x: x | 0, y: y | 0, hits: 0, open: false, openT: null, shake: 0 }; if ((hits | 0) > giant.hits) giant.shake = 0.3; giant.hits = hits | 0; giant.open = !!op; giant.openT = ot >= 0 ? +ot : null; giant.gone = !!gone; }
   coins = typeof m.cn === 'string' && m.cn.length === W * H ? [...m.cn].map(c => c === 'g' || c === 's' || c === 'b' ? c : 0) : (giant && giant.open && !giant.gone ? coins : null);
   if (!was) hidText();
@@ -1455,12 +1496,15 @@ function hidFromSnap(m) {
 let hidTiles = null, giantObj = null, coinMesh = null; const _hm = new THREE.Matrix4(), _hq = new THREE.Quaternion(), _hs = new THREE.Vector3(), _hp = new THREE.Vector3(), _hc = new THREE.Color();
 function hidDraw(now, dt) {
   const show = hidden && (phase === 'answer' || phase === 'pick' || phase === 'judge');
-  // 반타작 타일
+  // 올라타자: 흰 바닥과 직사각형 얼음 덩이
   if (show && hidden === 1) {
-    if (!hidTiles) { hidTiles = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.94, 0.94).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff' }), 2 * FS * FS); hidTiles.frustumCulled = false; scene.add(hidTiles); }
-    let n = 0; for (const f of ['O', 'X']) { const [x0, y0, m] = fieldBox(f); for (let y = y0; y < y0 + m; y++) for (let x = x0; x < x0 + m; x++) { const wht = hidWhite.has(y * W + x), pulse = wht ? 1 : 1;
-      _hm.makeTranslation(wx(x), 0.018, wz(y)); hidTiles.setMatrixAt(n, _hm); hidTiles.setColorAt(n, _hc.set(wht ? '#ffffff' : '#1f1c27')); n++; } }
-    hidTiles.count = n; hidTiles.instanceMatrix.needsUpdate = true; if (hidTiles.instanceColor) hidTiles.instanceColor.needsUpdate = true; hidTiles.visible = true;
+    if (!hidTiles) { const G = new THREE.Group(), floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#f4f7fb' })); floor.position.y = 0.015; G.add(floor);
+      const ice = new THREE.InstancedMesh(new THREE.BoxGeometry(1, ICE_H, 1), new THREE.MeshLambertMaterial({ color: '#bfe9ff', emissive: '#2a5f80', emissiveIntensity: 0.25, transparent: true, opacity: 0.88 }), W * H); ice.frustumCulled = false; G.add(ice);
+      const top = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.98, 0.98).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#eaf8ff', transparent: true, opacity: 0.55 }), W * H); top.frustumCulled = false; G.add(top);
+      G.userData = { ice, top }; hidTiles = G; scene.add(G); }
+    const { ice, top } = hidTiles.userData; let n = 0;
+    for (const i of hidWhite) { const x = i % W, y = (i / W) | 0; _hm.makeTranslation(wx(x), ICE_H / 2 + 0.02, wz(y)); ice.setMatrixAt(n, _hm); _hm.makeTranslation(wx(x), ICE_H + 0.03, wz(y)); top.setMatrixAt(n, _hm); n++; }
+    ice.count = top.count = n; ice.instanceMatrix.needsUpdate = true; top.instanceMatrix.needsUpdate = true; hidTiles.visible = true;
   } else if (hidTiles) hidTiles.visible = false;
   // 거대 보물상자
   if (show && hidden === 2 && giant && !giant.gone && !(giant.open && giant.openT != null && pt > giant.openT + 1.2)) {
@@ -1638,6 +1682,7 @@ function slip(e, dx, dy) {
 function ride(e) {
   if (e.ride >= 0) return;
   if (e.leashBy >= 0 || e.leashOn >= 0 || e.ghost || e.size > 1) { if (e.human) say(e, '지금은 올라탈 수 없어요', 1); return; }
+  if (hidden === 1) { if (e.human) say(e, '올라타자에선 얼음 덩이에 점프로만 올라가요', 1.2); return; }
   let t = null; for (const id of edgeHits(e, e.fx, e.fy)) { t = ents[id]; break; }
   if (!t && !e.rideC) { const c = chestsIn(edgeCells(e, e.fx, e.fy)).find(k => k.rider < 0); if (c) { setOcc(e, -1); e.rideC = c; c.rider = e.id; e.rideT = 3; e.gx = c.x; e.gy = c.y; updateRegion(e); e.kickCd = 8; e.kickT = 0.35; e.kc = (e.kc || 0) + 1; if (e.human) say(e, '보물상자 위에 올라탔어요! 3초 동안 앉아 있어요', 1.4); return; } }
   if (!t || t.rider >= 0 || t.under || t.fly || t.ride >= 0) { if (e.human) say(e, '바로 앞에 올라탈 캐릭터가 없어요', 1); return; }
@@ -1866,6 +1911,7 @@ function jump(e) {
   if (phase !== 'answer' || !e.alive || e.fly || (e.jumpCd > 0 && !dj) || e.frozen || e.stun > 0 || e.shock > 0 || e.leashBy >= 0 || e.ride >= 0 || e.rideC) return;
   if (e.under) { emerge(e); return; }
   if (e.spitBan > 0) { banMsg(e, '점프'); return; }
+  if (hidden === 1 && phase === 'answer') { iceJump(e, dj); return; }
   const L = jumpLanding(e); if (!L) return;
   e.jumpCd = JUMP_CD; e.jc = (e.jc || 0) + 1; if (dj) e.dj = true;
   const fx = e.rx, fz = e.rz, y0 = dj && e.mesh ? e.mesh.root.position.y : 0;
@@ -1878,6 +1924,33 @@ function jump(e) {
   place(e, L.x, L.y); e.jump = { fx, fz, t: 0, d: 0.25 + L.k * 0.09, h: 0.9 + L.k * 0.15 + (dj ? 0.3 : 0), y0 };
   if (e.leashOn >= 0) pull(ents[e.leashOn]);
   if (e === me || e.human) beep(620, 0.12, 'triangle', 0.05, 900);
+}
+function iceJump(e, dj) { // 올라타자: 바로 앞 칸으로 점프. 이미 누가 있으면 부딪혀서 그 캐릭터는 1칸 날아가고 나는 제자리로, 둘 다 2초 마비
+  const x = e.gx + e.fx, y = e.gy + e.fy;
+  if (x < 0 || y < 0 || x + e.size > W || y + e.size > H) { if (e.human) say(e, '벽 밖으로는 점프할 수 없어요', 1); return; }
+  const fx = e.rx, fz = e.rz, y0 = dj && e.mesh ? e.mesh.root.position.y : 0;
+  e._iceOK = true; const free = canPlace(e, x, y); e._iceOK = false;
+  if (free) {
+    e.jumpCd = JUMP_CD; e.jc = (e.jc || 0) + 1; if (dj) e.dj = true;
+    place(e, x, y); e.jump = { fx, fz, t: 0, d: 0.34, h: 1.0 + ICE_H + (dj ? 0.3 : 0), y0 };
+    if (e.leashOn >= 0) pull(ents[e.leashOn]);
+    if (e === me || e.human) beep(620, 0.12, 'triangle', 0.05, 900);
+    return;
+  }
+  const hit = [...edgeHits(e, e.fx, e.fy)].map(i => ents[i]).filter(t => t && t.alive && !t.under);
+  if (!hit.length) return; // 보물상자 같은 것에 막혔어요
+  e.jumpCd = JUMP_CD; e.jc = (e.jc || 0) + 1; if (dj) e.dj = true;
+  e.jump = { fx, fz, t: 0, d: 0.4, h: 1.0 + ICE_H, y0 }; e.bump = 0.4; // 부딪힌 뒤 점프하기 직전 칸으로 다시 떨어져요
+  e.stun = BUMP_STUN; e.knock = 0.4;
+  for (const t of hit) {
+    if (t.ride >= 0) dismount(t); if (t.rideC) dismountC(t);
+    t.stun = BUMP_STUN; t.knock = 0.4; t.fx = e.fx; t.fy = e.fy;
+    t._iceOK = true; const can = canPlace(t, t.gx + e.fx, t.gy + e.fy); t._iceOK = false;
+    if (can) { const tfx = t.rx, tfz = t.rz; t._iceOK = true; place(t, t.gx + e.fx, t.gy + e.fy); t._iceOK = false; t.jump = { fx: tfx, fz: tfz, t: 0, d: 0.35, h: 0.9 }; t.jc = (t.jc || 0) + 1; }
+    if (t.human) say(t, `${esc(e.name)}이(가) 점프로 부딪혀서 날아갔어요!<br>2초 동안 마비예요`, 1.4);
+  }
+  if (e.human) say(e, `${esc(hit[0].name)}에게 부딪혔어요!<br>2초 동안 마비예요`, 1.4);
+  if (e === me || hit.includes(me)) beep(160, 0.15, 'square', 0.06);
 }
 function eliminate(e, why) {
   if (e.heart && e.alive) { const spot = freeCellNear(e, Math.max(0, Math.min(W - e.size, e.gx)), Math.max(0, Math.min(H - e.size, e.gy)), null, e.size); if (spot) { e.fallAfterJump = false; place(e, spot[0], spot[1]); if (e.human) say(e, '하트 덕분에 떨어지지 않았어요!', 1.6); return; } }
@@ -2402,7 +2475,9 @@ function render(dt, now) {
     else ms.root.visible = true;
     if ((e.rideC || e.onChest) && !e.fall && !e.jump) y = 0.42; // 보물상자 위
     if (e.ride >= 0 && ents[e.ride] && ents[e.ride].mesh && !e.fall) { const t = ents[e.ride]; e.rx = t.rx; e.rz = t.rz; y = t.mesh.root.position.y + t.mesh.G.top * (t.size > 1 ? 2.7 : 1); } // 올라탄 도마뱀
-    ms.root.position.set(e.rx, y, e.rz);
+    const iy = hidden === 1 && !e.fall && e.ride < 0 && onIce(e) ? ICE_H : 0; e.iceY = (e.iceY || 0) + (iy - (e.iceY || 0)) * Math.min(1, dt * (e.jump ? 6 : 14)); if (!e.fall) y += e.iceY;
+    let bo = 0; if (e.bump > 0) { e.bump -= dt; bo = Math.sin(Math.max(0, 1 - e.bump / 0.4) * Math.PI) * 0.45; }
+    ms.root.position.set(e.rx + e.fx * bo, y, e.rz + e.fy * bo);
     ms.pose.visible = !e.under; // 땅속 두더지는 그림자만
     if (e.under && e.alive) { if (!ms.hole) { ms.hole = new THREE.Mesh(holeGeo, holeMat); ms.hole.rotation.x = -Math.PI / 2; ms.hole.position.y = 0.03; ms.root.add(ms.hole); } ms.hole.visible = true; ms.hole.scale.setScalar(1 + Math.sin(now / 90) * 0.06); } else if (ms.hole) ms.hole.visible = false;
     const sc = s === 1 ? 1 : 2.7; ms.root.scale.setScalar(sc + (ms.root.scale.x - sc) * 0.85);
@@ -2655,7 +2730,7 @@ const SB_URL = 'https://itcyydbdcxgegvsbcgmv.supabase.co', SB_KEY = 'eyJhbGciOiJ
 const CF_RELAY = ''; // Cloudflare 중계 주소(relay-cf 를 배포한 뒤 https://alpaca-ox-relay.<계정>.workers.dev 를 넣어요). 비어 있으면 안 써요
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY && { cf: CF_RELAY }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
-const RELAY_NS = 'aox1/', BUILD = '12-22 17:30', RELAY_TO = 25000;
+const RELAY_NS = 'aox1/', BUILD = '12-22 18:30', RELAY_TO = 25000;
 function peerTransport() {
   const T = { conns: {}, peer: null, relays: [], sn: 0 };
   T.host = (code, cb) => {
@@ -3081,6 +3156,7 @@ function applySnap(m) {
   m.e.forEach((a, i) => {
     const e = ents[i]; if (!e || !Array.isArray(a)) return;
     const [gx, gy, dc, size, fl, score, kc, sc, ban, lo, flc, jc, rd] = a;
+    if (e.flcSeen && jc !== e.jc && hidden === 1 && gx === e.gx && gy === e.gy) e.bump = 0.4;
     if (e.flcSeen && jc !== e.jc) e.jump = { fx: e.rx, fz: e.rz, t: 0, d: 0.35, h: 1.1, y0: e.jump && e.mesh ? e.mesh.root.position.y : 0 }; e.jc = jc;
     if (flc !== e.flc) { if (e.flcSeen) e.fly = { fx: e.rx, fz: e.rz, t: 0, d: 0.75 }; e.flc = flc; }
     if ((gx !== e.gx || gy !== e.gy) && !e.fly && !e.jump) e.hop = 1;
