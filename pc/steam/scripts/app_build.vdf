@@ -1,7 +1,7 @@
 "AppBuild"
 {
 	"AppID" "0000000"
-	"Desc" "Alpaca OX Quiz PC 1.0.0"
+	"Desc" "Alpaca OX Quiz PC 1.1.0"
 	"ContentRoot" "..\content\"
 	"BuildOutput" "..\output\"
 	"SetLive" ""

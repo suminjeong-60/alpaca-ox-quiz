@@ -22,12 +22,12 @@ app.on('browser-window-created', async (e, win) => {
   rep.origin = await ev("location.href");
   rep.lobbyShown = await ev("!document.getElementById('lobby').classList.contains('hide')");
   await shot('1-lobby');
-  await ev("aoxPc.showTab('closet')"); await wait(600); await shot('2-closet');
-  await ev("aoxPc.showTab('set')"); await wait(400);
-  await ev("document.querySelector('#pcEmo .slots button[data-i=\"0\"]').click(); document.querySelector('#pcEmo .all button[data-k=\"6\"]').click();"); await wait(600);
-  rep.emoSlots = await ev("aoxEmo.slots()"); rep.emoStored = await ev("localStorage.getItem('aoxEmoKeys')");
-  await shot('3-settings');
-  await ev("aoxPc.showTab('play')"); await wait(300);
+  await ev("aoxDesk.showTab('char')"); await wait(600); await shot('2-char');
+  await ev("document.getElementById('setBtn').click()"); await wait(400);
+  await ev("document.querySelector('.emoSlots button[data-i=\"0\"]').click(); document.querySelector('.emoAll button[data-k=\"6\"]').click();"); await wait(600);
+  rep.emoStored = await ev("localStorage.getItem('aoxEmoKeys')");
+  await shot('3-settings'); await ev("document.getElementById('setClose').click()");
+  await ev("aoxDesk.showTab('play')"); await wait(300);
   await ev("document.getElementById('mkRoom').click()");
   for (let i = 0; i < 40; i++) { await wait(500); const t = await ev("document.getElementById('start').textContent"); if (/^게임 시작/.test(t)) break; }
   rep.invite = await ev("document.getElementById('invite').value");
@@ -43,8 +43,8 @@ app.on('browser-window-created', async (e, win) => {
   await key('Left'); await key('Left'); rep.keyTest.afterLeft = await me();
   await key('R', 'KeyR'); rep.keyTest.afterR = await me();
   await key('E', 'KeyE'); rep.keyTest.afterE = await me();
-  await wait(1200); await key('Q', 'KeyQ'); await wait(800); rep.keyTest.afterQ = await me();
-  await wait(2200); await key('W', 'KeyW'); rep.keyTest.afterW = await me();
+  rep.keyTest.phQ = (await ev('__aoxDbg()')).phase; await wait(1200); await key('Q', 'KeyQ'); await wait(800); rep.keyTest.afterQ = await me(); rep.keyTest.phQ2 = (await ev('__aoxDbg()')).phase;
+  await wait(1200); await key('W', 'KeyW'); rep.keyTest.afterW = await me();
   await key('A', 'KeyA'); await key('D', 'KeyD'); rep.keyTest.afterAD = await me();
   rep.keysHint = await ev("document.getElementById('keys').textContent");
   await key('1', 'Digit1');

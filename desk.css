@@ -1,0 +1,25 @@
+/* 넓은 화면 로비 (html.desk 일 때만) */
+html.desk #lobby{inset:0;left:0;right:0;width:auto;background:none;box-shadow:none;padding:0;overflow:hidden;pointer-events:none}
+html.desk .dkHide{display:none!important}
+#dkTop{position:absolute;top:0;left:0;right:0;height:64px;display:flex;align-items:center;gap:22px;padding:0 22px;background:linear-gradient(180deg,rgba(28,22,48,.86),rgba(28,22,48,.4));pointer-events:auto}
+html.desk #dkTop h1{font-size:30px;margin:0;color:#fff;white-space:nowrap;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+#dkTabs{display:flex;height:100%}
+#dkTabs button{background:none;box-shadow:none;color:rgba(255,255,255,.72);font-size:20px;border-radius:0;padding:0 16px;height:100%;min-height:0;border-bottom:4px solid transparent}
+#dkTabs button:hover{color:#fff}#dkTabs button.on{color:#fff;border-bottom-color:var(--acc)}#dkTabs button:active{transform:none}
+#dkTopR{margin-left:auto;display:flex;gap:8px;align-items:center}
+html.desk .lobBtns{display:flex;gap:8px;margin:0}
+#dkTopR button{min-height:38px;padding:6px 14px;font-size:17px;background:rgba(255,255,255,.16);color:#fff;box-shadow:none}
+#dkTopR button:hover{background:rgba(255,255,255,.28)}
+#dkLeft{position:absolute;top:82px;left:22px;bottom:22px;width:360px;display:flex;flex-direction:column;pointer-events:none}
+#dkPanel{pointer-events:auto;background:rgba(255,253,248,.95);border-radius:18px;padding:14px 18px 18px;overflow-y:auto;max-height:100%;box-shadow:0 8px 30px rgba(40,30,70,.22)}
+#dkPanel section{display:none}#dkPanel section.on{display:block}#dkPanel section>h3:first-child{margin-top:4px}
+html.desk #mkRoom,html.desk #start{width:100%;min-height:74px;font-size:30px;border-radius:16px;background:linear-gradient(180deg,#ffd257,#ffa51e);box-shadow:0 5px 0 #c97a00}
+html.desk #start{font-size:21px;line-height:1.2}html.desk #readyBtn{width:100%;min-height:60px;font-size:26px}
+#dkBottomWrap{position:absolute;left:404px;right:284px;bottom:22px;display:flex;justify-content:center;pointer-events:none}
+#dkBottom{pointer-events:auto;width:min(420px,100%);background:rgba(255,253,248,.92);border-radius:16px;padding:10px 14px;box-shadow:0 6px 24px rgba(40,30,70,.2)}
+#dkBottom #nm{width:100%}
+html.desk #friends{position:fixed;top:82px;right:22px;width:250px;max-height:calc(100vh - 104px);overflow-y:auto;margin:0;z-index:10}
+/* 상점·환경설정은 왼쪽 패널 자리에 떠서 가운데 캐릭터가 보여요 */
+html.desk .modal.side{background:transparent;place-items:start;padding:82px 0 22px 22px;pointer-events:none}
+html.desk .modal.side .panel{pointer-events:auto;width:380px;max-height:calc(100vh - 104px);box-shadow:0 8px 30px rgba(40,30,70,.25)}
+@media(max-width:1100px){#dkTop h1{font-size:24px}#dkTabs button{font-size:17px;padding:0 10px}#dkLeft,html.desk .modal.side .panel{width:320px}#dkBottomWrap{left:360px;right:280px}}

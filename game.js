@@ -30,7 +30,7 @@ store.friends = store.friends || {};
 const TEAMS = { B: { n: '흑', c: '#3a3840' }, W: { n: '백', c: '#f7f5f0' } };
 let view = 'main', gameMode = 'solo'; // 로비/대기방, 개인전/팀전
 const myColor = () => gameMode === 'team' ? TEAMS[P.team].c : P.color;
-const myRep = () => P.rep && P.rep.sp ? P.rep : { sp: P.sp || 'alpaca', color: P.color, hat: P.hat };
+const myRep = () => P.rep && P.rep.sp ? P.rep : { sp: P.sp || 'alpaca', color: P.color, hat: P.hat, gl: P.gl, ti: P.ti };
 
 const A1 = ['말랑', '폭신', '보송', '몽실', '뽀짝', '새침', '느긋', '씩씩', '졸린', '반짝'];
 const A2 = ['알파카', '라마', '솜뭉치', '구름', '털뭉치', '풀뜯개', '콩떡', '모찌', '하품이', '당근'];
@@ -40,12 +40,30 @@ BOTS.length = PLAYERS - 1;
 const PALETTE = ['#f6ead7', '#ffffff', '#f7c6d9', '#ffd27a', '#bfe3ff', '#c9f2c7', '#d9c2ff', '#ffb38a', '#a1887f', '#5d5d5d', '#ff8fa3', '#9ad0c2'];
 const HATS = [
   { id: 'none', name: '모자 없음', price: 0 },
-  { id: 'ribbon', name: '리본', price: 200 },
-  { id: 'straw', name: '밀짚모자', price: 300 },
-  { id: 'beanie', name: '비니', price: 400 },
-  { id: 'party', name: '고깔모자', price: 500 },
-  { id: 'crown', name: '왕관', price: 800 },
+  { id: 'ribbon', name: '리본', price: 450 },
+  { id: 'straw', name: '밀짚모자', price: 480 },
+  { id: 'beanie', name: '비니', price: 500 },
+  { id: 'party', name: '고깔모자', price: 520 },
+  { id: 'crown', name: '왕관', price: 580 },
 ];
+const GLASSES = [
+  { id: 'none', name: '안경 없음', price: 0 },
+  { id: 'g_round', name: '동그란 안경', price: 430 },
+  { id: 'g_black', name: '까만 선글라스', price: 470 },
+  { id: 'g_star', name: '별 선글라스', price: 520 },
+  { id: 'g_heart', name: '하트 선글라스', price: 540 },
+  { id: 'g_rainbow', name: '무지개 선글라스', price: 560 },
+];
+const TIES = [
+  { id: 'none', name: '나비넥타이 없음', price: 0 },
+  { id: 't_red', name: '빨간 나비넥타이', price: 440 },
+  { id: 't_blue', name: '파란 나비넥타이', price: 460 },
+  { id: 't_dot', name: '물방울 나비넥타이', price: 500 },
+  { id: 't_check', name: '체크 나비넥타이', price: 510 },
+  { id: 't_gold', name: '금색 나비넥타이', price: 570 },
+];
+const cleanGl = g => GLASSES.some(x => x.id === g) ? g : 'none';
+const cleanTi = t => TIES.some(x => x.id === t) ? t : 'none';
 // 캐릭터: A = 기술1(스페이스), B = 기술2(J)
 const SPECIES = {
   alpaca: { n: '알파카', i: '🦙', A: '뒷발차기', B: '침뱉기', Al: '뒷발<br>차기', Bl: '침<br>뱉기', Bs: '퉤!', d: '뒷발로 뒤에 있는 캐릭터를 2칸 밀고(뒤가 막히면 1칸), 침으로 앞 캐릭터를 5초 묶어요(기술·점프 금지).' },
@@ -89,6 +107,11 @@ const lvTier = L => CL_TIERS[Math.floor((Math.max(1, L) - 1) / 4)];
 const lvName = L => `${lvTier(L).n} ${CL_LEAF[(Math.max(1, L) - 1) % 4]}클로버`;
 P.xp = Math.max(0, Math.floor(+P.xp || 0));
 const myLv = () => lvOf(P.xp);
+// 상점 코인: 레벨이 오를 때마다 COIN_PER_LV개. 물건값은 450~580이라 5레벨쯤 오르면 하나를 살 수 있어요
+const COIN_PER_LV = 100, BETA_FREE = true; // 베타 동안은 모두 무료
+if (typeof P.coins !== 'number') P.coins = (myLv() - 1) * COIN_PER_LV; // 이미 오른 레벨만큼 처음에 넣어 줘요
+P.gl = P.gl || 'none'; P.ti = P.ti || 'none'; P.mute = !!P.mute;
+const DESK = document.documentElement.classList.contains('desk'); // 넓은 화면 로비(desk.js가 배치해요)
 function drawClover(g, cx, cy, r, L) { // 2D 캔버스에 클로버 그리기
   if (!L) return;
   const t = lvTier(L), n = (L - 1) % 4 + 1;
@@ -702,6 +725,73 @@ function hatMesh(id) {
 function setHat(e, id) {
   const ms = e.mesh; if (ms.hat) { ms.pose.remove(ms.hat); ms.hat = null; }
   if (id && id !== 'none') { ms.hat = hatMesh(id); ms.hat.position.set(0, ms.G.hat[0], ms.G.hat[1]); ms.pose.add(ms.hat); }
+  setAcc(e);
+}
+// 선글라스·나비넥타이: 눈 높이(face y)와 목 높이(neck y)는 캐릭터마다 정하고, 앞쪽 거리는 모델 표면을 재서 맞춰요
+const ACC_POS = {
+  alpaca3d: { face: [0.96, 1.05], neck: [0.7, 1.1] }, cat3d: { face: [0.74, 1.05], neck: [0.47, 1] },
+  bichon3d: { face: [0.8, 1.05], neck: [0.5, 1] }, bird3d: { face: [0.8, 1.1], neck: [0.5, 0.9] },
+  lizard3d: { face: [0.71, 1.6], neck: [0.37, 0.85] }, mole3d: { face: [0.74, 0.95], neck: [0.5, 0.95] },
+};
+const _accZ = new Map(), _v1 = new THREE.Vector3();
+function accFront(ms, y, key) { // 정면에서 그 높이(가운데 ±0.06)의 몸 표면 앞쪽 끝(포즈 좌표). 뼈대 모델도 실제 모양대로 재요
+  const k = key + ':' + y; if (_accZ.has(k)) return _accZ.get(k);
+  let z = null;
+  try {
+    ms.root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(ms.pose.matrixWorld).invert();
+    (ms.hi || ms.root).traverseVisible(o => {
+      if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+      const pos = o.geometry.attributes.position, sk = o.isSkinnedMesh && o.boneTransform, step = pos.count > 40000 ? 2 : 1;
+      for (let i = 0; i < pos.count; i += step) {
+        _v1.fromBufferAttribute(pos, i); if (sk) o.boneTransform(i, _v1);
+        _v1.applyMatrix4(o.matrixWorld).applyMatrix4(inv);
+        if (Math.abs(_v1.x) < 0.06 && Math.abs(_v1.y - y) < 0.035 && (z === null || _v1.z > z)) z = _v1.z;
+      }
+    });
+  } catch (e) { z = null; }
+  if (z != null) _accZ.set(k, z); return z;
+}
+function accPos(ms) {
+  const k = Object.keys(SPECIES_GEO).find(x => SPECIES_GEO[x] === ms.G) || 'x', d = ACC_POS[k], Gh = ms.G.head || [1, 0.3];
+  const fy = d ? d.face[0] : Gh[0] - 0.02, ny = d ? d.neck[0] : (ms.G.mouth || Gh[0] - 0.3) - 0.2;
+  const fz = accFront(ms, fy, k), nz = accFront(ms, ny, k);
+  return { face: [fy, fz != null ? fz + 0.015 : Gh[1] + 0.16, d ? d.face[1] : 1], neck: [ny, nz != null ? nz + 0.01 : Gh[1] + 0.02, d ? d.neck[1] : 1] };
+}
+const shapeGeo = (pts, s) => { const sh = new THREE.Shape(); pts.forEach(([x, y], i) => i ? sh.lineTo(x * s, y * s) : sh.moveTo(x * s, y * s)); return new THREE.ShapeGeometry(sh); };
+const STAR_PTS = Array.from({ length: 10 }, (_, i) => { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.45 : 1; return [Math.cos(a) * r, Math.sin(a) * r]; });
+const HEART_PTS = Array.from({ length: 28 }, (_, i) => { const t = i / 28 * Math.PI * 2; return [16 * Math.sin(t) ** 3 / 17, (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 17]; });
+function glassesMesh(id) {
+  const g = new THREE.Group(), frame = lam(id === 'g_round' ? '#6b4226' : '#1d1b26');
+  const lc = { g_round: '#e6f6ff', g_black: '#17151f', g_star: '#ffcf33', g_heart: '#ff4d8d' }[id];
+  const lensMat = id === 'g_rainbow' ? new THREE.MeshBasicMaterial({ map: tex(64, 64, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); ['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#6a4c93'].forEach((x, i) => gr.addColorStop(i / 4, x)); c.fillStyle = gr; c.fillRect(0, 0, w, h); }), transparent: true, opacity: 0.92, side: THREE.DoubleSide })
+    : new THREE.MeshLambertMaterial({ color: lc, transparent: true, opacity: id === 'g_round' ? 0.35 : 0.9, side: THREE.DoubleSide });
+  for (const s of [-1, 1]) {
+    let lens, rim;
+    if (id === 'g_star') { lens = new THREE.Mesh(shapeGeo(STAR_PTS, 0.085), lensMat); rim = new THREE.Mesh(shapeGeo(STAR_PTS, 0.1), frame); }
+    else if (id === 'g_heart') { lens = new THREE.Mesh(shapeGeo(HEART_PTS, 0.075), lensMat); rim = new THREE.Mesh(shapeGeo(HEART_PTS, 0.088), frame); }
+    else { lens = new THREE.Mesh(new THREE.CircleGeometry(id === 'g_round' ? 0.062 : 0.068, 22), lensMat); rim = new THREE.Mesh(new THREE.TorusGeometry(id === 'g_round' ? 0.064 : 0.07, 0.011, 6, 22), id === 'g_rainbow' ? lam('#ffffff') : frame); }
+    lens.position.set(s * 0.088, 0, 0.006); rim.position.set(s * 0.088, 0, id === 'g_star' || id === 'g_heart' ? 0 : 0.004); g.add(rim, lens);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.16), frame); arm.position.set(s * 0.158, 0.01, -0.075); g.add(arm);
+  }
+  const br = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.012), frame); br.position.set(0, 0.018, 0.004); g.add(br);
+  return g;
+}
+function tieMesh(id) {
+  const g = new THREE.Group(), col = { t_red: '#e63946', t_blue: '#3a86ff', t_dot: '#ff6f91', t_check: '#2a9d8f', t_gold: '#ffc83d' }[id] || '#e63946';
+  const mat = id === 't_dot' ? new THREE.MeshLambertMaterial({ map: tex(64, 64, (c, w, h) => { c.fillStyle = col; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) if ((i + j) % 2 === 0) { c.beginPath(); c.arc(i * 11 + 5, j * 11 + 5, 3.2, 0, 7); c.fill(); } }) })
+    : id === 't_check' ? new THREE.MeshLambertMaterial({ map: tex(64, 64, (c, w, h) => { c.fillStyle = '#f1faee'; c.fillRect(0, 0, w, h); c.fillStyle = col; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2 === 0) c.fillRect(i * 8, j * 8, 8, 8); }) })
+    : id === 't_gold' ? new THREE.MeshPhongMaterial({ color: col, shininess: 90, specular: '#fff3b0' }) : lam(col);
+  for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.13, 4), mat); c.rotation.z = s * Math.PI / 2; c.rotation.x = Math.PI / 4; c.position.x = s * 0.062; g.add(c); }
+  const k = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 8), mat); g.add(k); g.scale.z = 0.55;
+  return g;
+}
+function setAcc(e) {
+  const ms = e.mesh; if (!ms || !ms.pose) return;
+  if (e.isPlayer) { e.gl = P.gl; e.ti = P.ti; }
+  for (const k of ['gl', 'ti']) if (ms[k]) { ms.pose.remove(ms[k]); ms[k] = null; }
+  const A = accPos(ms);
+  if (e.gl && e.gl !== 'none') { const m = glassesMesh(e.gl); m.position.set(0, A.face[0], A.face[1]); m.scale.setScalar(A.face[2]); ms.pose.add(m); ms.gl = m; }
+  if (e.ti && e.ti !== 'none') { const m = tieMesh(e.ti); m.position.set(0, A.neck[0], A.neck[1]); m.scale.multiplyScalar(A.neck[2]); ms.pose.add(m); ms.ti = m; }
 }
 function setBubble(e, on) { const ms = e.mesh; if (on && !ms.bubble) { ms.bubble = new THREE.Mesh(bubbleGeo, bubbleMat); ms.bubble.position.y = 0.6; ms.pose.add(ms.bubble); } if (!on && ms.bubble) { ms.pose.remove(ms.bubble); ms.bubble = null; } }
 
@@ -723,7 +813,7 @@ function nameTag(text, kind, lv) {
   const tx = new THREE.CanvasTexture(c), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthWrite: false, transparent: true }));
   const h = 0.3; s.scale.set(h * c.width / 46, h, 1); s.userData.hw = s.scale.x / 2; s.userData.clx = lv ? (26 / c.width - 0.5) * s.scale.x : 0; s.renderOrder = 5; return s;
 }
-const EMOS = [null, { e: '😠', n: '화남' }, { e: '😢', n: '슬픔' }, { e: '😂', n: '웃음' }, { e: '😫', n: '좌절' }, { e: '😄', n: '기쁨' }];
+const EMOS = [null, { e: '😠', n: '화남' }, { e: '😢', n: '슬픔' }, { e: '😂', n: '웃음' }, { e: '😫', n: '좌절' }, { e: '😄', n: '기쁨' }, { e: '👍', n: '좋아' }, { e: '👋', n: '안녕' }, { e: '😎', n: '멋짐' }, { e: '😍', n: '반함' }, { e: '😱', n: '깜짝' }, { e: '🤔', n: '생각' }, { e: '🥳', n: '축하' }, { e: '😭', n: '엉엉' }, { e: '🙏', n: '부탁' }, { e: '🔥', n: '불타' }, { e: '❤️', n: '하트' }, { e: '🤣', n: '빵터짐' }, { e: '😴', n: '졸림' }, { e: '👏', n: '박수' }, { e: '💪', n: '힘내' }, { e: '🎉', n: '파티' }];
 const emoMats = EMOS.map(x => x && new THREE.SpriteMaterial({ map: tex(96, 96, (g, w, h) => { g.font = '76px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(x.e, 48, 54); }), depthWrite: false, transparent: true }));
 const clvSparkMat = new THREE.SpriteMaterial({ map: tex(64, 64, (g, w, h) => { const gr = g.createRadialGradient && g.createRadialGradient(32, 32, 0, 32, 32, 30); if (gr && gr.addColorStop) { gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,250,220,0.9)'); gr.addColorStop(1, 'rgba(255,240,180,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); } g.fillStyle = '#fff'; g.beginPath(); g.moveTo(32, 2); g.quadraticCurveTo(32, 32, 62, 32); g.quadraticCurveTo(32, 32, 32, 62); g.quadraticCurveTo(32, 32, 2, 32); g.quadraticCurveTo(32, 32, 32, 2); g.fill(); }), depthWrite: false, depthTest: false, transparent: true, blending: THREE.AdditiveBlending });
 const camRight = new THREE.Vector3(), tagOff = new THREE.Vector3(), YAX = new THREE.Vector3(0, 1, 0);
@@ -969,7 +1059,7 @@ function spitTick(dt) {
 // ---------- 소리 ----------
 let actx = null;
 function beep(f, d = 0.12, type = 'sine', v = 0.08, f2) {
-  if (!actx) return;
+  if (!actx || P.mute) return;
   try { const o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.frequency.value = f; if (f2) o.frequency.exponentialRampToValueAtTime(f2, actx.currentTime + d); g.gain.value = v; g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + d); o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + d); } catch (e) {}
 }
 
@@ -1003,7 +1093,7 @@ function newGame() {
     const isP = i === 0, rm = i > 0 && i < nH ? seatsH[i - 1] : null, sp = isP ? cleanSp(P.sp) : rm ? cleanSp(rm.sp) : botSp();
     const tm = gameMode === 'team' ? (isP ? P.team : rm ? (rm.team === 'W' ? 'W' : 'B') : (nB <= nW ? 'B' : 'W')) : null; if (tm === 'B') nB++; else if (tm === 'W') nW++; // 팀전: 흑·백만, AI는 인원 맞춰 나눠요
     const color = tm ? TEAMS[tm].c : isP ? P.color : rm ? rm.color : sp === 'alpaca' ? pick(PALETTE) : '#ffffff';
-    const e = { id: i, isPlayer: isP, human: isP || !!rm, remote: rm ? rm.pid : null, hat: isP ? P.hat : rm ? rm.hat : 'none', inp: null, kc: 0, sc: 0, flc: 0, name: isP ? myName() : rm ? rm.name : BOTS[i - nH], gx: 0, gy: 0, size: 1, fx: 0, fy: -1, alive: true, score: 0, firsts: 0, moveCd: 0, kickCd: 0, kickT: 0, spitCd: 0, spitT: 0, spitBan: 0, region: 'N', enter: Infinity, shield: false, leashBy: -1, leashOn: -1, fly: null, fall: null, out: 0, bot: {}, rx: 0, rz: 0, hop: 0, knock: 0, sp, ride: -1, rider: -1, under: 0, mesh: makeAlpacaMesh(color, sp), outRound: 0, lv: isP ? myLv() : rm ? cleanLv(rm.lv) : 0, team: tm };
+    const e = { id: i, isPlayer: isP, human: isP || !!rm, remote: rm ? rm.pid : null, hat: isP ? P.hat : rm ? rm.hat : 'none', gl: isP ? P.gl : rm ? rm.gl : 'none', ti: isP ? P.ti : rm ? rm.ti : 'none', inp: null, kc: 0, sc: 0, flc: 0, name: isP ? myName() : rm ? rm.name : BOTS[i - nH], gx: 0, gy: 0, size: 1, fx: 0, fy: -1, alive: true, score: 0, firsts: 0, moveCd: 0, kickCd: 0, kickT: 0, spitCd: 0, spitT: 0, spitBan: 0, region: 'N', enter: Infinity, shield: false, leashBy: -1, leashOn: -1, fly: null, fall: null, out: 0, bot: {}, rx: 0, rz: 0, hop: 0, knock: 0, sp, ride: -1, rider: -1, under: 0, mesh: makeAlpacaMesh(color, sp), outRound: 0, lv: isP ? myLv() : rm ? cleanLv(rm.lv) : 0, team: tm };
     ents.push(e);
   }
   me = ents[0];
@@ -1013,8 +1103,8 @@ function newGame() {
   for (const e of ents) { if (e === me) continue; while (k < neutral.length && !canPlace(e, neutral[k][0], neutral[k][1])) k++; place(e, neutral[k][0], neutral[k][1]); k++; }
   for (const e of ents) { e.rx = wx(e.gx); e.rz = wz(e.gy); e.fy = e.gy < H / 2 ? 1 : -1; }
   for (const e of ents) if (e.human) setHat(e, e.hat);
-  if (mode === 'host' && net) for (const e of ents) if (e.remote) net.to(e.remote, { t: 'start', you: e.id, qids: Q.map(q => q.id), seats: ents.map(f => ({ s: f.sp, n: f.name, c: '#' + f.mesh.mat.color.getHexString(), h: f.hat, hu: f.human ? 1 : 0, x: f.gx, y: f.gy, l: f.lv || 0, tm: f.team || '' })), gm: gameMode, ar: arena });
-  $('lobby').classList.add('hide'); $('friends').classList.add('hide'); $('hud').classList.remove('hide'); setKeysHint();
+  if (mode === 'host' && net) for (const e of ents) if (e.remote) net.to(e.remote, { t: 'start', you: e.id, qids: Q.map(q => q.id), seats: ents.map(f => ({ s: f.sp, n: f.name, c: '#' + f.mesh.mat.color.getHexString(), h: f.hat, g: f.gl || 'none', ti: f.ti || 'none', hu: f.human ? 1 : 0, x: f.gx, y: f.gy, l: f.lv || 0, tm: f.team || '' })), gm: gameMode, ar: arena });
+  $('lobby').classList.add('hide'); $('friends').classList.add('hide'); $('mShop').classList.add('hide'); $('mSet').classList.add('hide'); $('hud').classList.remove('hide'); setKeysHint();
   $('spd').classList.add('hide'); $('quit').classList.add('hide');
   $('qtext').textContent = '곧 시작해요!'; $('qmeta').style.visibility = 'hidden'; $('qans').textContent = ''; timerShow('', 'read');
   camMode = 'follow'; specE = null;
@@ -2043,10 +2133,10 @@ function showResults(earned, xpm) {
   }
   const lv0 = myLv(), gain = xpDone ? 0 : (xpm && xpm.get(me.id)) || XP_LAST;
   if (!xpDone) { xpDone = true; P.xp += gain; } // 순위만큼 경험치: 1·2·3등은 더, 4등부터는 모두 같아요
-  const lv1 = myLv(); me.lv = lv1;
+  const lv1 = myLv(); me.lv = lv1; const coinUp = lv1 > lv0 ? (lv1 - lv0) * COIN_PER_LV : 0; if (coinUp) P.coins = (P.coins | 0) + coinUp;
   store.games = (store.games || 0) + 1; save();
   roomProfile(); // 친구 방에도 새 클로버·경험치를 알려요
-  const xpLine = `<p class="xpres">${cloverImg(lv1)} 경험치 +${gain.toLocaleString()}${me.coinXp ? `(코인 +${me.coinXp})` : ''}${lv1 > lv0 ? ` · <b>레벨 업! ${lvName(lv1)}(Lv ${lv1})가 됐어요</b>` : ` · ${lvName(lv1)} Lv ${lv1}`}</p>`;
+  const xpLine = `<p class="xpres">${cloverImg(lv1)} 경험치 +${gain.toLocaleString()}${me.coinXp ? `(코인 +${me.coinXp})` : ''}${lv1 > lv0 ? ` · <b>레벨 업! ${lvName(lv1)}(Lv ${lv1})가 됐어요 · 코인 +${coinUp}</b>` : ` · ${lvName(lv1)} Lv ${lv1}`}</p>`;
   const myRank = surv.indexOf(me), myE = earned.get(me.id) || 0;
   const all = placeOrder(ents), win = all[0];
   const title = !surv.length ? (win === me ? '모두 탈락! 가장 오래 버틴 내가 1등이에요' : `모두 탈락했어요. ${esc(win.name)}이(가) 1등이에요`) : me.alive ? (myRank === 0 ? '우승! 최고의 알파카예요' : `끝까지 살아남았어요 (${myRank + 1}등)`) : `${me.outRound}번 문제에서 탈락했어요`;
@@ -2070,10 +2160,10 @@ function renderRank() {
   const show = list.slice(0, 15); if (mi >= 15) show.push(list[mi]);
   $('rank').innerHTML = `<ol>${show.map(x => `<li class="${x.me ? 'me' : ''}"><span class="n">${list.indexOf(x) + 1}</span><span>${x.me ? cloverImg(myLv()) : ''}${esc(x.name)}${x.me ? '' : '<span class="bot">AI</span>'}</span><span>${x.v.toLocaleString()}P</span></li>`).join('')}</ol><p class="cash">게임 ${store.games || 0}판 · 이 기기에만 저장돼요</p>`;
 }
-const helloMsg = () => ({ t: 'hello', name: myName(), color: myColor(), hat: P.hat, sp: P.sp, lv: myLv(), u: P.uid, x: P.xp | 0, rp: myRep(), tm: P.team });
-const cleanRep = r => r && typeof r === 'object' ? { sp: cleanSp(r.sp), color: cleanColor(r.color), hat: cleanHat(r.hat) } : null;
+const helloMsg = () => ({ t: 'hello', name: myName(), color: myColor(), hat: P.hat, gl: P.gl, ti: P.ti, gm: store.games | 0, sp: P.sp, lv: myLv(), u: P.uid, x: P.xp | 0, rp: myRep(), tm: P.team });
+const cleanRep = r => r && typeof r === 'object' ? { sp: cleanSp(r.sp), color: cleanColor(r.color), hat: cleanHat(r.hat), gl: cleanGl(r.gl), ti: cleanTi(r.ti) } : null;
 const cleanUid = u => String(u || '').replace(/[^a-z0-9]/gi, '').slice(0, 12);
-function roomProfile() { if (me && phase === 'lobby') me.mesh.mat.color.set(myColor()); if (mode === 'host' && roster[0]) { Object.assign(roster[0], { name: myName(), color: myColor(), hat: P.hat, sp: P.sp, lv: myLv(), uid: P.uid, xp: P.xp | 0, rep: myRep(), team: P.team }); sendRoster(); renderRoom(); } else if (mode === 'client' && net) net.send(helloMsg()); }
+function roomProfile() { socTrack(); if (me && phase === 'lobby') me.mesh.mat.color.set(myColor()); if (mode === 'host' && roster[0]) { Object.assign(roster[0], { name: myName(), color: myColor(), hat: P.hat, gl: P.gl, ti: P.ti, gm: store.games | 0, sp: P.sp, lv: myLv(), uid: P.uid, xp: P.xp | 0, rep: myRep(), team: P.team }); sendRoster(); renderRoom(); } else if (mode === 'client' && net) net.send(helloMsg()); }
 function renderLevel() { // 대기실: 내 클로버와 경험치 게이지
   const L = myLv(), t = lvTier(L), cv = $('lvClover');
   if (cv) { try { const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); drawClover(g, 48, 46, 40, L); } catch (e) {} cv.classList.toggle('sp', !!t.sp); cv.setAttribute('aria-label', lvName(L)); }
@@ -2088,7 +2178,7 @@ function renderLevel() { // 대기실: 내 클로버와 경험치 게이지
 }
 function renderSpInfo() { // 고른 캐릭터 설명
   const S = SPECIES[P.sp], I = SP_INFO[P.sp] || SP_INFO.alpaca;
-  $('spDesc').innerHTML = `<b class="spn">${S.i} ${esc(S.n)}</b><span class="spf">${esc(I.f)}</span><span class="skl"><b>${esc(S.A)}</b><kbd>스페이스</kbd> ${esc(I.a)}</span><span class="skl"><b>${esc(S.B)}</b><kbd>J</kbd> ${esc(I.b)}</span><small>마비되면 모든 기술과 점프를 못 해요(두더지는 점프만 못 하고 땅속 시간이 절반). 화면의 캐릭터는 스크롤하거나 끌어서 돌려 볼 수 있어요.</small>`;
+  $('spDesc').innerHTML = `<b class="spn">${S.i} ${esc(S.n)}</b><span class="spf">${esc(I.f)}</span><span class="skl"><b>${esc(S.A)}</b><kbd>E</kbd> ${esc(I.a)}</span><span class="skl"><b>${esc(S.B)}</b><kbd>W</kbd> ${esc(I.b)}</span><small>마비되면 모든 기술과 점프를 못 해요(두더지는 점프만 못 하고 땅속 시간이 절반). 화면의 캐릭터는 스크롤하거나 끌어서 돌려 볼 수 있어요.</small>`;
 }
 function renderLobby() {
   $('nm').value = P.name;
@@ -2101,13 +2191,6 @@ function renderLobby() {
   [...$('sw').querySelectorAll('button')].forEach(b => b.onclick = () => { P.color = b.dataset.c; save(); renderLobby(); roomProfile(); });
   $('cc').oninput = ev => { P.color = ev.target.value; save(); if (me) me.mesh.mat.color.set(P.color); };
   $('cc').onchange = () => { renderLobby(); roomProfile(); };
-  $('cash').textContent = `· 캐시 ${P.cash.toLocaleString()}`;
-  $('hats').innerHTML = HATS.map(h => { const own = P.owned.includes(h.id); return `<button data-h="${h.id}" class="${P.hat === h.id ? 'on' : ''}">${h.name}<small>${own ? (P.hat === h.id ? '쓰는 중' : '갖고 있음') : h.price + ' 캐시'}</small></button>`; }).join('');
-  [...$('hats').children].forEach(b => b.onclick = () => {
-    const h = HATS.find(x => x.id === b.dataset.h);
-    if (!P.owned.includes(h.id)) { if (P.cash < h.price) { b.querySelector('small').textContent = '캐시가 모자라요'; return; } P.cash -= h.price; P.owned.push(h.id); }
-    P.hat = h.id; save(); renderLobby(); roomProfile();
-  });
   if (me) { me.mesh.mat.color.set(myColor()); setHat(me, P.hat); }
   { const r = myRep(), S = SPECIES[r.sp] || SPECIES.alpaca; $('repNote').textContent = `대표 캐릭터: ${S.i} ${S.n}${P.rep ? '' : ' (아직 안 정했어요)'}`; }
   renderRank(); renderRoom();
@@ -2163,18 +2246,19 @@ $('spd').onclick = () => { speed = speed === 1 ? 3 : 1; $('spd').textContent = s
 $('quit').onclick = () => { if (mode === 'client') { leaveRoom('방에서 나왔어요'); return; } if (phase !== 'result') quickFinish(); };
 
 // ---------- 입력 ----------
-const KEYMAP = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0], W: [0, -1], S: [0, 1], A: [-1, 0], D: [1, 0] };
-const CODEK = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', KeyJ: 'j', KeyK: 'k', KeyL: 'l' };
+const KEYMAP = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }; // 이동은 방향키(Q·W·E·R은 기술)
+const CODEK = { KeyQ: 'q', KeyW: 'w', KeyE: 'e', KeyR: 'r', KeyA: 'a', KeyS: 's', KeyD: 'd', KeyJ: 'j', KeyK: 'k', KeyL: 'l', KeyB: 'b' }; // 한글 입력 상태에서도 키 자리로 읽어요
 const normKey = ev => (KEYMAP[ev.key] || ev.key === ' ' || ev.key === 'Shift') ? ev.key : (CODEK[ev.code] || ev.key);
 addEventListener('keydown', ev0 => {
   if (ev0.target && ev0.target.tagName === 'INPUT') return;
   const ev = { key: normKey(ev0), preventDefault: () => ev0.preventDefault() };
   if (ev.key === 'Shift') shiftHeld = true;
   if (KEYMAP[ev.key]) { keys.add(ev.key); keyOrder = ev.key; ev.preventDefault(); }
+  if (ev.key === 'q') { act('jump'); ev.preventDefault(); } if (ev.key === 'w') { act('spit'); ev.preventDefault(); } if (ev.key === 'e') { act('kick'); ev.preventDefault(); } if (ev.key === 'r') { act('turn'); ev.preventDefault(); }
   if (ev.key === 'j' || ev.key === 'J') { act('spit'); ev.preventDefault(); }
   if (ev.key === 'l' || ev.key === 'L') { act('jump'); ev.preventDefault(); }
   if (ev.key === 'b' || ev.key === 'B') { act('turn'); ev.preventDefault(); }
-  if (/^[1-5]$/.test(ev.key) && document.activeElement === document.body) sendEmo(+ev.key);
+  if (/^[1-5]$/.test(ev.key) && document.activeElement === document.body) sendEmo(emoSlotK(+ev.key));
   if (ev.key === ' ' || ev.key === 'k' || ev.key === 'K') { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); act('kick'); ev.preventDefault(); }
 });
 let keyOrder = null;
@@ -2223,6 +2307,13 @@ document.addEventListener('fullscreenchange', fsLabel); document.addEventListene
 $('emoBtn').addEventListener('click', ev => { ev.preventDefault(); $('emoBar').classList.toggle('hide'); });
 $('emoBar').innerHTML = EMOS.map((x, i) => x ? `<button data-k="${i}" aria-label="${x.n}">${x.e}<small>${x.n}</small></button>` : '').join('');
 [...$('emoBar').children].forEach(b => b.addEventListener('click', ev => { ev.preventDefault(); sendEmo(+b.dataset.k); }));
+// 숫자 1~5 단축키마다 고른 이모지(환경설정에서 바꿔요)
+const EMO_DEF = [1, 2, 3, 4, 5];
+function emoSlots() { try { const a = JSON.parse(localStorage.getItem('aoxEmoKeys') || 'null'); if (Array.isArray(a) && a.length === 5) return a.map((k, i) => EMOS[k | 0] ? k | 0 : EMO_DEF[i]); } catch (e) {} return EMO_DEF.slice(); }
+function emoSlotK(n) { return emoSlots()[n - 1] || n; }
+function emoBarBuild() { const s = emoSlots(); $('emoBar').innerHTML = s.map((k, i) => `<button data-k="${k}" aria-label="${EMOS[k].n}">${EMOS[k].e}<small>${i + 1} ${EMOS[k].n}</small></button>`).join(''); [...$('emoBar').children].forEach(b => b.addEventListener('click', ev => { ev.preventDefault(); sendEmo(+b.dataset.k); })); }
+function emoSet(slot, k) { const s = emoSlots(); if (slot >= 0 && slot < 5 && EMOS[k]) { s[slot] = k; try { localStorage.setItem('aoxEmoKeys', JSON.stringify(s)); } catch (e) {} emoBarBuild(); } }
+emoBarBuild();
 function turnOnly() { return padDir ? padTurn : shiftHeld; }
 function heldDir() {
   if (padDir) return padDir;
@@ -2277,7 +2368,7 @@ function skillButtons(client) { // 캐릭터에 맞는 기술 버튼 글자와 �
   sb.classList.toggle('cd', me.sp === 'mole' ? !me.under : ban || (!client && me.spitCd > 0)); const bl = ban ? `금지<br>${Math.ceil(me.spitBan)}` : S.Bl; if (sb.innerHTML !== bl) sb.innerHTML = bl;
   jb.classList.toggle('cd', me.spitBan > 0 || (!client && me.jumpCd > 0)); const jl = me.spitBan > 0 ? `금지<br>${Math.ceil(me.spitBan)}` : '점프'; if (jb.innerHTML !== jl) jb.innerHTML = jl;
 }
-function setKeysHint() { const S = SPECIES[(me && me.sp) || P.sp] || SPECIES.alpaca; $('keys').textContent = `이동: 방향키·WASD · 방향만: Shift+방향키 · ${S.A}: 스페이스 · ${S.B}: J · 점프: L · 뒤로 돌기: B · 이모지: 1~5`; }
+function setKeysHint() { const S = SPECIES[(me && me.sp) || P.sp] || SPECIES.alpaca; $('keys').textContent = `이동: 방향키 · 방향만: Shift+방향키 · 점프: Q · ${S.B}: W · ${S.A}: E·스페이스 · 뒤로 돌기: R · 이모지: 1~5${window.aoxDesktop ? ' · 메뉴: Esc' : ''}`; }
 function hudTick() {
   specUI();
   if (phase === 'lobby' || !me || !me.mesh) return;
@@ -2399,9 +2490,9 @@ function render(dt, now) {
     const f = me.alive ? me : specE, big = f.size > 1 ? 1.8 : 1; camPos.set(f.rx * 0.85, (narrow ? 11 : 8) * big, f.rz + (narrow ? 9 : 8) * big); camLook.set(f.rx * 0.9, 0, f.rz - 1.5);
   } else { camPos.set(0, narrow ? 46 : 21, narrow ? 24 : 15); camLook.set(0, 0, 0.5); }
   const lob = phase === 'lobby' || phase === 'loading', vw = innerWidth, vh = innerHeight;
-  if (lob && !narrow && vw > 700) camera.setViewOffset(vw, vh, Math.min(220, vw * 0.25), 0, vw, vh);
+  if (lob && !narrow && vw > 700) camera.setViewOffset(vw, vh, DESK ? 0 : Math.min(220, vw * 0.25), 0, vw, vh);
   else if (lob) camera.setViewOffset(vw, vh, 0, vh * 0.31, vw, vh);
-  else if (camera.view && camera.view.enabled) camera.clearViewOffset();
+  else if (DESK && !narrow) camera.setViewOffset(vw, vh, 0, -vh * 0.09, vw, vh); else if (camera.view && camera.view.enabled) camera.clearViewOffset();
   const sm = 1 - Math.exp(-dt * 3.5); camera.position.lerp(camPos, sm); camLookS.lerp(camLook, sm); camera.lookAt(camLookS);
   modelLod();
   renderer.render(scene, camera);
@@ -2536,7 +2627,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // 친구 방 연결: 직접 연결(PeerJS)과 중계 서버(Supabase 실시간 + 무료 공개 MQTT)를 함께 써요. 먼저 붙는 쪽으로 들어가요
 const SB_URL = 'https://itcyydbdcxgegvsbcgmv.supabase.co', SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml0Y3l5ZGJkY3hnZWd2c2JjZ212Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQxMjY1NzMsImV4cCI6MjEwOTcwMjU3M30.6HJwqOe49_5TbFn3puQ4WZgM5t9AJLRUxbJYHZ_eEsU'; // 공개(anon) 키: 브라우저에 넣어도 되는 키예요. 실시간 방송만 써요
 const RELAYS = () => window.__oxRelays || [{ sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
-const RELAY_NS = 'aox1/', BUILD = '12-22 00:40', RELAY_TO = 25000;
+const RELAY_NS = 'aox1/', BUILD = '12-22 11:30', RELAY_TO = 25000;
 function peerTransport() {
   const T = { conns: {}, peer: null, relays: [], sn: 0 };
   T.host = (code, cb) => {
@@ -2640,9 +2731,9 @@ function makeRoom() {
   mode = 'host'; net = transport(); netNote('방을 여는 중…');
   const myNet = net; let opened = false;
   clearTimeout(netTimer); netTimer = setTimeout(() => { if (!opened && net === myNet) { closeNet(); netNote('연결 서버가 응답하지 않아 방을 열지 못했어요. 잠시 뒤 다시 하거나 다른 인터넷으로 해 주세요.', true); } }, 15000);
-  roster = [{ pid: 'host', name: myName(), color: myColor(), hat: P.hat, sp: P.sp, lv: myLv(), uid: P.uid, xp: P.xp | 0, rep: myRep(), team: P.team }]; renderRoom();
+  roster = [{ pid: 'host', name: myName(), color: myColor(), hat: P.hat, gl: P.gl, ti: P.ti, gm: store.games | 0, sp: P.sp, lv: myLv(), uid: P.uid, xp: P.xp | 0, rep: myRep(), team: P.team }]; renderRoom();
   net.host(roomCode, {
-    open: () => { opened = true; hostOpen = true; clearTimeout(netTimer); netNote('방이 열렸어요. 친구에게 초대를 보낸 뒤 이 게임 화면으로 돌아와 켜 두세요.'); keepAwake(true); renderRoom(); },
+    open: () => { opened = true; hostOpen = true; clearTimeout(netTimer); netNote('방이 열렸어요. 친구 목록의 초대 버튼이나 방 코드·링크로 친구를 불러요.'); keepAwake(true); renderRoom(); socFlush(); },
     relay: (ok, fail, n, peerOk) => { if (!hostOpen) return; netNote(`방이 열렸어요. 초대를 보낸 뒤 이 화면으로 돌아와 켜 두세요. (직접 연결 ${peerOk ? '준비됨' : '안 됨'} · 중계 서버 ${ok}/${n})`, !peerOk && !ok); },
     error: t => { if (opened && t !== 'unavailable-id' && t !== 'browser-incompatible') return; clearTimeout(netTimer); if (t === 'unavailable-id' && reuse) return; if (t === 'unavailable-id' && !opened) { net.close(); net = null; mode = 'solo'; makeRoom.fresh = true; makeRoom(); } else { closeNet(); netNote(t === 'browser-incompatible' ? '이 브라우저는 친구 방을 지원하지 않아요. 크롬이나 사파리 최신 버전으로 열어 주세요.' : `방을 열지 못했어요(${String(t).slice(0, 30)}). 인터넷 연결을 확인하고 다시 해 주세요.`, true); } },
     leave: pid => onLeave(pid),
@@ -2655,7 +2746,7 @@ function hostMsg(pid, m) {
     if (phase !== 'lobby' && phase !== 'result') { net.to(pid, { t: 'busy' }); return; }
     if (roster.length >= 12 && !roster.some(p => p.pid === pid)) { net.to(pid, { t: 'full' }); return; }
     const p = roster.find(x => x.pid === pid) || (roster.push({ pid }), roster[roster.length - 1]);
-    p.name = uniqName(cleanName(m.name), pid); p.color = cleanColor(m.color); p.hat = cleanHat(m.hat); p.sp = cleanSp(m.sp); p.lv = cleanLv(m.lv); p.uid = cleanUid(m.u); p.xp = Math.max(0, +m.x || 0) | 0; p.rep = cleanRep(m.rp); p.team = m.tm === 'W' ? 'W' : 'B'; if (gameMode === 'team') p.color = TEAMS[p.team].c; touchFriends();
+    p.name = uniqName(cleanName(m.name), pid); p.color = cleanColor(m.color); p.hat = cleanHat(m.hat); p.gl = cleanGl(m.gl); p.ti = cleanTi(m.ti); p.gm = Math.max(0, m.gm | 0); p.sp = cleanSp(m.sp); p.lv = cleanLv(m.lv); p.uid = cleanUid(m.u); p.xp = Math.max(0, +m.x || 0) | 0; p.rep = cleanRep(m.rp); p.team = m.tm === 'W' ? 'W' : 'B'; if (gameMode === 'team') p.color = TEAMS[p.team].c; touchFriends();
     sendRoster(); renderRoom(); return;
   }
   if (m.t === 'ready') { const p = roster.find(x => x.pid === pid); if (p && (phase === 'lobby' || phase === 'result')) { p.ready = !!m.on; sendRoster(); renderRoom(); } return; }
@@ -2680,7 +2771,7 @@ function onLeave(pid) {
   if (e) { e.remote = null; e.human = false; e.inp = null; e.left = true; if (e.alive) { sayAll(`${esc(e.name)}이(가) 나가서 AI가 대신해요`, 1.6); const q = Q[round - 1]; e.bot = { knows: q ? Math.random() < KNOW[q.stars] : true, react: 0, decided: false, side: null, tx: e.gx, ty: e.gy, stuck: 0, cd: 0.2 }; } }
   sendRoster(); renderRoom();
 }
-function sendRoster() { if (net && mode === 'host') net.all({ t: 'roster', code: roomCode, ps: roster.map(p => ({ s: p.sp, n: p.name, c: p.color, h: p.hat, l: p.lv || 0, host: p.pid === 'host' ? 1 : 0, r: p.pid === 'host' || p.ready ? 1 : 0, u: p.uid || '', x: p.xp || 0, rp: p.rep || null, tm: p.team || 'B' })), bots: P.bots, gm: gameMode }); }
+function sendRoster() { if (net && mode === 'host') net.all({ t: 'roster', code: roomCode, ps: roster.map(p => ({ s: p.sp, n: p.name, c: p.color, h: p.hat, g: p.gl || 'none', ti: p.ti || 'none', gm: p.gm | 0, l: p.lv || 0, host: p.pid === 'host' ? 1 : 0, r: p.pid === 'host' || p.ready ? 1 : 0, u: p.uid || '', x: p.xp || 0, rp: p.rep || null, tm: p.team || 'B' })), bots: P.bots, gm: gameMode }); }
 function joinRoom(code) {
   code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
   if (!code || net) { if (!code) netNote('방 코드를 넣어 주세요.'); return; }
@@ -2721,58 +2812,196 @@ function renderRoom() {
   $('readyBtn').textContent = myReady ? '레디 취소' : '레디'; $('readyBtn').classList.toggle('on', myReady);
   $('botsLbl').textContent = `· ${P.bots}마리 (사람까지 ${nH + P.bots}마리)`;
   $('roomTitle').textContent = netOn ? `방 코드 ${roomCode}` : mode === 'client' ? '방에 들어가는 중…' : '내 방';
-  if (netOn) $('invite').value = location.origin + location.pathname + '?room=' + roomCode;
+  if (netOn) $('invite').value = (window.aoxDesktop || !/^https?:$/.test(location.protocol) ? SITE : location.origin + location.pathname) + '?room=' + roomCode;
   const list = roster.length ? roster : [{ pid: mode === 'client' ? 'me' : 'host', name: myName(), color: myColor(), sp: P.sp, lv: myLv(), uid: P.uid, team: P.team }];
   $('roster').innerHTML = list.map(p => { const fr = p.uid && p.uid !== P.uid ? (store.friends[p.uid] ? '<b class="frd">친구</b>' : `<button class="addFr" data-u="${p.uid}">친구 추가</button>`) : '';
     return `<li><i style="background:${cleanColor(p.color)}"></i><span>${(SPECIES[p.sp] || SPECIES.alpaca).i} ${cloverImg(p.lv)}${esc(p.name)}${gameMode === 'team' ? ` <b class="tm ${p.team === 'W' ? 'W' : 'B'}">${TEAMS[p.team === 'W' ? 'W' : 'B'].n}</b>` : ''}</span>${fr}${p.host || p.pid === 'host' ? '<b>방장</b>' : p.ready ? '<b class="rdy">준비 완료</b>' : '<b class="wt">준비 중</b>'}</li>`; }).join('');
-  [...$('roster').querySelectorAll('.addFr')].forEach(b => b.onclick = () => { const p = roster.find(x => x.uid === b.dataset.u); if (p) { addFriend(p); renderRoom(); } });
+  [...$('roster').querySelectorAll('.addFr')].forEach(b => b.onclick = () => { const p = roster.find(x => x.uid === b.dataset.u); if (p) { addFriend(p); socAdded(p.uid); renderRoom(); } });
   $('roomNote').textContent = mode === 'host' ? `친구에게 방 코드나 링크를 보내 주세요. 친구가 들어올 때까지 이 화면을 켜 두세요. 사람 ${nH}명, AI ${P.bots}마리` : mode === 'client' ? `사람 ${nH}명, AI ${roomBots}마리로 시작해요` : `지금은 혼자서 AI ${P.bots}마리와 해요. 모자란 자리는 AI가 채워요.`;
   renderFriends();
 }
 // ---------- 친구 목록 (이 기기에 저장, 같이 방에서 논 사람만) ----------
 const repBadge = r => { r = r || { sp: 'alpaca', color: '#f6ead7' }; return `<i class="rep" style="background:${cleanColor(r.color)}">${(SPECIES[r.sp] || SPECIES.alpaca).i}</i>`; };
-function addFriend(p) { if (!p.uid || p.uid === P.uid) return; store.friends[p.uid] = { uid: p.uid, name: p.name, lv: cleanLv(p.lv), xp: p.xp | 0, rep: p.rep || { sp: p.sp, color: p.color, hat: p.hat || 'none' }, last: Date.now() }; save(); }
-function touchFriends() { let ch = false; for (const p of roster) { const f = p.uid && store.friends[p.uid]; if (!f) continue; Object.assign(f, { name: p.name, lv: cleanLv(p.lv), xp: p.xp | 0, rep: p.rep || f.rep, last: Date.now() }); ch = true; } if (ch) save(); }
+function addFriend(p) { if (!p.uid || p.uid === P.uid) return; store.friends[p.uid] = { uid: p.uid, name: p.name, lv: cleanLv(p.lv), xp: p.xp | 0, rep: p.rep || { sp: p.sp, color: p.color, hat: p.hat || 'none', gl: p.gl || 'none', ti: p.ti || 'none' }, games: p.gm | 0, last: Date.now() }; save(); }
+function touchFriends() { let ch = false; for (const p of roster) { const f = p.uid && store.friends[p.uid]; if (!f) continue; Object.assign(f, { name: p.name, lv: cleanLv(p.lv), xp: p.xp | 0, rep: p.rep || f.rep, games: p.gm != null ? p.gm | 0 : f.games, last: Date.now() }); ch = true; } if (ch) save(); }
 function renderFriends() {
-  const inRoomNet = view === 'room' && !!net && (mode === 'host' ? hostOpen : roster.length > 0);
   $('frMe').innerHTML = `<button class="fr" data-me="1">${repBadge(myRep())}<span>${cloverImg(myLv())}${esc(myName())}<small>나 · Lv ${myLv()}</small></span></button>`;
-  const L = Object.values(store.friends).sort((a, b) => (b.last || 0) - (a.last || 0));
-  $('frList').innerHTML = L.map(f => `<li><button class="fr" data-u="${f.uid}">${repBadge(f.rep)}<span>${cloverImg(f.lv)}${esc(f.name)}<small>Lv ${cleanLv(f.lv)}</small></span></button>${view === 'room' ? `<button class="inv" data-u="${f.uid}">초대</button>` : ''}</li>`).join('');
-  $('frNote').textContent = !L.length ? "대기방에서 같이 게임한 사람을 '친구 추가'하면 여기에 나와요." : view === 'room' && !inRoomNet ? '친구 초대는 게임 웹사이트에서 연 방에서 할 수 있어요.' : '친구를 누르면 경험치와 대표 캐릭터를 볼 수 있어요.';
+  const L = Object.values(store.friends).sort((a, b) => (socOn(b.uid) - socOn(a.uid)) || (b.last || 0) - (a.last || 0));
+  $('frList').innerHTML = L.map(f => { const on = socOn(f.uid), st = SOC.st[f.uid]; return `<li><button class="fr" data-u="${f.uid}">${repBadge(f.rep)}<span><span class="frn"><i class="dot ${on ? 'on' : 'off'}" aria-label="${on ? '접속 중' : '접속 안 함'}"></i>${cloverImg(f.lv)}${esc(f.name)}</span><small>Lv ${cleanLv(f.lv)} · ${on ? (st === 'game' ? '게임 중' : '접속 중') : '접속 안 함'}</small></span></button><button class="inv" data-u="${f.uid}"${on ? '' : ' disabled'}>초대</button></li>`; }).join('');
+  $('frNote').textContent = Date.now() - SOC.noteT < 12000 ? SOC.note : !L.length ? "대기방에서 같이 게임한 사람을 '친구 추가'하면 여기에 나와요." : SOC.blocked ? '친구 접속 표시와 바로 초대는 게임 웹사이트에서 돼요.' : !SOC.ok ? '친구 접속 상태를 확인하는 중…' : '초록불 친구는 접속 중이에요. 초대를 누르면 바로 초대가 가요.';
   $('frMe').querySelector('button').onclick = () => openFriend(null);
   [...$('frList').querySelectorAll('.fr')].forEach(b => b.onclick = () => openFriend(b.dataset.u));
   [...$('frList').querySelectorAll('.inv')].forEach(b => b.onclick = () => inviteFriend(store.friends[b.dataset.u]));
 }
-function inviteFriend(f) {
-  const ok = view === 'room' && !!net && (mode === 'host' ? hostOpen : roster.length > 0);
-  if (!f) return; if (!ok) { $('frNote').textContent = '친구 초대는 게임 웹사이트에서 연 방에서 할 수 있어요.'; return; }
-  const url = $('invite').value, text = `${myName()}의 알파카 OX 퀴즈 방이에요. 방 코드 ${roomCode}`;
-  const done = m => { $('frNote').textContent = m; };
-  try { if (navigator.share) { navigator.share({ title: '알파카 OX 퀴즈', text, url }).then(() => done(`${f.name}에게 보낼 초대를 열었어요. 보낸 뒤 이 화면으로 돌아와 켜 두세요.`), () => {}); return; } } catch (e) {}
-  try { navigator.clipboard.writeText(url).then(() => done(`초대 링크를 복사했어요. ${f.name}에게 보내 주세요.`), () => done('링크 복사가 안 돼요. 방 코드를 알려 주세요: ' + roomCode)); } catch (e) { done('방 코드를 알려 주세요: ' + roomCode); }
+function inviteFriend(f) { // 코드 없이 바로 초대: 방이 없으면 방을 열고 보내요
+  if (!f) return;
+  if (!socOn(f.uid)) { socNote(`${f.name}님은 지금 접속해 있지 않아요.`); return; }
+  if (phase !== 'lobby') { socNote('게임이 끝난 뒤 초대할 수 있어요.'); return; }
+  const inNet = !!net && (mode === 'host' ? hostOpen : roster.length > 0);
+  if (inNet) { socSendInv(f); return; }
+  if (net && mode === 'host') { if (!SOC.wait.includes(f.uid)) SOC.wait.push(f.uid); socNote(`방이 열리면 바로 ${f.name}님에게 초대를 보내요.`); return; }
+  if (net) { socNote('방에 들어가는 중이에요. 잠시 뒤 다시 눌러 주세요.'); return; }
+  SOC.wait = [f.uid]; view = 'room'; gameMode = 'solo'; myReady = false; makeRoom(); renderRoom();
+  if (net) socNote(`방을 열고 ${f.name}님에게 초대를 보내는 중…`); else SOC.wait = [];
 }
+const accName = r => { r = r || {}; const a = [HATS, GLASSES, TIES].map((L, i) => L.find(x => x.id === [r.hat, r.gl, r.ti][i])).filter(x => x && x.id !== 'none').map(x => x.name); return a.length ? ' · ' + a.join(' · ') : ''; };
 function openFriend(uid) {
-  const isMe = !uid, f = isMe ? { name: myName(), lv: myLv(), xp: P.xp | 0, rep: myRep() } : store.friends[uid]; if (!f) return;
-  const r = f.rep || { sp: 'alpaca', color: '#f6ead7', hat: 'none' }, S = SPECIES[r.sp] || SPECIES.alpaca, L = cleanLv(f.lv || lvOf(f.xp || 0)), hat = HATS.find(h => h.id === r.hat);
-  $('frCard').innerHTML = `<div class="frBig" style="background:${cleanColor(r.color)}">${S.i}</div><h2>${esc(f.name)}${isMe ? ' (나)' : ''}</h2><p class="big">${cloverImg(L)} ${esc(lvName(L))} · Lv ${L}</p><p>누적 경험치 ${(f.xp || 0).toLocaleString()}</p><p>대표 캐릭터: ${S.n}${hat && hat.id !== 'none' ? ' · ' + hat.name : ''}</p>` +
-    (isMe ? `<button id="frSetRep" class="main">지금 고른 캐릭터를 대표로 정하기</button><p class="cash">대표 캐릭터는 친구 목록에서 친구에게 보여요.</p>` : `<p class="cash">${f.last ? '마지막으로 같이 논 날 ' + new Date(f.last).toLocaleDateString('ko-KR') + ' · ' : ''}같이 방에 들어올 때마다 정보가 새로 바뀌어요.</p>${view === 'room' ? '<button id="frInv" class="main">초대 링크 보내기</button>' : ''}<button id="frDel">친구 삭제</button>`) + `<button id="frClose">닫기</button>`;
+  const isMe = !uid, f = isMe ? { name: myName(), lv: myLv(), xp: P.xp | 0, rep: myRep(), games: store.games | 0 } : store.friends[uid]; if (!f) return;
+  const r = f.rep || { sp: 'alpaca', color: '#f6ead7', hat: 'none' }, S = SPECIES[r.sp] || SPECIES.alpaca, L = cleanLv(f.lv || lvOf(f.xp || 0)), on = !isMe && socOn(uid);
+  $('frCard').innerHTML = `<div class="frBig" style="background:${cleanColor(r.color)}">${S.i}</div><h2>${isMe ? '' : `<i class="dot ${on ? 'on' : 'off'}"></i>`}${esc(f.name)}${isMe ? ' (나)' : ''}</h2>${isMe ? '' : `<p class="cash">${on ? (SOC.st[uid] === 'game' ? '지금 게임 중이에요' : '지금 접속 중이에요') : '지금은 접속해 있지 않아요'}</p>`}
+    <table class="frInfo"><tbody><tr><td>레벨</td><td>${cloverImg(L)} ${esc(lvName(L))} · Lv ${L}</td></tr><tr><td>대표 캐릭터</td><td>${S.i} ${S.n}${accName(r)}</td></tr><tr><td>판수</td><td>${f.games != null ? (f.games | 0).toLocaleString() + '판' : '아직 몰라요'}</td></tr><tr><td>누적 경험치</td><td>${(f.xp || 0).toLocaleString()}</td></tr></tbody></table>` +
+    (isMe ? `<button id="frSetRep" class="main">지금 고른 캐릭터를 대표로 정하기</button><p class="cash">대표 캐릭터는 친구 목록에서 친구에게 보여요.</p>` : `${f.last ? `<p class="cash">마지막으로 같이 논 날 ${new Date(f.last).toLocaleDateString('ko-KR')}</p>` : ''}<button id="frInv" class="main"${on ? '' : ' disabled'}>${on ? '초대하기' : '접속하면 초대할 수 있어요'}</button><button id="frDel">친구 삭제</button>`) + `<button id="frClose">닫기</button>`;
   $('mFriend').classList.remove('hide');
   const close = () => $('mFriend').classList.add('hide'); $('frClose').onclick = close;
   if (isMe) $('frSetRep').onclick = () => { setRep(); openFriend(null); };
-  else { if ($('frInv')) $('frInv').onclick = () => { close(); inviteFriend(f); }; $('frDel').onclick = () => { delete store.friends[uid]; save(); close(); renderRoom(); }; }
+  else { $('frInv').onclick = () => { close(); inviteFriend(f); }; $('frDel').onclick = () => { delete store.friends[uid]; save(); socUnfollow(uid); close(); renderRoom(); }; }
 }
-function setRep() { P.rep = { sp: cleanSp(P.sp), color: P.color, hat: P.hat }; save(); renderLobby(); roomProfile(); }
+// ---------- 친구 접속 표시·바로 초대 (산백 Supabase 실시간: 방송과 접속 표시만 써요, 표는 안 써요) ----------
+// 내 채널 aox1-u-<내 번호>: 접속하면 '여기 있어요'를 알리고(presence), 초대를 받아요. 친구 채널에는 들어가서 접속 여부만 봐요.
+const SOC = { ws: null, ok: false, on: {}, st: {}, chans: {}, wait: [], note: '', noteT: 0, ref: 0, tries: 0, last: 0, blocked: false, lastMeta: '' };
+const socCfg = () => { try { const o = JSON.parse(localStorage.getItem('aoxSocTest') || 'null'); if (o && typeof o.sb === 'string') return o; } catch (e) {} return { sb: SB_URL, k: SB_KEY }; };
+const socTopic = uid => 'aox1-u-' + uid;
+function socOn(uid) { return SOC.ok && !!SOC.on[uid]; }
+function socNote(t) { SOC.note = t; SOC.noteT = Date.now(); const n = $('frNote'); if (n) n.textContent = t; }
+function socSend(o) { try { if (SOC.ws && SOC.ws.readyState === 1) SOC.ws.send(JSON.stringify(o)); } catch (e) {} }
+function socJoin(uid) {
+  const n = socTopic(uid), c = SOC.chans[n] || (SOC.chans[n] = { uid, q: [], refs: new Set() });
+  c.jr = String(++SOC.ref); c.joined = false; c.refs = new Set();
+  const k = socCfg().k, p = { config: { broadcast: { ack: false, self: false }, presence: { key: uid === P.uid ? P.uid : '', enabled: true }, postgres_changes: [], private: false } }; if (/^eyJ/.test(k)) p.access_token = k;
+  socSend({ topic: 'realtime:' + n, event: 'phx_join', payload: p, ref: c.jr, join_ref: c.jr });
+}
+const socMeta = () => ({ n: myName(), lv: myLv(), g: store.games | 0, x: P.xp | 0, rp: myRep(), s: phase === 'lobby' || phase === 'result' || phase === 'loading' ? 'lobby' : 'game' });
+function socTrack() {
+  const n = socTopic(P.uid), c = SOC.chans[n]; if (!SOC.ok || !c || !c.joined) return;
+  const m = socMeta(), j = JSON.stringify(m); if (j === SOC.lastMeta) return; SOC.lastMeta = j;
+  socSend({ topic: 'realtime:' + n, event: 'presence', payload: { type: 'presence', event: 'track', payload: m }, ref: String(++SOC.ref), join_ref: c.jr });
+}
+function socPub(uid, obj) {
+  if (!SOC.ok) return false; const n = socTopic(uid); if (!SOC.chans[n]) socJoin(uid);
+  const c = SOC.chans[n], o = { topic: 'realtime:' + n, event: 'broadcast', payload: { type: 'broadcast', event: 'm', payload: { s: JSON.stringify(obj) } }, ref: String(++SOC.ref), join_ref: c.jr };
+  if (c.joined) socSend(o); else if (c.q.length < 10) c.q.push(o); return true;
+}
+const socMine = () => ({ f: P.uid, n: myName(), lv: myLv(), x: P.xp | 0, rp: myRep(), gm: store.games | 0 });
+function socSendInv(f) { if (socPub(f.uid, Object.assign({ t: 'inv', to: f.uid, c: roomCode }, socMine()))) socNote(`${f.name}님에게 초대를 보냈어요. 수락하면 이 방으로 들어와요.`); else socNote('친구 연결이 끊겨 있어요. 잠시 뒤 다시 눌러 주세요.'); }
+function socFlush() { const w = SOC.wait.splice(0); for (const u of w) if (store.friends[u]) socSendInv(store.friends[u]); }
+function socAdded(uid) { socFollow(uid); socPub(uid, Object.assign({ t: 'fr', to: uid }, socMine())); } // 친구 추가하면 상대 목록에도 나를 넣어요
+function socFollow(uid) { if (SOC.ok && uid && !SOC.chans[socTopic(uid)]) socJoin(uid); }
+function socUnfollow(uid) { const n = socTopic(uid), c = SOC.chans[n]; if (!c) return; socSend({ topic: 'realtime:' + n, event: 'phx_leave', payload: {}, ref: String(++SOC.ref), join_ref: c.jr }); delete SOC.chans[n]; delete SOC.on[uid]; }
+let socSaveT = 0;
+function socPres(c, joins, leaves) { // 친구 채널: 주인(친구 번호)이 접속해 있는지
+  if (c.uid === P.uid) return; const was = !!SOC.on[c.uid];
+  const J = joins && joins[c.uid], Lv = leaves && leaves[c.uid];
+  if (J && Array.isArray(J.metas)) for (const m of J.metas) { c.refs.add(m.phx_ref || 'x'); const f = store.friends[c.uid];
+    if (f && m) { if (m.n) f.name = cleanName(m.n); if (m.lv) f.lv = cleanLv(m.lv); if (m.x != null) f.xp = Math.max(0, +m.x || 0) | 0; if (m.g != null) f.games = Math.max(0, m.g | 0); if (m.rp) f.rep = cleanRep(m.rp) || f.rep; SOC.st[c.uid] = m.s === 'game' ? 'game' : 'lobby'; clearTimeout(socSaveT); socSaveT = setTimeout(save, 3000); } }
+  if (Lv && Array.isArray(Lv.metas)) for (const m of Lv.metas) c.refs.delete(m.phx_ref || 'x');
+  SOC.on[c.uid] = c.refs.size > 0; if (was !== SOC.on[c.uid] || J) renderFriends();
+}
+function socMsg(m) {
+  if (!m || typeof m !== 'object' || m.to !== P.uid) return; const uid = cleanUid(m.f); if (!uid || uid === P.uid) return;
+  const who = { uid, name: cleanName(m.n), lv: cleanLv(m.lv), xp: Math.max(0, +m.x || 0) | 0, rep: cleanRep(m.rp), gm: Math.max(0, m.gm | 0) };
+  if (m.t === 'inv') showInvite(Object.assign(who, { code: String(m.c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) }));
+  else if (m.t === 'dec') socNote(`${(store.friends[uid] || who).name}님이 초대를 거절했어요.`);
+  else if (m.t === 'fr' && !store.friends[uid]) { addFriend(who); socFollow(uid); socNote(`${who.name}님이 나를 친구로 추가해서 내 친구 목록에도 넣었어요.`); renderFriends(); }
+}
+function showInvite(v) { // 초대 받기: 수락하면 그 사람 방으로 바로 들어가요
+  if (!v.code) return; clearTimeout(showInvite.t);
+  const S = SPECIES[(v.rep && v.rep.sp) || 'alpaca'] || SPECIES.alpaca, busy = phase !== 'lobby' && phase !== 'result';
+  $('invP').innerHTML = `<div class="frBig" style="background:${cleanColor(v.rep && v.rep.color)}">${S.i}</div><h2>${esc(v.name)}님이 방에 초대했어요</h2><p class="big">${cloverImg(v.lv)} Lv ${v.lv}</p>${busy ? '<p class="cash">지금은 게임 중이에요. 게임이 끝난 뒤 수락할 수 있어요.</p>' : ''}<button id="invYes" class="main"${busy ? ' disabled' : ''}>수락</button><button id="invNo">거절</button>`;
+  $('mInv').classList.remove('hide'); beep(988, 0.12, 'triangle', 0.08); setTimeout(() => beep(1319, 0.14, 'triangle', 0.08), 130);
+  const close = () => { clearTimeout(showInvite.t); $('mInv').classList.add('hide'); };
+  showInvite.t = setTimeout(close, 60000);
+  if (busy) { showInvite.v = v; const iv = setInterval(() => { if ($('mInv').classList.contains('hide') || showInvite.v !== v) { clearInterval(iv); return; } if (phase === 'lobby' || phase === 'result') { clearInterval(iv); showInvite(v); } }, 1000); }
+  $('invNo').onclick = () => { close(); socPub(v.uid, Object.assign({ t: 'dec', to: v.uid }, socMine())); };
+  $('invYes').onclick = () => {
+    close(); if (phase === 'result') { $('mRes').classList.add('hide'); openLobby(); } if (phase !== 'lobby') return;
+    if (!store.friends[v.uid]) { addFriend(v); socFollow(v.uid); }
+    if (net) closeNet(); view = 'room'; gameMode = 'solo'; myReady = false; joinRoom(v.code); renderRoom();
+  };
+}
+function socStart() {
+  if (SOC.ws) return; if (inClaude || typeof WebSocket === 'undefined') { SOC.blocked = true; renderFriends(); return; }
+  const cfg = socCfg(); let ws;
+  try { ws = new WebSocket(cfg.sb.replace(/^http/, 'ws').replace(/\/+$/, '') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(cfg.k) + '&vsn=1.0.0'); } catch (e) { socRetry(); return; }
+  SOC.ws = ws; SOC.last = Date.now();
+  ws.onopen = () => {
+    SOC.ok = true; SOC.tries = 0; SOC.chans = {}; SOC.on = {}; SOC.lastMeta = ''; socJoin(P.uid);
+    Object.values(store.friends).sort((a, b) => (b.last || 0) - (a.last || 0)).slice(0, 80).forEach(f => socJoin(f.uid));
+    clearInterval(SOC.hb); SOC.hb = setInterval(() => { if (Date.now() - SOC.last > 70000) { try { ws.close(); } catch (e) {} } else socSend({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++SOC.ref) }); }, 25000);
+    renderFriends();
+  };
+  ws.onmessage = ev => {
+    SOC.last = Date.now(); let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (!m || typeof m.topic !== 'string') return;
+    const n = m.topic.replace(/^realtime:/, ''), c = SOC.chans[n]; if (!c) return;
+    if (m.event === 'phx_reply' && m.ref === c.jr) { if (m.payload && m.payload.status === 'ok') { c.joined = true; for (const x of c.q) { x.join_ref = c.jr; socSend(x); } c.q = []; if (c.uid === P.uid) { SOC.lastMeta = ''; socTrack(); } } else setTimeout(() => { if (SOC.ok && SOC.chans[n] === c) socJoin(c.uid); }, 5000); return; }
+    if (m.event === 'phx_error' || m.event === 'phx_close') { setTimeout(() => { if (SOC.ok && SOC.chans[n] === c) socJoin(c.uid); }, 2000); return; }
+    if (m.event === 'presence_state') socPres(c, m.payload, null);
+    else if (m.event === 'presence_diff' && m.payload) socPres(c, m.payload.joins, m.payload.leaves);
+    else if (m.event === 'broadcast' && c.uid === P.uid && m.payload) { const p = m.payload.payload; if (p && typeof p.s === 'string' && p.s.length < 4000) { let o; try { o = JSON.parse(p.s); } catch (e) { return; } socMsg(o); } }
+  };
+  ws.onclose = ws.onerror = () => { if (SOC.ws !== ws) return; SOC.ws = null; SOC.ok = false; SOC.on = {}; clearInterval(SOC.hb); try { ws.close(); } catch (e) {} renderFriends(); socRetry(); };
+}
+function socRetry() { clearTimeout(SOC.rt); SOC.rt = setTimeout(socStart, Math.min(30000, 2000 * 2 ** Math.min(SOC.tries++, 4))); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !SOC.ws && !SOC.blocked) { clearTimeout(SOC.rt); socStart(); } });
+setInterval(socTrack, 4000); // 이름·레벨·게임 중 여부가 바뀌면 친구에게 알려요
+setTimeout(socStart, 1200);
+// ---------- 상점 (모자·선글라스·나비넥타이) ----------
+const SHOP = { hat: { list: HATS, key: 'hat', n: '모자' }, gl: { list: GLASSES, key: 'gl', n: '선글라스' }, ti: { list: TIES, key: 'ti', n: '나비넥타이' } };
+const SHOP_IC = { none: '🚫', ribbon: '🎀', straw: '👒', beanie: '🧶', party: '🥳', crown: '👑', g_round: '👓', g_black: '🕶️', g_star: '⭐', g_heart: '💗', g_rainbow: '🌈' };
+const TIE_C = { t_red: '#e63946', t_blue: '#3a86ff', t_dot: '#ff6f91', t_check: '#2a9d8f', t_gold: '#ffc83d' };
+let shopCat = 'hat';
+function renderShop() {
+  const S = SHOP[shopCat];
+  $('coinTxt').textContent = `🪙 ${(P.coins | 0).toLocaleString()}`;
+  [...$('shopSeg').children].forEach(b => { b.classList.toggle('on', b.dataset.c === shopCat); b.onclick = () => { shopCat = b.dataset.c; renderShop(); }; });
+  $('shopL').innerHTML = S.list.map(it => { const own = it.id === 'none' || P.owned.includes(it.id), on = P[S.key] === it.id, ic = TIE_C[it.id] ? `<i class="tieI" style="--c:${TIE_C[it.id]}"></i>` : SHOP_IC[it.id] || '✨';
+    return `<button data-i="${it.id}" class="${on ? 'on' : ''}"><span class="ic">${ic}</span><b>${it.name}</b><small>${on ? '착용 중' : own ? '착용하기' : BETA_FREE ? `<s>🪙 ${it.price}</s> 베타 무료` : `🪙 ${it.price}`}</small></button>`; }).join('');
+  [...$('shopL').children].forEach(b => b.onclick = () => shopPick(b.dataset.i));
+  $('shopNote').textContent = (BETA_FREE ? '지금은 베타 기간이라 모두 무료로 받을 수 있어요. ' : '') + `레벨이 오를 때마다 코인 ${COIN_PER_LV}개를 받아요. 5레벨쯤 오르면 하나를 살 수 있어요.`;
+}
+function shopPick(id) {
+  const S = SHOP[shopCat], it = S.list.find(x => x.id === id); if (!it) return;
+  if (it.id !== 'none' && !P.owned.includes(it.id)) { if (!BETA_FREE) { if ((P.coins | 0) < it.price) { $('shopNote').textContent = `코인이 ${it.price - (P.coins | 0)}개 모자라요. 레벨을 올려 코인을 모아요.`; return; } P.coins -= it.price; } P.owned.push(it.id); beep(880, 0.1, 'triangle'); }
+  P[S.key] = it.id; save(); if (me && phase === 'lobby') setHat(me, P.hat); roomProfile(); renderShop(); renderFriends();
+}
+$('shopBtn').onclick = () => { $('mSet').classList.add('hide'); renderShop(); $('mShop').classList.remove('hide'); };
+$('shopClose').onclick = () => $('mShop').classList.add('hide');
+// ---------- 환경설정 (사운드, 화면, 조작키, 이모지 단축키) ----------
+const isFull = () => window.aoxDesktop ? !!window.__aoxFull : !!(document.fullscreenElement || document.webkitFullscreenElement);
+function setScreen(full) { if (window.aoxDesktop) window.aoxDesktop.setFullscreen(full); else if (isFull() !== full) goFull(); }
+let emoPick = 0;
+function renderSettings() {
+  const s = emoSlots(), full = isFull();
+  $('setP').innerHTML = `<h2>환경설정</h2>
+    <h3>사운드</h3><div class="seg" id="sndSeg"><button data-v="1" class="${P.mute ? '' : 'on'}">켜기</button><button data-v="0" class="${P.mute ? 'on' : ''}">끄기</button></div>
+    <h3>화면</h3><div class="seg" id="scrSeg"><button data-v="win" class="${full ? '' : 'on'}">창 모드</button><button data-v="full" class="${full ? 'on' : ''}">전체화면</button></div>${window.aoxDesktop ? '<p class="cash">F11이나 Alt+Enter로도 바꿔요.</p>' : ''}
+    ${touch ? '' : '<h3>조작키</h3>'}<table class="frInfo keysT${touch ? ' hide' : ''}"><tbody><tr><td>이동</td><td><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></td></tr><tr><td>방향만 바꾸기</td><td><kbd>Shift</kbd>+방향키</td></tr><tr><td>점프</td><td><kbd>Q</kbd></td></tr><tr><td>기술 2 (알파카: 침뱉기)</td><td><kbd>W</kbd></td></tr><tr><td>기술 1 (알파카: 뒷발차기)</td><td><kbd>E</kbd> · <kbd>스페이스</kbd></td></tr><tr><td>뒤로 돌기</td><td><kbd>R</kbd></td></tr><tr><td>이모지</td><td><kbd>1</kbd>~<kbd>5</kbd></td></tr></tbody></table>
+    <h3>이모지 단축키</h3><p class="cash">숫자 칸을 고른 다음 아래에서 이모지를 누르세요.</p><div class="emoSlots">${s.map((k, i) => `<button data-i="${i}" class="${i === emoPick ? 'on' : ''}" aria-label="${i + 1}번 ${EMOS[k].n}">${EMOS[k].e}<small>${i + 1}</small></button>`).join('')}</div>
+    <div class="emoAll">${EMOS.map((x, k) => x ? `<button data-k="${k}" class="${s[emoPick] === k ? 'on' : ''}" title="${x.n}" aria-label="${x.n}">${x.e}</button>` : '').join('')}</div>
+    ${window.aoxDesktop ? '<button id="setQuit">게임 종료</button>' : ''}<button id="setClose" class="main">닫기</button>`;
+  [...$('sndSeg').children].forEach(b => b.onclick = () => { P.mute = b.dataset.v === '0'; save(); if (!P.mute) beep(660, 0.1); renderSettings(); });
+  [...$('scrSeg').children].forEach(b => b.onclick = () => { setScreen(b.dataset.v === 'full'); setTimeout(renderSettings, 400); });
+  [...$('setP').querySelectorAll('.emoSlots button')].forEach(b => b.onclick = () => { emoPick = +b.dataset.i; renderSettings(); });
+  [...$('setP').querySelectorAll('.emoAll button')].forEach(b => b.onclick = () => { emoSet(emoPick, +b.dataset.k); emoPick = (emoPick + 1) % 5; renderSettings(); });
+  $('setClose').onclick = () => $('mSet').classList.add('hide');
+  if ($('setQuit')) $('setQuit').onclick = () => window.aoxDesktop.quit();
+}
+function openSettings() { $('mShop').classList.add('hide'); renderSettings(); $('mSet').classList.remove('hide'); }
+$('setBtn').onclick = openSettings;
+window.aoxUi = { openSettings, openShop: () => $('shopBtn').onclick(), renderSettings };
+document.addEventListener('fullscreenchange', () => { if (!$('mSet').classList.contains('hide')) renderSettings(); });
+window.addEventListener('aoxscreen', () => { if (!$('mSet').classList.contains('hide')) renderSettings(); });
+function setRep() { P.rep = { sp: cleanSp(P.sp), color: P.color, hat: P.hat, gl: P.gl, ti: P.ti }; save(); renderLobby(); roomProfile(); }
 function placeFriends() { // 넓은 화면은 오른쪽, 좁은 화면은 로비 안에
-  const fr = $('friends'), wide = innerWidth > 900;
+  const fr = $('friends'), wide = DESK || innerWidth > 900;
   if (wide && fr.parentNode !== document.body) document.body.insertBefore(fr, $('lobby').nextSibling);
-  else if (!wide && fr.parentNode !== $('lobby')) $('lobby').insertBefore(fr, $('rankH'));
+  else if (!wide && fr.parentNode !== $('lobby') && $('rankH').parentNode === $('lobby')) $('lobby').insertBefore(fr, $('rankH'));
 }
 addEventListener('resize', () => { try { placeFriends(); } catch (e) {} });
 let roomBots = 0;
 $('readyBtn').onclick = () => { if (mode !== 'client' || !net) return; myReady = !myReady; net.send({ t: 'ready', on: myReady }); beep(myReady ? 720 : 420, 0.1, 'triangle', 0.05); renderRoom(); };
 function clientMsg(m) {
   if (!m || typeof m !== 'object') return;
-  if (m.t === 'roster') { roster = (Array.isArray(m.ps) ? m.ps : []).slice(0, 12).map(p => ({ sp: cleanSp(p.s), name: cleanName(p.n), color: cleanColor(p.c), hat: cleanHat(p.h), lv: cleanLv(p.l), host: !!p.host, ready: !!p.r, uid: cleanUid(p.u), xp: Math.max(0, +p.x || 0) | 0, rep: cleanRep(p.rp), team: p.tm === 'W' ? 'W' : 'B' })); const gm = m.gm === 'team' ? 'team' : 'solo'; if (gm !== gameMode) { gameMode = gm; if (me && phase === 'lobby') me.mesh.mat.color.set(myColor()); } touchFriends(); roomBots = Math.max(0, Math.min(99, m.bots | 0)); netNote(''); renderRoom(); }
+  if (m.t === 'roster') { roster = (Array.isArray(m.ps) ? m.ps : []).slice(0, 12).map(p => ({ sp: cleanSp(p.s), name: cleanName(p.n), color: cleanColor(p.c), hat: cleanHat(p.h), gl: cleanGl(p.g), ti: cleanTi(p.ti), gm: Math.max(0, p.gm | 0), lv: cleanLv(p.l), host: !!p.host, ready: !!p.r, uid: cleanUid(p.u), xp: Math.max(0, +p.x || 0) | 0, rep: cleanRep(p.rp), team: p.tm === 'W' ? 'W' : 'B' })); const gm = m.gm === 'team' ? 'team' : 'solo'; if (gm !== gameMode) { gameMode = gm; if (me && phase === 'lobby') me.mesh.mat.color.set(myColor()); } touchFriends(); roomBots = Math.max(0, Math.min(99, m.bots | 0)); netNote(''); renderRoom(); }
   else if (m.t === 'busy') { leaveRoom('이 방은 지금 게임 중이에요. 끝나면 다시 들어와 주세요.'); }
   else if (m.t === 'full') { leaveRoom('방이 가득 찼어요.'); }
   else if (m.t === 'start') { myReady = false; for (const p of roster) p.ready = false; clientStart(m); }
@@ -2801,7 +3030,7 @@ function clientStart(m) {
   const byId = new Map(qs.map(q => [q.id, q]));
   Q = m.qids.slice(0, ROUNDS).map(id => byId.get(id)).filter(Boolean); gameMode = m.gm === 'team' ? 'team' : 'solo'; applyArena(ARENAS[m.ar] ? m.ar : 'jungle'); af = afNew(); hidReset();
   m.seats.slice(0, PLAYERS).forEach((st, i) => {
-    const e = { id: i, isPlayer: i === m.you, human: !!st.hu, remote: null, hat: cleanHat(st.h), name: cleanName(st.n), gx: st.x | 0, gy: st.y | 0, size: 1, fx: 0, fy: -1, alive: true, score: 0, firsts: 0, moveCd: 0, kickCd: 0, kickT: 0, spitCd: 0, spitT: 0, spitBan: 0, kc: 0, sc: 0, flc: 0, region: 'N', enter: Infinity, shield: false, leashBy: -1, leashOn: -1, fly: null, fall: null, bot: {}, rx: 0, rz: 0, hop: 0, knock: 0, sp: cleanSp(st.s), ride: -1, rider: -1, under: 0, mesh: makeAlpacaMesh(cleanColor(st.c), cleanSp(st.s)), outRound: 0, lv: cleanLv(st.l), team: st.tm === 'B' || st.tm === 'W' ? st.tm : null };
+    const e = { id: i, isPlayer: i === m.you, human: !!st.hu, remote: null, hat: cleanHat(st.h), gl: cleanGl(st.g), ti: cleanTi(st.ti), name: cleanName(st.n), gx: st.x | 0, gy: st.y | 0, size: 1, fx: 0, fy: -1, alive: true, score: 0, firsts: 0, moveCd: 0, kickCd: 0, kickT: 0, spitCd: 0, spitT: 0, spitBan: 0, kc: 0, sc: 0, flc: 0, region: 'N', enter: Infinity, shield: false, leashBy: -1, leashOn: -1, fly: null, fall: null, bot: {}, rx: 0, rz: 0, hop: 0, knock: 0, sp: cleanSp(st.s), ride: -1, rider: -1, under: 0, mesh: makeAlpacaMesh(cleanColor(st.c), cleanSp(st.s)), outRound: 0, lv: cleanLv(st.l), team: st.tm === 'B' || st.tm === 'W' ? st.tm : null };
     e.rx = wx(e.gx); e.rz = wz(e.gy); ents.push(e);
     if (e.human) setHat(e, e.hat);
   });

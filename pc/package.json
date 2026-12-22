@@ -1,7 +1,7 @@
 {
   "name": "alpaca-ox-quiz-pc",
   "productName": "Alpaca OX Quiz",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "알파카 OX 퀴즈 PC(Windows) 버전",
   "main": "main.js",
   "private": true,
@@ -11,13 +11,14 @@
     "build": "node build.js all"
   },
   "devDependencies": {
-    "electron": "45.8.2",
     "@electron/packager": "20.3.1",
-    "resedit": "3.1.1",
-    "pe-library": "2.0.3",
-    "three": "0.128.0",
-    "peerjs": "1.5.4",
+    "@fontsource/gowun-dodum": "5.3.1",
     "@fontsource/jua": "5.3.1",
-    "@fontsource/gowun-dodum": "5.3.1"
+    "electron": "45.8.2",
+    "pe-library": "2.0.3",
+    "peerjs": "1.5.4",
+    "resedit": "3.1.1",
+    "three": "0.128.0",
+    "ws": "^8.23.4"
   }
 }
