@@ -37,11 +37,26 @@ python3 bake.py 이름      # 그림 네 장을 입혀 out/이름-game.glb
 python3 compare.py 이름   # 원본 그림과 나란히
 ```
 - `spec` 의 모양을 고쳤으면 꼭 `sdf.py` 부터 다시.
-- 환경값: 다람쥐 `FACEMIN=0.15`, 9마리 공통 `SEAM=2 TAUBIN=8`, 토끼 `GAIN=1 SEAM=0.5`, 늑대 `GAIN=1~2 SEAM=0.7 TAUBIN=8`.
+- **게임에 든 모양을 그대로 다시 만드는 값** (2026-12-24에 모두 돌려 확인, 한 마리에 1~2분):
+
+| 캐릭터 | `spec/이름.json` 으로 쓸 파일 | bake.py 앞에 붙일 값 | 결과 |
+|---|---|---|---|
+| 펭귄 | `penguin.pre-feet.json` | `SEAM=2 TAUBIN=8` | 똑같음 |
+| 거북이 | `turtle.json` | `SEAM=2 TAUBIN=8` | 똑같음 |
+| 뱀 | `snake.json` | `SEAM=2 TAUBIN=8` | 똑같음 |
+| 낙타 | `camel.pre-feet.json` | `SEAM=2 TAUBIN=8` | 똑같음 |
+| 토끼 | `rabbit.v10.json` | `GAIN=1 SEAM=0.5` | 똑같음 |
+| 늑대 | `wolf.json` | `GAIN=2 SEAM=0.7 TAUBIN=8` | 똑같음 |
+| 다람쥐 | `squirrel.pre-feet.json` | `FACEMIN=0.15 SEAM=2 TAUBIN=8` | 모양 같음, 색은 눈에 안 보이는 차이 |
+| 캥거루 | `kangaroo.pre-feet.json` | `SEAM=2 TAUBIN=8` | 모양 같음, 색은 눈에 안 보이는 차이 |
+| 여우 | `fox.json` | `SEAM=2 TAUBIN=8` | 모양 같음, 색은 거의 같음 |
+
+  보기: `cp spec/penguin.pre-feet.json spec/penguin.json && python3 sdf.py penguin && SEAM=2 TAUBIN=8 python3 bake.py penguin`
+  이름만 있는 `penguin.json`, `camel.json`, `rabbit.json` 등은 그 뒤에 더 다듬던 것으로, 게임에는 아직 안 들어갔어요.
 - 모양 자동 맞춤 `tfit.py` 는 torch가 있어야 하고, 없어도 만들 수 있어요.
 - **올리기 전에 바로 앞 모양과 나란히 보고, 나빠졌으면 올리지 않아요.** (늑대에서 한 번 되돌린 뒤 정한 약속)
 - 도구를 고치면 다른 캐릭터도 영향을 받아요. 다시 구울 때마다 비교해요.
-- 여기 든 `bake.py` 와 `spec` 은 12월 22~23일 것이에요. 게임에 든 최신 glb는 그 뒤에 더 다듬었어요. 최신 도구는 [11-missing.md](11-missing.md) 를 봐요. **지금 게임의 캐릭터 파일 자체는 모두 저장소에 있어요.**
+- 12월 23일 처음 모양의 도구와 값은 `tools/archive/sculpt-1223/` 에 있어요.
 
 ## 모델을 바꾼 뒤 게임에서 고칠 곳
 1. `MODEL_BYTES` 의 파일 크기(불러오기 막대용)

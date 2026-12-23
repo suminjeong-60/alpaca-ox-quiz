@@ -37,7 +37,7 @@ cd game && G=/tmp/G/ node smoke.js
 ```
 npx wrangler@4.176.2 dev --port 8787 --ip 127.0.0.1        # 저장소 맨 위에서, 켜 둔 채로
 SERVER=http://127.0.0.1:8787 node cf/test/account-test.js     # 계정 36가지
-SERVER=http://127.0.0.1:8787 node cf/test/plaza-test.js       # 광장 35가지
+SERVER=http://127.0.0.1:8787 node cf/test/plaza-test.js       # 광장 30여 가지
 SERVER=http://127.0.0.1:8787 node cf/test/room-host-test.js   # 방장 이어받기 6가지
 node cf/test/filter-test.mjs                                  # 욕설 거르기
 ```
