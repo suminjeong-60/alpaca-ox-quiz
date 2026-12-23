@@ -3176,6 +3176,7 @@ function heldDir() {
 }
 
 // ---------- 메인 루프 ----------
+let lobBvH = 0;
 function bigRect() { // 보이는 크게보기 칸(로비 또는 방 창)
   if (phase !== 'lobby') return null;
   if (!$('mShop').classList.contains('hide') || !$('mBag').classList.contains('hide')) { const r = $(!$('mShop').classList.contains('hide') ? 'shopBig' : 'bagBig').getBoundingClientRect(); return r.width > 20 && r.height > 20 ? r : null; }
@@ -3206,7 +3207,7 @@ const CF_HOME = 'https://alpaca-ox-quiz.mdr5234.workers.dev'; // jeong의 Cloudf
 const CF_BASE = () => /\.workers\.dev$/.test(location.hostname) ? location.origin : NET_TAG ? CF_HOME : ''; // 시험판은 깃허브에서 열어도 같은 광장·중계로
 const PZ_URL = () => window.__oxPlazaUrl !== undefined ? window.__oxPlazaUrl : CF_BASE();
 const pzOn = () => !!(PZ && PZ.ok);
-const pzBusy = () => !$('mShop').classList.contains('hide') || !$('mBag').classList.contains('hide') || !$('mRoom').classList.contains('hide') || !$('mSet').classList.contains('hide');
+const pzBusy = () => !$('lbPop').classList.contains('hide') || document.activeElement === $('chatIn') || !$('mShop').classList.contains('hide') || !$('mBag').classList.contains('hide') || !$('mRoom').classList.contains('hide') || !$('mSet').classList.contains('hide');
 function pzMe() { return { n: myName(), sp: cleanSp(P.sp), c: myColor(), h: P.hat, g: P.gl, t: P.ti, lv: myLv() }; }
 function pzWant() {
   const want = phase === 'lobby' && !inClaude && !!PZ_URL() && !!window.AoxPlaza && !!me;
@@ -3214,7 +3215,7 @@ function pzWant() {
     if (pzPos) { setOcc(me, -1); me.gx = pzPos[0]; me.gy = pzPos[1]; me.rx = wx(me.gx); me.rz = wz(me.gy); setOcc(me, me.id); } else { const sx = Math.max(1, Math.min(W - 2, 11 + Math.round((Math.random() - 0.5) * 8))), sy = Math.max(1, Math.min(H - 2, 6 + Math.round((Math.random() - 0.5) * 6))); setOcc(me, -1); me.gx = sx; me.gy = sy; me.rx = wx(sx); me.rz = wz(sy); setOcc(me, me.id); } // 광장에서는 사람마다 다른 자리에서 시작
     try {
       PZ = window.AoxPlaza.connect({ url: PZ_URL(), ns: 'aox1' + NET_TAG, me: pzMe(), x: me.gx, z: me.gy, d: Math.atan2(me.fx, me.fy), on: {
-        add: (id, info, x, z, d) => pzAdd(id, info, x, z, d), move: (id, x, z, d) => pzMove(id, x, z, d), gone: id => pzGone(id),
+        add: (id, info, x, z, d) => pzAdd(id, info, x, z, d), move: (id, x, z, d) => pzMove(id, x, z, d), gone: id => pzGone(id), chat: (id, t, n) => { const e = pzSlot(id); chatAdd(n || (e && e.name) || '광장 친구', cleanChat(t)); },
         rooms: list => { pzRooms = Array.isArray(list) ? list.slice(0, 40) : []; renderRoomList(); }, welcome: (id, rooms) => { pzRooms = Array.isArray(rooms) ? rooms.slice(0, 40) : []; pzRoomKey = ''; renderRoomList(); },
         status: st => { if (st === 'open') pzClearSlots(); if (st === 'closed') { pzRooms = []; renderRoomList(); } } } });
     } catch (e) { PZ = null; }
@@ -3427,13 +3428,13 @@ function render(dt, now) {
   // 카메라
   const narrow = innerWidth / innerHeight < 0.8;
   if (phase === 'lobby' || phase === 'loading') {
-    const bv = bigRect(), a = lobbyAng, r = bv ? Math.max(2.2, Math.min(16, lobbyCovV ? 2.0 * innerHeight / Math.min(bv.height, bv.width * 1.05) : 2.25 * innerHeight / bv.height)) : 3.4; const lx = me ? me.rx : wx(11), lz = me ? me.rz : wz(6); camPos.set(lx + Math.sin(a) * r, 0.75 + 0.34 * r, lz + Math.cos(a) * r); camLook.set(lx, 0.75, lz); // 대기실: 처음엔 정면, 스크롤·드래그로 돌려 봐요. 상점·가방 칸은 머리부터 발까지 다 들어오게
+    const bv = bigRect(), a = lobbyAng, onLob = bv && $('mRoom').classList.contains('hide') && $('mShop').classList.contains('hide') && $('mBag').classList.contains('hide'); if (onLob && !store.lbFold) lobBvH = bv.height; const bh = bv ? (onLob && store.lbFold ? Math.min(bv.height, lobBvH || bv.height * 0.45) : bv.height) : 0, r = bv ? Math.max(2.2, Math.min(16, lobbyCovV ? 2.0 * innerHeight / Math.min(bv.height, bv.width * 1.05) : 2.42 * innerHeight / bh)) : 3.4; // 창을 접어도 캐릭터 크기는 그대로, 광장만 넓게 const lx = me ? me.rx : wx(11), lz = me ? me.rz : wz(6); camPos.set(lx + Math.sin(a) * r, 0.75 + 0.34 * r, lz + Math.cos(a) * r); camLook.set(lx, 0.75, lz); // 대기실: 처음엔 정면, 스크롤·드래그로 돌려 봐요. 상점·가방 칸은 머리부터 발까지 다 들어오게
   } else if ((camMode === 'follow' && me && me.alive) || (specE && specE.alive && me && !me.alive)) {
     const f = me.alive ? me : specE, big = f.size > 1 ? 1.8 : 1; camPos.set(f.rx * 0.85, (narrow ? 11 : 8) * big, f.rz + (narrow ? 9 : 8) * big); camLook.set(f.rx * 0.9, 0, f.rz - 1.5);
   } else { camPos.set(0, narrow ? 46 : 21, narrow ? 24 : 15); camLook.set(0, 0, 0.5); }
   const lob = phase === 'lobby' || phase === 'loading', vw = innerWidth, vh = innerHeight;
   const bvr = lob && bigRect();
-  if (bvr) camera.setViewOffset(vw, vh, vw / 2 - (bvr.left + bvr.width / 2), vh / 2 - (bvr.top + bvr.height * 0.52), vw, vh); // 크게보기 칸 가운데에 내 캐릭터가 오게
+  if (bvr) camera.setViewOffset(vw, vh, vw / 2 - (bvr.left + bvr.width / 2), vh / 2 - (bvr.top + bvr.height * 0.47), vw, vh); // 크게보기 칸 가운데에 내 캐릭터가 오게(발밑 이름표에 발이 가리지 않게 조금 위로)
   else if (lob && !narrow && vw > 700) camera.setViewOffset(vw, vh, DESK ? 0 : Math.min(220, vw * 0.25), 0, vw, vh);
   else if (lob) camera.setViewOffset(vw, vh, 0, vh * 0.31, vw, vh);
   else if (DESK && !narrow) camera.setViewOffset(vw, vh, 0, -vh * 0.09, vw, vh); else if (camera.view && camera.view.enabled) camera.clearViewOffset();
@@ -3601,7 +3602,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 08:30', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 09:00', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
@@ -4267,7 +4268,31 @@ $('rClose').onclick = () => { // ✕: 고르는 단계면 창만 닫고, 방 안
   closeArm = 0; leaveRoom(mode === 'client' ? '방에서 나왔어요' : '');
 };
 $('backLobby').onclick = () => $('rClose').onclick();
-$('dyeBtn').onclick = openDye; $('bagBtn').onclick = openBag; $('dyeBtn2').onclick = () => roomTabTo('dye'); $('bagBtn2').onclick = () => roomTabTo('bag');
+// 로비: 캐릭터 선택은 팝업(친구 목록도 그 안), 오른쪽 아래 채팅·캐릭터선택 버튼
+$('lbPop').querySelector('.lpBox').append($('lbSel'), $('friends'));
+const selOpen = on => { $('lbPop').classList.toggle('hide', !on); $('selBtn').classList.toggle('on', !!on); $('selBtn').setAttribute('aria-expanded', on ? 'true' : 'false'); if (on) { try { renderLobby(); } catch (e) {} } };
+$('selBtn').onclick = () => selOpen($('lbPop').classList.contains('hide')); $('lpClose').onclick = () => selOpen(false); $('lbPop').addEventListener('pointerdown', ev => { if (ev.target === $('lbPop')) selOpen(false); });
+$('dyeBtn').onclick = () => { selOpen(false); openDye(); }; $('bagBtn').onclick = () => { selOpen(false); openBag(); };
+// 채팅: 욕설·성 관련 단어는 글자 수만큼 ♡(서버도 같은 목록으로 다시 걸러요)
+const BAD_WORDS = ['씨발', '씨빨', '씨바', '씨팔', '시발', '시빨', '시팔', '씹', '십발', '십팔', 'ㅅㅂ', 'ㅆㅂ', 'ㅅ1ㅂ', '시1발', '씨1발', '시8', '씨8', 'ㅅ8', '18놈', '18년', '병신', '븅신', '빙신', '병1신', 'ㅂㅅ', '개새끼', '개새기', '개색기', '개색히', '개세끼', '개쉐이', '개새', '새끼', '쌔끼', '색히', '좆', '좇', '좃', '존나', '졸라', '조낸', 'ㅈㄴ', '지랄', 'ㅈㄹ', '미친놈', '미친년', '미친새', '미친', '미췬', 'ㅁㅊ', '염병', '엠창', '니미', '느금', '니애미', '느그애미', '애미', '애비', '썅', '쌍년', '쌍놈', '개년', '개놈', '닥쳐', '꺼져', '등신', '또라이', '돌아이', '찐따', '후레자식', '호로새끼', '보지', '보짓', '자지', '잠지', '섹스', '쎅스', '성교', '야동', '포르노', '딸딸이', '딸치', '자위', '강간', '성폭행', '페니스', '음경', '음란', '젖꼭지', '빠구리', '떡치', '떡쳐', '창녀', '걸레년', '갈보', '오르가즘', '정액', 'fuck', 'fuk', 'fck', 'shit', 'bitch', 'btch', 'sex', 'porn', 'dick', 'pussy', 'cock', 'cunt', 'nigger', 'whore', 'slut', 'asshole', 'motherfucker'];
+const CHAT_OK = ['보지마', '보지말', '보지않', '보지도', '보지만', '보지요', '보지는', '보지못', '안보지', '미친듯', '시바견', '씹어', '씹고', '씹는', '씹다', '씹으', '꼭꼭씹'];
+function cleanChat(t) {
+  t = String(t || '').replace(/[\u0000-\u001f\u200b-\u200f\u2028-\u202e\ufeff]/g, '').slice(0, 60); const keep = [], map = [];
+  for (let i = 0; i < t.length; i++) if (!/[\s.,·~!?@#$%^&*()\-_=+[\]{}|\\/:;'"`<>…ㆍ]/.test(t[i])) { keep.push(t[i].toLowerCase()); map.push(i); } // 사이에 띄어쓰기·기호를 넣어도 걸러요
+  const k = keep.join(''), hit = new Array(t.length).fill(false), safe = new Array(k.length).fill(false);
+  for (const w of CHAT_OK) { let p = k.indexOf(w); while (p >= 0) { for (let j = p; j < p + w.length; j++) safe[j] = true; p = k.indexOf(w, p + 1); } } // 보지 마, 씹어 먹다 같은 보통 말은 그대로
+  for (const w of BAD_WORDS) { let p = k.indexOf(w); while (p >= 0) { let ok = true; for (let j = p; j < p + w.length; j++) if (safe[j]) ok = false; if (ok) for (let j = p; j < p + w.length; j++) hit[map[j]] = true; p = k.indexOf(w, p + 1); } }
+  let o = ''; for (let i = 0; i < t.length; i++) o += hit[i] ? '♡' : t[i]; return o;
+}
+const chatLines = [];
+function chatAdd(name, text) { // 이름과 글은 글자로만(HTML로 풀리지 않게)
+  chatLines.push([String(name || '').slice(0, 12), text]); if (chatLines.length > 4) chatLines.shift();
+  const ol = $('chatLog'); ol.textContent = ''; for (const [n, t] of chatLines) { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = n; li.append(b, document.createTextNode(t)); ol.append(li); }
+}
+$('chatF').addEventListener('submit', ev => { ev.preventDefault(); const raw = $('chatIn').value.trim(); if (!raw) return; const t = cleanChat(raw); $('chatIn').value = ''; if (PZ && typeof PZ.chat === 'function') PZ.chat(t); chatAdd(myName(), t); });
+{ const dock = $('lbDock'), vv = window.visualViewport; const kb = () => { const off = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0; dock.style.setProperty('--kb', (off + 8) + 'px'); };
+  $('chatIn').addEventListener('focus', () => { if (touch) { dock.classList.add('typing'); kb(); } }); $('chatIn').addEventListener('blur', () => { dock.classList.remove('typing'); });
+  if (vv) vv.addEventListener('resize', () => { if (dock.classList.contains('typing')) kb(); }); } // 폰 자판이 올라와도 입력칸이 보이게 $('dyeBtn2').onclick = () => roomTabTo('dye'); $('bagBtn2').onclick = () => roomTabTo('bag');
 { const cov = () => document.body.classList.toggle('cover', !$('mShop').classList.contains('hide') || !$('mBag').classList.contains('hide') || (!$('mRoom').classList.contains('hide') && $('mRoom').classList.contains('step2'))); const mo = new MutationObserver(cov); for (const id of ['mShop', 'mBag', 'mRoom']) mo.observe($(id), { attributes: true, attributeFilter: ['class'] }); } // 창이 열리면 로비 단추는 가려요(3D 캐릭터는 보이게)
 $('dyeClose').onclick = () => $('mDye').classList.add('hide'); $('bagClose').onclick = () => { $('mBag').classList.add('hide'); if (peekSp) { peekSp = null; newPreview(); renderLobby(); } };
 for (const id of ['mDye', 'mBag']) $(id).addEventListener('click', ev => { if (ev.target.id === id) $(id).classList.add('hide'); });
