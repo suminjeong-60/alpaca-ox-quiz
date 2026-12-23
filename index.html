@@ -286,12 +286,13 @@ i.tieI{display:inline-block;width:34px;height:20px;background:var(--c);clip-path
   .rSel{margin-top:0;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;overflow:hidden;gap:6px;padding:6px}
   #rSelSlot,.rSel .rTab{grid-column:1;grid-row:1;overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:6px}
   #rSelSlot.hide,.rSel .rTab.hide{display:none}
-  #vRoom{grid-column:2;grid-row:1/span 2;overflow-y:auto;min-height:0;background:#fffaf0;border-radius:12px;padding:4px 6px}
+  #vRoom{grid-column:2;grid-row:1/span 2;overflow-y:auto;overflow-x:hidden;min-height:0;background:#fffaf0;border-radius:12px;padding:4px 6px}
   #rSel #netNote{grid-column:1;grid-row:2}
   .rSel #spDesc{padding:6px 8px;gap:3px;margin:0}.rSel #spDesc .spn{font-size:16px}.rSel #spDesc .spf,.rSel #spDesc .skl{font-size:12px;line-height:1.35}.rSel #spDesc .skl b{font-size:13px}
   #vRoom .wlH{font-size:14px;flex-wrap:wrap}.rCtl #start,.rCtl #readyBtn{font-size:15px;min-height:36px}
   #rBagL{grid-template-columns:repeat(auto-fill,minmax(52px,1fr))}#rBagL button{font-size:22px}
   #rDyeP .sw button{width:32px;height:32px;min-height:32px}
+  .rCtl #botsBox,.rCtl #roomBox,.rCtl #teamBox{flex-wrap:wrap}.rCtl #bots{flex:1 1 100%}.rCtl .ctlL{white-space:normal;font-size:12px}
 }
 
 /* 12-23 상점·가방 (손그림): 위 가운데 제목, 오른쪽 위 닫기, 왼쪽 고른 캐릭터(3D)·보유 캐릭터, 오른쪽 탭과 물건 */
