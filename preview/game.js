@@ -580,19 +580,19 @@ SPECIES_GEO.cat3d = { tagY: 1.42, hat: [1.07, 0.04], head: [0.85, 0.3], mouth: 0
 SPECIES_GEO.bird3d = { tagY: 1.36, hat: [1.12, 0.02], head: [0.86, 0.3], mouth: 0.66, top: 1.1, sweatW: 1.6, kickTilt: 0.35 };
 SPECIES_GEO.lizard3d = { tagY: 1.16, hat: [0.93, 0.15], head: [0.72, 0.32], mouth: 0.5, top: 0.9, sweatW: 1.6, kickTilt: 0.35 };
 SPECIES_GEO.mole3d = { tagY: 1.22, hat: [0.97, 0.03], head: [0.72, 0.32], mouth: 0.6, top: 0.95, sweatW: 1.7, kickTilt: 0.35 };
-SPECIES_GEO.bichon3d = { tagY: 1.42, hat: [1.16, 0.07], head: [0.86, 0.26], mouth: 0.63, top: 1.18, sweatW: 1.9, kickTilt: 0.35 };
+SPECIES_GEO.bichon3d = { tieDy: -0.06, tagY: 1.42, hat: [1.16, 0.07], head: [0.86, 0.26], mouth: 0.63, top: 1.18, sweatW: 1.9, kickTilt: 0.35 };
 SPECIES_GEO.penguin3d = { tagY: 1.28, hat: [0.98, 0.03], head: [0.72, 0.08], mouth: 0.66, top: 1.0, sweatW: 1.8, kickTilt: 0.35 };
-SPECIES_GEO.fox3d = { tagY: 1.4, hat: [0.93, 0.18], head: [0.72, 0.25], mouth: 0.58, top: 0.9, sweatW: 1.8, kickTilt: 0.35 };
-SPECIES_GEO.wolf3d = { tagY: 1.44, hat: [1.02, 0.2], head: [0.82, 0.28], mouth: 0.66, top: 0.95, sweatW: 1.8, kickTilt: 0.35 };
-SPECIES_GEO.rabbit3d = { tagY: 1.52, hat: [0.92, 0.16], head: [0.66, 0.2], mouth: 0.56, top: 0.85, sweatW: 1.6, kickTilt: 0.35 };
-SPECIES_GEO.kangaroo3d = { tagY: 1.66, hat: [1.12, 0.17], head: [0.98, 0.2], mouth: 0.9, top: 1.1, sweatW: 1.4, kickTilt: 0.35 };
+SPECIES_GEO.fox3d = { tieDy: -0.07, tagY: 1.4, hat: [0.93, 0.18], head: [0.72, 0.25], mouth: 0.58, top: 0.9, sweatW: 1.8, kickTilt: 0.35 };
+SPECIES_GEO.wolf3d = { tieDy: -0.07, tagY: 1.44, hat: [1.02, 0.2], head: [0.82, 0.28], mouth: 0.66, top: 0.95, sweatW: 1.8, kickTilt: 0.35 };
+SPECIES_GEO.rabbit3d = { longEars: 1, tagY: 1.52, hat: [0.92, 0.16], head: [0.66, 0.2], mouth: 0.56, top: 0.85, sweatW: 1.6, kickTilt: 0.35 };
+SPECIES_GEO.kangaroo3d = { longEars: 1, tagY: 1.66, hat: [1.12, 0.17], head: [0.98, 0.2], mouth: 0.9, top: 1.1, sweatW: 1.4, kickTilt: 0.35 };
 SPECIES_GEO.camel3d = { tagY: 1.62, hat: [1.3, 0.3], head: [1.1, 0.36], mouth: 1.0, top: 1.1, sweatW: 1.6, kickTilt: 0.35 };
 SPECIES_GEO.snake3d = { tagY: 1.44, hat: [1.18, 0.1], head: [0.96, 0.18], mouth: 0.88, top: 1.18, sweatW: 1.7, kickTilt: 0.35 };
-SPECIES_GEO.turtle3d = { noEars: 1, tagY: 1.22, hat: [0.76, 0.42], head: [0.52, 0.5], mouth: 0.46, top: 0.9, sweatW: 1.9, kickTilt: 0.3 };
+SPECIES_GEO.turtle3d = { noEars: 1, hatUp: 0.07, tagY: 1.22, hat: [0.76, 0.42], head: [0.52, 0.5], mouth: 0.46, top: 0.9, sweatW: 1.9, kickTilt: 0.3 };
 SPECIES_GEO.squirrel3d = { tagY: 1.4, hat: [1.03, 0.18], head: [0.76, 0.32], mouth: 0.68, top: 1.0, sweatW: 1.6, kickTilt: 0.35 };
 SPECIES_GEO.alpaca3d = { tagY: 1.72, hat: [1.21, 0.08], head: [1.05, 0.21], mouth: 0.77, top: 1.24, sweatW: 2, kickTilt: 0.5 };
 // 불러오기 게이지용: 파일 크기(바이트). 웹사이트는 .glb, Claude 페이지는 .b64.txt
-const MODEL_BYTES = { 'alpaca-game.glb': 917680, 'alpaca-game.b64.txt': 1223576, 'cat-game.glb': 1689208, 'cat-game.b64.txt': 2252280, 'bichon-game.glb': 1592160, 'bichon-game.b64.txt': 2122880, 'bird-game.glb': 2135668, 'bird-game.b64.txt': 2847560, 'lizard-game.glb': 2080952, 'lizard-game.b64.txt': 2774604, 'mole-game.glb': 1964420, 'mole-game.b64.txt': 2619228, 'penguin-game.glb': 1460316, 'penguin-game.b64.txt': 1947088, 'fox-game.glb': 1511856, 'fox-game.b64.txt': 2015808, 'wolf-game.glb': 1594472, 'wolf-game.b64.txt': 2125964, 'rabbit-game.glb': 1404148, 'rabbit-game.b64.txt': 1872200, 'kangaroo-game.glb': 1524532, 'kangaroo-game.b64.txt': 2032712, 'camel-game.glb': 1538612, 'camel-game.b64.txt': 2051484, 'snake-game.glb': 1580000, 'snake-game.b64.txt': 2106668 , 'turtle-game.glb': 1381876, 'turtle-game.b64.txt': 1842504, 'squirrel-game.glb': 1671684, 'squirrel-game.b64.txt': 2228912 };
+const MODEL_BYTES = { 'alpaca-game.glb': 917680, 'alpaca-game.b64.txt': 1223576, 'cat-game.glb': 1689208, 'cat-game.b64.txt': 2252280, 'bichon-game.glb': 1592160, 'bichon-game.b64.txt': 2122880, 'bird-game.glb': 2135668, 'bird-game.b64.txt': 2847560, 'lizard-game.glb': 2080952, 'lizard-game.b64.txt': 2774604, 'mole-game.glb': 1964420, 'mole-game.b64.txt': 2619228, 'penguin-game.glb': 1460316, 'penguin-game.b64.txt': 1947088, 'fox-game.glb': 1511856, 'fox-game.b64.txt': 2015808, 'wolf-game.glb': 1593724, 'wolf-game.b64.txt': 2124968, 'rabbit-game.glb': 1404148, 'rabbit-game.b64.txt': 1872200, 'kangaroo-game.glb': 1524532, 'kangaroo-game.b64.txt': 2032712, 'camel-game.glb': 1538612, 'camel-game.b64.txt': 2051484, 'snake-game.glb': 1580000, 'snake-game.b64.txt': 2106668 , 'turtle-game.glb': 1381876, 'turtle-game.b64.txt': 1842504, 'squirrel-game.glb': 1671684, 'squirrel-game.b64.txt': 2228912 };
 async function readProg(res, name, onProg) { // 받는 만큼 onProg(0~1) 알려 주며 끝까지 읽기
   const total = MODEL_BYTES[name] || (res.headers && +res.headers.get('content-length')) || 0;
   if (!res.body || !res.body.getReader || !onProg) { const b = res.arrayBuffer ? new Uint8Array(await res.arrayBuffer()) : new TextEncoder().encode(await res.text()); onProg && onProg(1); return b; }
@@ -838,12 +838,13 @@ function setHat(e, id) {
   if (ms.hat) { ms.hat.parent && ms.hat.parent.remove(ms.hat); ms.hat = null; } ms.hatTop = 0;
   if (id && id !== 'none') {
     const F = hatFit(ms), h = hatMesh(id), r = (HAT_R[id] || 0.17) * F.s; let z = F.z, y = F.y, tilt = 0, s = F.s;
-    if (F.earZ != null && F.earIn < r * (id === 'straw' ? 0.62 : 0.85) + 0.01 && F.earTop - F.y < 0.2) { y = F.earTop - 0.05 * s; } // 귀가 짧으면 귀 끝에 얹어 귀를 모자 속에
+    if (F.earZ != null && F.earIn < r * (id === 'straw' ? 0.62 : 0.85) + 0.01 && F.earTop - F.y < 0.2 && !ms.G.longEars) { // 귀가 짧으면 모자를 귀 위까지 깊게 눌러 써서 귀는 모자 속에, 챙은 귀 끝보다 위
+      if (id === 'straw') { const d = F.earTop + 0.012 - F.y; y = F.earTop + 0.012; const ext = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, d / s + 0.02, 18), lam('#e6b93c')); ext.position.y = -(d / s) / 2 + 0.01; h.add(ext); } else y = F.earTop - 0.05 * s; }
     else if (F.earZ != null && F.earIn < r * (id === 'straw' ? 0.62 : 0.85) + 0.01 && F.topAt) { // 귀와 겹치면 귀 앞(이마 쪽)으로, 이마 기울기만큼 앞으로 숙여요
       z = Math.min(F.earZ + r * 0.8 + 0.01, F.zf - 0.06); if (z - F.earZ < r * 0.8) { s = Math.max(F.s * 0.85, (z - F.earZ - 0.01) / (0.8 * (HAT_R[id] || 0.17))); }
       y = F.topAt(z, 0.04); const y2 = F.topAt(z + 0.06, 0.03); tilt = Math.max(0, Math.min(0.3, Math.atan2(y - y2, 0.06)));
     }
-    h.scale.setScalar(s); h.rotation.x = tilt; h.position.set(0, y - 0.012 * s, z);
+    y += ms.G.hatUp || 0; h.scale.setScalar(s); h.rotation.x = tilt; h.position.set(0, y - 0.012 * s, z);
     ms.hatTop = y + (HAT_H[id] || 0.2) * s + 0.12; // 이름표 높이
     if (head) { h.position.sub(head.position).y -= 0.015; head.add(h); } else ms.pose.add(h); ms.hat = h;
   }
@@ -912,8 +913,8 @@ function frontIn(A, f) { let z = -9; for (let i = 0, n = A.length / 3; i < n; i+
 function glassesFit(ms, sp) { // 렌즈 가운데는 그 캐릭터의 눈 위치, 렌즈 면은 렌즈가 덮는 얼굴(주둥이·부리 포함)보다 앞으로
   if (ms.G._glFit) return ms.G._glFit; const E = EYES[sp]; if (!E) return null;
   const key = Object.keys(SPECIES_GEO).find(x => SPECIES_GEO[x] === ms.G) || 'x', A = accVerts(ms, key), R = GL_R;
-  const L = E.e.map(([x, y, z, rx, ry, dp, nx, ny, nz]) => ({ x, y: y + 0.015, z: Math.max(z + Math.max(rx, ry) * 0.6, frontIn(A, (px, py) => (px - x) ** 2 + (py - y - 0.015) ** 2 < R * R)) + 0.015, yaw: Math.max(-0.5, Math.min(0.5, Math.atan2(nx, nz) * 0.5)) }));
-  const zc = Math.max(L[0].z, L[1].z, frontIn(A, (px, py) => Math.abs(px) < 0.04 && Math.abs(py - (L[0].y + L[1].y) / 2) < 0.03) + 0.015);
+  const L = E.e.map(([x, y, z, rx, ry, dp, nx, ny, nz]) => ({ x, y: y + 0.015, z: Math.max(z + Math.max(rx, ry) * 0.6, frontIn(A, (px, py) => (px - x) ** 2 + (py - y - 0.015) ** 2 < (Math.max(rx, ry) * 1.6) ** 2)) + 0.02, yaw: Math.max(-0.5, Math.min(0.5, Math.atan2(nx, nz) * 0.5)) }));
+  const zc = Math.max(L[0].z, L[1].z);
   return (ms.G._glFit = { L, zc });
 }
 function glassesMesh2(id, F) {
@@ -927,7 +928,7 @@ function glassesMesh2(id, F) {
     else if (id === 'g_heart') { lens = new THREE.Mesh(shapeGeo(HEART_PTS, 0.075 * k), lensMat); rim = new THREE.Mesh(shapeGeo(HEART_PTS, 0.088 * k), frame); }
     else { lens = new THREE.Mesh(new THREE.CircleGeometry((id === 'g_round' ? 0.062 : 0.068) * k, 26), lensMat); rim = new THREE.Mesh(new THREE.TorusGeometry((id === 'g_round' ? 0.064 : 0.07) * k, 0.011 * k * 0.8, 6, 26), id === 'g_rainbow' ? lam('#ffffff') : frame); }
     lens.position.z = 0.006; rim.position.z = id === 'g_star' || id === 'g_heart' ? 0 : 0.004; side.add(rim, lens);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.3), frame); arm.position.set(s * 0.07 * k, 0.01, -0.15); side.add(arm);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.2), frame); arm.position.set(s * 0.07 * k, 0.01, -0.1); side.add(arm);
     side.position.set(Ls.x, Ls.y, Ls.z); side.rotation.y = Ls.yaw; g.add(side);
   }
   const xi = Math.abs(F.L[0].x) - 0.07 * k; if (xi > 0.005) { const br = new THREE.Mesh(new THREE.BoxGeometry(2 * xi + 0.02, 0.014, 0.014), frame); br.position.set(0, (F.L[0].y + F.L[1].y) / 2 + 0.02 * k, F.zc); g.add(br); }
@@ -944,7 +945,7 @@ function setAcc(e) {
     ms.gl = m;
   }
   if (e.ti && e.ti !== 'none') { // 나비넥타이: 몸 너비에 맞춰 크게, 턱·가슴 털보다 앞에
-    const F = hatFit(ms), s = Math.max(1.1, Math.min(2.0, F.s * 0.95)), key = Object.keys(SPECIES_GEO).find(x => SPECIES_GEO[x] === ms.G) || 'x', V = accVerts(ms, key), ny = A.neck[0];
+    const F = hatFit(ms), s = Math.max(1.1, Math.min(2.0, F.s * 0.95)), key = Object.keys(SPECIES_GEO).find(x => SPECIES_GEO[x] === ms.G) || 'x', V = accVerts(ms, key), ny = A.neck[0] + (ms.G.tieDy || 0);
     const zf = frontIn(V, (px, py) => Math.abs(px) < 0.13 * s && Math.abs(py - ny) < 0.06 * s);
     const m = tieMesh(e.ti); m.position.set(0, ny, (zf > -9 ? zf : A.neck[1]) + 0.012 * s); m.scale.multiplyScalar(A.neck[2] * s); ms.pose.add(m); ms.ti = m;
   }
@@ -3129,7 +3130,7 @@ const SB_URL = 'https://itcyydbdcxgegvsbcgmv.supabase.co', SB_KEY = 'eyJhbGciOiJ
 const CF_RELAY = ''; // Cloudflare 중계 주소(relay-cf 를 배포한 뒤 https://alpaca-ox-relay.<계정>.workers.dev 를 넣어요). 비어 있으면 안 써요
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY && { cf: CF_RELAY }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
-const RELAY_NS = 'aox1/', BUILD = '12-23 22:50', RELAY_TO = 25000;
+const RELAY_NS = 'aox1/', BUILD = '12-23 23:10', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
