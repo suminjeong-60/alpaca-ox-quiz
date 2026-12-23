@@ -41,3 +41,18 @@ GitHub Pages 주소는 새 주소가 잘 되는 걸 확인할 때까지 그대�
 - `cf/worker.js`: 서버. `/ws` 친구 방 중계, `/plaza` 광장, `/plaza-stats` 상태
 - `square/plaza.js`: 광장 연결(화면 없음). `square/index.html`: 광장 시험 화면
 - `cf/test/`: 시험(plaza-test.js 기능, plaza-load.js 부하)
+
+## 게임에 연결할 부분 (게임 작업에서 넣기, game.js·index.html 은 여기서 안 고쳤어요)
+1. **Cloudflare 중계 켜기** (웹판·시험판 game.js 둘 다):
+   `const CF_RELAY = '';` → `const CF_RELAY = /\.workers\.dev$/.test(location.hostname) ? location.origin : '';`
+   시험판은 이미 `RELAY_NS = 'aox1p/'` 라서 서버가 웹판(`aox1/`)과 방을 따로 나눠요(서버가 주제 앞부분으로 구분).
+2. **초대 링크 주소**: `const SITE = 'https://suminjeong-60.github.io/alpaca-ox-quiz/'` 를 새 주소에서는 `location.origin + '/'`(시험판은 `+ 'preview/'`)로.
+3. **광장**: index.html 에서 game.js 앞에 `<script src="square/plaza.js"></script>` (시험판은 `<base href="../">` 라 경로 그대로).
+   로비에 들어오면 `const PZ = AoxPlaza.connect({ ns: 'aox1' + NET_TAG, me: { n: myName(), sp: P.sp, c: myColor(), h: P.hat, g: P.gl, t: P.ti, lv: myLv() }, x, z, d, on: { add, move, gone, emo, rooms } })`
+   - `add(id, info, x, z, d)`: 그 사람의 캐릭터 모델을 로비 장면에 만들기(info.sp 종, info.c 색, info.h/g/t 아이템)
+   - `move(id, x, z, d)`: 0.2초마다 오는 자리로 부드럽게 옮기기(lerp), `gone(id)`: 지우기
+   - 내가 움직이면 `PZ.move(x, z, d)`, 이름·옷을 바꾸면 `PZ.setMe({...})`, 이모지 `PZ.emo('👍')`
+   - 게임(퀴즈 판)에 들어가면 `PZ.close()`, 로비로 돌아오면 다시 connect
+4. **방 찾기 목록**: 방장이 방을 열면 `PZ.announceRoom({ c: roomCode, n: 방이름, p: 인원, mx: 12, lk: 비공개, md: 'solo'|'team', st: 'wait'|'play' })`, 인원·상태가 바뀌면 다시 부르고, 나가면 `PZ.removeRoom()`.
+   `on.rooms(list)` 로 오는 목록을 지금의 boardRooms 대신(또는 같이) 쓰면, 몇 초마다 모든 중계에 방송하지 않아도 돼요. 방장 연결이 끊기면 목록에서 저절로 빠져요.
+5. 친구 접속 표시·초대는 지금처럼 산백 Supabase 를 써요(바꾸지 않음).
