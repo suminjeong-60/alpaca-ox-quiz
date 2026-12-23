@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko">
-<head>
-<base href="../">
+<head><base href="../">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>[시험] 알파카 OX 퀴즈</title>
@@ -261,8 +260,25 @@ i.tieI{display:inline-block;width:34px;height:20px;background:var(--c);clip-path
 #rRoom .rLeft .lbB.on{background:#ffe7a3;box-shadow:inset 0 0 0 3px var(--o),0 3px 10px rgba(0,0,0,.12)}
 /* 상점·가방 물건 그림: 만든 3D 물건을 찍은 묶음 그림에서 한 칸 */
 .itI{display:block;aspect-ratio:1;background-repeat:no-repeat;border-radius:8px;background-color:#fff}
-.shopL .ic .itI{width:56px}.bagG button .itI{width:88%}#rBagL button .itI{width:72%}
+.shopL .ic .itI{width:56px;height:56px}.bagG button .itI{width:88%;height:88%}#rBagL button .itI{width:40px;height:40px;flex:0 0 auto}
+.sright .shopL button{min-height:max-content;align-content:start}
 body.cover #friends{visibility:hidden}
+/* 상점 상품 칸: 그림(누르면 미리 보기), 아래 줄에 코인 값과 구매하기 */
+.sright .shopL{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+.shItem{display:flex;flex-direction:column;gap:4px;background:#fff;border:2px solid #eadfca;border-radius:14px;padding:6px;min-width:0}
+.shItem.on{border-color:var(--o);background:#fff6dc}.shItem.pvOn{box-shadow:0 0 0 3px #8fd3ff}
+.shItem .pv{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;box-shadow:none;padding:2px;min-height:0;border-radius:10px;font-size:14px;line-height:1.2}
+.shItem .pv b{font-weight:400;font-size:13px;text-align:center;word-break:keep-all;overflow-wrap:anywhere}
+.shItem .ic{display:grid;place-items:center;min-height:56px}.shItem .ic .itI{width:56px;height:56px}
+.shRow{display:flex;align-items:center;justify-content:space-between;gap:3px;min-height:34px;margin-top:auto}
+.shRow .pr{font:12px "Gowun Dodum",sans-serif;color:#7a5a00;white-space:nowrap}
+.shRow button{min-height:32px;padding:3px 7px;font-size:13px;border-radius:10px;white-space:nowrap}
+.shRow .buy{background:#ffb703;color:#3a2a00}.shRow .wear{flex:1}.shRow .wearing{flex:1;text-align:center;font:13px Jua,sans-serif;color:#b2730f}
+#mBuy{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(30,24,48,.45)}#mBuy.hide{display:none}
+.buyBox{background:var(--card);border-radius:20px;padding:16px 18px;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:240px;max-width:86vw;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.buyIc .itI,.buyIc .spI{width:96px;height:96px;display:block}.buyIc .spI img{width:100%;height:100%;object-fit:cover;border-radius:12px}
+#buyName{font:20px Jua,sans-serif}.buyPr{font-size:15px;color:#7a5a00}.buyPr s{opacity:.6}#buyQ{margin:4px 0;font-size:16px}
+.buyBtns{display:flex;gap:10px;width:100%}.buyBtns button{flex:1;min-height:46px}
 #mDye,#mBag{z-index:22}
 #mDye .panel,#mBag .panel{max-width:440px;width:92vw;max-height:86vh;overflow-y:auto}
 /* 세로 화면: 친구목록은 아래로, 가운데는 위아래로 */
@@ -429,7 +445,7 @@ body.cover #lobby>*{visibility:hidden}
     <li>답을 고르는 동안 정답 칸에 가장 먼저 들어가 버티는 알파카가 금색으로 반짝여요. 1등이 바뀌면 금색도 옮겨 가요.</li>
     <li>끝까지 살아남으면 100포인트, 점수 1·2·3등은 100·50·20포인트를 더 받아요. 모두 탈락하면 그 자리에서 게임이 끝나고, 가장 늦게 탈락한 순서(같으면 점수 순)로 1·2·3등이 100·50·20포인트를 받아요.</li>
   </ul>
-  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 01:50</p>
+  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 02:30</p>
   </div>
 </div>
 
@@ -451,6 +467,7 @@ body.cover #lobby>*{visibility:hidden}
 
 <div id="mCard" class="modal hide"><div class="panel"><h2>1등! 카드를 뽑아요</h2><p id="cardMsg">세 장 중 한 장을 고르세요. 다음 판 시작에 저절로 써져요.</p><div class="cards" id="cards"></div><p id="cardLeft" class="cash"></p></div></div>
 <div id="mTgt" class="modal hide"><div class="panel"><h2 id="tgtTitle">누구에게 쓸까요?</h2><p id="tgtLeft" class="cash"></p><div class="tgt" id="tgt"></div></div></div>
+<div id="mBuy" class="hide" role="dialog" aria-label="구매 확인"><div class="buyBox"><div id="buyIc" class="buyIc"></div><b id="buyName"></b><span id="buyPrice" class="buyPr"></span><p id="buyQ">정말 구매하시겠습니까?</p><div class="buyBtns"><button id="buyNo">취소</button><button id="buyOk" class="main">구매</button></div></div></div>
 <div id="mShop" class="swin hide" role="dialog" aria-label="클로버 상점"><div class="sbox">
   <h2 class="stitle">클로버 상점</h2><button id="shopClose" class="sx">닫기</button>
   <div class="sleft"><div id="shopBig" class="bv"><b class="bvName" id="bvName3"></b></div><div class="sown"><h3>보유 중 캐릭터</h3><div class="ownG" id="shopOwn"></div></div></div>
@@ -464,7 +481,7 @@ body.cover #lobby>*{visibility:hidden}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="preview/desk.js?v=12-24-0150"></script>
-<script src="preview/game.js?v=12-24-0150"></script>
+<script src="preview/desk.js?v=12-24-0230"></script>
+<script src="preview/game.js?v=12-24-0230"></script>
 </body>
 </html>
