@@ -98,7 +98,7 @@ const HATS = [
   { id: 'hm13', name: '체크 털 귀덮개 모자', price: 550, d: { b: 'trapper', p: 'plaidM', fur: '#a89078' } },
   { id: 'hm14', name: '검은 실크 높은 모자', price: 580, d: { b: 'tophat', c: '#111111', band: '#000000' } },
   { id: 'hm15', name: '파스텔 터번', price: 540, d: { b: 'turban', p: 'marble1', gem: '#2a9d8f' } },
-  { id: 'hw1', name: '민트 꽃무늬 야구모자', price: 460, d: { b: 'cap', p: 'floral', c: '#a9dcca', vc: '#9ed6c0' } },
+  { id: 'hw1', name: '민트 꽃무늬 야구모자', price: 460, d: { b: 'cap', p: 'floral', c: '#a9dcca', vc: '#bfe6d6' } },
   { id: 'hw2', name: '연보라 중절모', price: 520, d: { b: 'fedora', c: '#dcd0ec', band: '#f3ead8' } },
   { id: 'hw3', name: '꽃무늬 띠 밀짚 썬캡', price: 470, d: { b: 'visor', p: 'straw', c: '#efe2bf', bandp: 'floralPeach' } },
   { id: 'hw4', name: '하늘 잎무늬 벙거지', price: 470, d: { b: 'bucket', p: 'leaf', c: '#a9c8ea' } },
@@ -683,7 +683,7 @@ SPECIES_GEO.cat3d = { tagY: 1.42, hat: [1.07, 0.04], head: [0.85, 0.3], mouth: 0
 SPECIES_GEO.bird3d = { tagY: 1.36, hat: [1.12, 0.02], head: [0.86, 0.3], mouth: 0.66, top: 1.1, sweatW: 1.6, kickTilt: 0.35 };
 SPECIES_GEO.lizard3d = { tagY: 1.16, hat: [0.93, 0.15], head: [0.72, 0.32], mouth: 0.5, top: 0.9, sweatW: 1.6, kickTilt: 0.35 };
 SPECIES_GEO.mole3d = { tagY: 1.22, hat: [0.97, 0.03], head: [0.72, 0.32], mouth: 0.6, top: 0.95, sweatW: 1.7, kickTilt: 0.35 };
-SPECIES_GEO.bichon3d = { tieDy: -0.06, tagY: 1.42, hat: [1.16, 0.07], head: [0.86, 0.26], mouth: 0.63, top: 1.18, sweatW: 1.9, kickTilt: 0.35 };
+SPECIES_GEO.bichon3d = { hatUp: 0.035, tieDy: -0.06, tagY: 1.42, hat: [1.16, 0.07], head: [0.86, 0.26], mouth: 0.63, top: 1.18, sweatW: 1.9, kickTilt: 0.35 };
 SPECIES_GEO.penguin3d = { tagY: 1.28, hat: [0.98, 0.03], head: [0.72, 0.08], mouth: 0.66, top: 1.0, sweatW: 1.8, kickTilt: 0.35 };
 SPECIES_GEO.fox3d = { tieDy: -0.07, tagY: 1.4, hat: [0.93, 0.18], head: [0.72, 0.25], mouth: 0.58, top: 0.9, sweatW: 1.8, kickTilt: 0.35 };
 SPECIES_GEO.wolf3d = { tieDy: -0.07, tagY: 1.44, hat: [1.02, 0.2], head: [0.82, 0.28], mouth: 0.66, top: 0.95, sweatW: 1.8, kickTilt: 0.35 };
@@ -1037,7 +1037,7 @@ function setHat(e, id) {
   if (ms.hat) { ms.hat.parent && ms.hat.parent.remove(ms.hat); ms.hat = null; } ms.hatTop = 0;
   if (id && id !== 'none') {
     const F = hatFit(ms); let h = hatMesh(id); const M = h.userData.meta || { cr: 0.17, ch: 0.12, R: 0.2, H: 0.2 }; let s = F.hw ? Math.max(0.55, Math.min(2.4, F.hw * 0.75 / M.cr)) : F.s, z = F.z, y = F.y, tilt = 0, sy = 1;
-    if (M.wrap && F.hw) { s = Math.max(0.55, Math.min(2.6, F.hw * 1.02 / M.cr)); y = F.y - M.cr * s * 0.14; }
+    if (M.wrap && F.hw) { s = Math.max(0.55, Math.min(2.6, F.hw * 1.02 / M.cr)); y = F.y - (M.sink != null ? M.sink : M.cr * 0.14) * s; }
     const r = M.R * s, shortEar = F.earZ != null && F.earTop - F.y < 0.2 && !ms.G.longEars;
     if (shortEar && !M.open && !M.side) { // 귀가 짧으면(알파카·고양이·여우·늑대·다람쥐) 모자는 머리 크기 그대로 얹고 귀는 모자 밖으로 나오게
       if (!M.wrap) y = F.y - 0.015; sy = Math.max(0.62, Math.min(1, (F.earTop - 0.06 - y) / (M.ch * s)));
@@ -1045,7 +1045,7 @@ function setHat(e, id) {
       z = Math.min(F.earZ + Math.min(r, M.cr * s) * 0.8 + 0.01, F.zf - 0.06); if (ms.G.longEars) for (let zz = F.earZ; zz < F.zf - 0.02; zz += 0.01) if (F.topAt(zz, 0.02) < F.y - 0.08) { z = zz + 0.015; break; }
       y = F.topAt(z, 0.04); const y2 = F.topAt(z + 0.06, 0.03); tilt = Math.max(0, Math.min(0.3, Math.atan2(y - y2, 0.06)));
     }
-    y -= 0.028 * s; { const E = EYES[ms.sp || e.sp]; if (E && !M.side) { const et = Math.max(...E.e.map(x => x[1] + Math.max(x[3], x[4]))); if (h.userData.frontLow == null) { let lo = 0; h.updateMatrixWorld(true); const v = new THREE.Vector3(); h.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position; for (let q = 0; q < p.count; q += 3) { v.fromBufferAttribute(p, q).applyMatrix4(o.matrixWorld); if (v.z > M.cr * 0.6 && Math.abs(v.x) < M.cr * 0.8 && v.y > -0.1) lo = Math.min(lo, v.y); } }); h.userData.frontLow = lo; } y = Math.max(y, et + 0.035 - h.userData.frontLow * s * sy + 0.012 * s, et + 0.02 + (M.low || 0.04) * s * 0.5); } } // 감싸는 모자도 눈은 가리지 않게
+    y -= M.wrap ? 0 : 0.028 * s; { const E = EYES[ms.sp || e.sp]; if (E && !M.side && !M.noEye) { const et = Math.max(...E.e.map(x => x[1] + Math.max(x[3], x[4]))); if (h.userData.frontLow == null) { let lo = 0; h.updateMatrixWorld(true); const v = new THREE.Vector3(); h.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position; for (let q = 0; q < p.count; q += 3) { v.fromBufferAttribute(p, q).applyMatrix4(o.matrixWorld); if (v.z > M.cr * 0.6 && Math.abs(v.x) < M.cr * 0.8 && v.y > -0.1) lo = Math.min(lo, v.y); } }); h.userData.frontLow = lo; } y = Math.max(y, et + 0.035 - h.userData.frontLow * s * sy + 0.012 * s, et + 0.02 + (M.low || 0.04) * s * 0.5); } } // 감싸는 모자도 눈은 가리지 않게
     y += ms.G.hatUp || 0; h.scale.set(s, s * sy, s); h.rotation.x = tilt - (M.back || 0); h.position.set(0, y - 0.012 * s, z); // 야구모자는 살짝 뒤로 젖혀 챙이 눈을 덮지 않게
     ms.hatTop = y + M.H * s * sy + 0.12; // 이름표 높이
     if (head) { h.position.sub(head.position).y -= 0.015; head.add(h); } else ms.pose.add(h); ms.hat = h;
@@ -1106,7 +1106,7 @@ const GL_LR = 0.78; // 렌즈 반지름 / 두 렌즈 가운데 사이의 반
 const _patC = {};
 function pat(kind, a, b) { // 무늬 그림(캔버스): 한 번만 만들어 함께 써요
   const key = kind + a + b; if (_patC[key]) return _patC[key];
-  if (kind === 'img') { const T = new THREE.TextureLoader().load('items/tex/' + a + '.jpg?v=' + BUILD.replace(/\D/g, '')); T.wrapS = T.wrapT = THREE.MirroredRepeatWrapping; T.repeat.set(4, 3); return (_patC[key] = T); } // jeong이 준 그림에서 잘라 낸 무늬
+  if (kind === 'img') { const T = new THREE.TextureLoader().load('items/tex/' + a + '.jpg?v=' + BUILD.replace(/\D/g, '')); T.wrapS = T.wrapT = THREE.MirroredRepeatWrapping; T.repeat.set(4, 3); if (!T.image) { const c0 = document.createElement('canvas'); c0.width = c0.height = 4; const x0 = c0.getContext('2d'); x0.fillStyle = '#c8c4bc'; x0.fillRect(0, 0, 4, 4); T.image = c0; T.needsUpdate = true; } return (_patC[key] = T); } // jeong이 준 그림에서 잘라 낸 무늬
   const T = tex(128, 128, (c, w, h) => {
     const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
     const fill = (col) => { c.fillStyle = col; c.fillRect(0, 0, w, h); };
@@ -1145,7 +1145,7 @@ function itemMat(color, p, rep = 1, extra) { // 몸통 재료: 단색 또는 무
   if (p) { const P = PATS[p] || [p, color]; const T = pat(P[0], P[1] !== undefined ? P[1] : color, P[2]); o.map = rep === 1 ? T : (() => { const t2 = T.clone(); t2.needsUpdate = true; t2.repeat.set(...(Array.isArray(rep) ? rep : [rep, rep])); return t2; })(); if (p === 'straw' || p === 'knit' || p === 'cable') { o.color = '#ffffff'; o.map = rep === 1 ? pat(P[0], color) : o.map; } }
   return new THREE.MeshLambertMaterial(o);
 }
-const lathe = (pts, m, seg = 28) => new THREE.Mesh(new THREE.LatheGeometry(pts.slice().reverse().map(([r, y]) => new THREE.Vector2(r, y)), Math.max(seg, 48)), m); // 아래에서 위로 이어야 바깥 면이 보여요
+const lathe = (pts, m, seg = 28, sm) => new THREE.Mesh(new THREE.LatheGeometry(sm ? new THREE.SplineCurve(pts.slice().reverse().map(([r, y]) => new THREE.Vector2(r, y))).getPoints(32) : pts.slice().reverse().map(([r, y]) => new THREE.Vector2(r, y)), Math.max(seg, 64)), m); // 아래에서 위로 이어야 바깥 면이 보여요
 function brim(r0, r1, m, curl = 0, droop = 0, front = 0, lip = 0) { // 챙: 평평한 고리. curl은 양옆이 위로, droop는 바깥이 아래로, front는 앞이 아래로
   const g = new THREE.RingGeometry(r0, r1, 72, 4); g.rotateX(-Math.PI / 2); const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z), u = Math.max(0, (r - r0) / (r1 - r0)); p.setY(i, lip * Math.max(0, (u - 0.72) / 0.28) ** 2 + curl * (r1 - r0) * u * u * (x * x) / (r * r + 1e-9) - droop * u * u - front * u * Math.max(0, z / (r + 1e-9))); }
@@ -1154,8 +1154,8 @@ function brim(r0, r1, m, curl = 0, droop = 0, front = 0, lip = 0) { // 챙: 평�
 const uvs = (o, sx, sy) => { const a = o.geometry.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, a.getX(i) * sx, a.getY(i) * sy); return o; }; // 무늬가 늘어나지 않게 칸 크기를 맞춰요
 const sph = (r, m, sx = 1, sy = 1, sz = 1) => { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 24), m); s.scale.set(sx, sy, sz); return s; };
 const band = (r, h, m, y) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 48, 1, true), m.clone()); b.material.side = THREE.DoubleSide; b.position.y = y; return b; };
-function capVisor(m, r = 0.18, L = 0.16) { // 야구모자 챙: 앞쪽에만, 앞으로 길고 살짝 아래로 굽어요
-  const a = 1.15, sh = new THREE.Shape(), N = 18;
+function capVisor(m, r = 0.18, L = 0.16, a = 1.15) { // 야구모자 챙: 앞쪽에만, 앞으로 길고 살짝 아래로 굽어요
+  const sh = new THREE.Shape(), N = 24;
   for (let i = 0; i <= N; i++) { const t = -a + 2 * a * i / N; const p = [Math.sin(t) * r * 0.97, Math.cos(t) * r * 0.97]; i ? sh.lineTo(p[0], p[1]) : sh.moveTo(p[0], p[1]); }
   for (let i = N; i >= 0; i--) { const t = -a + 2 * a * i / N, u = 1 - (t / a) ** 2; sh.lineTo(Math.sin(t) * (r + L * 0.35 * u), Math.cos(t) * r + L * Math.pow(Math.max(0, u), 0.55)); }
   const g = new THREE.ShapeGeometry(sh, 4); g.rotateX(Math.PI / 2); const p = g.attributes.position; // 모양 y가 앞(+z)으로
@@ -1175,16 +1175,16 @@ function hatBuild(d) {
     case 'fedora': case 'panama': { const cm = lathe([[0, 0.23], [0.05, 0.24], [0.12, 0.235], [0.15, 0.2], [0.16, 0.1], [0.165, 0], [0.165, -0.02]], m); const p = cm.geometry.attributes.position; // 통 윗부분 가운데 눌린 골과 앞쪽 꼬집은 모양
       for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), u = Math.max(0, (y - 0.11) / 0.13); p.setY(i, y - 0.05 * u * Math.exp(-((x / 0.045) ** 2)) * (1 - 0.4 * Math.max(0, -z / 0.16))); if (z > 0) p.setX(i, x * (1 - 0.32 * u * Math.min(1, z / 0.12))); }
       cm.geometry.computeVertexNormals(); add(cm); add(band(0.168, 0.045, lam(d.band || '#333'), 0.03)); add(brim(0.16, 0.3, m, 0, 0.0, 0.04, 0.02)); Object.assign(meta, { cr: 0.165, ch: 0.23, R: 0.3, H: 0.26 }); break; }
-    case 'visor': { add(uvs(band(0.175, 0.1, d.bandp ? itemMat('#ffffff', d.bandp) : m, 0.02), 9, 1)); add(capVisor(m, 0.175, 0.22)).position.y = -0.025; Object.assign(meta, { cr: 0.175, ch: 0.07, R: 0.4, H: 0.08, open: 1 }); break; }
+    case 'visor': { add(uvs(band(0.175, 0.1, d.bandp ? itemMat('#ffffff', d.bandp) : m, 0.02), 9, 1)); add(capVisor(m, 0.178, 0.22, 1.4)).position.y = -0.022; Object.assign(meta, { cr: 0.175, ch: 0.07, R: 0.4, H: 0.08, open: 1 }); break; }
     case 'bucket': { add(uvs(lathe([[0, 0.14], [0.12, 0.145], [0.155, 0.12], [0.165, 0], [0.165, -0.02]], m), 1, 0.4)); if (!d.p) for (const y of [0.03, 0.07]) add(band(0.163, 0.004, lam('#00000022'.slice(0, 7) === '#000000' ? '#b9a988' : '#b9a988'), y)).material.color.set(new THREE.Color(d.c || '#ccc').multiplyScalar(0.85)); add(brim(0.16, 0.26, m, 0, 0.07)); Object.assign(meta, { cr: 0.165, ch: 0.14, R: 0.26, H: 0.15 }); break; }
-    case 'beanie': { add(uvs(lathe([[0, 0.27], [0.07, 0.265], [0.13, 0.235], [0.17, 0.16], [0.182, 0.07], [0.182, 0]], m), 2, 2)); const cf = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.085, 36), itemMat('#ffffff', null, 1, { map: pat('rib', d.c) })); cf.position.y = -0.008; add(cf); Object.assign(meta, { cr: 0.18, ch: 0.26, R: 0.19, H: 0.27 }); break; } // 위로 길쭉한 털모자, 접단은 세로 골
+    case 'beanie': { add(uvs(lathe([[0, 0.27], [0.07, 0.265], [0.13, 0.235], [0.17, 0.16], [0.182, 0.07], [0.182, 0]], m, 64, 1), 2, 2)); const cf = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.085, 64), itemMat('#ffffff', null, 1, { map: pat('rib', d.c) })); cf.position.y = -0.008; add(cf); Object.assign(meta, { cr: 0.18, ch: 0.26, R: 0.19, H: 0.27 }); break; } // 위로 길쭉한 털모자, 접단은 세로 골
     case 'cowboy': { add(lathe([[0, 0.17], [0.06, 0.2], [0.12, 0.2], [0.15, 0.16], [0.16, 0.06], [0.165, 0], [0.165, -0.02]], m)); add(band(0.168, 0.035, lam(d.band), 0.03)); add(brim(0.16, 0.34, m, 1.15, 0.05, 0.05));
       const st = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-0.16, 0.0, 0), new THREE.Vector3(-0.12, -0.18, 0.06), new THREE.Vector3(0, -0.26, 0.1), new THREE.Vector3(0.12, -0.18, 0.06), new THREE.Vector3(0.16, 0.0, 0)]), 20, 0.006, 5), lam('#3a2414')); add(st); Object.assign(meta, { cr: 0.165, ch: 0.2, R: 0.34, H: 0.22 }); break; }
     case 'flatcap': { const cr = sph(0.195, m, 1, 0.42, 1.12); { const p = cr.geometry.attributes.position, u = cr.geometry.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) * 2.2 + 0.5, p.getZ(i) * 2.2 + 0.5); } cr.position.set(0, 0.025, 0.0); cr.rotation.x = 0.18; add(cr); const v = capVisor(m, 0.19, 0.09); v.position.y = -0.005; add(v); Object.assign(meta, { cr: 0.19, ch: 0.08, R: 0.24, H: 0.1 }); break; }
     case 'beret': { const b = sph(0.22, m, 1, 0.42, 1); b.position.set(0.02, 0.05, -0.01); b.rotation.z = -0.15; add(b); add(band(0.17, 0.02, m, 0.0)); const st = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.03, 6), m); st.position.set(0.02, 0.13, 0); add(st); Object.assign(meta, { cr: 0.2, ch: 0.1, R: 0.23, H: 0.14 }); break; }
     case 'bowler': { add(lathe([[0, 0.2], [0.09, 0.195], [0.14, 0.155], [0.16, 0.07], [0.165, 0], [0.165, -0.02]], new THREE.MeshPhongMaterial({ color: new THREE.Color(d.c).getHSL({}).l < 0.1 ? '#2b2b2e' : d.c, shininess: 22, specular: '#5a5a60' }))); add(band(0.167, 0.04, lam(d.band), 0.025)); add(brim(0.16, 0.25, m, 0.35, 0.0, 0, 0.025)); Object.assign(meta, { cr: 0.165, ch: 0.17, R: 0.25, H: 0.18 }); break; }
-    case 'chef': { add(lathe([[0.17, 0.15], [0.17, 0], [0.17, -0.02]], m)); const top = new THREE.Group(); // 부풀어 오른 윗부분: 둥근 덩어리 여러 개
-      { const tg = new THREE.LatheGeometry([[0, 0.39], [0.1, 0.385], [0.18, 0.36], [0.215, 0.3], [0.205, 0.2], [0.175, 0.14]].reverse().map(([r, y]) => new THREE.Vector2(r, y)), 64), p = tg.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = 1 + 0.07 * Math.abs(Math.sin(Math.atan2(x, z) * 7)) * Math.min(1, (y - 0.14) / 0.08) * Math.min(1, Math.max(0, (0.385 - y) / 0.06)); p.setX(i, x * f); p.setZ(i, z * f); } tg.computeVertexNormals(); top.add(new THREE.Mesh(tg, m)); } // 세로 주름
+    case 'chef': { add(lathe([[0.17, 0.15], [0.17, 0], [0.17, -0.02]], m, 64)); const top = new THREE.Group(); // 부풀어 오른 윗부분: 둥근 덩어리 여러 개
+      { const tg = new THREE.LatheGeometry(new THREE.SplineCurve([[0, 0.39], [0.1, 0.385], [0.18, 0.36], [0.215, 0.3], [0.205, 0.2], [0.175, 0.14]].reverse().map(([r, y]) => new THREE.Vector2(r, y))).getPoints(28), 96), p = tg.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = 1 + 0.07 * Math.abs(Math.sin(Math.atan2(x, z) * 7)) * Math.min(1, (y - 0.14) / 0.08) * Math.min(1, Math.max(0, (0.385 - y) / 0.06)); p.setX(i, x * f); p.setZ(i, z * f); } tg.computeVertexNormals(); top.add(new THREE.Mesh(tg, m)); } // 세로 주름
       add(top); Object.assign(meta, { cr: 0.17, ch: 0.34, R: 0.25, H: 0.38 }); break; }
     case 'trapper': { const pm = itemMat('#ffffff', d.p), fm = itemMat(d.fur, null, 1, { map: pat('fur', d.fur) }); const cr = new THREE.Mesh(new THREE.SphereGeometry(0.185, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), pm); cr.scale.y = 1.0; cr.position.y = 0.0; add(cr); // 체크 천 정수리
       const fr = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.042, 16, 48, Math.PI * 0.75), fm); fr.rotation.set(Math.PI / 2, 0, Math.PI * 0.125); fr.scale.set(1, 1, 1.5); fr.position.set(0, 0.03, 0); add(fr); // 앞이마에 접어 올린 털
@@ -1217,7 +1217,7 @@ function hatBuild(d) {
       const lm = new THREE.MeshLambertMaterial({ color: '#ffffff', map: pat('lace', '#ffffff'), transparent: true, alphaTest: 0.3, side: THREE.DoubleSide }), ep = []; for (let t = -1; t <= 1.0001; t += 0.05) { const th = Math.abs(t) * Math.PI * 0.74, ph = t < 0 ? Math.PI * 0.9 : Math.PI * 0.1, r = 0.214; ep.push(new THREE.Vector3(-r * Math.cos(ph) * Math.sin(th), r * Math.cos(th) - 0.03, r * Math.sin(ph) * Math.sin(th))); } const ec = new THREE.CatmullRomCurve3(ep).getSpacedPoints(80), rv = [], ru = [], ri = []; ec.forEach((P, q) => { const o = P.clone().setY(P.y + 0.03).normalize(), wv = Math.sin(q * 1.3) * 0.012, Q = P.clone().addScaledVector(o, 0.055 + wv).add(new THREE.Vector3(0, 0, 0.03)); rv.push(P.x, P.y, P.z, Q.x, Q.y, Q.z); ru.push(q / 8, 0, q / 8, 1); if (q) { const k = q * 2; ri.push(k - 2, k - 1, k, k - 1, k + 1, k); } }); const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(rv, 3)); rg.setAttribute('uv', new THREE.Float32BufferAttribute(ru, 2)); rg.setIndex(ri); rg.computeVertexNormals(); add(new THREE.Mesh(rg, lm)); add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ep), 60, 0.008, 6), lm)); // 주름진 레이스 테두리 // 얼굴 둘레 레이스 테두리
       const rbm = lam('#9fc3ea'); for (const s of [-1, 1]) add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(s * 0.15, -0.17, 0.05), new THREE.Vector3(s * 0.1, -0.26, 0.11), new THREE.Vector3(s * 0.02, -0.33, 0.12)]), 14, 0.012, 6), rbm));
       const bw = new THREE.Group(); bw.position.set(0, -0.33, 0.12); for (const s of [-1, 1]) { const l = sph(0.035, rbm, 1.2, 0.6, 0.4); l.position.x = s * 0.035; bw.add(l); } bw.add(sph(0.014, rbm)); add(bw); // 턱 아래 리본
-      Object.assign(meta, { cr: 0.205, ch: 0.16, R: 0.22, H: 0.18, wrap: 1 }); break; }
+      Object.assign(meta, { cr: 0.205, ch: 0.16, R: 0.22, H: 0.18, wrap: 1, sink: 0.08, noEye: 1 }); break; }
   }
   if (['beanie', 'trapper', 'turban', 'bonnet', 'cloche'].includes(d.b)) meta.wrap = 1; if (['cap', 'beanie', 'beret', 'flatcap', 'trapper', 'turban', 'bonnet', 'cloche'].includes(d.b)) meta.dome = 1; if (d.b === 'cap') meta.back = 0.14; meta.low = { beanie: 0.05, cap: 0.05, cloche: 0.07, turban: 0.04, bonnet: 0.03, trapper: 0.1, beret: 0.02, flatcap: 0.02 }[d.b]; // 머리를 감싸는 모자: 머리 크기에 맞춰 깊게 써요
   g.userData.meta = meta; return g;
@@ -3793,7 +3793,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 15:45', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 16:00', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
