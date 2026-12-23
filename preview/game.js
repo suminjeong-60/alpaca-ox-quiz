@@ -20,7 +20,8 @@ const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.f
 const LS = 'alpacaOX.v1';
 let store = {};
 try { store = JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { store = {}; }
-const save = () => { try { localStorage.setItem(LS, JSON.stringify(store)); } catch (e) {} };
+let ACCT_ON = false, acctGid = ''; // 계정 서버에 붙었으면 내 기록을 서버에도 저장해요
+const save = () => { try { localStorage.setItem(LS, JSON.stringify(store)); } catch (e) {} if (ACCT_ON) acctDirty(); };
 store.profile = Object.assign({ name: '', color: '#f6ead7', hat: 'none', owned: ['none'], cash: 1000, bots: 99 }, store.profile || {});
 store.rank = store.rank || {};
 store.seen = store.seen || [];
@@ -155,7 +156,7 @@ const SPECIES = {
   squirrel: { n: '다람쥐', i: '🐿️', b: 'cat', A: '점프 박치기', B: '귀여운 춤', Al: '점프<br>박치기', Bl: '귀여운<br>춤', Bs: '룰루~', d: '뛰어올라 바로 앞 캐릭터를 박치기로 1칸 밀고 2초 침묵시키고, 귀여운 춤으로 둘레 1칸의 캐릭터를 3초 동안 마비·침묵시켜요.' },
 };
 const SP_KEYS = Object.keys(SPECIES);
-const SP_PRICE = new Proxy({}, { get: (o, k) => k === 'alpaca' ? 0 : SP_COST }); // 캐릭터 값: 모두 1,000코인. 베타 동안은 무료
+const SP_PRICE = new Proxy({}, { get: () => SP_COST }); // 캐릭터(펫) 값: 모두 1,000코인. 처음 고른 펫 말고는 코인을 내고 열어요
 const ownSp = k => P.ownSp.includes(k);
 let peekSp = null; // 로비에서 아직 없는 캐릭터를 눌러 크게보기로만 볼 때
 const viewSp = () => cleanSp(peekSp || P.sp);
@@ -1659,7 +1660,7 @@ function newGame() {
   waitRoom = false; $('mWait').classList.add('hide');
   for (const e of ents) scene.remove(e.mesh.root);
   goldE = null; spits.length = 0; spitPool.forEach(m => m.visible = false); fxClear(); setShrink(0); storms = []; chests = []; clearSilver();
-  occ.fill(-1); ents = []; clock = 0; round = 0; pending = null; heartCards = []; hidReset(); speed = 1; puddles.clear(); xpDone = false; coinDone = false; coinMap = null;
+  occ.fill(-1); ents = []; clock = 0; round = 0; pending = null; heartCards = []; hidReset(); speed = 1; puddles.clear(); xpDone = false; coinDone = false; coinMap = null; acctGid = (roomCode || 'solo') + '-' + Date.now().toString(36);
   // 문제 20개: 최근에 나온 문제는 피해서 무작위
   const recent = new Set(store.seen.slice(-900));
   let pool = qs.filter(q => !recent.has(q.id)); if (pool.length < ROUNDS) pool = qs.slice();
@@ -2033,7 +2034,7 @@ function hidTick(dt) { // 방장: 히든 스테이지 판정
       if (giant.hits >= GIANT_HITS) { giant.open = true; giant.openT = pt; coins = Array.from({ length: W * H }, () => { const r = Math.random(); return r < 0.1 ? 'g' : r < 0.4 ? 's' : 'b'; });
         sayAll('거대 보물상자가 열렸어요! 금·은·동 코인이 쏟아져요<br>코인 위를 지나가면 주워요', 2.4); beep(880, 0.4, 'triangle', 0.06, 1760); }
     }
-    if (coins && pt > giant.openT + 0.9) for (const e of ents) { if (!e.alive || e.under || e.fly) continue; for (const [x, y] of cellsOf(e)) { const i = y * W + x, c = coins[i]; if (!c) continue; coins[i] = 0; e.coinXp = (e.coinXp || 0) + COIN_XP[c]; e.coinN = (e.coinN || 0) + 1; e.coinG = (e.coinG || 0) + COIN_GIANT[c]; if (e === me && e.coinN % 3 === 1) beep(c === 'g' ? 1568 : c === 's' ? 1318 : 1046, 0.06, 'triangle', 0.03); } }
+    if (coins && pt > giant.openT + 0.9) for (const e of ents) { if (!e.alive || e.under || e.fly) continue; for (const [x, y] of cellsOf(e)) { const i = y * W + x, c = coins[i]; if (!c) continue; coins[i] = 0; e.coinXp = (e.coinXp || 0) + COIN_XP[c]; e.coinN = (e.coinN || 0) + 1; e.coinG = (e.coinG || 0) + COIN_GIANT[c]; const cc = e.coinC || (e.coinC = { g: 0, s: 0, b: 0 }); cc[c] = (cc[c] | 0) + 1; if (e === me && e.coinN % 3 === 1) beep(c === 'g' ? 1568 : c === 's' ? 1318 : 1046, 0.06, 'triangle', 0.03); } }
   }
 }
 function hidEnd() {
@@ -2940,7 +2941,7 @@ function showResults(earned, xpm) {
   const lv1 = myLv(); me.lv = lv1; const coinUp = lv1 > lv0 ? (lv1 - lv0) * COIN_PER_LV : 0;
   const gameCoin = (coinMap && coinMap.get(me.id)) || 0; let gotCoin = 0;
   if (!coinDone) { coinDone = true; gotCoin = gameCoin + coinUp; P.coins = (P.coins | 0) + gotCoin; } // 한 판에 한 번만 더해요
-  store.games = (store.games || 0) + 1; save();
+  store.games = (store.games || 0) + 1; save(); if (ACCT_ON) acctResult(gain); // 로그인했으면 서버가 경험치·코인을 다시 셈해 줘요
   roomProfile(); // 친구 방에도 새 클로버·경험치를 알려요
   const xpLine = `<p class="xpres">${cloverImg(lv1)} 경험치 +${gain.toLocaleString()}${me.coinXp ? `(보물상자 경험치 +${me.coinXp})` : ''}${lv1 > lv0 ? ` · <b>레벨 업! ${lvName(lv1)}(Lv ${lv1})가 됐어요</b>` : ` · ${lvName(lv1)} Lv ${lv1}`}</p>
     <p class="xpres">🪙 상점 코인 +${(gameCoin + coinUp).toLocaleString()}${me.hearts || me.coinG || coinUp ? ` (${[`판 끝 ${gameCoin - COIN_HEART * (me.hearts || 0) - (me.coinG || 0)}`, me.hearts ? `하트 상자 ${COIN_HEART * me.hearts}` : '', me.coinG ? `거대 보물상자 ${me.coinG}` : '', coinUp ? `레벨 업 ${coinUp}` : ''].filter(Boolean).join(' · ')})` : ''} · 가진 코인 ${(P.coins | 0).toLocaleString()}</p>`;
@@ -3600,7 +3601,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 08:00', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 08:30', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
@@ -4056,7 +4057,7 @@ function renderShop() { // 클로버 상점: 왼쪽 고른 캐릭터·보유 캐
   ownTiles('shopOwn'); renderBig();
   $('coinTxt').textContent = `🪙 ${(P.coins | 0).toLocaleString()}`;
   [...$('shopSeg').children].forEach(b => { b.classList.toggle('on', b.dataset.c === shopKind); b.onclick = () => { shopKind = b.dataset.c; shopPrevClear(); renderShop(); }; });
-  const price = (own, p) => own ? '' : BETA_FREE ? (p ? `<s>🪙 ${p}</s> 베타 무료` : '베타 무료') : p ? `🪙 ${p}` : '준비 중';
+  const price = (own, p) => own ? '' : BETA_FREE && shopKind !== 'sp' ? (p ? `<s>🪙 ${p}</s> 베타 무료` : '베타 무료') : p ? `🪙 ${p}` : '준비 중';
   const card = (key, icon, name, own, on, pr) => `<div class="shItem${on ? ' on' : ''}${own ? '' : ' lk'}"><button class="pv" data-v="${key}" aria-label="${name} 미리 보기"><span class="ic">${icon}</span><b>${name}</b></button><div class="shRow">${on ? '<span class="wearing">착용 중</span>' : own ? `<button class="wear" data-w="${key}">착용하기</button>` : `<span class="pr">🪙 ${pr}</span><button class="buy" data-b="${key}">구매하기</button>`}</div></div>`;
   if (shopKind === 'sp') { // 애니멀: 그림을 누르면 크게보기로 보고, 구매하기로 사요
     $('shopL').innerHTML = SP_KEYS.map(k => card(k, `<span class="spI">${SP_ICON[k] ? `<img src="${SP_ICON[k]}" alt="">` : SPECIES[k].i}</span>`, SPECIES[k].n, ownSp(k), P.sp === k && !peekSp, SP_PRICE[k] || 1000).replace('>착용 중<', '>선택 중<').replace('>착용하기<', '>고르기<')).join('');
@@ -4087,15 +4088,18 @@ function buyInfo(id) { if (shopKind === 'sp') { const k = cleanSp(id); return { 
   const S = SHOP[shopKind], it = S && S.list.find(x => x.id === id); return it && it.id !== 'none' ? { id: it.id, name: it.name, price: it.price, icon: itemIc(it.id) } : null; }
 function buyAsk(id) { // 정말 구매하시겠습니까?
   const B = buyInfo(id); if (!B || (B.sp ? ownSp(B.id) : P.owned.includes(B.id))) return; buyWhat = B; buyBusy = false;
-  const short = !BETA_FREE && (P.coins | 0) < B.price;
-  $('buyIc').innerHTML = B.icon; $('buyName').textContent = B.name; $('buyPrice').innerHTML = BETA_FREE ? `<s>🪙 ${B.price}</s> 베타 무료` : `🪙 ${B.price}`;
+  const short = !(BETA_FREE && !B.sp) && (P.coins | 0) < B.price; // 펫은 코인이 실제로 줄고, 모자·안경·넥타이는 베타 동안 무료
+  $('buyIc').innerHTML = B.icon; $('buyName').textContent = B.name; $('buyPrice').innerHTML = BETA_FREE && !B.sp ? `<s>🪙 ${B.price}</s> 베타 무료` : `🪙 ${B.price}`;
   $('buyQ').textContent = short ? `코인이 부족해요. ${B.price - (P.coins | 0)}개가 더 있어야 해요.` : '정말 구매하시겠습니까?';
   $('buyOk').disabled = short; $('buyOk').classList.toggle('hide', short); $('mBuy').classList.remove('hide');
 }
 function buyDo() {
   const B = buyWhat; if (!B || buyBusy) return; buyBusy = true; // 두 번 눌러도 한 번만
   if (B.sp ? ownSp(B.id) : P.owned.includes(B.id)) { $('mBuy').classList.add('hide'); return; }
-  if (!BETA_FREE) { if ((P.coins | 0) < B.price) { $('buyQ').textContent = '코인이 부족해요.'; $('buyOk').disabled = true; return; } P.coins = (P.coins | 0) - B.price; }
+  if (ACCT_ON) { $('buyOk').disabled = true; acctBuy(B).then(r => { // 로그인했으면 서버가 코인 확인·차감·잠금 해제
+    if (r.error && r.status !== 409) { buyBusy = false; $('buyQ').textContent = r.status === 402 ? '코인이 부족해요.' : (r.msg || '사지 못했어요. 다시 눌러 주세요.'); $('buyOk').disabled = r.status === 402; return; }
+    beep(880, 0.1, 'triangle'); $('mBuy').classList.add('hide'); buyWhat = null; renderShop(); $('shopNote').textContent = `${B.name}을(를) 샀어요. 가방에 넣었어요.`; }); return; }
+  if (!(BETA_FREE && !B.sp)) { if ((P.coins | 0) < B.price) { $('buyQ').textContent = '코인이 부족해요.'; $('buyOk').disabled = true; return; } P.coins = (P.coins | 0) - B.price; }
   if (B.sp) P.ownSp.push(B.id); else P.owned.push(B.id); save(); beep(880, 0.1, 'triangle'); // 사면 가방으로(바로 쓰지는 않아요)
   $('mBuy').classList.add('hide'); buyWhat = null; renderShop(); $('shopNote').textContent = `${B.name}을(를) 샀어요. 가방에 넣었어요.`;
 }
@@ -4115,9 +4119,11 @@ function renderSettings() {
     ${touch ? '' : '<h3>조작키</h3>'}<table class="frInfo keysT${touch ? ' hide' : ''}"><tbody><tr><td>이동</td><td><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></td></tr><tr><td>방향만 바꾸기</td><td><kbd>Shift</kbd>+방향키</td></tr><tr><td>점프</td><td><kbd>Q</kbd></td></tr><tr><td>기술 2 (알파카: 침뱉기)</td><td><kbd>W</kbd></td></tr><tr><td>기술 1 (알파카: 뒷발차기)</td><td><kbd>E</kbd> · <kbd>스페이스</kbd></td></tr><tr><td>뒤로 돌기</td><td><kbd>R</kbd></td></tr><tr><td>이모지</td><td><kbd>1</kbd>~<kbd>5</kbd></td></tr></tbody></table>
     <h3>이모지 단축키</h3><p class="cash">숫자 칸을 고른 다음 아래에서 이모지를 누르세요.</p><div class="emoSlots">${s.map((k, i) => `<button data-i="${i}" class="${i === emoPick ? 'on' : ''}" aria-label="${i + 1}번 ${EMOS[k].n}">${EMOS[k].e}<small>${i + 1}</small></button>`).join('')}</div>
     <div class="emoAll">${EMOS.map((x, k) => x ? `<button data-k="${k}" class="${s[emoPick] === k ? 'on' : ''}" title="${x.n}" aria-label="${x.n}">${x.e}</button>` : '').join('')}</div>
+    ${ACCT_ON && ACCT_ME ? `<h3>계정</h3><p class="cash">${esc(ACCT_ME.email || '')}(으)로 로그인했어요. 기록은 서버에 저장돼요.</p><button id="acctOut">로그아웃</button>` : ACCT_BASE ? '<h3>계정</h3><p class="cash">지금은 이 기기에만 저장돼요.</p><button id="acctIn">가입·로그인</button>' : ''}
     <div id="setSlot"></div>
     ${window.aoxDesktop ? '<button id="setQuit">게임 종료</button>' : ''}<button id="setClose" class="main">닫기</button>`;
   $('setSlot').append($('setMore')); $('nm').value = P.name; renderLevel(); renderRank();
+  if ($('acctOut')) $('acctOut').onclick = acctLogout; if ($('acctIn')) $('acctIn').onclick = () => { $('mSet').classList.add('hide'); acctStart(true).then(on => { if (on) { newPreview(); openLobby(); } }); };
   [...$('sndSeg').children].forEach(b => b.onclick = () => { P.mute = b.dataset.v === '0'; save(); if (!P.mute) beep(660, 0.1); renderSettings(); });
   [...$('scrSeg').children].forEach(b => b.onclick = () => { setScreen(b.dataset.v === 'full'); setTimeout(renderSettings, 400); });
   [...$('setP').querySelectorAll('.emoSlots button')].forEach(b => b.onclick = () => { emoPick = +b.dataset.i; renderSettings(); });
@@ -4165,7 +4171,7 @@ function clientStart(m) {
   if (!Array.isArray(m.seats) || !Array.isArray(m.qids)) return;
   for (const e of ents) scene.remove(e.mesh.root);
   goldE = null; spits.length = 0; spitPool.forEach(x => x.visible = false); fxClear(); setShrink(0); storms = []; chests = []; clearSilver();
-  occ.fill(-1); ents = []; clock = 0; round = 0; speed = 1; puddles.clear(); xpDone = false; coinDone = false; coinMap = null;
+  occ.fill(-1); ents = []; clock = 0; round = 0; speed = 1; puddles.clear(); xpDone = false; coinDone = false; coinMap = null; acctGid = (roomCode || 'solo') + '-' + Date.now().toString(36);
   const byId = new Map(qs.map(q => [q.id, q]));
   Q = m.qids.slice(0, ROUNDS).map(id => byId.get(id)).filter(Boolean); gameMode = m.gm === 'team' ? 'team' : 'solo'; applyArena(ARENAS[m.ar] ? m.ar : 'jungle'); af = afNew(); hidReset();
   m.seats.slice(0, PLAYERS).forEach((st, i) => {
@@ -4291,16 +4297,107 @@ async function boot() {
     const res = await fetch('questions.json');
     qs = await res.json();
   } catch (e) { clearInterval(slowT); $('ltxt').textContent = '문제를 불러오지 못했어요. 새로고침해 주세요.'; return; }
+  const acctP = acctProbe(), acctOn = await acctP; // 계정 서버가 있으면 가입·로그인부터
   let rcJoined = false;
-  try { const rc = new URLSearchParams(location.search).get('room'); if (rc && !(inClaude && !window.__oxTransport)) { $('code').value = rc.toUpperCase().slice(0, 6); view = 'room'; joinRoom(rc); rcJoined = true; } } catch (e) {}
+  try { const rc = new URLSearchParams(location.search).get('room'); if (rc && !acctOn && !(inClaude && !window.__oxTransport)) { $('code').value = rc.toUpperCase().slice(0, 6); view = 'room'; joinRoom(rc); rcJoined = true; } } catch (e) {}
   await modelP; clearInterval(slowT);
   $('loading').classList.add('hide');
+  if (acctOn) { await acctStart(); P.sp = cleanSp(P.sp); }
   newPreview(); openLobby(); booted = true; preloadArenas();
   if (inClaude && !window.__oxTransport) netBlocked();
   try { const rc = new URLSearchParams(location.search).get('room'); if (rc && !rcJoined) { $('code').value = rc.toUpperCase().slice(0, 6); setTimeout(() => { view = 'room'; joinRoom(rc); renderRoom(); }, 400); } else if (rcJoined) { view = 'room'; renderRoom(); } } catch (e) {}
   requestAnimationFrame(t => { last = t; loop(t); });
 }
+// ---------- 계정: 이메일로 가입·로그인 → 닉네임 → 대표펫 → 복구 코드. 레벨·경험치·코인·펫·아이템·착용은 서버(/api, cf/accounts.js)에 ----------
+const ACCT_TOKK = 'alpacaOX.tok' + NET_TAG;
+let ACCT_BASE = '', ACCT_TOK = '', ACCT_ME = null, acctT = 0, acctBusy = false, acctSync = null;
+async function acctCall(path, method, body) { // 오류는 { error, msg }(msg 는 서버가 준 한국어 그대로)
+  const ac = typeof AbortController === 'function' ? new AbortController() : null, to = ac && setTimeout(() => ac.abort(), 10000);
+  try { const r = await fetch(ACCT_BASE + '/api/' + path, { method: method || 'GET', headers: Object.assign({ 'content-type': 'application/json' }, ACCT_TOK ? { authorization: 'Bearer ' + ACCT_TOK } : {}), body: body ? JSON.stringify(body) : undefined, signal: ac && ac.signal });
+    const j = await r.json().catch(() => ({})); if (r.ok && !j.error) return j; return Object.assign({ error: j.error || 'http' + r.status, status: r.status, msg: j.msg || '' }, j);
+  } catch (e) { return { error: 'net', msg: '연결이 잠깐 안 돼요. 다시 눌러 주세요.' }; } finally { if (to) clearTimeout(to); }
+}
+async function acctProbe() { // 계정 서버가 있으면 켜고(깃허브 시험판은 새 주소로), 없으면 지금처럼 가입 없이
+  const base = window.__oxAcctUrl !== undefined ? window.__oxAcctUrl : CF_BASE();
+  if (!base || inClaude || window.aoxDesktop) return false;
+  ACCT_BASE = base; const r = await acctCall('nick-ok?n=' + encodeURIComponent('확인')); if (r.error === 'net' || (r.status && r.status >= 404)) { ACCT_BASE = ''; return false; } return true;
+}
+const acctSnap = () => ({ nick: P.name, pet: P.sp, h: P.hat || 'none', g: P.gl || 'none', t: P.ti || 'none', c: P.dye || 'none' });
+function acctApply(me) { // 서버 값이 기준이에요
+  if (!me) return; ACCT_ME = me; P.name = me.nick || P.name; P.ownSp = Array.isArray(me.pets) && me.pets.length ? me.pets.filter(k => SPECIES[k]) : [cleanSp(me.pet)]; P.sp = cleanSp(me.pet || P.ownSp[0]); if (!P.ownSp.includes(P.sp)) P.ownSp.push(P.sp);
+  P.owned = ['none', ...(me.items || [])]; const q = me.equip || {}; P.hat = q.h || 'none'; P.gl = q.g || 'none'; P.ti = q.t || 'none'; P.dye = q.c && q.c !== 'none' ? q.c : null; P.rep = null;
+  if (typeof me.xp === 'number') P.xp = me.xp; if (typeof me.coins === 'number') P.coins = me.coins; if (typeof me.games === 'number') store.games = me.games;
+  acctSync = acctSnap(); try { localStorage.setItem(LS, JSON.stringify(store)); } catch (e) {} const nm = $('nm'); if (nm) nm.value = P.name;
+}
+function acctDirty() { clearTimeout(acctT); acctT = setTimeout(acctPush, 700); } // 닉네임·대표펫·착용이 바뀌면 서버에도
+async function acctPush() {
+  if (!ACCT_ON || !ACCT_TOK || !acctSync) return; const now = acctSnap(), was = acctSync; acctSync = now;
+  if (now.nick !== was.nick && now.nick.trim().length >= 2) { const r = await acctCall('nick', 'POST', { nick: now.nick.trim() }); if (r.error) { acctSync.nick = was.nick; if (r.msg) netNote(r.msg); } }
+  if (now.pet !== was.pet && P.ownSp.includes(now.pet)) { const r = await acctCall('pet', 'POST', { sp: now.pet }); if (r.error) acctSync.pet = was.pet; }
+  if (now.h !== was.h || now.g !== was.g || now.t !== was.t || now.c !== was.c) { const r = await acctCall('equip', 'POST', { equip: { h: now.h, g: now.g, t: now.t, c: now.c } }); if (r.error) Object.assign(acctSync, { h: was.h, g: was.g, t: was.t, c: was.c }); }
+}
+async function acctBuy(B) { const r = await acctCall('buy', 'POST', { kind: B.sp ? 'pet' : 'item', id: B.id }); if (r.me) acctApply(r.me); return r; } // 코인 확인·차감·잠금 해제는 서버가 한 번에
+function acctResult(gain) { // 판이 끝나면 결과를 서버에(같은 판 번호는 한 번만)
+  if (!ACCT_ON || !ACCT_TOK || !me) return; const ord = placeOrder(ents), place = ord.indexOf(me) + 1, T2 = gameMode === 'team' ? teamResult() : null, cc = me.coinC || {};
+  const body = { gid: acctGid || ((roomCode || 'solo') + '-' + Date.now()), mode: gameMode === 'team' ? 'team' : 'solo', place, alive: !!me.alive, win: !!(T2 && me.team === T2.win), box: { h: me.hearts | 0, g: cc.g | 0, s: cc.s | 0, b: cc.b | 0 }, xp: gain | 0 };
+  acctCall('result', 'POST', body).then(r => { if (r.me) { acctApply(r.me); if (phase === 'result') { const ct = document.querySelector('#coinTxt'); if (ct) ct.textContent = `🪙 ${(P.coins | 0).toLocaleString()}`; } } });
+}
+function acctLogout() { if (ACCT_TOK) acctCall('logout', 'POST'); ACCT_TOK = ''; ACCT_ON = false; ACCT_ME = null; try { localStorage.removeItem(ACCT_TOKK); } catch (e) {} store.guest = false; save(); location.reload(); }
+function acctStart(force) { // 처음 화면: 로그인돼 있으면 바로 로비, 아니면 가입·로그인 / 만 14세 미만은 가입 없이(기기 저장)
+  return new Promise(async done => {
+    let tok = ''; try { tok = localStorage.getItem(ACCT_TOKK) || ''; } catch (e) {}
+    const finish = () => { $('mAuth').classList.add('hide'); ACCT_ON = true; store.guest = false; save(); done(true); };
+    const guest = () => { $('mAuth').classList.add('hide'); ACCT_ON = false; store.guest = true; save(); done(false); };
+    let isNew = true, pet = null, nick = '', email = '', pw = '';
+    const err = (n, t) => { $('auErr' + (n === 1 ? '' : n)).textContent = t || ''; };
+    const step = n => { for (const i of [1, 2, 3, 4, 5]) $('auS' + i).classList.toggle('hide', i !== n); $('mAuth').classList.remove('hide'); for (const i of [1, 2, 3, 4, 5]) err(i, ''); if (n === 2) { $('auNick').value = nick || (P.name && !/^나의 /.test(P.name) ? P.name : ''); } if (n === 3) pets(); };
+    const tab = nw => { isNew = nw; $('auTabNew').classList.toggle('on', nw); $('auTabIn').classList.toggle('on', !nw); $('auGo').textContent = nw ? '다음' : '로그인'; $('auPw').autocomplete = nw ? 'new-password' : 'current-password'; $('auPw').placeholder = nw ? '비밀번호 (8자 이상)' : '비밀번호'; $('auChecks').classList.toggle('hide', !nw); $('auForgot').classList.toggle('hide', nw); err(1, ''); };
+    $('auAgreeT').innerHTML = NET_TAG ? '<a href="preview/privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>에 동의해요' : '개인정보 처리방침에 동의해요';
+    $('auTabNew').onclick = () => tab(true); $('auTabIn').onclick = () => tab(false); $('auGuest').onclick = guest;
+    $('auForgot').onclick = () => { $('auREmail').value = $('auEmail').value; step(5); };
+    const go = async () => {
+      if (acctBusy) return; email = $('auEmail').value.trim(); pw = $('auPw').value;
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return err(1, '이메일을 확인해 주세요.');
+      if (isNew) {
+        if (pw.length < 8) return err(1, '비밀번호는 8자 이상이에요.');
+        if (!$('auAge').checked) return err(1, '만 14세 미만이면 아래 "가입 없이 놀기"로 들어가요.');
+        if (!$('auAgree').checked) return err(1, '개인정보 처리방침에 동의해야 가입할 수 있어요.');
+        step(2); return;
+      }
+      acctBusy = true; $('auGo').disabled = true; err(1, '');
+      const r = await acctCall('login', 'POST', { email, password: pw }); acctBusy = false; $('auGo').disabled = false;
+      if (r.error) return err(1, r.msg || '이메일이나 비밀번호가 맞지 않아요.');
+      $('auPw').value = ''; pw = ''; ACCT_TOK = r.token; try { localStorage.setItem(ACCT_TOKK, r.token); } catch (e) {} acctApply(r.me); finish();
+    };
+    $('auGo').onclick = go; for (const id of ['auEmail', 'auPw']) $(id).onkeydown = ev => { if (ev.key === 'Enter') go(); };
+    const nickGo = async () => { if (acctBusy) return; const n = $('auNick').value.trim(); if (n.length < 2) return err(2, '닉네임은 2~10자로 정해 주세요.');
+      acctBusy = true; const r = await acctCall('nick-ok?n=' + encodeURIComponent(n)); acctBusy = false; if (r.error && r.error !== 'net') return err(2, r.msg || '이 닉네임은 쓸 수 없어요.'); if (r.ok === false) return err(2, r.msg || '이미 쓰는 닉네임이에요.'); nick = n; step(3); };
+    $('auNickGo').onclick = nickGo; $('auNick').onkeydown = ev => { if (ev.key === 'Enter') nickGo(); }; $('auBack2').onclick = () => step(1); $('auBack3').onclick = () => step(2);
+    const pets = () => { $('auPets').innerHTML = SP_KEYS.map(k => `<button data-k="${k}" class="${pet === k ? 'on' : ''}" aria-pressed="${pet === k}">${SP_ICON[k] ? `<img src="${SP_ICON[k]}" alt="">` : `<span style="font-size:34px">${SPECIES[k].i}</span>`}${SPECIES[k].n}</button>`).join('');
+      for (const b of $('auPets').children) b.onclick = () => { pet = b.dataset.k; for (const c of $('auPets').children) { c.classList.toggle('on', c === b); c.setAttribute('aria-pressed', c === b); } $('auPetGo').disabled = false; $('auPetGo').textContent = `${SPECIES[pet].n}와(과) 시작하기`; }; };
+    const showCode = code => { $('auCode').textContent = code || ''; step(4); };
+    $('auPetGo').onclick = async () => { if (!pet || acctBusy) return; acctBusy = true; $('auPetGo').disabled = true;
+      const items = (P.owned || []).filter(x => x && x !== 'none').slice(0, 10), imp = (P.xp | 0) > 0 || (P.coins | 0) > 0 || items.length ? { import: { xp: P.xp | 0, coins: P.coins | 0, items } } : {}; // 이 기기 기록은 한 번만 옮겨요(서버가 한도까지만 받아요)
+      const r = await acctCall('signup', 'POST', Object.assign({ email, password: pw, nick, pet, age14: true, agree: true }, imp)); acctBusy = false; $('auPetGo').disabled = false;
+      if (r.error) { if (/email|mail/i.test(r.error) || /이메일/.test(r.msg || '')) { step(1); tab(true); return err(1, r.msg || '이미 가입한 이메일이에요. 로그인해 주세요.'); } if (/nick/i.test(r.error)) { step(2); return err(2, r.msg); } return err(3, r.msg || '가입하지 못했어요. 다시 눌러 주세요.'); }
+      $('auPw').value = ''; pw = ''; ACCT_TOK = r.token; try { localStorage.setItem(ACCT_TOKK, r.token); } catch (e) {} acctApply(r.me); showCode(r.recovery);
+    };
+    $('auCopy').onclick = async () => { const t = $('auCode').textContent; let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch (e) {} if (!ok) try { const ta = document.createElement('textarea'); ta.value = t; document.body.append(ta); ta.select(); ok = document.execCommand('copy'); ta.remove(); } catch (e) {} err(4, ok ? '복사했어요. 메모장 같은 곳에 붙여 넣어 두세요.' : '복사가 안 되면 코드를 길게 눌러 복사해 주세요.'); };
+    $('auDone').onclick = () => { $('auCode').textContent = ''; finish(); };
+    $('auBack5').onclick = () => { step(1); tab(false); };
+    $('auRGo').onclick = async () => { if (acctBusy) return; const em = $('auREmail').value.trim(), code = $('auRCode').value.trim().toUpperCase(), np = $('auRPw').value;
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return err(5, '이메일을 확인해 주세요.'); if (code.replace(/[^A-Z0-9]/g, '').length < 8) return err(5, '복구 코드를 확인해 주세요.'); if (np.length < 8) return err(5, '새 비밀번호는 8자 이상이에요.');
+      acctBusy = true; const r = await acctCall('recover', 'POST', { email: em, code, password: np }); acctBusy = false;
+      if (r.error) return err(5, r.msg || '이메일이나 복구 코드가 맞지 않아요.');
+      $('auRPw').value = ''; $('auRCode').value = ''; ACCT_TOK = r.token; try { localStorage.setItem(ACCT_TOKK, r.token); } catch (e) {} acctApply(r.me); showCode(r.recovery); $('auS4').querySelector('.auQ').textContent = '새 복구 코드를 적어 두세요';
+    };
+    tab(true);
+    if (tok) { ACCT_TOK = tok; const r = await acctCall('me'); if (r.me) { acctApply(r.me); finish(); return; } ACCT_TOK = ''; if (r.status === 401 || r.status === 403) try { localStorage.removeItem(ACCT_TOKK); } catch (e) {} }
+    if (store.guest && !force) { done(false); return; } // 가입 없이 놀기를 고른 기기는 그대로(환경설정에서 가입·로그인)
+    step(1);
+  });
+}
 // 테스트·디버그용 훅
-window.__ox = { get P() { return P; }, pzOn, pzTick, get PZ() { return PZ; }, get pzRooms() { return pzRooms; }, lobbyHide, lobbyClear, get lobbyAng() { return lobbyAng; }, showResults, placeOrder, snap: () => snapshot(), hidFromSnap, get ball() { return ball; }, clearBall() { ball = null; for (const e of ents) e.fbt = null; }, kickBall, get hidBy() { return hidBy; }, set hidBy(v) { hidBy = v; }, nextStage, get FB() { return FB; }, get hidden() { return hidden; }, get giant() { return giant; }, get coins() { return coins; }, hidWhite, startHidden, useIce, get heartCards() { return heartCards; }, drawCard, CARDS, setPending2(p) { pending = p; }, startRound, get arena() { return arena; }, get af() { return af; }, applyArena, planArena, grabOne, pushChain, ARENAS, get chests() { return chests; }, silvers, chestNew, fearTick, jump, emerge, eliminate, get storms() { return storms; }, fieldBox, fields, lvOf, LV_NEED, get xp() { return P.xp; }, get model() { return alpacaModel; }, get models() { return models; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, occ: () => occ, W, H };
+window.__ox = { get P() { return P; }, acctStart, save, get acctOn() { return ACCT_ON; }, pzOn, pzTick, get PZ() { return PZ; }, get pzRooms() { return pzRooms; }, lobbyHide, lobbyClear, get lobbyAng() { return lobbyAng; }, showResults, placeOrder, snap: () => snapshot(), hidFromSnap, get ball() { return ball; }, clearBall() { ball = null; for (const e of ents) e.fbt = null; }, kickBall, get hidBy() { return hidBy; }, set hidBy(v) { hidBy = v; }, nextStage, get FB() { return FB; }, get hidden() { return hidden; }, get giant() { return giant; }, get coins() { return coins; }, hidWhite, startHidden, useIce, get heartCards() { return heartCards; }, drawCard, CARDS, setPending2(p) { pending = p; }, startRound, get arena() { return arena; }, get af() { return af; }, applyArena, planArena, grabOne, pushChain, ARENAS, get chests() { return chests; }, silvers, chestNew, fearTick, jump, emerge, eliminate, get storms() { return storms; }, fieldBox, fields, lvOf, LV_NEED, get xp() { return P.xp; }, get model() { return alpacaModel; }, get models() { return models; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, occ: () => occ, W, H };
 boot();
 }
