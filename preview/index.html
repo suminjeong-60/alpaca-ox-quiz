@@ -297,6 +297,12 @@ body.cover #friends{visibility:hidden}
 .auPets button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:14px;background:#fff;border:2px solid #efe6d6;box-shadow:none;font:13px Jua,sans-serif;color:var(--ink);min-height:0}
 .auPets button img{width:100%;max-width:64px;aspect-ratio:1;object-fit:cover;border-radius:10px}.auPets button.on{border-color:var(--o);background:#eaf4ff}
 @media (orientation:landscape) and (max-height:520px){.auBox{width:min(640px,94vw);padding:12px 16px;gap:8px}.auPets{grid-template-columns:repeat(8,minmax(0,1fr));max-height:56vh}.auT{font-size:20px}}
+#mSeat{position:fixed;inset:0;z-index:31;display:grid;place-items:center;background:rgba(30,24,48,.45)}#mSeat.hide{display:none}
+#seatInfo{display:flex;gap:12px;align-items:center;background:#fff8ec;border-radius:14px;padding:10px}#seatInfo.hide{display:none}#seatPic{width:84px;height:84px;border-radius:12px;background:#fff1d6;overflow:hidden;display:grid;place-items:center;font-size:40px;flex:none}#seatPic img{width:100%;height:100%;object-fit:cover}
+#seatInfo span{display:flex;flex-direction:column;gap:2px;font:16px Jua,sans-serif}#seatLv{color:#b2730f}#seatInfo small{font:13px "Gowun Dodum",sans-serif;color:#6a6280}#seatKick.danger{background:#ffe3e3;color:#c92a2a}#seatKick.hide{display:none}
+#lobbyTip{position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:40;background:rgba(40,32,60,.92);color:#fff;font:15px Jua,sans-serif;padding:10px 16px;border-radius:14px;max-width:86vw;text-align:center}#lobbyTip.hide{display:none}
+#rRoom #roster li{cursor:pointer}#rRoom #roster li.emp{background:transparent;box-shadow:inset 0 0 0 1px #e3dccd;cursor:default;opacity:.7}#rRoom #roster li.emp .ic{background:#f6f1e6;color:#c9bfa9}
+.aiCtl{display:inline-flex;align-items:center;gap:2px;margin-left:6px;vertical-align:middle}.aiCtl button{min-height:0;width:26px;height:24px;padding:0;border-radius:8px;font:16px/1 Jua,sans-serif}.aiCtl input{width:44px;height:24px;padding:0 2px;text-align:center;font:13px Jua,sans-serif;border:1px solid #d9cfbd;border-radius:8px}
 #mPw{position:fixed;inset:0;z-index:31;display:grid;place-items:center;background:rgba(30,24,48,.45)}#mPw.hide{display:none}
 .pwBox{background:var(--card);border-radius:20px;padding:16px 18px;display:flex;flex-direction:column;gap:8px;width:min(320px,86vw);box-shadow:0 10px 40px rgba(0,0,0,.3)}
 .pwBox b{font:20px Jua,sans-serif}.pwRoom{font-size:15px;color:#6a6280;word-break:keep-all;overflow-wrap:anywhere}.pwErr{margin:0;min-height:1.2em;color:#c0392b;font-size:14px}
@@ -492,6 +498,7 @@ body.cover #lobby>*{visibility:hidden}
   <aside id="friends" class="hide" aria-label="친구 목록"><h3>친구 목록</h3><div id="frMe"></div><ul id="frList"></ul><p class="cash" id="frNote"></p></aside>
 </section>
 <div id="lbPop" class="hide" role="dialog" aria-label="캐릭터 선택"><div class="lpBox"><h3 class="lpT">캐릭터 선택</h3><button id="lpClose" class="rx" aria-label="닫기">✕</button></div></div>
+<div id="mSeat" class="hide" role="dialog" aria-label="참가자"><div class="pwBox"><b id="seatName"></b><div id="seatInfo" class="hide"><span id="seatPic"></span><span><b id="seatLv"></b> <b id="seatNick"></b><small id="seatSp"></small></span></div><div class="buyBtns"><button id="seatInfoB">정보보기</button><button id="seatKick" class="danger">강제퇴장</button></div><button id="seatClose">닫기</button></div></div><div id="lobbyTip" class="hide" role="status"></div>
 <div id="mPw" class="hide" role="dialog" aria-label="비공개 방 암호"><div class="pwBox"><b>🔒 비공개 방</b><span id="pwRoom" class="pwRoom"></span><input id="pwIn" type="password" maxlength="12" placeholder="암호" aria-label="암호" autocomplete="off"><p id="pwErr" class="pwErr"></p><div class="buyBtns"><button id="pwNo">취소</button><button id="pwOk" class="main">들어가기</button></div></div></div>
 <div id="mRoom" class="hide" role="dialog" aria-label="방 만들기"><div class="rwin">
   <button id="rClose" class="rx" aria-label="닫기">✕</button>
@@ -566,7 +573,7 @@ body.cover #lobby>*{visibility:hidden}
     <li>친구와 함께: 방을 만들고 방 코드나 링크를 보내면 친구가 들어와요. 공개 방은 방 찾기에서 바로, 비공개 방은 암호를 알아야 들어와요.</li>
     <li>폰에서는 조이스틱을 살짝 밀면 방향만 바뀌고, 끝까지 밀면 움직여요. 탈락하면 살아 있는 캐릭터를 골라 따라 볼 수 있어요.</li>
   </ul>
-  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 16:20</p>
+  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 16:35</p>
   </div>
 </div>
 
@@ -602,11 +609,11 @@ body.cover #lobby>*{visibility:hidden}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="preview/desk.js?v=12-24-1620"></script>
+<script src="preview/desk.js?v=12-24-1635"></script>
 <script src="props/props.js?v=1"></script>
 <script src="square/plaza.js?v=2"></script>
 <script src="square/room.js?v=1"></script>
-<script src="preview/walk.js?v=12-24-1620"></script>
-<script src="preview/game.js?v=12-24-1620"></script>
+<script src="preview/walk.js?v=12-24-1635"></script>
+<script src="preview/game.js?v=12-24-1635"></script>
 </body>
 </html>
