@@ -319,8 +319,9 @@ function freeCellNear(e, tx, ty, region, s = 1) { // (tx,ty)에서 가장 가까
 
 // ---------- 3D 장면 ----------
 const canvas = $('cv');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+const LITE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.hardwareConcurrency || 8) <= 4 || /[?&]lite=1/.test(location.search); // 폰·약한 기기는 가볍게
+let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (window.devicePixelRatio || 1) < 2 }); } catch (err) { const t = document.getElementById('ltxt'); if (t) t.textContent = '이 브라우저에서는 3D 그림을 켤 수 없어요. 크롬이나 사파리 최신판에서 열어 주세요.'; const b = document.querySelector('#loading .lbar'); if (b) b.style.display = 'none'; throw err; } // 3D를 못 켜는 브라우저는 안내만
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LITE ? 1.5 : 1.75));
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#9fdcff');
 scene.fog = new THREE.Fog('#9fdcff', 45, 120);
@@ -675,7 +676,7 @@ const matCache = {};
 // ---------- 3D 알파카 모델(alpaca-game.glb: 자세한 모양 hi + 가벼운 모양 lo, 텍스처 하나) ----------
 // 한 번만 불러와 모든 알파카가 같은 모양·텍스처를 나눠 써요. 못 불러오면 예전 도형 알파카를 그대로 써요.
 let alpacaModel = null;
-const MODEL_H = 1.35, HI_MAX = 12; // 알파카 키(예전 도형 알파카와 같은 높이), 자세한 모양으로 그릴 가까운 캐릭터 수
+const MODEL_H = 1.35, HI_MAX = LITE ? 6 : 12, ACC_NEAR = LITE ? 16 : 40; // 알파카 키(예전 도형 알파카와 같은 높이), 자세한 모양으로 그릴 가까운 캐릭터 수
 // 직접 만든 3D 모델이 있는 캐릭터: 파일, 키, 머리 위치 같은 자리 정보. 못 불러오면 그 캐릭터만 도형으로 그려요
 const MODEL_SPECS = { alpaca: { url: 'alpaca-game.glb', h: MODEL_H, g: 'alpaca3d' }, cat: { url: 'cat-game.glb', h: 1.2, g: 'cat3d' }, bichon: { url: 'bichon-game.glb', h: 1.2, g: 'bichon3d', noLo: 1 }, bird: { url: 'bird-game.glb', h: 1.15, g: 'bird3d' }, lizard: { url: 'lizard-game.glb', h: 0.95, g: 'lizard3d' }, mole: { url: 'mole-game.glb', h: 1.0, g: 'mole3d' }, penguin: { url: 'penguin-game.glb', h: 1.05, g: 'penguin3d' }, turtle: { url: 'turtle-game.glb', h: 0.92, g: 'turtle3d' }, squirrel: { url: 'squirrel-game.glb', h: 1.15, g: 'squirrel3d' }, fox: { url: 'fox-game.glb', h: 1.15, g: 'fox3d' }, wolf: { url: 'wolf-game.glb', h: 1.2, g: 'wolf3d' }, rabbit: { url: 'rabbit-game.glb', h: 1.3, g: 'rabbit3d' }, kangaroo: { url: 'kangaroo-game.glb', h: 1.45, g: 'kangaroo3d' }, camel: { url: 'camel-game.glb', h: 1.4, g: 'camel3d' }, snake: { url: 'snake-game.glb', h: 1.2, g: 'snake3d' } };
 const models = {}; if (window.OXWalk) for (const k in MODEL_SPECS) if (OXWalk.GAIT[k] || k === 'snake') MODEL_SPECS[k].url = 'walk/' + MODEL_SPECS[k].url + '?v=1224-1150'; // 걷는 뼈대가 든 모델(무늬를 고치면 v를 올려요: 폰에 옛 파일이 남지 않게)
@@ -734,6 +735,7 @@ async function loadAlpacaModel(url, H = MODEL_H, onProg) {
 }
 function makeAlpacaMesh(color, sp = 'alpaca') {
   if (models[cleanSp(sp)]) return makeModelAlpaca(color, cleanSp(sp));
+  if (models.alpaca) { const m = makeModelAlpaca(color, 'alpaca'); m.__ph = cleanSp(sp); return m; } // 아직 안 온 캐릭터는 잠깐 알파카로, 오면 바로 바꿔요
   const G = SPECIES_GEO[cleanSp(sp)];
   const root = new THREE.Group(), pose = new THREE.Group();
   const mat = new THREE.MeshLambertMaterial({ color, vertexColors: true });
@@ -1004,7 +1006,7 @@ function modelLod() { // 카메라에 가장 가까운 알파카 HI_MAX마리만
   for (const e of ents) { const ms = e.mesh; if (ms && ms.model) { ms.camD = ms.root.visible ? camera.position.distanceToSquared(ms.root.position) : Infinity; _lodList.push(ms); } }
   if (!_lodList.length) return;
   _lodList.sort((a, b) => a.camD - b.camD);
-  for (let i = 0; i < _lodList.length; i++) { const ms = _lodList[i], hi = i < HI_MAX && ms.camD < 900; ms.hi.visible = hi; ms.lo.visible = !hi; }
+  for (let i = 0; i < _lodList.length; i++) { const ms = _lodList[i], hi = i < HI_MAX && ms.camD < 900, acc = i < ACC_NEAR || phase === 'lobby'; ms.hi.visible = hi; ms.lo.visible = !hi; if (ms.hat) ms.hat.visible = acc; if (ms.gl) ms.gl.visible = acc; if (ms.ti) ms.ti.visible = acc; } // 먼 캐릭터는 모자·안경·넥타이를 그리지 않아요
 }
 const _accV = new Map();
 function accVerts(ms, key) { // 몸 표면 점(포즈 좌표, 거칠게 추림). 캐릭터마다 한 번만 재요
@@ -1033,6 +1035,7 @@ function hatFit(ms) { // 머리 너비에 맞춘 크기, 머리 위 자리, 귀�
   return (ms.G._hatFit = { y: top, z: hz, s: Math.max(0.9, Math.min(2.2, hw * 4.7)), hw, tilt: 0, earZ: ez1 > -9 ? ez1 : null, earIn, earTop: et, earOut: eo, earR, zf, topAt });
 }
 function setHat(e, id) {
+  e.hatId = id;
   const ms = e.mesh, head = ms.bones && ms.bones[1];
   if (ms.hat) { ms.hat.parent && ms.hat.parent.remove(ms.hat); ms.hat = null; } ms.hatTop = 0;
   if (id && id !== 'none') {
@@ -3181,6 +3184,7 @@ $('bots').addEventListener('input', ev => { P.bots = Math.max(0, Math.min(99, +e
 $('nm').addEventListener('input', ev => { P.name = ev.target.value.slice(0, 10); save(); if (me) me.name = myName(); renderRank(); if (mode === 'host' && roster[0]) { roster[0].name = myName(); sendRoster(); renderRoom(); } else if (mode === 'client' && net) net.send(helloMsg()); });
 $('start').onclick = () => {
   if (mode === 'client' || $('start').disabled) return;
+  if (!modelsAll && allModelsP) { $('start').textContent = '캐릭터 불러오는 중…'; $('start').disabled = true; allModelsP.then(() => { $('start').disabled = false; $('start').textContent = '게임 시작'; $('start').onclick(); }); return; } // 한 판은 모든 캐릭터가 온 뒤에
   try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume && actx.resume(); } catch (e) {}
   newGame();
 };
@@ -3793,7 +3797,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 16:00', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 16:20', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
@@ -4534,18 +4538,25 @@ $('copyInv').onclick = () => { const v = $('invite').value; try { navigator.clip
 
 // ---------- 시작 ----------
 let booted = false;
+let modelsAll = false, allModelsP = null;
+function swapPh(sp) { for (const e of ents) if (e.mesh && e.mesh.__ph === sp) { const par = e.mesh.root.parent, col = e.mesh.mat ? '#' + e.mesh.mat.color.getHexString() : '#ffffff', old = e.mesh.root; if (par) par.remove(old); e.mesh = makeAlpacaMesh(col, sp); e.mesh.root.position.copy(old.position); e.mesh.root.rotation.copy(old.rotation); if (par) par.add(e.mesh.root); setHat(e, e.hatId || 'none'); } }
 async function boot() {
   const nM = Object.keys(MODEL_SPECS).length; let doneM = 0, slow = false; const t0 = performance.now();
-  const frac = {}; for (const sp in MODEL_SPECS) frac[sp] = 0; let shownPct = 0;
+  const frac = {}; for (const sp in MODEL_SPECS) frac[sp] = 0; let shownPct = 0, firstL = null;
   const show = () => { if ($('loading').classList.contains('hide')) return;
     $('ltxt').textContent = slow ? '인터넷이 느려서 조금 더 걸려요. 3D 캐릭터를 계속 불러오는 중…' : '알파카들을 깨우는 중…';
-    let sum = 0; for (const sp in frac) sum += frac[sp]; const pct = Math.max(shownPct, Math.floor(sum / nM * 100)); shownPct = pct; // 게이지는 뒤로 가지 않아요
-    $('lfill').style.width = pct + '%'; $('lpct').textContent = pct + '%'; $('lcnt').textContent = `캐릭터 ${doneM}/${nM}`; };
+    const L = firstL || Object.keys(frac); let sum = 0; for (const sp of L) sum += frac[sp]; const pct = Math.max(shownPct, Math.floor(sum / L.length * 100)); shownPct = pct; // 게이지는 뒤로 가지 않아요
+    $('lfill').style.width = pct + '%'; $('lpct').textContent = pct + '%'; $('lcnt').textContent = `캐릭터 ${Math.min(doneM, L.length)}/${L.length}`; };
   show();
   const slowT = setInterval(() => { if (!slow && performance.now() - t0 > 20000) { slow = true; show(); } }, 1000);
   // 옛 도형 캐릭터는 절대 쓰지 않아요: 3D 캐릭터가 모두 올 때까지 불러오기 화면을 두고, 실패하면 자동으로 다시 받아요
   const loadRetry = async (sp, m) => { for (let k = 0; ; k++) { try { return await loadAlpacaModel(m.url, m.h, f => { if (f > frac[sp]) { frac[sp] = f; show(); } }); } catch (e) { slow = true; show(); console.warn(SPECIES[sp].n + ' 3D 캐릭터를 다시 불러와요', e); await new Promise(r => setTimeout(r, Math.min(10000, 2000 * (k + 1)))); } } };
-  const modelP = Promise.all(Object.entries(MODEL_SPECS).map(([sp, m]) => loadRetry(sp, m).then(r => { models[sp] = r; if (sp === 'alpaca') alpacaModel = r; frac[sp] = 1; doneM++; show(); })));
+  const got = (sp, r) => { models[sp] = r; if (sp === 'alpaca') alpacaModel = r; frac[sp] = 1; doneM++; show(); if (booted) swapPh(sp); };
+  const first = [...new Set(['alpaca', cleanSp(P.sp || 'alpaca')])].filter(sp => MODEL_SPECS[sp]); // 첫 화면은 알파카와 내 캐릭터만 기다리고 나머지는 로비에서 받아요
+  firstL = first; const firstP = Promise.all(first.map(sp => loadRetry(sp, MODEL_SPECS[sp]).then(r => got(sp, r))));
+  const rest = Object.keys(MODEL_SPECS).filter(sp => !first.includes(sp));
+  const modelP = firstP.then(() => Promise.all([0, 1, 2].map(async () => { while (rest.length) { const sp = rest.shift(); got(sp, await loadRetry(sp, MODEL_SPECS[sp])); } }))).then(() => { modelsAll = true; });
+  allModelsP = modelP;
   try {
     const res = await fetch('questions.json');
     qs = await res.json();
@@ -4553,7 +4564,7 @@ async function boot() {
   const acctP = acctProbe(), acctOn = await acctP; // 계정 서버가 있으면 가입·로그인부터
   let rcJoined = false;
   try { const rc = new URLSearchParams(location.search).get('room'); if (rc && !acctOn && !(inClaude && !window.__oxTransport)) { $('code').value = rc.toUpperCase().slice(0, 6); view = 'room'; joinRoom(rc); rcJoined = true; } } catch (e) {}
-  await modelP; clearInterval(slowT);
+  await firstP; clearInterval(slowT);
   $('loading').classList.add('hide');
   if (acctOn) { await acctStart(); P.sp = cleanSp(P.sp); }
   newPreview(); openLobby(); booted = true; preloadArenas();
