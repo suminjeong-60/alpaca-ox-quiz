@@ -1379,6 +1379,7 @@ function label(text, bg) {
 }
 // 머리 위 닉네임과 감정 이모지
 function nameTag(text, kind, lv, team) {
+  if (kind === 'b' && !text) { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 50; c.height = 46; g.fillStyle = team || '#7a7290'; g.beginPath(); g.roundRect ? g.roundRect(4, 8, 42, 30, 10) : g.rect(4, 8, 42, 30); g.fill(); g.fillStyle = '#fff'; g.font = '22px Jua, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('AI', 25, 24); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthWrite: false, transparent: true })); s.scale.set(0.3 * 50 / 46, 0.3, 1); s.userData.sx = s.scale.x; s.userData.hw = s.scale.x / 2; s.userData.clx = 0; s.renderOrder = 4; return s; } // 퀴즈 판의 먼 AI: 작은 "AI" 표시만
   const ai = kind === 'b', c = document.createElement('canvas'), g = c.getContext('2d'), font = '30px Jua, sans-serif'; g.font = '22px Jua, sans-serif'; const lvW = lv && !ai ? Math.ceil(g.measureText(String(lv)).width || 14) + 6 : 0, cl = lv || ai ? 38 + lvW : 0; // 클로버 옆에 레벨 숫자
   g.font = font; const tw = Math.max(30, Math.ceil(g.measureText(text).width || text.length * 26)); c.width = tw + 28 + cl; c.height = 46;
   const bg = kind === 'm' ? '#2b2340' : kind === 'h' ? '#7048e8' : 'rgba(255,255,255,0.88)';
@@ -1417,6 +1418,14 @@ function fitAllD(A, el, bw, bh, lz = 0, top = 0) { // lz: 바라보는 점을 �
   _fitK = key; _fitD = hi; return hi;
 }
 const _tp = new THREE.Vector3(), _tq = new THREE.Vector3();
+let tagNear = null, tagNearT = 0;
+function quizTagHide() { // 퀴즈 판: 이름표끼리 겹치면 카메라에서 먼 쪽을 숨겨요(나·사람·1등이 먼저)
+  if (phase === 'lobby') return;
+  const ppu0 = 1 / Math.tan(camera.fov * Math.PI / 360), L = [];
+  for (const e of ents) { const t = e.mesh && e.mesh.tag; if (!t || !t.visible) continue; t.getWorldPosition(_tp); const dist = camera.position.distanceTo(_tp); _tp.project(camera); const pr = e === me ? 0 : e.human ? 1 : (lblFirst.visible && lblFirst.userData.e === e) ? 1 : 2; L.push({ t, pr, dist, x: _tp.x, y: _tp.y, hw: t.scale.x * ppu0 / dist / camera.aspect / 2, hh: t.scale.y * ppu0 / dist / 2 }); }
+  L.sort((a, b) => a.pr - b.pr || a.dist - b.dist); const placed = [];
+  for (const o of L) { if (placed.some(p => Math.abs(o.x - p.x) < (o.hw + p.hw) * 0.92 && Math.abs(o.y - p.y) < (o.hh + p.hh) * 0.92)) { o.t.visible = false; continue; } placed.push(o); }
+}
 function tagDeclutter() { // 로비: 내 이름표(와 말풍선)가 위에, 겹치는 남의 이름표·말풍선 묶음은 위로 비켜 떠요
   if (phase !== 'lobby' || !lobOnMain || !me || !me.mesh || !me.mesh.tag || !me.mesh.tag.visible) return;
   const ppu = 1 / (Math.tan(camera.fov * Math.PI / 360) * camera.position.distanceTo(me.mesh.root.position)); // 한 칸이 화면에서 차지하는 크기(대략)
@@ -1432,8 +1441,8 @@ function tagDeclutter() { // 로비: 내 이름표(와 말풍선)가 위에, 겹
 }
 function updateTag(e, dt) { // 닉네임표와 이모지를 알파카 머리 위에
   if (e === me && phase === 'lobby') { e.name = myName(); e.lv = myLv(); } // 로비(광장)에서도 내 머리 위에 레벨·닉네임
-  const ms = e.mesh, kind = e === me ? 'm' : e.human ? 'h' : 'b', lv = cleanLv(e.lv), tc = hidden === 3 && e.fbt ? fbNames()[e.fbt].c : '', key = e.name + '|' + kind + '|' + lv + '|' + tc + '|' + fontGen; if (ms.tagKey !== key) fontReady(e.name);
-  if (ms.tagKey !== key) { if (ms.tag) { ms.root.remove(ms.tag); ms.tag.material.map.dispose(); ms.tag.material.dispose(); } ms.tag = nameTag(e.name, kind, lv, tc); ms.tag.position.set(0, ms.G.tagY, 0); ms.root.add(ms.tag); ms.tagKey = key; }
+  const ms = e.mesh, kind = e === me ? 'm' : e.human ? 'h' : 'b', lv = cleanLv(e.lv), tc = hidden === 3 && e.fbt ? fbNames()[e.fbt].c : '', mini = kind === 'b' && phase !== 'lobby' && !!tagNear && !tagNear.has(e) && !(lblFirst.visible && lblFirst.userData.e === e), key = (mini ? '' : e.name) + '|' + kind + '|' + lv + '|' + tc + '|' + fontGen; if (ms.tagKey !== key) fontReady(e.name);
+  if (ms.tagKey !== key) { if (ms.tag) { ms.root.remove(ms.tag); ms.tag.material.map.dispose(); ms.tag.material.dispose(); } ms.tag = nameTag(mini ? '' : e.name, kind, lv, tc); ms.tag.position.set(0, ms.G.tagY, 0); ms.root.add(ms.tag); ms.tagKey = key; }
   const tk = tagK(); ms.tag.visible = phase !== 'lobby' || !!e.pz || (e === me && lobOnMain); ms.tag.position.y = (e.under ? 0.45 : Math.max(ms.G.tagY, ms.hatTop || 0)) + 0.15 * (tk - 1) + (phase === 'lobby' ? 0.2 * tk : 0); ms.tag.scale.set(ms.tag.userData.sx * tk, 0.3 * tk, 1); // 모자를 쓰면 이름표가 모자 위로
   const spk = lv && lvTier(lv).sp; // 동·은·금 클로버는 반짝반짝
   if (spk && ms.tag.visible) {
@@ -1958,16 +1967,17 @@ function makeOasis() {
   palm.position.set(0.72, 0, -0.72); g.add(sand, water, shine, palm); g.visible = false; scene.add(g); return { g, water, shine };
 }
 function makeHole() {
-  { const P = pm('black-hole'); if (P) { const g = new THREE.Group(); g.add(P.g); g.visible = false; scene.add(g); return { g, r1: P.g, r2: new THREE.Object3D() }; } }
+  { const P = pm('black-hole'); if (P) { const g = new THREE.Group(); P.g.scale.setScalar(1.5); g.add(P.g); // 보이는 소용돌이만 1.5배(판정 칸은 그대로)
+    g.visible = false; scene.add(g); return { g, r1: P.g, r2: new THREE.Object3D() }; } }
   const g = new THREE.Group(), disc = new THREE.Mesh(new THREE.CircleGeometry(0.46, 28).rotateX(-Math.PI / 2), basic('#0b0716')); disc.position.y = 0.03;
   const r1 = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.5, 28, 1, 0, Math.PI * 1.4).rotateX(-Math.PI / 2), basic('#b26bff', 0.9)), r2 = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.3, 24, 1, 0, Math.PI * 1.2).rotateX(-Math.PI / 2), basic('#ff7de9', 0.85));
   r1.position.y = 0.04; r2.position.y = 0.045; g.add(disc, r1, r2); g.visible = false; scene.add(g); return { g, r1, r2 };
 }
 function makeSun() {
-  { const P = pm('sun'); if (P) { const g = new THREE.Group(), beam = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 2.05, 7.3, 4, 1, true).rotateY(Math.PI / 4), basic('#ffe066', 0.16)), spot = new THREE.Mesh(new THREE.PlaneGeometry(3, 3).rotateX(-Math.PI / 2), basic('#ffb52e', 0.38)); beam.position.y = 3.7; spot.position.y = 0.035; P.g.rotation.x = 0.3; P.g.position.y = 7.5; g.add(P.g, beam, spot); g.visible = false; scene.add(g); return { g, ball: P.g, halo: new THREE.Object3D(), beam, spot, M: P }; } }
+  { const P = pm('sun'); if (P) { const g = new THREE.Group(), beam = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 2.05, 5.0, 4, 1, true).rotateY(Math.PI / 4), basic('#ffe066', 0.16)), spot = new THREE.Mesh(new THREE.PlaneGeometry(3, 3).rotateX(-Math.PI / 2), basic('#ffb52e', 0.38)); beam.position.y = 2.5; spot.position.y = 0.035; P.g.rotation.x = 0.3; P.g.position.y = 5.2; g.add(P.g, beam, spot); g.visible = false; scene.add(g); return { g, ball: P.g, halo: new THREE.Object3D(), beam, spot, M: P }; } }
   const g = new THREE.Group(), ball = new THREE.Mesh(SML, basic('#fff2a8')); ball.scale.setScalar(0.65); ball.position.y = 7.5;
   const halo = new THREE.Mesh(SML, basic('#ffd34d', 0.35)); halo.scale.setScalar(1.05); halo.position.y = 7.5;
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 2.05, 7.3, 4, 1, true).rotateY(Math.PI / 4), basic('#ffe066', 0.16)); beam.position.y = 3.7;
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 2.05, 5.0, 4, 1, true).rotateY(Math.PI / 4), basic('#ffe066', 0.16)); beam.position.y = 2.5;
   const spot = new THREE.Mesh(new THREE.PlaneGeometry(3, 3).rotateX(-Math.PI / 2), basic('#ffb52e', 0.38)); spot.position.y = 0.035;
   g.add(ball, halo, beam, spot); g.visible = false; scene.add(g); return { g, ball, halo, beam, spot };
 }
@@ -2013,7 +2023,7 @@ function arenaDraw(now) {
   for (let i = 0; i < Math.max(su.length, sunObjs.length); i++) { const o = su[i], a = o ? pt - o.t0 : -1;
     if (!o || a < 0 || a > o.d) { if (sunObjs[i]) sunObjs[i].g.visible = false; continue; }
     const O = sunObjs[i] || (sunObjs[i] = makeSun()), k = sm3(a / AF_WARN) * (a > o.d - 0.3 ? sm3((o.d - a) / 0.3) : 1);
-    O.g.visible = true; O.g.position.set(wx(o.x) + 1, 0, wz(o.y) + 1); O.ball.position.y = O.halo.position.y = 7.5 + (1 - k) * 3;
+    O.g.visible = true; O.g.position.set(wx(o.x) + 1, 0, wz(o.y) + 1); O.ball.position.y = O.halo.position.y = 5.2 + (1 - k) * 3; // 전체 화면에서도 보이게 조금 낮게
     O.beam.material.opacity = 0.18 * k; O.spot.material.opacity = (a < AF_WARN ? 0.15 : 0.32 + 0.08 * Math.sin(now / 120)) * k; O.halo.scale.setScalar(1 + 0.12 * Math.sin(now / 200)); if (O.M && O.M.nodes.rays) O.M.nodes.rays.rotation.z = now / 1500; }
   let n = 0;
   for (const e of ents) { const F = e.fly; if (!F || !F.c || !e.mesh) continue;
@@ -3568,8 +3578,10 @@ function render(dt, now) {
   // 이름표
   put = (s, e, h) => { if (!e || !e.mesh || !e.mesh.root.visible) { s.visible = false; return; } s.position.set(e.rx, (e.mesh.root.position.y) + h * (e.size > 1 ? 2.7 : 1), e.rz); };
   lblMe.visible = false; now2 = now; camRight.setFromMatrixColumn(camera.matrixWorld, 0); camRight.y = 0; camRight.normalize();
+  tagNearT -= dt; if (tagNearT <= 0) { tagNearT = 0.4; if (phase === 'lobby' || !me) tagNear = null; else { const f = me.alive ? me : (specE && specE.alive ? specE : me); tagNear = new Set(ents.filter(e => e.alive && !e.human && e !== me).sort((a, b) => (a.rx - f.rx) ** 2 + (a.rz - f.rz) ** 2 - (b.rx - f.rx) ** 2 - (b.rz - f.rz) ** 2).slice(0, 8)); } } // 퀴즈 판: 나와 가까운 AI 8명만 이름 전체
   for (const e of ents) if (e.mesh) updateTag(e, dt);
   try { tagDeclutter(); } catch (e) {}
+  try { quizTagHide(); } catch (e) {}
   if (lblFirst.visible) put(lblFirst, lblFirst.userData.e, 2.15);
   if (lblCard.visible) put(lblCard, lblCard.userData.e, lblCard.userData.e === lblFirst.userData.e && lblFirst.visible ? 2.5 : 2.15);
   // 목줄
@@ -3772,7 +3784,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 13:45', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 14:05', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
