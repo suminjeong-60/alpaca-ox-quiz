@@ -4,7 +4,7 @@ global.window = global; global.location = { origin: process.env.SERVER || 'http:
 require('../../square/plaza.js');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let fail = 0; const check = (ok, what, more) => { console.log((ok ? 'ok   ' : 'FAIL ') + what + (ok || !more ? '' : ' ' + more)); if (!ok) fail++; };
-const mk = (ns, n, x) => { const L = { add: [], move: [], gone: [], rooms: null, emo: [], chat: [], warn: [], act: [], obj: [], welcomeObjs: null }; const P = AoxPlaza.connect({ ns, me: { n, sp: 'alpaca', c: '#ffffff', lv: 2 }, x, z: 0, d: 0, on: { add: (id, info) => L.add.push([id, info.n]), move: (id, x) => L.move.push([id, x]), gone: id => L.gone.push(id), rooms: r => L.rooms = r, emo: (id, k) => L.emo.push(k), chat: (id, t, n) => L.chat.push([n, t, false]), chatMine: t => L.chat.push(['', t, true]), chatWarn: w => L.warn.push(w), act: (id, k) => L.act.push(k), obj: (i, hp, up, by) => L.obj.push([i, hp, up]), welcome: (id, r, objs) => L.welcomeObjs = objs } }); P.L = L; return P; };
+const mk = (ns, n, x) => { const L = { add: [], move: [], gone: [], rooms: null, emo: [], chat: [], warn: [], act: [], obj: [], welcomeObjs: null, ball: [], quota: [], st: [] }; const P = AoxPlaza.connect({ ns, me: { n, sp: 'alpaca', c: '#ffffff', lv: 2 }, x, z: 0, d: 0, on: { add: (id, info) => L.add.push([id, info.n]), move: (id, x) => L.move.push([id, x]), gone: id => L.gone.push(id), rooms: r => L.rooms = r, emo: (id, k) => L.emo.push(k), chat: (id, t, n) => L.chat.push([n, t, false]), chatMine: t => L.chat.push(['', t, true]), chatWarn: w => L.warn.push(w), act: (id, k) => L.act.push(k), obj: (i, hp, up, by) => L.obj.push([i, hp, up]), welcome: (id, r, objs) => L.welcomeObjs = objs, ball: (x, z, vx, vz) => L.ball.push([x, z, vx, vz]), quota: (q, f) => L.quota.push([q, f]), status: s => L.st.push(s) } }); P.L = L; return P; };
 (async () => {
   const A = mk('aox1p', '가', 0), B = mk('aox1p', '나', 5), C = mk('aox1', '다', 2), F = mk('aox1p', '멀리', 90);
   await sleep(800);
@@ -26,14 +26,27 @@ const mk = (ns, n, x) => { const L = { add: [], move: [], gone: [], rooms: null,
   check(A.L.welcomeObjs && A.L.welcomeObjs.some(o => o.k === 'box') && A.L.welcomeObjs.some(o => o.k === 'ice'), '들어오면 보물상자·얼음 목록을 받음');
   B.act('jump'); await sleep(400); check(A.L.act.includes('jump'), '점프 동작이 다른 사람에게 보임');
   B.move(7, 4, 0, 1.5); await sleep(450); check(A.L.move.some(m => m[1] === 7), '높이(얼음 위)를 같이 보냄');
-  const box = A.L.welcomeObjs.find(o => o.k === 'box' && o.x === 3 && o.z === 2);
+  check(A.L.welcomeObjs.filter(o => o.k === 'box').length === 5 && A.L.welcomeObjs.filter(o => o.k === 'ice').length === 6, '보물상자 5개, 얼음 6개');
+  { const W = A.L.welcomeObjs; let ok = true; for (const a of W) for (const b of W) if (a !== b && Math.hypot(a.x - b.x, a.z - b.z) < 1.9) ok = false; check(ok, '물건끼리 겹치지 않음(2칸 넘게 떨어짐)'); }
+  const box = A.L.welcomeObjs.find(o => o.k === 'box');
   F.act('push', box.i); await sleep(400); check(!A.L.obj.length, '멀리서 때린 건 무시');
-  B.move(3, 3, 0, 0); await sleep(300);
+  B.move(box.x, box.z + 1, 0, 0); await sleep(300);
   for (let k = 0; k < 3; k++) { B.act('push', box.i); await sleep(420); }
   check(A.L.obj.some(o => o[0] === box.i && o[1] === 2) && A.L.obj.some(o => o[0] === box.i && o[2] === 0), '보물상자: 3번 맞으면 열리고 모두에게 같이 보임');
   check(!C.L.obj.length, '시험판 물건은 웹판 광장과 따로');
   B.act('push', box.i); B.act('push', box.i); await sleep(300); check(A.L.obj.filter(o => o[0] === box.i).length === 3, '열린 상자는 더 안 맞고, 너무 빠른 공격은 버림');
-  if (process.env.FAST) { for (let k = 0; k < 40 && !A.L.obj.some(o => o[0] === box.i && o[2] === 1 && o[1] === 3); k++) await sleep(100); check(A.L.obj.some(o => o[0] === box.i && o[2] === 1 && o[1] === 3), '열린 상자가 잠시 뒤 다시 생김', JSON.stringify(A.L.obj)); }
+  if (process.env.FAST) { for (let k = 0; k < 40 && !A.L.obj.some(o => o[0] === box.i && o[2] === 1 && o[1] === 3); k++) await sleep(100); check(A.L.obj.some(o => o[0] === box.i && o[2] === 1 && o[1] === 3), '열린 상자가 잠시 뒤 다시 생김(새 자리)', JSON.stringify(A.L.obj)); }
+  // 축구공
+  { const b0 = A.ball; check(b0 && b0.x >= 0 && b0.x <= 23 && b0.z >= 0 && b0.z <= 13, '축구공이 맵 안 무작위 자리에 있음');
+    B.move(Math.round(b0.x), Math.round(b0.z) + 1, Math.PI, 0); await sleep(300); A.L.ball.length = 0; B.move(Math.round(b0.x), Math.round(b0.z), Math.PI, 0); await sleep(500);
+    check(A.L.ball.some(b => b[2] || b[3]), '몸으로 밀면 공이 굴러가고 다른 사람에게 보임');
+    for (let k = 0; k < 60 && !(A.L.ball.length && !A.L.ball[A.L.ball.length - 1][2] && !A.L.ball[A.L.ball.length - 1][3]); k++) await sleep(200);
+    const last = A.L.ball[A.L.ball.length - 1]; check(last && !last[2] && !last[3], '공은 점점 느려져 멈추고, 멈추면 한 번 알리고 그만 보냄', JSON.stringify(last));
+    check(A.L.ball.every(b => b[0] >= 0 && b[0] <= 23 && b[1] >= 0 && b[1] <= 13), '공은 맵 밖으로 안 나감');
+    const n0 = A.L.ball.length; await sleep(800); check(A.L.ball.length === n0, '멈춘 공은 더 안 보냄');
+    const bb = A.ball; let spot = null; for (let i = -2; i <= 2 && !spot; i++) for (let j = -2; j <= 2 && !spot; j++) { const x = Math.round(bb.x) + i, z = Math.round(bb.z) + j, dd = Math.hypot(bb.x - x, bb.z - z); if (dd > 0.9 && dd < 1.5 && x >= 0 && z >= 0 && x <= 23 && z <= 13) spot = [x, z, Math.atan2(bb.x - x, bb.z - z)]; } B.move(spot[0], spot[1], spot[2], 0); // 공에서 1칸쯤(닿지 않게) 떨어져 공을 바라봄 await sleep(400); A.L.ball.length = 0; B.act('kick'); await sleep(400);
+    check(A.L.ball.some(b => b[2] || b[3]) && A.ball.by === B.id, '스킬로 차면 공이 굴러감(찬 사람 표시)', JSON.stringify([bb, A.L.ball.slice(0, 3)])); }
+  { const q = await (await fetch(location.origin + '/quota')).json(); check(typeof q.pct === 'number' && q.limit > 0 && q.resetKST === '09:00', '하루 사용량 주소(/quota)', JSON.stringify(q)); }
   A.announceRoom({ c: 'XYZ99', n: '섹스방', p: 1, mx: 12, lk: false, md: 'solo', st: 'wait' }); await sleep(500);
   check(B.L.rooms && B.L.rooms.some(r => r.c === 'XYZ99' && r.n === '♡♡방'), '방 이름도 거름');
   A.announceRoom({ c: 'ABC12', n: '퀴즈 한판', p: 1, mx: 12, lk: false, md: 'solo', st: 'wait' }); await sleep(500);

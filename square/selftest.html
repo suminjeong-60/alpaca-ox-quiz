@@ -4,10 +4,11 @@
 <style>body{font:14px/1.5 system-ui,sans-serif;margin:12px;background:#fffdf8}pre{white-space:pre-wrap}button{font:inherit;padding:8px 14px;border-radius:10px;border:0;background:#7fc8ff;font-weight:700}</style>
 </head><body>
 <h3>알파카 서버 자체 점검</h3>
-<p>광장 두 연결, 방 목록, 친구 방 중계, 계정 서버를 이 주소의 진짜 서버로 확인해요. 계정 점검은 시험 계정 2개를 만들고 끝나면 지워요.</p>
-<button id="go">점검 시작</button> <label><input type="checkbox" id="acct" checked> 계정 서버도</label>
+<p>광장 두 연결, 방 목록, 공·상자, 친구 방 중계, 100명 방(만들기·여러 명·방장 이어받기), 계정 서버를 이 주소의 진짜 서버로 확인해요. 방장 이어받기는 20초쯤 걸려요. 계정 점검은 시험 계정 2개를 만들고 끝나면 지워요.</p>
+<button id="go">점검 시작</button> <label><input type="checkbox" id="acct" checked> 계정 서버도</label> <label><input type="checkbox" id="hand" checked> 방장 이어받기도(20초)</label>
 <pre id="out"></pre>
-<script src="plaza.js?v=2"></script>
+<script src="plaza.js?v=3"></script>
+<script src="room.js?v=1"></script>
 <script>
 const out = document.getElementById('out'); let fail = 0;
 const log = t => { out.textContent += t + '\n'; };
@@ -27,6 +28,42 @@ async function plaza() {
   check(await until(() => B.L.rooms && B.L.rooms.some(r => r.c === code), 4000), '방 목록: 방장이 올린 방이 보임');
   A.close(); check(await until(() => B.L.gone.length > 0 && B.L.rooms && !B.L.rooms.some(r => r.c === code), 5000), '광장: 나가면 사라지고 방도 목록에서 빠짐');
   B.close();
+}
+async function quota() {
+  const q = await (await fetch('/quota', { cache: 'no-store' })).json();
+  check(typeof q.pct === 'number', `오늘 무료 사용량(추정) ${q.pct}% (${q.used.toLocaleString()} / ${q.limit.toLocaleString()}), 한국 오전 ${q.resetKST}에 새로 시작`);
+  if (q.full) log('     오늘은 다 차서 새로 들어오는 연결을 받지 않아요. 아래 점검이 실패할 수 있어요.');
+}
+async function things() {
+  const P = AoxPlaza.connect({ ns: 'aoxt', me: { n: '점검공' }, x: 1, z: 1, d: 0, on: {} });
+  await until(() => P.ok && P.ball, 6000);
+  check(P.objs.filter(o => o.k === 'box').length === 5 && P.objs.filter(o => o.k === 'ice').length === 6, '광장 보물상자 5개·얼음 6개');
+  check(!!P.ball && P.ball.x >= 0 && P.ball.z >= 0, '광장 축구공', P.ball ? `자리 ${P.ball.x}, ${P.ball.z}` : '');
+  P.close();
+}
+async function room() {
+  const code = 'S' + Math.random().toString(36).slice(2, 7), N = 6, t0 = Date.now();
+  const H = AoxRoom.transport({ ns: 'aoxt' }); const hostGot = [];
+  const opened = await new Promise(res => { H.host(code, { open: () => res(true), msg: (p, m) => hostGot.push([p, m]), leave() {}, close() {}, error: e => res(e) }); setTimeout(() => res(false), 8000); });
+  check(opened === true, '100명 방: 방 만들기', opened === true ? `(${Date.now() - t0}ms)` : String(opened));
+  if (opened !== true) return;
+  const G = [], got = [], st = [], closed = []; let promoted = -1;
+  for (let i = 0; i < N; i++) { const T = AoxRoom.transport({ ns: 'aoxt' }); G.push(T); got.push([]); st.push([]); closed.push(0);
+    T.join(code, { open: () => T.send({ t: 'hello', n: i }), msg: (p, m) => got[i].push(m), close: () => closed[i]++, error: e => st[i].push('err ' + e), status: s => st[i].push(s), promote: () => { promoted = i; T.becomeHost(); } }); }
+  await until(() => hostGot.filter(x => x[1].t === 'hello').length >= N, 8000);
+  check(hostGot.filter(x => x[1].t === 'hello').length === N, `100명 방: 손님 ${N}명이 들어와 방장에게 인사가 감`);
+  const t1 = Date.now(); H.all({ t: 's', k: 1, ts: t1 }); await until(() => got.every(g => g.some(m => m.k === 1)), 4000);
+  check(got.every(g => g.some(m => m.k === 1)), '100명 방: 방장 장면이 손님 모두에게 감', `(${Date.now() - t1}ms)`);
+  if (!document.getElementById('hand').checked) { H.close(); for (const T of G) T.close(); return; }
+  H.close(); await until(() => st.every(s => s.includes(-3)), 4000);
+  check(st.every(s => s.includes(-3)), '100명 방: 방장이 나가면 손님에게 바로 알림');
+  log('     새 방장을 15초 기다려요…'); await until(() => promoted >= 0, 25000);
+  check(promoted >= 0, '100명 방: 15초 뒤 손님 한 명이 방장을 이어받음');
+  if (promoted < 0) { for (const T of G) T.close(); return; }
+  await sleep(1500); const rest = G.map((T, i) => i).filter(i => i !== promoted);
+  G[promoted].all({ t: 's', k: 2 }); await until(() => rest.every(i => got[i].some(m => m.k === 2)), 4000);
+  check(rest.every(i => got[i].some(m => m.k === 2)) && rest.every(i => !closed[i]), '100명 방: 남은 손님이 새 방장 장면을 받음');
+  for (const T of G) T.close();
 }
 async function relay() {
   const base = location.origin.replace(/^http/, 'ws'), room = 'zt' + Math.random().toString(36).slice(2, 6);
@@ -50,7 +87,7 @@ async function accounts() {
   r = await call('signup', { email: `selftest-b-${R}@example.com`, password: pw, nick: '점검' + R.slice(1, 5) + 'b', pet: 'cat', age14: true, agree: true }); const B = r.token, nB = r.me && r.me.nick;
   r = await call('login', { email: `selftest-a-${R}@example.com`, password: pw }); check(r._s === 200 && r.me.nick === nA, '계정: 로그인(다른 기기처럼 새 토큰)', r._ms + 'ms');
   const A2 = r.token;
-  r = await call('buy', { kind: 'pet', id: 'wolf' }, A2); check(r._s === 402, '계정: 코인이 없으면 펫 못 삼(서버가 막음)');
+  r = await call('buy', { kind: 'pet', id: 'wolf' }, A2); check(r._s === 402 || (r._s === 200 && r.paid === 0 && r.me.pets.includes('wolf')), r._s === 402 ? '계정: 코인이 없으면 펫 못 삼(서버가 막음)' : '계정: 베타 동안 펫 무료로 사고 저장됨(코인 그대로)', r._s + '');
   r = await call('buy', { kind: 'item', id: 'hm1' }, A2); check(r._s === 200 && r.paid === 0 && r.me.items.includes('hm1'), '계정: 모자는 무료로 받아 저장');
   r = await call('equip', { equip: { h: 'hm1' } }, A); check(r._s === 200 && r.me.equip.h === 'hm1', '계정: 착용 저장(처음 기기에서도 보임)');
   r = await call('friends', { act: 'add', nick: nB }, A); r = await call('friends', { act: 'accept', nick: nA }, B);
@@ -60,7 +97,7 @@ async function accounts() {
 }
 document.getElementById('go').onclick = async () => {
   out.textContent = ''; fail = 0; log('주소: ' + location.origin + '  ' + new Date().toISOString());
-  for (const [name, f] of [['광장', plaza], ['중계', relay], ['계정', accounts]]) {
+  for (const [name, f] of [['사용량', quota], ['광장', plaza], ['공·상자', things], ['중계', relay], ['100명 방', room], ['계정', accounts]]) {
     if (name === '계정' && !document.getElementById('acct').checked) continue;
     try { await f(); } catch (e) { check(false, name + ' 점검 중 오류', String(e)); }
   }

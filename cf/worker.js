@@ -20,6 +20,10 @@ const PLAZA_MAX = 2000;      // 광장 최대 인원(넘으면 들어오지 못�
 // 방 채널(/room): 방장이 한 번 보내면 서버가 방 사람 모두에게 나눠 보내요(나가는 메시지는 무료). 한 방 최대 100명
 // 광장 채팅: 60글자, 1초에 한 번, 10초에 5번까지, 같은 말 되풀이 막기. 대화는 저장하지 않아요(보내고 바로 잊어요).
 const CHAT_LEN = 60, CHAT_GAP = 1000, CHAT_WIN = 10000, CHAT_IN_WIN = 5, CHAT_ALL = 300;
+// 하루 무료 한도 살피기(추정): Durable Object 요청 = 연결·HTTP 1개 + 들어오는 메시지 20개당 1개. 무료는 하루 10만 개(계정 서버 몫 1만 개를 남겨요).
+// 날짜는 UTC 0시(한국 오전 9시)에 바뀌어요. 80%·90%·100%가 되면 광장·방 사람에게 {q: 퍼센트}를 보내고, 100%부터는 새로 들어오는 사람을 받지 않아요(이미 있는 사람은 계속).
+// Cloudflare 가 세는 값과 조금 다를 수 있어요(서버가 쉬는 사이 잃은 수는 못 세요). 진짜 한도에 걸리면 Cloudflare 가 연결 자체를 거절해요.
+const QUOTA_REQ = 90000, QUOTA_STEPS = [80, 90, 100];
 const ROOM_MAX = 100, GRACE_MS = 15000, HOST_RATE = 60, GUEST_RATE = 25;
 
 function okTopic(ns, room, t) {
@@ -29,7 +33,7 @@ function okTopic(ns, room, t) {
   return (p.length === 3 && p[2] === 'h') || (p.length === 4 && p[2] === 'c' && ID_RE.test(p[3]));
 }
 const clampN = (v, a, b) => Math.max(a, Math.min(b, Number(v) || 0));
-const r1 = v => Math.round(v * 10) / 10;
+const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
 const cleanStr = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f<>]/g, '').slice(0, n);
 
 function originOk(req, env) {
@@ -61,8 +65,8 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname.startsWith('/api/')) return api(req, env, url);
-    if (url.pathname === '/ws' || url.pathname === '/room' || url.pathname === '/plaza' || url.pathname === '/plaza-stats') {
-      if (url.pathname !== '/plaza-stats') {
+    if (url.pathname === '/ws' || url.pathname === '/room' || url.pathname === '/plaza' || url.pathname === '/plaza-stats' || url.pathname === '/quota') {
+      if (url.pathname !== '/plaza-stats' && url.pathname !== '/quota') {
         if ((req.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return new Response('websocket only\n', { status: 426 });
         if (!originOk(req, env)) return new Response('origin not allowed\n', { status: 403 });
       }
@@ -86,16 +90,40 @@ export class Hub extends DurableObject {
     this.timer = 0; this.nextId = 1;
     this.stat = { inMsgs: 0, ticks: 0, tickMs: 0, tickMax: 0, sent: 0, since: Date.now() };
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+    this.q = null;
+  }
+
+  // ── 하루 한도
+  async qLoad() {
+    const day = new Date().toISOString().slice(0, 10);
+    if (!this.q) { try { this.q = (await this.ctx.storage.get('q')) || null; } catch (e) {} if (!this.q) this.q = { day, req: 0, step: 0 }; }
+    if (this.q.day !== day) { this.q = { day, req: 0, step: 0 }; this.qSave(); }
+    return this.q;
+  }
+  qSave() { try { this.ctx.storage.put('q', this.q); } catch (e) {} this.q.saved = Math.floor(this.q.req / 500); }
+  qPct() { return this.q ? Math.floor(this.q.req / QUOTA_REQ * 100) : 0; }
+  qAdd(n) {
+    const q = this.q; if (!q) return; q.req += n;
+    if (Math.floor(q.req / 500) !== q.saved) this.qSave();
+    const pct = this.qPct(), step = QUOTA_STEPS.filter(x => pct >= x).pop() || 0;
+    if (step > (q.step || 0)) { q.step = step; this.qSave(); const m = JSON.stringify({ q: step }); for (const w of [...this.ctx.getWebSockets('plaza'), ...this.ctx.getWebSockets('room')]) { try { w.send(m); } catch (e) {} } }
+  }
+  qInfo() { const q = this.q || { day: '', req: 0 }; return { day: q.day, used: Math.round(q.req), limit: QUOTA_REQ, pct: this.qPct(), full: this.qPct() >= 100, resetKST: '09:00' }; }
+  qRefuse(server) { // 한도가 찼을 때: 연결은 받되 이유를 보내고 바로 닫아요(브라우저는 거절된 연결의 이유를 못 읽어서요)
+    this.ctx.acceptWebSocket(server, ['bye']); try { server.send(JSON.stringify({ q: 100, full: 'quota' })); server.close(4003, 'quota'); } catch (e) {}
   }
 
   async fetch(req) {
     const url = new URL(req.url);
+    await this.qLoad(); this.qAdd(1);
     if (url.pathname === '/plaza-stats') return Response.json(this.stats(), { headers: { 'Access-Control-Allow-Origin': '*' } });
+    if (url.pathname === '/quota') return Response.json(this.qInfo(), { headers: { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
     const ns = (url.searchParams.get('ns') || 'aox1').toLowerCase();
     const pair = new WebSocketPair(); const [client, server] = Object.values(pair);
     if (url.pathname === '/room') { // 방 채널: 방장(role=host) 또는 손님
       this.wake();
       const room = (url.searchParams.get('room') || '').toLowerCase(), id = url.searchParams.get('id'), host = url.searchParams.get('role') === 'host';
+      if (this.qPct() >= 100) { this.qRefuse(server); return new Response(null, { status: 101, webSocket: client }); }
       const R = this.roomOf(ns, room);
       if (host && R.hostId && R.hostId !== id && (R.host || R.hostGone)) return new Response('room taken\n', { status: 409 }); // 방장 자리는 한 사람(끊긴 방장·새 방장 후보만 다시 앉아요)
       if (!host && !R.members.has(id) && R.members.size + 1 >= ROOM_MAX) return new Response('room full\n', { status: 503 });
@@ -105,6 +133,7 @@ export class Hub extends DurableObject {
       return new Response(null, { status: 101, webSocket: client });
     }
     if (url.pathname === '/plaza') {
+      if (this.qPct() >= 100) { this.qRefuse(server); return new Response(null, { status: 101, webSocket: client }); }
       const P = this.plaza(ns);
       if (P.players.size >= PLAZA_MAX) return new Response('plaza full\n', { status: 503 });
       this.ctx.acceptWebSocket(server, ['plaza']);
@@ -131,14 +160,58 @@ export class Hub extends DurableObject {
       else if (a.k === 'm') this.roomAdd(this.roomOf(a.ns, a.room), ws, a.id, a.host, true);
     }
   }
-  plaza(ns) { this.wake(); return this.pl[ns] || (this.pl[ns] = { players: new Map(), rooms: new Map(), roomsDirty: false, grid: new Map(), objs: OB.OBJS.map((o, i) => ({ i, k: o.k, x: o.x, z: o.z, hp: OB.HP[o.k], up: 1, back: 0, by: '' })), objDirty: [] }); }
+  plaza(ns) {
+    this.wake(); if (this.pl[ns]) return this.pl[ns];
+    const P = this.pl[ns] = { players: new Map(), rooms: new Map(), roomsDirty: false, grid: new Map(), objs: [], objDirty: [], ball: null, ballDirty: false };
+    P.objs = OB.ICE.map((o, i) => ({ i, k: 'ice', x: o.x, z: o.z, hp: OB.HP.ice, up: 1, back: 0, by: '' }));
+    for (let k = 0; k < OB.BOX_N; k++) P.objs.push({ i: P.objs.length, k: 'box', x: 0, z: 0, hp: OB.HP.box, up: 1, back: 0, by: '' });
+    this.reroll(P); return P;
+  }
+  // 상자·공 자리를 빈 곳에서 무작위로(얼음·다른 물건·사람과 GAP 칸 넘게 떨어뜨려요)
+  freeSpot(P, skip) {
+    const far = (x, z, a, b, g) => (x - a) * (x - a) + (z - b) * (z - b) >= g * g;
+    for (let t = 0; t < 200; t++) {
+      const x = 1 + Math.floor(Math.random() * (OB.MAP_W - 2)), z = 1 + Math.floor(Math.random() * (OB.MAP_H - 2)), g = t < 150 ? OB.GAP : 1;
+      if (P.objs.some(o => o !== skip && o.up !== -1 && !far(x, z, o.x, o.z, g))) continue;
+      if (P.ball && skip !== P.ball && !far(x, z, P.ball.x, P.ball.z, g)) continue;
+      let busy = false; for (const p of P.players.values()) if (!far(x, z, p.x, p.z, 1.5)) { busy = true; break; } if (busy) continue;
+      return [x, z];
+    }
+    return [1 + Math.floor(Math.random() * (OB.MAP_W - 2)), 1 + Math.floor(Math.random() * (OB.MAP_H - 2))];
+  }
+  reroll(P) {
+    for (const o of P.objs) if (o.k === 'box') { o.up = -1; }
+    for (const o of P.objs) if (o.k === 'box') { [o.x, o.z] = this.freeSpot(P, o); o.up = 1; o.hp = OB.HP.box; o.by = ''; }
+    P.ball = null; const [bx, bz] = this.freeSpot(P, null); P.ball = { x: bx, z: bz, vx: 0, vz: 0, by: '' }; P.ballDirty = true;
+  }
   objList(P) { return P.objs.map(o => [o.i, o.k, o.x, o.z, o.hp, o.up]); }
+  ballMsg(P) { const b = P.ball; return [r2(b.x), r2(b.z), r2(b.vx), r2(b.vz), b.by]; }
+  kickBall(P, p, speed, range) { // 사람이 공에 닿거나 찼을 때: 바라보는 쪽(공이 사람 앞에 있으면 사람→공 쪽)으로 굴려요
+    const b = P.ball; if (!b) return false; const dx = b.x - p.x, dz = b.z - p.z, dd = Math.hypot(dx, dz); if (dd > range) return false;
+    let ux = Math.sin(p.d), uz = Math.cos(p.d); if (dd > 0.05) { const fx = dx / dd, fz = dz / dd; ux = (ux + fx) / 2; uz = (uz + fz) / 2; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l; }
+    b.vx = ux * speed; b.vz = uz * speed; b.by = p.id; P.ballDirty = true; return true;
+  }
+  ballStep(P, dt) { // 0.2초를 0.05초씩 나눠 굴려요: 벽·상자·얼음에 튕기고 점점 느려져요
+    const b = P.ball, B = OB.BALL; if (!b || (!b.vx && !b.vz)) return;
+    for (let k = 0; k < 4; k++) {
+      const h = dt / 4; let nx = b.x + b.vx * h, nz = b.z + b.vz * h;
+      if (nx < 0) { nx = -nx; b.vx = -b.vx * B.bounce; } if (nx > OB.MAP_W - 1) { nx = 2 * (OB.MAP_W - 1) - nx; b.vx = -b.vx * B.bounce; }
+      if (nz < 0) { nz = -nz; b.vz = -b.vz * B.bounce; } if (nz > OB.MAP_H - 1) { nz = 2 * (OB.MAP_H - 1) - nz; b.vz = -b.vz * B.bounce; }
+      for (const o of P.objs) { if (o.up !== 1) continue; const dx = nx - o.x, dz = nz - o.z, rr = 0.5 + B.r; if (Math.abs(dx) < rr && Math.abs(dz) < rr) { // 물건(한 칸 네모)에 부딪힘
+        if (Math.abs(dx) > Math.abs(dz)) { b.vx = -b.vx * B.bounce; nx = o.x + Math.sign(dx || 1) * rr; } else { b.vz = -b.vz * B.bounce; nz = o.z + Math.sign(dz || 1) * rr; } } }
+      b.x = nx; b.z = nz; const f = Math.max(0, 1 - B.drag * h); b.vx *= f; b.vz *= f;
+      if (Math.hypot(b.vx, b.vz) < B.stop) { b.vx = 0; b.vz = 0; break; }
+    }
+    P.ballDirty = true;
+  }
 
   addSub(t, ws) { let s = this.subs.get(t); if (!s) this.subs.set(t, s = new Set()); s.add(ws); }
   dropSub(ws, a) { for (const t of a.t || []) { const s = this.subs.get(t); if (s) { s.delete(ws); if (!s.size) this.subs.delete(t); } } }
 
   addPlayer(ws, a) {
     const P = this.plaza(a.ns);
+    if (!P.players.size && P.emptyAt && Date.now() - P.emptyAt > 60000) this.reroll(P); // 비었다가 다시 켜지면 새 자리
+    P.emptyAt = 0;
     const p = { ws, id: a.id, ns: a.ns, x: a.x, z: a.z, d: a.d, y: a.y || 0, info: a.info, seen: new Map(), moved: true, emo: null, room: a.room || null };
     P.players.set(p.id, p);
     if (p.room) { P.rooms.set(p.room.c, p.room); P.roomsDirty = true; }
@@ -148,6 +221,8 @@ export class Hub extends DurableObject {
 
   async webSocketMessage(ws, msg) {
     this.stat.inMsgs++;
+    if (!this.q) await this.qLoad(); else if (this.q.day !== new Date().toISOString().slice(0, 10)) await this.qLoad();
+    this.qAdd(0.05);
     if (typeof msg !== 'string' || msg.length > MAX_MSG) return;
     const now = Math.floor(Date.now() / 1000), r = this.rate.get(ws);
     if (r && r[0] === now) { if (++r[1] > MAX_RATE) return; } else this.rate.set(ws, [now, 1]);
@@ -185,13 +260,13 @@ export class Hub extends DurableObject {
       a.info = info; a.x = r1(clampN(o.x, -WORLD, WORLD)); a.z = r1(clampN(o.z, -WORLD, WORLD)); a.d = r1(clampN(o.d, -7, 7));
       ws.serializeAttachment(a);
       if (p) { p.info = info; p.infoV = (p.infoV || 0) + 1; } else p = this.addPlayer(ws, a);
-      try { ws.send(JSON.stringify({ w: { id: a.id }, rooms: [...P.rooms.values()], obj: this.objList(P) })); } catch (e) {}
+      try { ws.send(JSON.stringify({ w: { id: a.id }, rooms: [...P.rooms.values()], obj: this.objList(P), ball: this.ballMsg(P) })); } catch (e) {}
       return;
     }
     if (!p) return;
     if (Array.isArray(o.m)) { // 움직임 [x, z, 방향, 높이(얼음 위 등, 없으면 0)]
       const x = r1(clampN(o.m[0], -WORLD, WORLD)), z = r1(clampN(o.m[1], -WORLD, WORLD)), d = r1(clampN(o.m[2], -7, 7)), y = r1(clampN(o.m[3], 0, 9));
-      if (x !== p.x || z !== p.z || d !== p.d || y !== p.y) { p.x = x; p.z = z; p.d = d; p.y = y; p.moved = true; a.x = x; a.z = z; a.d = d; a.y = y; ws.serializeAttachment(a); }
+      if (x !== p.x || z !== p.z || d !== p.d || y !== p.y) { p.x = x; p.z = z; p.d = d; p.y = y; p.moved = true; a.x = x; a.z = z; a.d = d; a.y = y; ws.serializeAttachment(a); if (y < 0.5) this.kickBall(P, p, OB.BALL.push, OB.BALL.touch); } // 몸으로 밀기
       if (typeof o.a !== 'string' && o.h == null) return;
     }
     if (typeof o.a === 'string' || o.h != null) return this.action(P, p, o);
@@ -210,7 +285,7 @@ export class Hub extends DurableObject {
   // 광장 동작(점프·스킬)과 물건 때리기: 동작은 보이는 사람에게, 물건 상태는 광장 모두에게 다음 묶음으로 가요
   action(P, p, o) {
     const now = Date.now();
-    if (typeof o.a === 'string' && OB.ACTIONS.includes(o.a)) { if (now - (p.acT || 0) >= 150) { p.acT = now; (p.ac || (p.ac = [])).push(o.a); } }
+    if (typeof o.a === 'string' && OB.ACTIONS.includes(o.a)) { if (now - (p.acT || 0) >= 150) { p.acT = now; (p.ac || (p.ac = [])).push(o.a); if (OB.KICKS.includes(o.a)) this.kickBall(P, p, OB.BALL.kick, OB.BALL.kickRange); } }
     const ob = Number.isInteger(o.h) ? P.objs[o.h] : null;
     if (!ob || !ob.up || now - (p.hitT || 0) < OB.HIT_GAP_MS) return;
     const dx = ob.x - p.x, dz = ob.z - p.z; if (dx * dx + dz * dz > OB.HIT_RANGE * OB.HIT_RANGE) return; // 멀리서 때린 건 무시
@@ -235,6 +310,7 @@ export class Hub extends DurableObject {
     if (!this.pl || !this.pl[a.ns]) return;
     const P = this.pl[a.ns], p = P.players.get(a.id); if (!p || p.ws !== ws) return;
     P.players.delete(a.id); if (p.room) { P.rooms.delete(p.room.c); P.roomsDirty = true; }
+    if (!P.players.size) P.emptyAt = Date.now();
     p.gone = true;
   }
 
@@ -249,8 +325,10 @@ export class Hub extends DurableObject {
       for (const p of P.players.values()) { if (!p.info) continue; const k = Math.floor(p.x / CELL) + ',' + Math.floor(p.z / CELL); let g = grid.get(k); if (!g) grid.set(k, g = []); g.push(p); }
       const R = Math.ceil(VIEW / CELL), rooms = P.roomsDirty ? [...P.rooms.values()] : null; P.roomsDirty = false;
       const chats = P.chat && P.chat.length ? P.chat : null, chatAll = P.players.size <= CHAT_ALL; P.chat = null;
-      const tnow = Date.now(); for (const ob of P.objs) if (!ob.up && tnow >= ob.back) { ob.up = 1; ob.hp = OB.HP[ob.k]; ob.by = ''; P.objDirty.push(ob); } // 다시 생기기
-      const objs = P.objDirty.length ? [...new Set(P.objDirty)].map(ob => [ob.i, ob.hp, ob.up, ob.by]) : null; P.objDirty = [];
+      const tnow = Date.now(); for (const ob of P.objs) if (!ob.up && tnow >= ob.back) { if (ob.k === 'box') { ob.up = -1; [ob.x, ob.z] = this.freeSpot(P, ob); } ob.up = 1; ob.hp = OB.HP[ob.k]; ob.by = ''; P.objDirty.push(ob); } // 다시 생기기(상자는 새 자리)
+      const objs = P.objDirty.length ? [...new Set(P.objDirty)].map(ob => [ob.i, ob.hp, ob.up, ob.by, ob.x, ob.z]) : null; P.objDirty = [];
+      const wasMoving = P.ball && (P.ball.vx || P.ball.vz); this.ballStep(P, TICK / 1000);
+      const ball = P.ballDirty ? this.ballMsg(P) : null; P.ballDirty = false; if (ball && wasMoving) this.stat.ballMsgs = (this.stat.ballMsgs || 0) + 1; // 공은 움직일 때만 보내요
       for (const me of P.players.values()) {
         if (!me.info) continue;
         const cx = Math.floor(me.x / CELL), cz = Math.floor(me.z / CELL), near = [];
@@ -267,8 +345,8 @@ export class Hub extends DurableObject {
         for (const id of me.seen.keys()) if (!vis.has(id)) { gone.push(id); me.seen.delete(id); }
         if (me.emo) em.push([me.id, me.emo]);
         let ch = null; if (chats) for (const c of chats) if (chatAll || c[3] === me || vis.has(c[0])) (ch || (ch = [])).push([c[0], c[1], c[2]]);
-        if (s.length || add.length || gone.length || em.length || rooms || ch || ac || objs) {
-          const out = {}; if (s.length) out.s = s; if (add.length) out.a = add; if (gone.length) out.g = gone; if (em.length) out.em = em; if (rooms) out.rooms = rooms; if (ch) out.ch = ch; if (ac) out.ac = ac; if (objs) out.o = objs;
+        if (s.length || add.length || gone.length || em.length || rooms || ch || ac || objs || ball) {
+          const out = {}; if (s.length) out.s = s; if (add.length) out.a = add; if (gone.length) out.g = gone; if (em.length) out.em = em; if (rooms) out.rooms = rooms; if (ch) out.ch = ch; if (ac) out.ac = ac; if (objs) out.o = objs; if (ball) out.b = ball;
           try { me.ws.send(JSON.stringify(out)); this.stat.sent++; } catch (e) {}
         }
       }
@@ -336,7 +414,7 @@ export class Hub extends DurableObject {
     let players = 0, rooms = 0; if (this.pl) for (const ns in this.pl) { players += this.pl[ns].players.size; rooms += this.pl[ns].rooms.size; }
     const s = this.stat, sec = Math.max(1, (Date.now() - s.since) / 1000);
     let roomChans = 0, roomPeople = 0; if (this.rooms) for (const R of this.rooms.values()) { roomChans++; roomPeople += R.members.size + (R.host ? 1 : 0); }
-    return { players, rooms, roomChans, roomPeople, relaySockets: this.ctx.getWebSockets('relay').length, chat: s.chat || 0, chatMasked: s.chatMasked || 0, chatDrop: s.chatDrop || 0, objBreak: s.objBreak || 0, inMsgs: s.inMsgs, inPerSec: +(s.inMsgs / sec).toFixed(1), sent: s.sent, ticks: s.ticks, tickAvgMs: +(s.tickMs / Math.max(1, s.ticks)).toFixed(2), tickMaxMs: s.tickMax, seconds: Math.round(sec) };
+    return { quota: this.qInfo(), players, rooms, roomChans, roomPeople, relaySockets: this.ctx.getWebSockets('relay').length, chat: s.chat || 0, chatMasked: s.chatMasked || 0, chatDrop: s.chatDrop || 0, objBreak: s.objBreak || 0, ballMsgs: s.ballMsgs || 0, inMsgs: s.inMsgs, inPerSec: +(s.inMsgs / sec).toFixed(1), sent: s.sent, ticks: s.ticks, tickAvgMs: +(s.tickMs / Math.max(1, s.ticks)).toFixed(2), tickMaxMs: s.tickMax, seconds: Math.round(sec) };
   }
 
   async webSocketClose(ws, code) { this.closed(ws); try { ws.close(code === 1005 ? 1000 : code); } catch (e) {} }

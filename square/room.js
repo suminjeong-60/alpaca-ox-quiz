@@ -24,6 +24,7 @@
       ws.onmessage = ev => {
         last = Date.now(); if (ev.data === 'pong') return;
         let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+        if (m.q) { cb.quota && cb.quota(m.q, !!m.full || m.q >= 100); if (m.full) { if (!T.closed) { T.closed = true; clearInterval(pingT); cb.error && cb.error('quota'); } return; } return; } // 하루 무료 사용량 80·90·100%. full: 오늘은 새로 못 들어와요
         if (T.role === 'host') {
           if (m.f && typeof m.d === 'string') { let x; try { x = JSON.parse(m.d); } catch (e) { return; } cb.msg('m-' + m.f, x); }
           else if (m.l) cb.leave('m-' + m.l);
@@ -43,6 +44,7 @@
       ws.onclose = ev => {
         clearInterval(pingT); if (T.closed || me !== ws) return;
         if (ev.code === 4000 || ev.code === 4001) { end(); return; }
+        if (ev.code === 4003) { if (opened) end(); else { if (T.closed) return; T.closed = true; clearInterval(pingT); cb && cb.error && cb.error('quota'); } return; } // 오늘 무료 사용량이 다 차서 새로 못 들어옴(한국 오전 9시에 풀려요)
         if (tries < 6) { tries++; setTimeout(connect, Math.min(8000, 500 * 2 ** tries)); return; } // 잠깐 끊기면 같은 자리로 다시 붙어요(서버가 15초 기다려 줘요)
         if (opened) end(); else fail('unavailable');
       };
