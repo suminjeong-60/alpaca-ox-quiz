@@ -1,2 +1,2 @@
 <!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>폰 크기 보기</title><style>body{margin:0;background:#333;display:grid;place-items:center;min-height:100vh}iframe{border:0;background:#fff}</style></head>
-<body><iframe id="f" title="폰 크기"></iframe><script>const q=new URLSearchParams(location.search),f=document.getElementById('f');f.style.width=(q.get('w')||851)+'px';f.style.height=(q.get('h')||393)+'px';f.src='./';</script></body></html>
+<body><iframe id="f" title="폰 크기"></iframe><script>const q=new URLSearchParams(location.search),f=document.getElementById('f');f.style.width=(q.get('w')||851)+'px';f.style.height=(q.get('h')||393)+'px';f.src=q.get('src')||'./';</script></body></html>
