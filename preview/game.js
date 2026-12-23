@@ -648,7 +648,7 @@ let alpacaModel = null;
 const MODEL_H = 1.35, HI_MAX = 12; // 알파카 키(예전 도형 알파카와 같은 높이), 자세한 모양으로 그릴 가까운 캐릭터 수
 // 직접 만든 3D 모델이 있는 캐릭터: 파일, 키, 머리 위치 같은 자리 정보. 못 불러오면 그 캐릭터만 도형으로 그려요
 const MODEL_SPECS = { alpaca: { url: 'alpaca-game.glb', h: MODEL_H, g: 'alpaca3d' }, cat: { url: 'cat-game.glb', h: 1.2, g: 'cat3d' }, bichon: { url: 'bichon-game.glb', h: 1.2, g: 'bichon3d', noLo: 1 }, bird: { url: 'bird-game.glb', h: 1.15, g: 'bird3d' }, lizard: { url: 'lizard-game.glb', h: 0.95, g: 'lizard3d' }, mole: { url: 'mole-game.glb', h: 1.0, g: 'mole3d' }, penguin: { url: 'penguin-game.glb', h: 1.05, g: 'penguin3d' }, turtle: { url: 'turtle-game.glb', h: 0.92, g: 'turtle3d' }, squirrel: { url: 'squirrel-game.glb', h: 1.15, g: 'squirrel3d' }, fox: { url: 'fox-game.glb', h: 1.15, g: 'fox3d' }, wolf: { url: 'wolf-game.glb', h: 1.2, g: 'wolf3d' }, rabbit: { url: 'rabbit-game.glb', h: 1.3, g: 'rabbit3d' }, kangaroo: { url: 'kangaroo-game.glb', h: 1.45, g: 'kangaroo3d' }, camel: { url: 'camel-game.glb', h: 1.4, g: 'camel3d' }, snake: { url: 'snake-game.glb', h: 1.2, g: 'snake3d' } };
-const models = {}; if (window.OXWalk) for (const k in MODEL_SPECS) if (OXWalk.GAIT[k] || k === 'snake') MODEL_SPECS[k].url = 'walk/' + MODEL_SPECS[k].url + '?v=1224-1120'; // 걷는 뼈대가 든 모델(무늬를 고치면 v를 올려요: 폰에 옛 파일이 남지 않게)
+const models = {}; if (window.OXWalk) for (const k in MODEL_SPECS) if (OXWalk.GAIT[k] || k === 'snake') MODEL_SPECS[k].url = 'walk/' + MODEL_SPECS[k].url + '?v=1224-1150'; // 걷는 뼈대가 든 모델(무늬를 고치면 v를 올려요: 폰에 옛 파일이 남지 않게)
 SPECIES_GEO.cat3d = { tagY: 1.42, hat: [1.07, 0.04], head: [0.85, 0.3], mouth: 0.54, top: 1.1, sweatW: 1.7, kickTilt: 0.35 };
 SPECIES_GEO.bird3d = { tagY: 1.36, hat: [1.12, 0.02], head: [0.86, 0.3], mouth: 0.66, top: 1.1, sweatW: 1.6, kickTilt: 0.35 };
 SPECIES_GEO.lizard3d = { tagY: 1.16, hat: [0.93, 0.15], head: [0.72, 0.32], mouth: 0.5, top: 0.9, sweatW: 1.6, kickTilt: 0.35 };
@@ -1709,10 +1709,10 @@ function newGame() {
   shuffle(neutral);
   const nH = 1 + seatsH.length, total = nH + Math.max(0, Math.min(PLAYERS - nH, P.bots | 0)); let nB = 0, nW = 0;
   for (let i = 0; i < total; i++) {
-    const isP = i === 0, rm = i > 0 && i < nH ? seatsH[i - 1] : null, sp = isP ? cleanSp(P.sp) : rm ? cleanSp(rm.sp) : botSp();
+    const isP = i === 0, rm = i > 0 && i < nH ? seatsH[i - 1] : null, ai = !isP && !rm ? roomAIList()[i - nH] : null, sp = isP ? cleanSp(P.sp) : rm ? cleanSp(rm.sp) : ai ? cleanSp(ai.s) : botSp();
     const tm = gameMode === 'team' ? (isP ? P.team : rm ? (rm.team === 'W' ? 'W' : 'B') : (nB <= nW ? 'B' : 'W')) : null; if (tm === 'B') nB++; else if (tm === 'W') nW++; // 팀전: 흑·백만, AI는 인원 맞춰 나눠요
     const color = tm ? '#ffffff' : isP ? myColor() : rm ? cleanColor(rm.color) : '#ffffff'; // AI는 원래 털색, 사람은 직접 고른 색만
-    const e = { id: i, isPlayer: isP, human: isP || !!rm, remote: rm ? rm.pid : null, hat: isP ? P.hat : rm ? rm.hat : 'none', gl: isP ? P.gl : rm ? rm.gl : 'none', ti: isP ? P.ti : rm ? rm.ti : 'none', inp: null, kc: 0, sc: 0, flc: 0, name: isP ? myName() : rm ? rm.name : BOTS[i - nH], gx: 0, gy: 0, size: 1, fx: 0, fy: -1, alive: true, score: 0, firsts: 0, moveCd: 0, kickCd: 0, kickT: 0, spitCd: 0, spitT: 0, spitBan: 0, region: 'N', enter: Infinity, shield: false, leashBy: -1, leashOn: -1, fly: null, fall: null, out: 0, bot: {}, rx: 0, rz: 0, hop: 0, knock: 0, sp, ride: -1, rider: -1, under: 0, mesh: makeAlpacaMesh(color, sp), outRound: 0, lv: isP ? myLv() : rm ? cleanLv(rm.lv) : 0, team: tm };
+    const e = { id: i, isPlayer: isP, human: isP || !!rm, remote: rm ? rm.pid : null, hat: isP ? P.hat : rm ? rm.hat : 'none', gl: isP ? P.gl : rm ? rm.gl : 'none', ti: isP ? P.ti : rm ? rm.ti : 'none', inp: null, kc: 0, sc: 0, flc: 0, name: isP ? myName() : rm ? rm.name : ai ? ai.n : BOTS[i - nH], gx: 0, gy: 0, size: 1, fx: 0, fy: -1, alive: true, score: 0, firsts: 0, moveCd: 0, kickCd: 0, kickT: 0, spitCd: 0, spitT: 0, spitBan: 0, region: 'N', enter: Infinity, shield: false, leashBy: -1, leashOn: -1, fly: null, fall: null, out: 0, bot: {}, rx: 0, rz: 0, hop: 0, knock: 0, sp, ride: -1, rider: -1, under: 0, mesh: makeAlpacaMesh(color, sp), outRound: 0, lv: isP ? myLv() : rm ? cleanLv(rm.lv) : 0, team: tm };
     ents.push(e);
   }
   me = ents[0];
@@ -3359,7 +3359,7 @@ function pzTick(dt) {
   { const o = pzObjAt(me.gx, me.gy); me.pzY = o && o.k === 'ice' && o.up ? PZ_ICE_H : 0; } // 얼음 위에 서 있으면 그만큼 위에
   PZ.move(me.gx, me.gy, Math.atan2(me.fx, me.fy), me.pzY); pzPos = [me.gx, me.gy];
   if ((pzTick.t = (pzTick.t || 0) - dt) <= 0) { pzTick.t = 2; const mk = JSON.stringify(pzMe()); if (mk !== pzTick.mk) { pzTick.mk = mk; PZ.setMe(pzMe()); } } // 이름·옷이 바뀌면 알려요
-  const host = mode === 'host' && hostOpen && roomCode, room = host ? { c: roomCode, n: roomName || myName() + '의 방', p: Math.max(1, roster.length), mx: 12, lk: !!roomPriv, md: gameMode, st: 'wait' } : null, rk = room ? JSON.stringify(room) : '';
+  const host = mode === 'host' && hostOpen && roomCode, room = host ? { c: roomCode, n: roomName || myName() + '의 방', p: Math.max(1, roster.length), mx: ROOM_CAP(), lk: !!roomPriv, md: gameMode, st: 'wait' } : null, rk = room ? JSON.stringify(room) : '';
   if (rk !== pzRoomKey) { pzRoomKey = rk; if (room) PZ.announceRoom(room); else PZ.removeRoom(); }
 }
 function update(dt) {
@@ -3603,7 +3603,9 @@ document.addEventListener('visibilitychange', () => { // 다른 앱에 갔다 �
 });
 let wakeLock = null;
 function keepAwake(on) { try { if (on && navigator.wakeLock && !wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').then(w => { wakeLock = w; w.addEventListener('release', () => { wakeLock = null; }); }, () => {}); else if (!on && wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {} }
-function transport() { return window.__oxTransport ? window.__oxTransport() : peerTransport(); }
+const ROOM100 = () => !!(window.AoxRoom && AoxRoom.usable()); // Cloudflare 주소: 서버가 나눠 주는 100명 방, 깃허브 주소: 지금 연결(12명)
+const ROOM_CAP = () => ROOM100() ? 100 : 12;
+function transport() { if (window.__oxTransport) return window.__oxTransport(); if (ROOM100()) return AoxRoom.transport({ ns: 'aox1' + NET_TAG }); return peerTransport(); }
 // 아주 작은 MQTT(3.1.1) 웹소켓 클라이언트: 연결·구독·보내기(QoS 0)만
 function mqttLite(url, onReady, onFail) {
   const enc = new TextEncoder(), dec = new TextDecoder();
@@ -3727,7 +3729,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 11:20', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 11:50', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
@@ -3773,7 +3775,7 @@ function boardWant() {
 }
 function boardTick() {
   if (!board) return;
-  if (mode === 'host' && hostOpen && roomCode) board.pub(JSON.stringify({ v: 1, c: roomCode, n: myName(), r: roomName || '', p: roomPriv ? 1 : 0, g: gameMode, k: Math.max(1, roster.length), s: phase === 'lobby' || phase === 'result' ? 'w' : 'p', a: cleanSp(P.sp), l: myLv() }));
+  if (mode === 'host' && hostOpen && roomCode) board.pub(JSON.stringify({ v: 1, c: roomCode, n: myName(), r: roomName || '', p: roomPriv ? 1 : 0, g: gameMode, k: Math.max(1, roster.length), mx: ROOM_CAP(), s: phase === 'lobby' || phase === 'result' ? 'w' : 'p', a: cleanSp(P.sp), l: myLv() }));
   const now = Date.now(); for (const c in boardRooms) if (now - boardRooms[c].t > BOARD_TTL) delete boardRooms[c];
   renderRoomList();
 }
@@ -3782,16 +3784,16 @@ function boardIn(p) {
   if (!o || o.v !== 1 || typeof o.c !== 'string' || !/^[A-Z2-9]{5}$/.test(o.c)) return;
   if (o.z) { delete boardRooms[o.c]; renderRoomList(); return; }
   if (!boardRooms[o.c] && Object.keys(boardRooms).length >= 40) return;
-  boardRooms[o.c] = { c: o.c, n: cleanName(o.n), r: cleanRoomName(o.r), p: o.p ? 1 : 0, g: o.g === 'team' ? 'team' : 'solo', k: Math.max(1, Math.min(12, o.k | 0)), s: o.s === 'p' ? 'p' : 'w', a: cleanSp(o.a), l: cleanLv(o.l), t: Date.now() };
+  boardRooms[o.c] = { c: o.c, n: cleanName(o.n), r: cleanRoomName(o.r), p: o.p ? 1 : 0, g: o.g === 'team' ? 'team' : 'solo', k: Math.max(1, Math.min(100, o.k | 0)), mx: Math.max(1, Math.min(100, o.mx | 0 || 12)), s: o.s === 'p' ? 'p' : 'w', a: cleanSp(o.a), l: cleanLv(o.l), t: Date.now() };
   renderRoomList();
 }
 function renderRoomList() {
   const ul = $('roomList'); if (!ul || $('vMain').classList.contains('hide') || $('mRoom').classList.contains('hide')) return;
-  const now = Date.now(), pzr = pzRooms.filter(r => r && typeof r.c === 'string' && /^[A-Z2-9]{5}$/.test(r.c)).map(r => ({ c: r.c, n: cleanName(r.by || ''), r: cleanRoomName(r.n), p: r.lk ? 1 : 0, g: r.md === 'team' ? 'team' : 'solo', k: Math.max(1, Math.min(12, r.p | 0)), s: r.st === 'play' ? 'p' : 'w', a: cleanSp(r.sp), l: 0, t: now }));
+  const now = Date.now(), pzr = pzRooms.filter(r => r && typeof r.c === 'string' && /^[A-Z2-9]{5}$/.test(r.c)).map(r => ({ c: r.c, n: cleanName(r.by || ''), r: cleanRoomName(r.n), p: r.lk ? 1 : 0, g: r.md === 'team' ? 'team' : 'solo', k: Math.max(1, Math.min(100, r.p | 0)), mx: Math.max(1, Math.min(100, r.mx | 0 || 12)), s: r.st === 'play' ? 'p' : 'w', a: cleanSp(r.sp), l: 0, t: now }));
   const all = Object.assign({}, boardRooms); for (const r of pzr) all[r.c] = Object.assign({}, all[r.c] || {}, r); // 광장 목록과 중계 목록을 합쳐요
-  const rs = Object.values(all).filter(r => now - r.t <= BOARD_TTL && r.c !== roomCode).sort((a, b) => (a.s === 'p') - (b.s === 'p') || (a.k >= 12) - (b.k >= 12) || b.t - a.t);
-  const html = rs.map(r => { const ic = SP_ICON[r.a] ? `<img src="${SP_ICON[r.a]}" alt="">` : (SPECIES[r.a] || SPECIES.alpaca).i, st = r.s === 'p' ? '<b class="rst">게임 중</b>' : r.k >= 12 ? '<b class="rst">가득 참</b>' : `<button data-c="${r.c}"${r.p ? ' data-p="1"' : ''}>${r.p ? '🔒 들어가기' : '들어가기'}</button>`;
-    return `<li class="${r.s === 'p' || r.k >= 12 ? 'off' : ''}"><span class="ri">${ic}</span><span class="rn"><b>${r.p ? '🔒 ' : ''}${esc(r.r || r.n + '의 방')}</b><small>방장 ${esc(r.n)} · ${r.g === 'team' ? '팀전' : '개인전'} · ${r.k}/12명 · ${r.p ? '비공개' : '공개'}</small></span>${st}</li>`; }).join('');
+  const rs = Object.values(all).filter(r => now - r.t <= BOARD_TTL && r.c !== roomCode).sort((a, b) => (a.s === 'p') - (b.s === 'p') || (a.k >= (a.mx || 12)) - (b.k >= (b.mx || 12)) || b.t - a.t);
+  const html = rs.map(r => { const ic = SP_ICON[r.a] ? `<img src="${SP_ICON[r.a]}" alt="">` : (SPECIES[r.a] || SPECIES.alpaca).i, st = r.s === 'p' ? '<b class="rst">게임 중</b>' : r.k >= (r.mx || 12) ? '<b class="rst">가득 참</b>' : `<button data-c="${r.c}"${r.p ? ' data-p="1"' : ''}>${r.p ? '🔒 들어가기' : '들어가기'}</button>`;
+    return `<li class="${r.s === 'p' || r.k >= (r.mx || 12) ? 'off' : ''}"><span class="ri">${ic}</span><span class="rn"><b>${r.p ? '🔒 ' : ''}${esc(r.r || r.n + '의 방')}</b><small>방장 ${esc(r.n)} · ${r.g === 'team' ? '팀전' : '개인전'} · ${r.k}/${r.mx || 12}명 · ${r.p ? '비공개' : '공개'}</small></span>${st}</li>`; }).join('');
   if (ul.innerHTML !== html) ul.innerHTML = html;
   $('roomListNote').textContent = !board ? (inClaude ? '이 Claude 페이지에서는 열린 방을 볼 수 없어요. 게임 웹사이트에서 열어 주세요.' : '') : rs.length ? (rs.some(r => r.s === 'p') ? '게임 중인 방은 그 판이 끝나면 들어갈 수 있어요.' : '') : now - boardT0 < 6000 ? '열린 방을 찾는 중이에요…' : '지금 열린 방이 없어요. 개인전이나 팀전을 눌러 방을 만들어 보세요.';
 }
@@ -3904,7 +3906,7 @@ function makeRoom() {
   net.host(roomCode, {
     open: () => { opened = true; hostOpen = true; clearTimeout(netTimer); boardWant(); netNote('방이 열렸어요. 친구 목록의 초대 버튼이나 방 코드·링크로 친구를 불러요.'); keepAwake(true); renderRoom(); socFlush(); },
     relay: (ok, fail, n, peerOk) => { if (!hostOpen) return; netNote(`방이 열렸어요. 초대를 보낸 뒤 이 화면으로 돌아와 켜 두세요. (직접 연결 ${peerOk ? '준비됨' : '안 됨'} · 중계 서버 ${ok}/${n})`, !peerOk && !ok); },
-    error: t => { if (opened && t !== 'unavailable-id' && t !== 'browser-incompatible') return; clearTimeout(netTimer); if (t === 'unavailable-id' && reuse) return; if (t === 'unavailable-id' && !opened) { net.close(); net = null; mode = 'solo'; makeRoom.fresh = true; makeRoom(); } else { closeNet(); netNote(t === 'browser-incompatible' ? '이 브라우저는 친구 방을 지원하지 않아요. 크롬이나 사파리 최신 버전으로 열어 주세요.' : `방을 열지 못했어요(${String(t).slice(0, 30)}). 인터넷 연결을 확인하고 다시 해 주세요.`, true); } },
+    error: t => { if (t === 'quota') { clearTimeout(netTimer); leaveRoom('오늘은 자리가 다 찼어요. 아침 9시에 다시 열려요.', true); netNote('오늘은 자리가 다 찼어요. 아침 9시에 다시 열려요.', true); return; } if (opened && t !== 'unavailable-id' && t !== 'browser-incompatible') return; clearTimeout(netTimer); if (t === 'unavailable-id' && reuse) return; if (t === 'unavailable-id' && !opened) { net.close(); net = null; mode = 'solo'; makeRoom.fresh = true; makeRoom(); } else { closeNet(); netNote(t === 'browser-incompatible' ? '이 브라우저는 친구 방을 지원하지 않아요. 크롬이나 사파리 최신 버전으로 열어 주세요.' : `방을 열지 못했어요(${String(t).slice(0, 30)}). 인터넷 연결을 확인하고 다시 해 주세요.`, true); } },
     leave: pid => onLeave(pid),
     msg: (pid, m) => hostMsg(pid, m),
   });
@@ -3919,7 +3921,7 @@ function hostMsg(pid, m) {
       if (C && typeof m.pp === 'string' && m.pp === sha256(C.n + '|' + pwKey(roomCode, roomKey))) { roomAuth.add(pid); delete roomChal[pid]; }
       else { const tries = C ? C.k + (m.pp ? 1 : 0) : 0; if (tries >= 5) { net.to(pid, { t: 'pwlock' }); return; } const n = Math.random().toString(36).slice(2) + Date.now().toString(36); roomChal[pid] = { n, k: tries }; net.to(pid, { t: 'pw', n, bad: !!(C && m.pp), name: roomName }); return; }
     }
-    if (roster.length >= 12 && !roster.some(p => p.pid === pid)) { net.to(pid, { t: 'full' }); return; }
+    if (roster.length >= ROOM_CAP() && !roster.some(p => p.pid === pid)) { net.to(pid, { t: 'full' }); return; }
     const p = roster.find(x => x.pid === pid) || (roster.push({ pid }), roster[roster.length - 1]);
     p.name = uniqName(cleanName(m.name), pid); p.color = cleanColor(m.color); p.hat = cleanHat(m.hat); p.gl = cleanGl(m.gl); p.ti = cleanTi(m.ti); p.gm = Math.max(0, m.gm | 0); p.sp = cleanSp(m.sp); p.lv = cleanLv(m.lv); p.uid = cleanUid(m.u); p.xp = Math.max(0, +m.x || 0) | 0; p.rep = cleanRep(m.rp); p.team = m.tm === 'W' ? 'W' : 'B'; if (gameMode === 'team') p.color = TEAMS[p.team].c; touchFriends();
     sendRoster(); renderRoom(); return;
@@ -3948,7 +3950,7 @@ function onLeave(pid) {
   if (e) { e.remote = null; e.human = false; e.inp = null; e.left = true; if (e.alive) { sayAll(`${esc(e.name)}이(가) 나가서 AI가 대신해요`, 1.6); const q = Q[round - 1]; e.bot = { knows: q ? Math.random() < KNOW[q.stars] : true, react: 0, decided: false, side: null, tx: e.gx, ty: e.gy, stuck: 0, cd: MOVE_CD }; } }
   sendRoster(); renderRoom();
 }
-function sendRoster() { if (net && mode === 'host') net.all({ t: 'roster', code: roomCode, rn: roomName, rp: roomPriv ? 1 : 0, ps: roster.map(p => ({ s: p.sp, n: p.name, c: p.color, h: p.hat, g: p.gl || 'none', ti: p.ti || 'none', gm: p.gm | 0, l: p.lv || 0, host: p.pid === 'host' ? 1 : 0, r: p.pid === 'host' || p.ready ? 1 : 0, u: p.uid || '', x: p.xp || 0, rp: p.rep || null, tm: p.team || 'B', w: p.wait ? 1 : 0 })), bots: P.bots, gm: gameMode }); }
+function sendRoster() { if (net && mode === 'host') net.all({ t: 'roster', ai: roomAIList().map(a => [a.s, a.n]), code: roomCode, rn: roomName, rp: roomPriv ? 1 : 0, ps: roster.map(p => ({ s: p.sp, n: p.name, c: p.color, h: p.hat, g: p.gl || 'none', ti: p.ti || 'none', gm: p.gm | 0, l: p.lv || 0, host: p.pid === 'host' ? 1 : 0, r: p.pid === 'host' || p.ready ? 1 : 0, u: p.uid || '', x: p.xp || 0, rp: p.rep || null, tm: p.team || 'B', w: p.wait ? 1 : 0 })), bots: P.bots, gm: gameMode }); }
 function joinRoom(code) {
   code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
   if (!code || net) { if (!code) netNote('방 코드를 넣어 주세요.'); return; }
@@ -3958,7 +3960,7 @@ function joinRoom(code) {
   net.join(code, {
     open: () => { netNote('방장과 연결됐어요. 대기실 정보를 받는 중…'); net.send(helloMsg()); keepAwake(true); },
     status: (n, a, b, c) => { if (n === -1) netNote('직접 연결이 안 돼서 중계 서버로 연결하는 중… 잠시만 기다려 주세요'); else if (n === -2) netNote(a ? `중계 서버 ${a}/${c}곳에 연결했어요. 방장 응답을 기다리는 중… 방장도 새로고침한 최신 버전이어야 해요` : b >= c ? '중계 서버에 하나도 연결할 수 없어요. 이 브라우저나 인터넷이 막고 있어요. 크롬에서 열어 보거나 와이파이·데이터를 바꿔 보세요.' : '중계 서버에 연결하는 중…', a === 0 && b >= c); else if (n > 1) netNote(`방장을 찾는 중… (${n}번째 시도) 방장이 게임 화면을 켜 두어야 들어갈 수 있어요`); },
-    error: t => { clearTimeout(timer); closeNet(); netNote(t === 'peer-unavailable' ? '방을 찾지 못했어요. 코드를 확인하거나 방장이 방을 열어 두었는지 확인해 주세요.' : t === 'browser-incompatible' ? '이 브라우저는 친구 방을 지원하지 않아요. 크롬이나 사파리 최신 버전으로 열어 주세요.' : `연결하지 못했어요(${String(t).slice(0, 30)}). 인터넷 연결을 확인해 주세요.`, true); },
+    error: t => { clearTimeout(timer); closeNet(); if (t === 'quota') { netNote('오늘은 자리가 다 찼어요. 아침 9시에 다시 열려요.', true); renderRoom(); return; } netNote(t === 'peer-unavailable' ? '방을 찾지 못했어요. 코드를 확인하거나 방장이 방을 열어 두었는지 확인해 주세요.' : t === 'browser-incompatible' ? '이 브라우저는 친구 방을 지원하지 않아요. 크롬이나 사파리 최신 버전으로 열어 주세요.' : `연결하지 못했어요(${String(t).slice(0, 30)}). 인터넷 연결을 확인해 주세요.`, true); },
     close: () => { clearTimeout(timer); if (mode === 'client') leaveRoom('방장이 방을 닫았어요', true); },
     msg: (from, m) => { if (from === 'host') clientMsg(m); },
   });
@@ -4010,22 +4012,21 @@ function closeNet() { if (mode === 'client' && view === 'room') { view = 'main';
 function setView(v) { view = v; if (v === 'main') { gameMode = 'solo'; if (me && phase === 'lobby') me.mesh.mat.color.set(myColor()); } renderRoom(); }
 function leaveRoom(msg, stay) { // stay: 방장이 닫았거나 못 들어간 손님은 방 만들기 창 첫 화면(열린 방 목록)으로
   if (mode === 'client') roomKind = 'find'; roomAuth = new Set(); roomChal = {}; joinKey = '';
-  waitRoom = false; $('mWait').classList.add('hide');
+  waitRoom = false; $('mWait').classList.add('hide'); roomAI = []; roomAIc = [];
   closeNet(); view = 'main'; roomPick = !!stay; gameMode = 'solo'; if (me && phase === 'lobby') me.mesh.mat.color.set(myColor());
   if (phase !== 'lobby') { $('mRes').classList.add('hide'); $('mCard').classList.add('hide'); $('mTgt').classList.add('hide'); openLobby(); }
   netNote(msg || ''); renderRoom(); boardWant();
 }
+let roomAI = [], roomAIc = []; // 방 AI(이름·종): 방장이 정해 손님에게 보내서 모두 같은 AI를 봐요
+function mkRoomAI() { const used = new Set(), out = []; for (let j = 0; j < PLAYERS - 1; j++) { const s = SP_KEYS[Math.random() * SP_KEYS.length | 0]; let n = ''; for (let t = 0; t < 30 && (!n || used.has(n)); t++) n = A1[Math.random() * A1.length | 0] + SPECIES[s].n; if (used.has(n)) n = n.slice(0, 8) + (j + 1); used.add(n); out.push({ s, n }); } return out; }
+function roomAIList() { if (mode === 'client') return roomAIc; if (!roomAI.length) roomAI = mkRoomAI(); return roomAI; }
 function renderRoom() {
   const inRoom = view === 'room', netOn = !!net && (mode === 'host' ? hostOpen : roster.length > 0);
   const win = phase === 'lobby' && (inRoom || roomPick);
   $('mRoom').classList.toggle('hide', !win); $('mRoom').classList.toggle('step2', inRoom);
   $('vMain').classList.toggle('hide', inRoom); $('vMake').classList.toggle('hide', roomKind !== 'make'); $('vFind').classList.toggle('hide', roomKind !== 'find'); $('mRoom').setAttribute('aria-label', roomKind === 'find' ? '방 찾기' : '방 만들기'); $('rRoom').classList.toggle('hide', !inRoom); $('vRoom').classList.toggle('hide', !inRoom);
   { const box = inRoom && win ? $('rSelSlot') : $('lbSel'); if ($('spk').parentNode !== box) box.append($('spk'), $('spDesc')); } // 방 안에서도 같은 선택 창
-  { if (!(inRoom && win)) roomTab = 'sp'; const rt = roomTab; // 대기창: 색변경·가방은 새 창 없이 오른쪽 캐릭터 칸 자리에서
-    $('rSelSlot').classList.toggle('hide', rt !== 'sp'); $('rDyeP').classList.toggle('hide', rt !== 'dye'); $('rBagP').classList.toggle('hide', rt !== 'bag');
-    for (const [id, t] of [['dyeBtn2', 'dye'], ['bagBtn2', 'bag']]) { $(id).classList.toggle('on', rt === t); $(id).setAttribute('aria-pressed', rt === t ? 'true' : 'false'); }
-    if (rt === 'dye' && $('sw').parentNode !== $('rSwSlot')) $('rSwSlot').append($('sw'));
-    if (rt === 'bag') renderRoomBag(); }
+  if (inRoom && win) { roomTab = 'sp'; if ($('sw').parentNode !== $('rSwSlot')) $('rSwSlot').append($('sw')); renderRoomBag(); } // 방 화면: 캐릭터 선택·색 변경·가방이 오른쪽에 함께, 누르면 큰 캐릭터에 바로
   renderRoomList();
   $('roomBox').classList.toggle('hide', !netOn);
   $('botsBox').classList.toggle('hide', mode === 'client');
@@ -4033,22 +4034,28 @@ function renderRoom() {
   $('teamBox').classList.toggle('hide', gameMode !== 'team');
   [...$('teamSeg').children].forEach(b => b.classList.toggle('on', b.dataset.t === P.team));
   const nH = Math.max(1, roster.length);
-  $('bots').max = String(PLAYERS - nH); if (P.bots > PLAYERS - nH) { P.bots = PLAYERS - nH; save(); }
+  $('bots').max = String(PLAYERS - nH); if (P.bots !== PLAYERS - nH) P.bots = PLAYERS - nH; // 모자란 자리는 늘 AI로 채워요(100명)
   const total = mode === 'client' ? nH + (roomBots | 0) : nH + P.bots;
   const guests = mode === 'host' ? roster.filter(p => p.pid !== 'host') : [], nReady = guests.filter(p => p.ready).length, waitReady = guests.length > 0 && nReady < guests.length;
   $('start').classList.toggle('hide', mode === 'client');
   $('start').disabled = mode === 'client' || waitReady || (mode === 'host' && !hostOpen);
-  $('start').textContent = mode === 'host' && !hostOpen ? '방을 여는 중…' : waitReady ? `친구가 모두 레디하면 시작할 수 있어요 (${nReady}/${guests.length}명 준비)` : `게임 시작 (${total}마리, 모자란 자리는 AI)`;
+  $('start').textContent = mode === 'host' && !hostOpen ? '방을 여는 중…' : waitReady ? `레디 ${nReady}/${guests.length}` : '게임 시작';
   $('readyBtn').classList.toggle('hide', !(mode === 'client' && netOn));
   $('readyBtn').textContent = myReady ? '레디 취소' : '레디'; $('readyBtn').classList.toggle('on', myReady);
   $('botsLbl').textContent = `· ${P.bots}마리 (사람까지 ${nH + P.bots}마리)`;
   $('roomTitle').textContent = netOn ? `${roomPriv ? '🔒 ' : ''}${roomName || '방'} · 코드 ${roomCode}` : mode === 'client' ? '방에 들어가는 중…' : '내 방';
   if (netOn) $('invite').value = (window.aoxDesktop || !/^https?:$/.test(location.protocol) || NET_TAG ? SITE : location.origin + location.pathname) + '?room=' + roomCode;
   const list = roster.length ? roster : [{ pid: mode === 'client' ? 'me' : 'host', name: myName(), color: myColor(), sp: P.sp, lv: myLv(), uid: P.uid, team: P.team }];
-  $('roster').innerHTML = list.map(p => { const fr = p.uid && p.uid !== P.uid ? (store.friends[p.uid] ? '<b class="frd">친구</b>' : `<button class="addFr" data-u="${p.uid}">친구 추가</button>`) : '';
-    return `<li><i style="background:${cleanColor(p.color)}"></i><span>${(SPECIES[p.sp] || SPECIES.alpaca).i} ${cloverImg(p.lv)}${esc(p.name)}${gameMode === 'team' ? ` <b class="tm ${p.team === 'W' ? 'W' : 'B'}">${TEAMS[p.team === 'W' ? 'W' : 'B'].n}</b>` : ''}</span>${fr}${p.host || p.pid === 'host' ? '<b>방장</b>' : p.ready ? '<b class="rdy">준비 완료</b>' : '<b class="wt">준비 중</b>'}</li>`; }).join('');
+  const AIs = roomAIList().slice(0, Math.max(0, PLAYERS - list.length)), hostPid = mode === 'client' ? (roster.find(p => p.host) || {}).pid : 'host';
+  const cell = (p, ai) => { const sp = cleanSp(p.sp), ic = SP_ICON[sp] ? `<img src="${SP_ICON[sp]}" alt="">` : (SPECIES[sp] || SPECIES.alpaca).i, me = !ai && (p.pid === 'me' || p.uid === P.uid || (mode !== 'client' && p.pid === 'host'));
+    const st = ai ? '<span class="st rdy">레디 중</span>' : (p.host || p.pid === 'host' || p.pid === hostPid) ? '<span class="st hst">방장</span>' : p.ready ? '<span class="st rdy">레디 중</span>' : '<span class="st">고르는 중</span>';
+    const fr = !ai && p.uid && p.uid !== P.uid ? (store.friends[p.uid] ? '<b class="frd">친구</b>' : `<button class="addFr" data-u="${p.uid}" aria-label="${esc(p.name)} 친구 추가">+친구</button>`) : '';
+    const tm = gameMode === 'team' && !ai ? (p.team === 'W' ? ' tW' : ' tB') : '';
+    return `<li class="${ai ? 'ai' : 'hu'}${me ? ' me' : ''}${tm}"><span class="ic">${ic}</span><span class="lv">${ai ? 'AI' : 'Lv ' + cleanLv(p.lv)}</span><span class="nm">${esc(ai ? p.n : p.name)}</span>${st}${fr}</li>`; };
+  $('roster').innerHTML = list.map(p => cell(p, false)).join('') + AIs.map(a => cell({ sp: a.s, n: a.n }, true)).join('');
+  $('rCount').textContent = `사람 ${list.length} · AI ${AIs.length}`;
   [...$('roster').querySelectorAll('.addFr')].forEach(b => b.onclick = () => { const p = roster.find(x => x.uid === b.dataset.u); if (p) { addFriend(p); socAdded(p.uid); renderRoom(); } });
-  $('roomNote').textContent = mode === 'host' ? `친구에게 방 코드나 링크를 보내 주세요. 친구가 들어올 때까지 이 화면을 켜 두세요. 사람 ${nH}명, AI ${P.bots}마리` : mode === 'client' ? `사람 ${nH}명, AI ${roomBots}마리로 시작해요` : `지금은 혼자서 AI ${P.bots}마리와 해요. 모자란 자리는 AI가 채워요.`;
+  $('roomNote').textContent = mode === 'host' ? (netOn ? `방 코드 ${roomCode}` : '') : mode === 'client' ? '' : '혼자서 AI와 해요. 모자란 자리는 AI가 채워요.';
   renderFriends();
 }
 // ---------- 친구 목록 (이 기기에 저장, 같이 방에서 논 사람만) ----------
@@ -4271,7 +4278,7 @@ let roomBots = 0;
 $('readyBtn').onclick = () => { if (mode !== 'client' || !net) return; myReady = !myReady; net.send({ t: 'ready', on: myReady }); beep(myReady ? 720 : 420, 0.1, 'triangle', 0.05); renderRoom(); };
 function clientMsg(m) {
   if (!m || typeof m !== 'object') return;
-  if (m.t === 'roster') { roomName = cleanRoomName(m.rn); roomPriv = !!m.rp; roster = (Array.isArray(m.ps) ? m.ps : []).slice(0, 12).map(p => ({ sp: cleanSp(p.s), name: cleanName(p.n), color: cleanColor(p.c), hat: cleanHat(p.h), gl: cleanGl(p.g), ti: cleanTi(p.ti), gm: Math.max(0, p.gm | 0), lv: cleanLv(p.l), host: !!p.host, ready: !!p.r, uid: cleanUid(p.u), xp: Math.max(0, +p.x || 0) | 0, rep: cleanRep(p.rp), team: p.tm === 'W' ? 'W' : 'B', wait: !!p.w })); const gm = m.gm === 'team' ? 'team' : 'solo'; if (gm !== gameMode) { gameMode = gm; if (me && phase === 'lobby') me.mesh.mat.color.set(myColor()); } touchFriends(); roomBots = Math.max(0, Math.min(99, m.bots | 0)); netNote(''); renderRoom(); }
+  if (m.t === 'roster') { if (Array.isArray(m.ai)) roomAIc = m.ai.slice(0, PLAYERS - 1).map(a => ({ s: cleanSp(a && a[0]), n: cleanName(a && a[1]) || 'AI' })); roomName = cleanRoomName(m.rn); roomPriv = !!m.rp; roster = (Array.isArray(m.ps) ? m.ps : []).slice(0, 100).map(p => ({ sp: cleanSp(p.s), name: cleanName(p.n), color: cleanColor(p.c), hat: cleanHat(p.h), gl: cleanGl(p.g), ti: cleanTi(p.ti), gm: Math.max(0, p.gm | 0), lv: cleanLv(p.l), host: !!p.host, ready: !!p.r, uid: cleanUid(p.u), xp: Math.max(0, +p.x || 0) | 0, rep: cleanRep(p.rp), team: p.tm === 'W' ? 'W' : 'B', wait: !!p.w })); const gm = m.gm === 'team' ? 'team' : 'solo'; if (gm !== gameMode) { gameMode = gm; if (me && phase === 'lobby') me.mesh.mat.color.set(myColor()); } touchFriends(); roomBots = Math.max(0, Math.min(99, m.bots | 0)); netNote(''); renderRoom(); }
   else if (m.t === 'pw') { const n = String(m.n || '').slice(0, 40); if (joinKey && !m.bad) { net.send({ ...helloMsg(), pp: sha256(n + '|' + joinKey) }); netNote('암호를 확인하는 중…'); } else { joinKey = ''; netNote('비공개 방이에요. 암호를 넣어 주세요.'); askPw({ c: roomCode, n: cleanRoomName(m.name), n2: n }, m.bad ? '암호가 맞지 않아요. 다시 넣어 주세요.' : ''); } }
   else if (m.t === 'pwlock') { $('mPw').classList.add('hide'); joinKey = ''; leaveRoom('암호를 여러 번 틀려서 들어가지 못했어요.', true); }
   else if (m.t === 'busy') { leaveRoom('이 방은 지금 게임 중이에요. 끝나면 다시 들어와 주세요.', true); }

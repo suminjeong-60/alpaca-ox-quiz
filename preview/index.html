@@ -395,6 +395,38 @@ body.cover #lobby>*{visibility:hidden}
 #pzKick{right:0;bottom:0;width:88px;height:88px;background:var(--acc);font-size:17px}#pzSpit{right:94px;bottom:0;width:68px;height:68px;background:#8fe3ff;font-size:15px}#pzJump{right:10px;bottom:96px;width:62px;height:62px;background:#c9f2c7;font-size:15px}
 #bigView.act #lbDock{bottom:204px}
 @media (max-height:500px) and (min-aspect-ratio:4/5){#pzAct{width:150px;height:126px}#pzKick{width:74px;height:74px;font-size:15px}#pzSpit{right:80px;width:58px;height:58px;font-size:13px}#pzJump{right:8px;bottom:80px;width:52px;height:52px;font-size:13px}#bigView.act #lbDock{bottom:36px;right:166px;width:min(230px,40%)}#pzJoy{width:96px;height:96px}}
+
+/* 방 화면: 전체화면(손그림대로) — 왼쪽 참여자 5×20, 오른쪽 방 나가기·큰 캐릭터·캐릭터 선택·색 변경·가방 */
+#mRoom.step2 .rwin{width:100vw;height:100vh;height:100dvh;border-radius:0;border:0;box-shadow:none;background:var(--card)}
+#mRoom.step2 #rClose{display:none}
+#mRoom.step2 #rRoom{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:8px;padding:8px;padding-top:max(8px,env(safe-area-inset-top));height:100%;min-height:0;box-sizing:border-box}
+#mRoom.step2 #rRoom.hide{display:none}
+#rRoom .rPeople{display:flex;flex-direction:column;min-height:0;background:#fff8ec;border-radius:16px;padding:6px}
+#rRoom .rPeople .wlH{margin:0 4px 6px;font:16px Jua,sans-serif;display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap}
+#rRoom .rPeople .wlH .big{font:16px Jua,sans-serif;color:var(--ink);margin:0}#rRoom .rPeople .wlH small{font:12px "Gowun Dodum",sans-serif;color:#6a6280}
+#rRoom #roster{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:0;padding:0;align-content:start;overscroll-behavior:contain}
+#rRoom #roster li{display:flex;flex-direction:column;align-items:center;gap:0;padding:3px 2px 4px;border-radius:10px;background:#fff;font-size:11px;min-width:0;line-height:1.25}
+#rRoom #roster li .ic{width:100%;aspect-ratio:1;border-radius:8px;background:#fff1d6;display:grid;place-items:center;overflow:hidden;font-size:22px}
+#rRoom #roster li .ic img{width:100%;height:100%;object-fit:cover}
+#rRoom #roster li .lv{font:11px Jua,sans-serif;color:#b2730f;margin-top:2px}#rRoom #roster li.ai .lv{color:#fff;background:#7a7290;border-radius:5px;padding:0 4px}
+#rRoom #roster li .nm{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:11px Jua,sans-serif;color:var(--ink)}
+#rRoom #roster li .st{font-size:10px;color:#868e96;white-space:nowrap}#rRoom #roster li .st.rdy{color:#2f9e44}#rRoom #roster li .st.hst{color:#e8590c}
+#rRoom #roster li.me{box-shadow:inset 0 0 0 2px var(--o)}#rRoom #roster li.ai{background:#f3f1f7}
+#rRoom #roster li.tB .ic{box-shadow:inset 0 0 0 3px #3a3840}#rRoom #roster li.tW .ic{box-shadow:inset 0 0 0 3px #cfc7dd}
+#rRoom #roster li .addFr{font:10px Jua,sans-serif;padding:0 4px;min-height:0;border-radius:6px;margin-top:1px}#rRoom #roster li .frd{font:10px Jua,sans-serif;color:#fff;background:#ff8fa3;border-radius:5px;padding:0 4px}
+#rRoom .rSide{display:flex;flex-direction:column;gap:6px;min-height:0;overflow:hidden}
+#rRoom .rTop{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+#rRoom .rTop>button{min-height:36px;padding:4px 12px;font-size:14px;flex:0 0 auto}#rRoom .rTop #start.main,#rRoom .rTop #readyBtn.main{font-size:14px}
+#rRoom .rTop #teamBox{display:flex;align-items:center;gap:4px}#rRoom .rTop #teamBox.hide{display:none}#rRoom .rTop .ctlL{font-size:12px;white-space:nowrap}#rRoom .rTop .seg button{min-height:32px;padding:2px 8px;font-size:13px}
+#rRoom .rSide #bigView2{flex:1.15 1 0;min-height:80px;border-radius:14px}
+#rRoom .rSide .rSel{flex:1 1 0;min-height:0;overflow-y:auto;margin:0;display:flex;flex-direction:column;gap:4px;padding:6px}
+#rRoom .rSide #rSelSlot{display:block;overflow:visible}#rRoom #spDesc{display:none}
+#rRoom .rSide .rDye{flex:0 0 auto;background:#fff8ec;border-radius:14px;padding:4px 8px}
+#rRoom .rSide .rDye .sw{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:4px}
+#rRoom .rSide .rBag{flex:1 1 0;min-height:0;overflow-y:auto;background:#fff8ec;border-radius:14px;padding:6px;display:flex;flex-direction:column;gap:4px}
+#rRoom .rSide h3{margin:0 0 2px;font:14px Jua,sans-serif}
+#rRoom .rSide .cash{margin:0;font-size:12px}#rRoom .rSide #roomNote:empty,#rRoom .rSide #netNote:empty{display:none}
+@media (orientation:portrait){#mRoom.step2 #rRoom{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}#rRoom #roster{grid-template-columns:repeat(5,minmax(0,1fr))}#rRoom .rTop>button{padding:4px 8px;font-size:13px}}
 </style>
 </head>
 <body>
@@ -477,28 +509,18 @@ body.cover #lobby>*{visibility:hidden}
     <p class="cash" id="netNote1"></p>
   </div>
   <div id="rRoom" class="hide">
-    <nav class="rLeft" aria-label="방 메뉴"><button id="dyeBtn2" class="lbB"><span>🎨</span>색변경</button><button id="bagBtn2" class="lbB bag"><span>🎒</span>가방</button></nav>
-    <div class="rMid">
+    <section class="rPeople" aria-label="참여자">
+      <h3 class="wlH" id="vRoom"><span class="big" id="roomTitle">내 방</span><small id="rCount"></small></h3>
+      <ul id="roster"></ul>
+    </section>
+    <div class="rSide">
+      <div class="rTop"><button id="start" class="main">게임 시작</button><button id="readyBtn" class="main hide">레디</button><div id="teamBox" class="hide"><span class="ctlL">내 팀</span><div class="seg" id="teamSeg"><button data-t="B">흑</button><button data-t="W">백</button></div></div><button id="backLobby">방 나가기</button></div>
       <div id="bigView2" class="bv"><b class="bvName" id="bvName2"></b><div class="bvTag" id="bvTag2"></div></div>
-      <div class="rSel" id="rSel">
-        <div id="rSelSlot"></div>
-        <div id="rDyeP" class="rTab hide"><h3>색 변경 <small>누르면 왼쪽 캐릭터에 바로 보여요</small></h3><div id="rSwSlot"></div></div>
-        <div id="rBagP" class="rTab hide"><h3>가방 <small>누르면 왼쪽 캐릭터에 바로 씌워 봐요</small></h3><div class="seg" id="rBagSeg"><button data-c="hat">모자</button><button data-c="gl">안경</button><button data-c="ti">나비넥타이</button></div><div id="rBagL"></div><p class="cash" id="rBagNote"></p></div>
-        <div id="vRoom" class="hide">
-          <h3 class="wlH">대기자 목록 <span class="big" id="roomTitle">내 방</span></h3>
-          <ul id="roster"></ul>
-          <div class="rCtl">
-            <button id="start" class="main">게임 시작</button><button id="readyBtn" class="main hide">레디</button>
-            <div class="seg hide" id="gmSeg"><button data-g="solo">개인전</button><button data-g="team">팀전</button></div>
-            <div id="teamBox" class="hide"><span class="ctlL">내 팀</span><div class="seg" id="teamSeg"><button data-t="B">흑</button><button data-t="W">백</button></div></div>
-            <div id="roomBox" class="hide"><span class="ctlL">초대 링크</span><div class="rrow"><input id="invite" readonly aria-label="초대 링크"><button id="copyInv">링크 복사</button></div></div>
-            <div id="botsBox"><span class="ctlL">AI 수 <span class="cash" id="botsLbl"></span></span><input id="bots" type="range" min="0" max="99" step="1" aria-label="AI 수"></div>
-            <button id="backLobby">방 나가기</button>
-          </div>
-          <p class="cash" id="roomNote"></p>
-        </div>
-        <p class="cash" id="netNote"></p>
-      </div>
+      <div class="rSel" id="rSel"><h3>캐릭터 선택</h3><div id="rSelSlot"></div></div>
+      <div class="rDye"><h3>캐릭터 색 변경</h3><div id="rSwSlot"></div></div>
+      <div id="rBagP" class="rBag"><h3>가방</h3><div class="seg" id="rBagSeg"><button data-c="hat">모자</button><button data-c="gl">안경</button><button data-c="ti">나비넥타이</button></div><div id="rBagL"></div><p class="cash" id="rBagNote"></p></div>
+      <p class="cash" id="roomNote"></p><p class="cash" id="netNote"></p>
+      <div class="hide" id="rHold"><button id="dyeBtn2"></button><button id="bagBtn2"></button><div id="rDyeP"></div><div class="seg hide" id="gmSeg"><button data-g="solo">개인전</button><button data-g="team">팀전</button></div><div id="roomBox" class="hide"><span class="ctlL">초대 링크</span><div class="rrow"><input id="invite" readonly aria-label="초대 링크"><button id="copyInv">링크 복사</button></div></div><div id="botsBox"><span class="ctlL">AI 수 <span class="cash" id="botsLbl"></span></span><input id="bots" type="range" min="0" max="99" step="1" aria-label="AI 수"></div></div>
     </div>
   </div>
 </div></div>
@@ -544,7 +566,7 @@ body.cover #lobby>*{visibility:hidden}
     <li>답을 고르는 동안 정답 칸에 가장 먼저 들어가 버티는 알파카가 금색으로 반짝여요. 1등이 바뀌면 금색도 옮겨 가요.</li>
     <li>끝까지 살아남으면 100포인트, 점수 1·2·3등은 100·50·20포인트를 더 받아요. 모두 탈락하면 그 자리에서 게임이 끝나고, 가장 늦게 탈락한 순서(같으면 점수 순)로 1·2·3등이 100·50·20포인트를 받아요.</li>
   </ul>
-  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 11:20</p>
+  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 11:50</p>
   </div>
 </div>
 
@@ -580,10 +602,11 @@ body.cover #lobby>*{visibility:hidden}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="preview/desk.js?v=12-24-1120"></script>
+<script src="preview/desk.js?v=12-24-1150"></script>
 <script src="props/props.js?v=1"></script>
 <script src="square/plaza.js?v=2"></script>
-<script src="preview/walk.js?v=12-24-1120"></script>
-<script src="preview/game.js?v=12-24-1120"></script>
+<script src="square/room.js?v=1"></script>
+<script src="preview/walk.js?v=12-24-1150"></script>
+<script src="preview/game.js?v=12-24-1150"></script>
 </body>
 </html>
