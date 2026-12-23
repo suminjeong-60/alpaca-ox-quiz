@@ -1,11 +1,11 @@
 # Repaint a TRELLIS GLB texture from the 4 reference views (front/sides/back), keep original where no view sees.
-import os, sys, json; sys.path.insert(0,'/home/user/scripts')
+import os, sys, json; import os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from glb import load; from rast import raster, view, vnormals; import numpy as np; from PIL import Image
 from scipy import ndimage as nd
 name=sys.argv[1]; src=sys.argv[2]; out=sys.argv[3]; PW=float(sys.argv[4]) if len(sys.argv)>4 else 4.0
 J,P,UV,I,img=load(src); P=P.astype(float); I64=I.astype(np.int64); N=vnormals(P,I)
 tex0=np.array(img).astype(np.float32); T=tex0.shape[0]
-AL=json.load(open(name+'_align.json')); ref=np.array(Image.open(f'/mnt/project-files/alpaca-ox/models/refs/{name}.png')).astype(np.float32); Q=627
+AL=json.load(open(name+'_align.json')); ref=np.array(Image.open(os.environ.get('REFS','refs')+f'/{name}.png')).astype(np.float32); Q=627
 # texel -> surface point
 su=(UV[:,0]*T).astype(np.float64); sv=(UV[:,1]*T).astype(np.float64)
 zb,tid,b0,b1=raster(su,sv,np.zeros(len(P)),I64,T,T)

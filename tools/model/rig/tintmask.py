@@ -1,10 +1,10 @@
 # grey mask on the texture atlas: 1 = takes the player's colour, 0 = keeps its own colour (eyes)
-import sys,io,json,struct,re; sys.path.insert(0,'/home/user/rig'); sys.path.insert(0,'/home/user/scripts'); import numpy as np
+import sys,io,json,struct,re; import os; RIG_DIR=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,RIG_DIR); sys.path.insert(0,RIG_DIR+'/..'); GAME=os.path.abspath(RIG_DIR+'/../../..'); import numpy as np
 from PIL import Image; from scipy import ndimage as nd
 from rast import raster
 from gridviews import H
 sp,src,out=sys.argv[1:4]; T=512
-EY=json.loads(re.search(r'const EYES = (\{.*?\});',open('/home/user/rig/eyes.js').read()).group(1))[sp]
+EY=json.loads(re.search(r'const EYES = (\{.*?\});',open(RIG_DIR+'/eyes.js').read()).group(1))[sp]
 b=open(src,'rb').read(); jl=struct.unpack('<I',b[12:16])[0]; J=json.loads(b[20:20+jl]); B=b[20+jl+8:]
 def vb(i): v=J['bufferViews'][i]; return B[v.get('byteOffset',0):v.get('byteOffset',0)+v['byteLength']]
 def acc(i):

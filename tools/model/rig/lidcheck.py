@@ -1,8 +1,8 @@
-import sys,json,re; sys.path.insert(0,'/home/user/rig'); sys.path.insert(0,'/home/user/scripts'); import numpy as np
+import sys,json,re; import os; RIG_DIR=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,RIG_DIR); sys.path.insert(0,RIG_DIR+'/..'); GAME=os.path.abspath(RIG_DIR+'/../../..'); import numpy as np
 from gridviews import gload,norm,H; from rast import render,vnormals
 from PIL import Image
 MARG=float(sys.argv[1]); NB=float(sys.argv[2]); ZK=float(sys.argv[3])
-EY=json.loads(re.search(r'const EYES = (\{.*?\});',open('/home/user/rig/eyes.js').read()).group(1))
+EY=json.loads(re.search(r'const EYES = (\{.*?\});',open(RIG_DIR+'/eyes.js').read()).group(1))
 def sphere(nu=24,nv=12):
     V=[];F=[]
     for i in range(nv+1):
@@ -19,7 +19,7 @@ def rotz_to(n):
     vx=np.array([[0,-v[2],v[1]],[v[2],0,-v[0]],[-v[1],v[0],0]]); return np.eye(3)+vx+vx@vx/(1+c)
 rows=[]
 for sp in ['alpaca','cat','bird','lizard','bichon','mole']:
-    P,UV,I,tex=gload(f'/home/user/site/{sp}-game.glb'); P=norm(P,H[sp]); E=EY[sp]
+    P,UV,I,tex=gload(f'{GAME}/{sp}-game.glb'); P=norm(P,H[sp]); E=EY[sp]
     ims=[]
     for closed in (False,True):
         PP=[P]; II=[I]; UU=[UV]; off=len(P)
@@ -34,4 +34,4 @@ for sp in ['alpaca','cat','bird','lizard','bichon','mole']:
         for yaw in (0,0.6):
             ims.append(render(Pa,Ia,Ua,tex2,yaw,300,170,N=N,pitch=-0.25,scale=480,center=np.array([ex+0.05*(yaw>0),ey-0.12]))[0])
     rows.append(np.concatenate([ims[0],ims[2],ims[3]],1))
-Image.fromarray(np.concatenate(rows,0)).save('/home/user/shots/lids.png')
+Image.fromarray(np.concatenate(rows,0)).save('lids.png')

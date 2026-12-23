@@ -1,0 +1,4 @@
+const fs=require('fs');let s=fs.readFileSync('run.js','utf8');
+s=s.replace("w.matchMedia = q => ({ matches: false });","w.matchMedia = q => ({ matches: true }); w.HTMLElement.prototype.setPointerCapture=function(){}; w.HTMLElement.prototype.getBoundingClientRect=function(){return {left:0,top:500,width:150,height:150}};");
+s=s.replace("  const stats =","  { const joy=d.getElementById('joy'); console.log('joy hidden?', joy.classList.contains('hide'), 'pad gone', !d.getElementById('pad'));\n    const E=(t,x,y)=>{const ev=new w.MouseEvent(t,{clientX:x,clientY:y,bubbles:true}); Object.defineProperty(ev,'pointerId',{value:1}); joy.dispatchEvent(ev);};\n    E('pointerdown',75,575); E('pointermove',140,580); console.log('knob', d.getElementById('knob').style.transform); E('pointerup',140,580); console.log('knob after', d.getElementById('knob').style.transform); }\n  const stats =");
+fs.writeFileSync('joy_run.js',s);

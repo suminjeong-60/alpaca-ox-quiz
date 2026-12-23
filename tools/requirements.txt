@@ -1,0 +1,13 @@
+# 3D 모델 도구(파이썬 3.13에서 확인)
+numpy
+scipy
+pillow
+scikit-image
+numba
+xatlas
+fast-simplification
+trimesh
+rtree
+networkx
+bpy==5.3.1
+# 모양 자동 맞춤(tools/sculpt/tfit.py)을 쓸 때만: torch

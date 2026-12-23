@@ -1,4 +1,4 @@
-import sys; sys.path.insert(0,'/home/user/scripts')
+import sys; import os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from glb import load; import numpy as np, fast_simplification as fs, json, struct
 J,P,UV,I,img=load(sys.argv[1]); tgt=int(sys.argv[3])
 pts,tris,col=fs.simplify(P.astype(np.float64),I.astype(np.int32),target_count=tgt,return_collapses=True,preserve_border=True,agg=5)

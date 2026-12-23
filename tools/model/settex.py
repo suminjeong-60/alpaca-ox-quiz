@@ -1,4 +1,4 @@
-import sys,json,struct,io; sys.path.insert(0,'/home/user/scripts'); from glb import load; import numpy as np
+import sys,json,struct,io; import os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from glb import load; import numpy as np
 from PIL import Image
 src,texp,out=sys.argv[1:4]
 J,P,UV,I,img=load(src); used=np.unique(I); remap=np.full(len(P),-1); remap[used]=np.arange(len(used)); P=P[used]; UV=UV[used]; I=remap[I]; bio=io.BytesIO(); Image.open(texp).convert('RGB').save(bio,'PNG'); png=bio.getvalue()

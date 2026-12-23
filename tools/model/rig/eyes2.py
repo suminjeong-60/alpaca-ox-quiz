@@ -1,12 +1,12 @@
 # measure the whole visible eye (pupil + iris + white + outline) around each pupil, front render of the game model
-import sys,json; sys.path.insert(0,'/home/user/rig'); sys.path.insert(0,'/home/user/scripts'); import numpy as np
+import sys,json; import os; RIG_DIR=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,RIG_DIR); sys.path.insert(0,RIG_DIR+'/..'); GAME=os.path.abspath(RIG_DIR+'/../../..'); import numpy as np
 from gridviews import gload,norm,H; from rast import raster,view,vnormals
 from PIL import Image, ImageDraw
-E=json.load(open('/home/user/rig/eyes.json'))
+E=json.load(open(RIG_DIR+'/eyes.json'))
 LID={'alpaca':'#f3ede4','cat':'#f2cca2','bichon':'#f2eee8','bird':'#efd8bc','lizard':'#f79c56','mole':'#5b5152'}
 out={}; crops=[]
 for sp in sys.argv[1:]:
-    P,UV,I,tex=gload(f'/home/user/site/{sp}-game.glb'); P=norm(P,H[sp]); N=vnormals(P,I)
+    P,UV,I,tex=gload(f'{GAME}/{sp}-game.glb'); P=norm(P,H[sp]); N=vnormals(P,I)
     W=1200; s=W/1.6; V=view(P,0,0); cy=H[sp]*0.55; sx=V[:,0]*s+W/2; sy=W/2-(V[:,1]-cy)*s
     zb,tid,b0,b1=raster(sx,sy,V[:,2],I,W,W); th,tw=tex.shape[:2]; m=tid>=0; t=tid[m]; w0=b0[m]; w1=b1[m]; w2=1-w0-w1
     uv=UV[I[t,0]]*w0[:,None]+UV[I[t,1]]*w1[:,None]+UV[I[t,2]]*w2[:,None]
@@ -31,5 +31,5 @@ for sp in sys.argv[1:]:
         dr.ellipse([px-RX,py-RY,px+RX,py+RY],outline=(0,255,0),width=2)
     ys=int(W/2-(np.mean([r['cy'] for r in res])-cy)*s); crops.append(np.array(pil)[max(0,ys-150):ys+150, 300:900])
     out[sp]=res; print(sp,res)
-json.dump(out,open('/home/user/rig/eyes2.json','w'))
-Image.fromarray(np.concatenate(crops,0)).save('/home/user/shots/eyes_measure.png')
+json.dump(out,open(RIG_DIR+'/eyes2.json','w'))
+Image.fromarray(np.concatenate(crops,0)).save('eyes_measure.png')

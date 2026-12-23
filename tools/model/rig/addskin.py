@@ -1,5 +1,5 @@
 # add JOINTS_0 / WEIGHTS_0 to both meshes of a *-game.glb, and the bone pivots in asset.extras.rig
-import sys,io,json,struct; sys.path.insert(0,'/home/user/rig'); sys.path.insert(0,'/home/user/scripts'); import numpy as np
+import sys,io,json,struct; import os; RIG_DIR=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,RIG_DIR); sys.path.insert(0,RIG_DIR+'/..'); GAME=os.path.abspath(RIG_DIR+'/../../..'); import numpy as np
 from PIL import Image
 from skin import weights,pivots,BONES; from gridviews import H
 sp,src,out=sys.argv[1:4]

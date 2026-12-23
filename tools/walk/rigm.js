@@ -1,0 +1,9 @@
+const { THREE, load, REPO, fs } = require('./lib.js'); global.window = undefined; require('./walk/walk.js'); const OX = global.OXWalk;
+const DIR = process.env.DIR || 'walk/';
+const EY = JSON.parse(fs.readFileSync(REPO + 'preview/game.js', 'utf8').match(/const EYES = (\{.*\});/)[1]);
+function eyes(ms) { const E = EY[ms.sp]; if (!E || !E.ball) return; const hd = ms.bones[1], z = new THREE.Vector3(0, 0, 1), G = new THREE.SphereGeometry(1, 14, 8); for (const [x, y, zz, rx, ry, dp, nx, ny, nz] of E.e) { const n = new THREE.Vector3(nx * .5, ny * .5, nz * .5 + .5).normalize(), g = new THREE.Group(), r = Math.max(rx, ry) * 1.2, b = new THREE.Mesh(G, new THREE.MeshLambertMaterial({ color: 0x1d1512 })); b.scale.set(rx * 1.2, ry * 1.2, r * .5); g.add(b); const h = new THREE.Mesh(G, new THREE.MeshBasicMaterial({ color: 0xffffff })); h.scale.setScalar(r * .17); h.position.set(rx * .32, ry * .4, r * .4); g.add(h); g.quaternion.setFromUnitVectors(z, n); g.position.set(x, y, zz).sub(hd.position).addScaledVector(n, -r * .04); hd.add(g); } }
+async function make(sp, v, file) { const M = await load(sp, file || (fs.existsSync(DIR + '/' + sp + '-game.glb') ? DIR + '/' + sp + '-game.glb' : null)); const mat = new THREE.MeshLambertMaterial({ map: M.tex, skinning: true }); const root = new THREE.Group(), pose = new THREE.Group(); root.add(pose);
+  const B = OX.bones(M.rig); const hi = new THREE.SkinnedMesh(process.env.LO ? M.lo : M.hi, mat); pose.add(B.bones[0]); B.bones[0].position.y = 0.015; const sk = new THREE.Skeleton(B.bones, B.inv); hi.bind(sk, new THREE.Matrix4()); hi.position.y = 0.015; hi.frustumCulled = false; pose.add(hi);
+  const ms = { root, pose, bones: B.bones, hi, mat, sp, M }; OX.setup(ms, M.rig); eyes(ms); v && v.scene.add(root); return ms; }
+function rest(ms) { for (const b of ms.bones) if (b.userData.piv === undefined || b.userData.rest === undefined) b.quaternion.identity(); }
+module.exports = { make, rest, OX };

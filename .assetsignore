@@ -4,6 +4,8 @@
 cf
 pc
 tools
+source
+docs
 node_modules
 wrangler.jsonc
 wrangler.toml
@@ -14,3 +16,4 @@ package-lock.json
 .wrangler
 handoffs
 .dev.vars
+.gitignore

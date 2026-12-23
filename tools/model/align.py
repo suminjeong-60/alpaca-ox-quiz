@@ -1,9 +1,9 @@
-import sys, json; sys.path.insert(0,'/home/user/scripts')
+import sys, json; import os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from glb import load; from rast import raster, view; import numpy as np; from PIL import Image
 from scipy.optimize import minimize
 from scipy import ndimage as nd
 name=sys.argv[1]; J,P,UV,I,img=load(name+'.glb'); P=P.astype(float); I64=I.astype(np.int64)
-ref=np.array(Image.open(f'/mnt/project-files/alpaca-ox/models/refs/{name}.png')).astype(np.float32)
+ref=np.array(Image.open(os.environ.get('REFS','refs')+f'/{name}.png')).astype(np.float32)
 Q=627; quads={'front':(0,0,0.0),'left_side':(0,Q,np.pi/2),'right_side':(Q,0,-np.pi/2),'back':(Q,Q,np.pi)}
 res={}
 for k,(oy,ox,yaw) in quads.items():

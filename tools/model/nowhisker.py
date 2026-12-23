@@ -1,5 +1,5 @@
 # Remove the cat's whisker spikes only: drop tiny floating bits, flatten thin fins near the muzzle/cheeks. Everything else untouched.
-import sys,json,struct; sys.path.insert(0,'/home/user/scripts')
+import sys,json,struct; import os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from glb import load; from meshfix import comps; import numpy as np, trimesh
 src,out=sys.argv[1],sys.argv[2]
 J,P,UV,I,img=load(src); P=P.astype(float)

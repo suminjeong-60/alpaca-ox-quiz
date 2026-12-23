@@ -1,4 +1,4 @@
-import sys,io,json,struct; sys.path.insert(0,'/home/user/rig'); sys.path.insert(0,'/home/user/scripts'); import numpy as np
+import sys,io,json,struct; import os; RIG_DIR=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,RIG_DIR); sys.path.insert(0,RIG_DIR+'/..'); GAME=os.path.abspath(RIG_DIR+'/../../..'); import numpy as np
 from rigdefs import RIG,BONES
 def ss(e0,e1,x): t=np.clip((x-e0)/(e1-e0+1e-9),0,1); return t*t*(3-2*t)
 def boxw(P,b,f):

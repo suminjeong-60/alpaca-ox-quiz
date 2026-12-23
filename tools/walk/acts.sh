@@ -1,0 +1,1 @@
+i=0; for x in "a alpaca,cat,bichon,lizard" "b wolf,fox,camel,turtle" "c snake,rabbit,kangaroo,penguin" "d bird,mole,squirrel"; do set -- $x; (timeout 100 xvfb-run -a node acts.js out/n_$1.jpg $2 2>&1 | grep errs; G=/home/user/w/g0/ OLD=1 timeout 100 xvfb-run -a node acts.js out/o_$1.jpg $2 2>&1 | grep errs)& done; wait

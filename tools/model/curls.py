@@ -1,5 +1,5 @@
 # add small round curl bumps to a fur mesh (keeps UV and texture), skipping the face and the soles
-import sys,json,struct; sys.path.insert(0,'/home/user/scripts')
+import sys,json,struct; import os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from glb import load; from meshfix import comps; from rast import vnormals; import numpy as np
 from scipy.spatial import cKDTree
 src,out,amp,rad,spacing=sys.argv[1],sys.argv[2],float(sys.argv[3]),float(sys.argv[4]),float(sys.argv[5])

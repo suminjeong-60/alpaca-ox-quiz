@@ -1,5 +1,5 @@
 # remove tiny floating pieces and smooth jagged spots (whisker shards, creases); writes glb with same UV/texture
-import sys,json,struct; sys.path.insert(0,'/home/user/scripts')
+import sys,json,struct; import os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from glb import load; from meshfix import comps; import numpy as np, scipy.sparse as sp
 src,out=sys.argv[1],sys.argv[2]; thr=float(sys.argv[3]); rings=int(sys.argv[4]); iters=int(sys.argv[5]); glob=int(sys.argv[6]) if len(sys.argv)>6 else 0
 J,P,UV,I,img=load(src); P=P.astype(float)

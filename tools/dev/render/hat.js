@@ -1,0 +1,9 @@
+function hatMesh(id) {
+  const g = new THREE.Group(), m = c => lam(c);
+  if (id === 'straw') { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.03, 18), m('#f2c94c')); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.12, 14), m('#e6b93c')); c.position.y = 0.07; const r = new THREE.Mesh(new THREE.CylinderGeometry(0.152, 0.152, 0.03, 14), m('#e63946')); r.position.y = 0.03; g.add(b, c, r); }
+  else if (id === 'crown') { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.1, 14, 1, true), new THREE.MeshLambertMaterial({ color: '#ffd23f', side: THREE.DoubleSide })); b.position.y = 0.05; g.add(b); for (let i = 0; i < 6; i++) { const s = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.09, 6), m('#ffd23f')); const a = i / 6 * Math.PI * 2; s.position.set(Math.cos(a) * 0.13, 0.13, Math.sin(a) * 0.13); g.add(s); } const j = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), m('#e63946')); j.position.set(0, 0.06, 0.14); g.add(j); }
+  else if (id === 'ribbon') { for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.14, 8), m('#ff5d8f')); c.rotation.z = s * Math.PI / 2; c.position.x = s * 0.07; g.add(c); } const k = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), m('#ff8fb1')); g.add(k); g.position.x = 0.1; }
+  else if (id === 'beanie') { const b = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), m('#4361ee')); const r = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.175, 0.05, 14), m('#f1faee')); const p = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), m('#f1faee')); p.position.y = 0.17; g.add(b, r, p); }
+  else if (id === 'party') { const c = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.3, 12), m('#9b5de5')); c.position.y = 0.15; const p = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), m('#fee440')); p.position.y = 0.31; g.add(c, p); }
+  return g;
+}

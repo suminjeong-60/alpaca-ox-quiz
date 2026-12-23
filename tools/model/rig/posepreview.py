@@ -1,4 +1,4 @@
-import sys,io; sys.path.insert(0,'/home/user/rig'); sys.path.insert(0,'/home/user/scripts'); import numpy as np
+import sys,io; import os; RIG_DIR=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,RIG_DIR); sys.path.insert(0,RIG_DIR+'/..'); GAME=os.path.abspath(RIG_DIR+'/../../..'); import numpy as np
 from gridviews import gload,norm,H; from rast import render,vnormals; from skin import weights,pivots,BONES
 from PIL import Image, ImageDraw
 def eul(x,y,z):
@@ -16,7 +16,7 @@ POSES={
 }
 rows=[]
 for sp in sys.argv[1:]:
-    P,UV,I,tex=gload(f'/home/user/site/{sp}-game.glb'); P=norm(P,H[sp])
+    P,UV,I,tex=gload(f'{GAME}/{sp}-game.glb'); P=norm(P,H[sp])
     th,tw=tex.shape[:2]; col=tex[np.clip((UV[:,1]*th).astype(int),0,th-1),np.clip((UV[:,0]*tw).astype(int),0,tw-1)]
     J,W=weights(sp,P,col); piv=np.array(pivots(sp))
     ims=[]
@@ -32,4 +32,4 @@ for sp in sys.argv[1:]:
         im=render(Q,I,UV,tex,0.9,260,260,N=N,pitch=-0.25,scale=150,center=np.array([0.05,0.62]))[0]
         pil=Image.fromarray(im); ImageDraw.Draw(pil).text((4,4),name.split(' ')[0],fill=(0,0,0)); ims.append(np.array(pil))
     rows.append(np.concatenate(ims,1))
-Image.fromarray(np.concatenate(rows,0)).save('/home/user/shots/poses_'+'_'.join(sys.argv[1:])+'.png')
+Image.fromarray(np.concatenate(rows,0)).save('poses_'+'_'.join(sys.argv[1:])+'.png')

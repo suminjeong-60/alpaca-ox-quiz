@@ -1,5 +1,5 @@
 # hi + lo meshes, welded smooth normals, jpeg texture -> one game glb
-import sys; sys.path.insert(0,'/home/user/scripts')
+import sys; import os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from glb import load; import numpy as np, json, struct, io
 from PIL import Image
 def normals(P,I):

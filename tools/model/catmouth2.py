@@ -1,11 +1,11 @@
 # Clean repaint of the cat's nose/mouth from the front drawing, on a 2048 texture. Geometry untouched.
-import os, sys, json; sys.path.insert(0,'/home/user/scripts')
+import os, sys, json; import os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from glb import load; from rast import raster, view, vnormals; import numpy as np; from PIL import Image
 from scipy import ndimage as nd
 src,out=sys.argv[1],sys.argv[2]; T=2048
 J,P,UV,I,img=load(src); P=P.astype(float); I64=I.astype(np.int64); N=vnormals(P,I)
 tex0=np.array(img.resize((T,T),Image.LANCZOS)).astype(np.float32)
-a=json.load(open('cat_align.json'))['front']; ref=np.array(Image.open('/mnt/project-files/alpaca-ox/models/refs/cat.png')).astype(np.float32)[:627,:627]; Q=627
+a=json.load(open('cat_align.json'))['front']; ref=np.array(Image.open(os.environ.get('REFS','refs')+'/cat.png')).astype(np.float32)[:627,:627]; Q=627
 OX,OY=[float(v) for v in os.environ.get('OFF','8,-52').split(',')]
 su=UV[:,0].astype(np.float64)*T; sv=UV[:,1].astype(np.float64)*T
 _,tid,b0,b1=raster(su,sv,np.zeros(len(P)),I64,T,T); cov=tid>=0; t=tid[cov]; w0=b0[cov]; w1=b1[cov]; w2=1-w0-w1
