@@ -1,0 +1,22 @@
+// 알파카 OX 퀴즈 — Cloudflare 무료 플랜 배포 설정
+// 대시보드에서 이 저장소를 연결하면 이 파일을 읽어 게임 파일과 서버를 함께 올려요.
+// 대시보드의 Worker 이름은 아래 name 과 같아야 해요.
+{
+  "name": "alpaca-ox-quiz",
+  "main": "cf/worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/ws", "/plaza", "/plaza-stats"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "HUB", "class_name": "Hub" }]
+  },
+  // 무료 플랜은 SQLite 방식 Durable Object만 돼요
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }],
+  "vars": {
+    // 다른 주소에서 연 게임이 접속해도 되는 곳(같은 주소는 늘 돼요)
+    "ALLOWED_ORIGINS": "https://suminjeong-60.github.io,app://game"
+  }
+}

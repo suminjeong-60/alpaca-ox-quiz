@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>알파카 광장 (시험)</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#bfe7ff;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+canvas{display:block}
+#top{position:fixed;left:8px;right:8px;top:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;z-index:5}
+#top .pill{background:#fffdf8e6;border-radius:999px;padding:6px 12px;font-size:14px;box-shadow:0 2px 8px #0002}
+#nm{width:96px;border:0;background:transparent;font:inherit}
+#rooms{position:fixed;right:8px;top:52px;width:min(280px,46vw);max-height:55vh;overflow:auto;background:#fffdf8ee;border-radius:14px;padding:8px;box-shadow:0 2px 12px #0003;z-index:5;font-size:14px}
+#rooms h3{margin:2px 4px 6px;font-size:15px}
+.room{display:flex;align-items:center;gap:6px;padding:6px;border-radius:10px;background:#fff;margin-bottom:6px}
+.room b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.room button{border:0;border-radius:8px;background:#7fc8ff;padding:6px 10px;font:inherit;font-weight:700}
+.lbl{position:fixed;transform:translate(-50%,-100%);font-size:12px;font-weight:700;color:#3b2f55;background:#fffc;border-radius:8px;padding:1px 6px;white-space:nowrap;pointer-events:none;z-index:3}
+.lbl .em{font-size:22px;display:block;text-align:center}
+#joy{position:fixed;left:24px;bottom:24px;width:120px;height:120px;border-radius:50%;background:#ffffff55;border:2px solid #fff9;z-index:5;touch-action:none}
+#knob{position:absolute;left:40px;top:40px;width:40px;height:40px;border-radius:50%;background:#fffd}
+#emos{position:fixed;right:12px;bottom:24px;display:flex;gap:6px;z-index:5}
+#emos button{font-size:24px;border:0;border-radius:12px;background:#fffd;padding:6px 8px}
+#note{position:fixed;left:50%;bottom:160px;transform:translateX(-50%);background:#3b2f55dd;color:#fff;border-radius:10px;padding:6px 12px;font-size:13px;z-index:6;display:none}
+</style>
+</head>
+<body>
+<div id="top">
+  <span class="pill">🦙 광장(시험)</span>
+  <span class="pill">이름 <input id="nm" maxlength="10"></span>
+  <span class="pill" id="cnt">연결 중…</span>
+</div>
+<div id="rooms"><h3>열린 방</h3><div id="rlist"><small>아직 열린 방이 없어요</small></div></div>
+<div id="joy"><div id="knob"></div></div>
+<div id="emos"><button data-k="👋">👋</button><button data-k="😆">😆</button><button data-k="👍">👍</button><button data-k="❤️">❤️</button></div>
+<div id="note"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="plaza.js?v=1"></script>
+<script>
+(() => {
+  const qs = new URLSearchParams(location.search);
+  const NS = qs.get('ns') || 'aox1p';                        // 시험판 기본. 웹판은 ?ns=aox1
+  const GAME = NS === 'aox1' ? '../' : '../preview/';        // 방 들어가기 주소
+  const $ = id => document.getElementById(id);
+  const note = (t, ms) => { const n = $('note'); n.textContent = t; n.style.display = 'block'; clearTimeout(note.t); if (ms) note.t = setTimeout(() => n.style.display = 'none', ms); };
+  // 이름·색: 게임에 저장된 값이 있으면 같이 써요
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem('alpacaOX.v1') || '{}') || {}; } catch (e) {}
+  const name = (localStorage.getItem('aoxSquareName') || saved.name || '').slice(0, 10) || ('알파카' + Math.floor(Math.random() * 900 + 100));
+  const color = typeof saved.color === 'string' && /^#[0-9a-f]{6}$/i.test(saved.color) ? saved.color : ['#ffe4b5', '#ffc8dd', '#cdeac0', '#bde0fe', '#fff1a8', '#e2c2ff'][Math.floor(Math.random() * 6)];
+  $('nm').value = name;
+
+  // ── 3D 장면(간단한 모양): 게임 화면에 넣을 때는 게임의 알파카 모델을 쓰면 돼요
+  const W = 100;
+  const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(2, devicePixelRatio)); document.body.appendChild(renderer.domElement);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#bfe7ff'); scene.fog = new THREE.Fog('#bfe7ff', 60, 140);
+  const cam = new THREE.PerspectiveCamera(55, 1, 0.1, 400);
+  scene.add(new THREE.HemisphereLight('#ffffff', '#88aa66', 0.9)); const sun = new THREE.DirectionalLight('#fff3d6', 0.7); sun.position.set(30, 60, 20); scene.add(sun);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(W + 6, 64), new THREE.MeshLambertMaterial({ color: '#a8dc8a' })); ground.rotation.x = -Math.PI / 2; scene.add(ground);
+  const plazaC = new THREE.Mesh(new THREE.CircleGeometry(18, 48), new THREE.MeshLambertMaterial({ color: '#f3dfb0' })); plazaC.rotation.x = -Math.PI / 2; plazaC.position.y = 0.02; scene.add(plazaC);
+  const fountain = new THREE.Mesh(new THREE.CylinderGeometry(4, 4.5, 1.2, 32), new THREE.MeshLambertMaterial({ color: '#d8e6f0' })); fountain.position.y = 0.6; scene.add(fountain);
+  const water = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.6, 0.2, 32), new THREE.MeshLambertMaterial({ color: '#7cc8f0' })); water.position.y = 1.15; scene.add(water);
+  for (let i = 0; i < 40; i++) { const a = Math.random() * Math.PI * 2, r = 30 + Math.random() * 65; const t = new THREE.Group(); const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 2, 8), new THREE.MeshLambertMaterial({ color: '#9b6b43' })); tr.position.y = 1; const lf = new THREE.Mesh(new THREE.SphereGeometry(2.2, 12, 10), new THREE.MeshLambertMaterial({ color: '#5fbf6a' })); lf.position.y = 3.3; t.add(tr, lf); t.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); scene.add(t); }
+  const ap = c => { // 간단한 알파카 모양
+    const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: c });
+    const body = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), m); body.scale.set(1, 0.85, 1.3); body.position.y = 1.3;
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 1.2, 10), m); neck.position.set(0, 2.2, 0.8);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.6, 14, 10), m); head.position.set(0, 2.9, 1.05);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), new THREE.MeshLambertMaterial({ color: '#c9a07a' })); nose.position.set(0, 2.75, 1.55);
+    g.add(body, neck, head, nose);
+    for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 8), m); e.position.set(0.3 * s, 3.5, 1); g.add(e); for (const f of [-1, 1]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.9, 8), m); l.position.set(0.5 * s, 0.45, 0.6 * f); g.add(l); } }
+    return g;
+  };
+  const people = new Map(); // id → { g, x, z, d, tx, tz, td, lbl, emT }
+  const label = (txt) => { const d = document.createElement('div'); d.className = 'lbl'; d.innerHTML = '<span class="em"></span><span class="nm"></span>'; d.querySelector('.nm').textContent = txt; document.body.appendChild(d); return d; };
+  const addP = (id, info, x, z, d) => {
+    let p = people.get(id); if (p) { scene.remove(p.g); p.lbl.remove(); }
+    p = { g: ap(info.c || '#ffe4b5'), x, z, d, tx: x, tz: z, td: d, lbl: label((info.lv ? 'Lv' + info.lv + ' ' : '') + (info.n || '알파카')), emT: 0 };
+    p.g.position.set(x, 0, z); p.g.rotation.y = d; scene.add(p.g); people.set(id, p);
+  };
+  const me = { g: ap(color), x: (Math.random() - 0.5) * 20, z: 12 + Math.random() * 6, d: Math.PI, lbl: label(name), emT: 0 }; scene.add(me.g);
+
+  // ── 연결
+  const srv = qs.get('server') || (/github\.io$/.test(location.hostname) ? '' : location.origin);
+  if (!srv) note('광장은 Cloudflare 주소에서만 열려요', 0);
+  const P = srv ? AoxPlaza.connect({ url: srv, ns: NS, me: { n: name, sp: 'alpaca', c: color, lv: 0 }, x: me.x, z: me.z, d: me.d, on: {
+    add: addP,
+    move: (id, x, z, d) => { const p = people.get(id); if (p) { p.tx = x; p.tz = z; p.td = d; } },
+    gone: id => { const p = people.get(id); if (p) { scene.remove(p.g); p.lbl.remove(); people.delete(id); } },
+    emo: (id, k) => { const p = people.get(id); if (p) { p.lbl.querySelector('.em').textContent = k; p.emT = 3; } },
+    rooms: list => drawRooms(list), welcome: (id, list) => drawRooms(list),
+    status: s => { if (s !== 'open') $('cnt').textContent = s === 'closed' ? '다시 연결 중…' : '연결 중…'; }
+  } }) : null;
+  function drawRooms(list) {
+    const el = $('rlist'); el.innerHTML = '';
+    if (!list || !list.length) { el.innerHTML = '<small>아직 열린 방이 없어요</small>'; return; }
+    for (const r of list) {
+      const d = document.createElement('div'); d.className = 'room';
+      const b = document.createElement('b'); b.textContent = (r.lk ? '🔒 ' : '') + r.n; const s = document.createElement('small'); s.textContent = r.p + '/' + r.mx;
+      const bt = document.createElement('button'); bt.textContent = '들어가기'; bt.disabled = r.p >= r.mx;
+      bt.onclick = () => { location.href = GAME + '?room=' + encodeURIComponent(r.c); };
+      d.append(b, s, bt); el.appendChild(d);
+    }
+  }
+  $('nm').addEventListener('change', e => { const n = e.target.value.trim().slice(0, 10); if (!n) return; localStorage.setItem('aoxSquareName', n); me.lbl.querySelector('.nm').textContent = n; P && P.setMe({ n }); });
+  for (const b of document.querySelectorAll('#emos button')) b.onclick = () => { const k = b.dataset.k; me.lbl.querySelector('.em').textContent = k; me.emT = 3; P && P.emo(k); };
+
+  // ── 조작: 방향키·WASD, 휴대폰은 왼쪽 아래 조이스틱
+  const keys = new Set(); addEventListener('keydown', e => { if (e.target.tagName !== 'INPUT') keys.add(e.key.toLowerCase()); }); addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+  let jx = 0, jz = 0; const joy = $('joy'), knob = $('knob');
+  const jmove = e => { const r = joy.getBoundingClientRect(), t = e.touches ? e.touches[0] : e; let dx = t.clientX - r.left - 60, dz = t.clientY - r.top - 60; const l = Math.hypot(dx, dz); if (l > 45) { dx *= 45 / l; dz *= 45 / l; } jx = dx / 45; jz = dz / 45; knob.style.left = 40 + dx + 'px'; knob.style.top = 40 + dz + 'px'; e.preventDefault(); };
+  const jend = () => { jx = jz = 0; knob.style.left = knob.style.top = '40px'; };
+  joy.addEventListener('touchstart', jmove, { passive: false }); joy.addEventListener('touchmove', jmove, { passive: false }); joy.addEventListener('touchend', jend);
+  joy.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') { jmove(e); joy.onpointermove = jmove; } }); addEventListener('pointerup', () => { joy.onpointermove = null; if (!('ontouchstart' in window)) jend(); });
+
+  const resize = () => { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }; addEventListener('resize', resize); resize();
+  const v = new THREE.Vector3(); let prev = performance.now(), cntT = 0;
+  const place = (p, h) => { v.set(p.g.position.x, h, p.g.position.z).project(cam); const vis = v.z < 1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2; p.lbl.style.display = vis ? 'block' : 'none'; if (vis) { p.lbl.style.left = (v.x + 1) / 2 * innerWidth + 'px'; p.lbl.style.top = (1 - v.y) / 2 * innerHeight + 'px'; } };
+  (function loop(now) {
+    requestAnimationFrame(loop); const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
+    let ix = jx, iz = jz;
+    if (keys.has('arrowleft') || keys.has('a')) ix -= 1; if (keys.has('arrowright') || keys.has('d')) ix += 1;
+    if (keys.has('arrowup') || keys.has('w')) iz -= 1; if (keys.has('arrowdown') || keys.has('s')) iz += 1;
+    const l = Math.hypot(ix, iz);
+    if (l > 0.1) { const sp = 9 * Math.min(1, l); me.x = Math.max(-W, Math.min(W, me.x + ix / l * sp * dt)); me.z = Math.max(-W, Math.min(W, me.z + iz / l * sp * dt)); if (Math.hypot(me.x, me.z) < 5) { const k = 5 / Math.hypot(me.x, me.z); me.x *= k; me.z *= k; } me.d = Math.atan2(ix, iz); P && P.move(me.x, me.z, me.d); }
+    me.g.position.set(me.x, 0, me.z); me.g.rotation.y = me.d; me.g.position.y = l > 0.1 ? Math.abs(Math.sin(now / 90)) * 0.25 : 0;
+    for (const p of people.values()) { // 0.2초 간격 소식 사이를 부드럽게 이어요
+      const k = Math.min(1, dt * 8); const dx = p.tx - p.x, dz = p.tz - p.z; p.x += dx * k; p.z += dz * k;
+      let dd = p.td - p.d; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); p.d += dd * k;
+      p.g.position.set(p.x, Math.hypot(dx, dz) > 0.05 ? Math.abs(Math.sin(now / 90)) * 0.25 : 0, p.z); p.g.rotation.y = p.d;
+      if (p.emT > 0 && (p.emT -= dt) <= 0) p.lbl.querySelector('.em').textContent = '';
+    }
+    if (me.emT > 0 && (me.emT -= dt) <= 0) me.lbl.querySelector('.em').textContent = '';
+    cam.position.set(me.x, 14, me.z + 18); cam.lookAt(me.x, 1.5, me.z);
+    renderer.render(scene, cam);
+    place(me, 4.2); for (const p of people.values()) place(p, 4.2);
+    if ((cntT -= dt) <= 0) { cntT = 1; if (P && P.ok) $('cnt').textContent = '가까이 ' + people.size + '명'; }
+  })(prev);
+})();
+</script>
+</body>
+</html>

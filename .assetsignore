@@ -1,0 +1,13 @@
+# Cloudflare에 게임 파일로 올리지 않을 것들(서버 코드·PC판·도구·설정)
+.git
+.github
+cf
+pc
+tools
+node_modules
+wrangler.jsonc
+wrangler.toml
+package.json
+package-lock.json
+.assetsignore
+*.md
