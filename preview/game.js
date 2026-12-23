@@ -8,8 +8,9 @@ const STORM_N = 5, SHOCK = 3; // 라운드마다 O·X 땅 위에 먹구름 5개�
 const ROUNDS = 20, READ = 4, ANSWER = 10, PLAYERS = 100;
 const B_DUR = { alpaca: 0.4, cat: 0.8, bichon: 0.6, bird: 0.7, lizard: 0.65, mole: 0.4, fox: 0.8, wolf: 1.0, penguin: 0.5, turtle: 0.4, squirrel: 1.2, kangaroo: 0.6, snake: 0.55, rabbit: 0.45 }; // 기술 B 동작 길이(초)
 const cdMul = e => (e.fast ? 0.5 : 1) * (e.slow > 0 ? 2 : 1) * (e.rider >= 0 && typeof ents !== 'undefined' && ents[e.rider] && ents[e.rider].mount ? (e.sp === 'turtle' ? 0.5 : e.sp === 'camel' ? 2 : 1) : 1); // 이동 간격 배수: 속도 2배면 절반, 낼름에 핥이면 두 배
-const JUMP_CD = 1, KICK_CD = 1, MOVE_CD = 0.12, SPIT_CD = 2, SPIT_BAN = 5, SPIT_RANGE = 3;
-const LURE_T = 3, FEAR_T = 3, SNOW_ICE = 3, SHELL_T = 3, SHELL_CD = 1.5, SQ_BAN = 2, DANCE_T = 3, PUNCH_STUN = 2, POISON_T = 5;
+const JUMP_CD = 1, KICK_CD = 1, MOVE_CD = 0.12, SPIT_CD = 2, SPIT_BAN = 2, SPIT_RANGE = 3, CC_CD = 3; // 마비·침묵은 2초로 고정, 마비·침묵 기술은 3초마다
+const CC_SP = new Set(['alpaca', 'cat', 'bichon', 'bird', 'lizard', 'rabbit', 'camel', 'fox', 'wolf', 'squirrel', 'kangaroo']); // 마비·침묵 기술이 있는 펫
+const LURE_T = 2, FEAR_T = 2, SNOW_ICE = 3, SHELL_T = 3, SHELL_CD = 1.5, SQ_BAN = 2, DANCE_T = 2, PUNCH_STUN = 2, POISON_T = 5;
 const OWN_A = new Set(['turtle', 'squirrel', 'kangaroo', 'rabbit']), OWN_B = new Set(['turtle', 'squirrel', 'kangaroo', 'snake', 'rabbit']); // 자기만의 동작이 있는 기술 // 여우 유혹하기, 늑대 공포, 펭귄 눈사람(초)
 const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -139,21 +140,21 @@ const cleanGl = g => GLASSES.some(x => x.id === g) ? g : 'none';
 const cleanTi = t => TIES.some(x => x.id === t) ? t : 'none';
 // 캐릭터: A = 기술1(스페이스), B = 기술2(J)
 const SPECIES = {
-  alpaca: { n: '알파카', i: '🦙', A: '뒷발차기', B: '침뱉기', Al: '뒷발<br>차기', Bl: '침<br>뱉기', Bs: '퉤!', d: '뒷발로 뒤에 있는 캐릭터를 2칸 밀고(뒤가 막히면 1칸), 침으로 앞 캐릭터를 5초 묶어요(기술·점프 금지).' },
-  cat: { n: '고양이', i: '🐱', A: '냥냥펀치', B: '하악질', Al: '냥냥<br>펀치', Bl: '하악질', Bs: '하악!', d: '앞에 있는 캐릭터를 펀치로 1칸 밀고, 꼬리를 세우고 등을 굽혀 하악질하면 둘레 1칸의 캐릭터를 모두 5초 묶어요.' },
-  bichon: { n: '비숑', i: '🐶', A: '오줌싸기', B: '짖기', Al: '오줌<br>싸기', Bl: '짖기', Bs: '멍멍!', d: '뒤 칸에 오줌을 남기면 밟은 캐릭터가 1칸 미끄러져요. 짖는 소리가 앞으로 퍼져 앞 3칸 안의 캐릭터를 모두 5초 묶어요.' },
-  bird: { n: '뱁새', i: '🐦', A: '날개치기', B: '부리쪼기', Al: '날개<br>치기', Bl: '부리<br>쪼기', Bs: '콕!', d: '점프 중에 한 번 더 점프할 수 있어요(2단 점프). 양 날개 옆 캐릭터를 1칸씩 밀고, 몸을 숙여 바로 앞 캐릭터를 부리로 두 번 쪼아 5초 묶어요.' },
-  lizard: { n: '도마뱀', i: '🦎', A: '올라타기', B: '낼름', Al: '올라<br>타기', Bl: '낼름', Bs: '낼름!', d: '앞 캐릭터 위에 3초 올라타 같이 움직여요(5초 대기). 혀로 앞 캐릭터를 아래서 위로 핥으면 5초 동안 묶이고 절반 속도로 느려져요.' },
-  mole: { n: '두더지', i: '🐹', A: '땅속으로', B: '나오기', Al: '땅속<br>으로', Bl: '나오기', Bs: '', d: '3초 동안 땅속에서 다른 캐릭터를 뚫고 다니고, 나오기로 일찍 나와요. 위에 누가 있으면 튀어 올라 옆으로 날아가요. 침에 맞으면 5초 동안 땅속 시간이 절반이에요.' },
+  alpaca: { n: '알파카', i: '🦙', A: '뒷발차기', B: '침뱉기', Al: '뒷발<br>차기', Bl: '침<br>뱉기', Bs: '퉤!', d: '뒷발로 뒤에 있는 캐릭터를 2칸 밀고(뒤가 막히면 1칸), 침으로 앞 캐릭터를 2초 묶어요(기술·점프 금지).' },
+  cat: { n: '고양이', i: '🐱', A: '냥냥펀치', B: '하악질', Al: '냥냥<br>펀치', Bl: '하악질', Bs: '하악!', d: '앞에 있는 캐릭터를 펀치로 1칸 밀고, 꼬리를 세우고 등을 굽혀 하악질하면 둘레 1칸의 캐릭터를 모두 2초 묶어요.' },
+  bichon: { n: '비숑', i: '🐶', A: '오줌싸기', B: '짖기', Al: '오줌<br>싸기', Bl: '짖기', Bs: '멍멍!', d: '뒤 칸에 오줌을 남기면 밟은 캐릭터가 1칸 미끄러져요. 짖는 소리가 앞으로 퍼져 앞 3칸 안의 캐릭터를 모두 2초 묶어요.' },
+  bird: { n: '뱁새', i: '🐦', A: '날개치기', B: '부리쪼기', Al: '날개<br>치기', Bl: '부리<br>쪼기', Bs: '콕!', d: '점프 중에 한 번 더 점프할 수 있어요(2단 점프). 양 날개 옆 캐릭터를 1칸씩 밀고, 몸을 숙여 바로 앞 캐릭터를 부리로 두 번 쪼아 2초 묶어요.' },
+  lizard: { n: '도마뱀', i: '🦎', A: '올라타기', B: '낼름', Al: '올라<br>타기', Bl: '낼름', Bs: '낼름!', d: '앞 캐릭터 위에 3초 올라타 같이 움직여요(5초 대기). 혀로 앞 캐릭터를 아래서 위로 핥으면 2초 동안 묶이고 절반 속도로 느려져요.' },
+  mole: { n: '두더지', i: '🐹', A: '땅속으로', B: '나오기', Al: '땅속<br>으로', Bl: '나오기', Bs: '', d: '3초 동안 땅속에서 다른 캐릭터를 뚫고 다니고, 나오기로 일찍 나와요. 위에 누가 있으면 튀어 올라 옆으로 날아가요. 침에 맞으면 2초 동안 땅속 시간이 절반이에요.' },
   penguin: { n: '펭귄', i: '🐧', b: 'bird', A: '박치기', B: '눈사람', Al: '박치기', Bl: '눈사람', Bs: '눈사람!', d: '머리로 바로 앞 캐릭터를 받아 1칸 밀고, 앞 칸에 눈사람을 세워 그 문제가 끝날 때까지 길을 막아요.' },
-  fox: { n: '여우', i: '🦊', b: 'cat', A: '꼬리치기', B: '유혹하기', Al: '꼬리<br>치기', Bl: '유혹<br>하기', Bs: '살랑~', d: '한 바퀴 돌며 꼬리로 바로 앞 캐릭터를 1칸 밀고, 꼬리를 살랑 흔들어 정면 캐릭터를 3초 동안 마비시킨 채 끌고 다녀요.' },
-  wolf: { n: '늑대', i: '🐺', b: 'bichon', A: '물어뜯기', B: '공포', Al: '물어<br>뜯기', Bl: '공포', Bs: '아우~', d: '바로 앞 캐릭터를 물어 1칸 밀고, 하늘을 보고 울부짖어 앞 3칸 안의 캐릭터를 3초 동안 공포에 얼려요.' },
-  rabbit: { n: '토끼', i: '🐰', b: 'alpaca', A: '앞발차기', B: '박치기', Al: '앞발<br>차기', Bl: '박치기', Bs: '콩!', d: '앞발로 바로 앞 캐릭터를 1칸 밀고, 박치기로 바로 앞 캐릭터를 5초 침묵시켜요(기술·점프 금지). 거북이에게 점프하면 올라타요.' },
+  fox: { n: '여우', i: '🦊', b: 'cat', A: '꼬리치기', B: '유혹하기', Al: '꼬리<br>치기', Bl: '유혹<br>하기', Bs: '살랑~', d: '한 바퀴 돌며 꼬리로 바로 앞 캐릭터를 1칸 밀고, 꼬리를 살랑 흔들어 정면 캐릭터를 2초 동안 마비시킨 채 끌고 다녀요.' },
+  wolf: { n: '늑대', i: '🐺', b: 'bichon', A: '물어뜯기', B: '공포', Al: '물어<br>뜯기', Bl: '공포', Bs: '아우~', d: '바로 앞 캐릭터를 물어 1칸 밀고, 하늘을 보고 울부짖어 앞 3칸 안의 캐릭터를 2초 동안 공포에 얼려요.' },
+  rabbit: { n: '토끼', i: '🐰', b: 'alpaca', A: '앞발차기', B: '박치기', Al: '앞발<br>차기', Bl: '박치기', Bs: '콩!', d: '앞발로 바로 앞 캐릭터를 1칸 밀고, 박치기로 바로 앞 캐릭터를 2초 침묵시켜요(기술·점프 금지). 거북이에게 점프하면 올라타요.' },
   kangaroo: { n: '캥거루', i: '🦘', b: 'cat', A: '꼬리 발차기', B: '더블펀치', Al: '꼬리<br>발차기', Bl: '더블<br>펀치', Bs: '퍽퍽!', d: '꼬리로 몸을 받치고 두 발로 앞 캐릭터를 차서 최대 2칸 밀고, 더블펀치로 바로 앞 캐릭터를 별이 보이게 2초 마비시켜요.' },
-  camel: { n: '낙타', i: '🐫', b: 'alpaca', A: '뒷발차기', B: '침뱉기', Al: '뒷발<br>차기', Bl: '침<br>뱉기', Bs: '퉤!', d: '뒷발로 뒤에 있는 캐릭터를 2칸 밀고(뒤가 막히면 1칸), 침으로 앞 캐릭터를 5초 침묵시켜요(기술·점프 금지). 점프해 온 캐릭터를 태우면 절반 속도로 느려져요.' },
+  camel: { n: '낙타', i: '🐫', b: 'alpaca', A: '뒷발차기', B: '침뱉기', Al: '뒷발<br>차기', Bl: '침<br>뱉기', Bs: '퉤!', d: '뒷발로 뒤에 있는 캐릭터를 2칸 밀고(뒤가 막히면 1칸), 침으로 앞 캐릭터를 2초 침묵시켜요(기술·점프 금지). 점프해 온 캐릭터를 태우면 절반 속도로 느려져요.' },
   snake: { n: '뱀', i: '🐍', b: 'lizard', A: '올라타기', B: '맹독감염', Al: '올라<br>타기', Bl: '맹독<br>감염', Bs: '쉭!', d: '앞 캐릭터 위에 3초 올라타 같이 움직여요(5초 대기). 바로 앞 캐릭터를 물면 보라색으로 변하고 5초 동안 절반 속도로 느려져요.' },
   turtle: { n: '거북이', i: '🐢', b: 'cat', A: '박치기', B: '등껍질 숨기', Al: '박치기', Bl: '등껍질<br>숨기', Bs: '쏙!', d: '머리로 바로 앞 캐릭터를 1칸 밀고, 등껍질에 숨으면 3초 동안 어떤 기술도 맞지 않아요(그동안 못 움직여요). 토끼가 올라타면 2배로 빨라져요.' },
-  squirrel: { n: '다람쥐', i: '🐿️', b: 'cat', A: '점프 박치기', B: '귀여운 춤', Al: '점프<br>박치기', Bl: '귀여운<br>춤', Bs: '룰루~', d: '뛰어올라 바로 앞 캐릭터를 박치기로 1칸 밀고 2초 침묵시키고, 귀여운 춤으로 둘레 1칸의 캐릭터를 3초 동안 마비·침묵시켜요.' },
+  squirrel: { n: '다람쥐', i: '🐿️', b: 'cat', A: '점프 박치기', B: '귀여운 춤', Al: '점프<br>박치기', Bl: '귀여운<br>춤', Bs: '룰루~', d: '뛰어올라 바로 앞 캐릭터를 박치기로 1칸 밀고 2초 침묵시키고, 귀여운 춤으로 둘레 1칸의 캐릭터를 2초 동안 마비·침묵시켜요.' },
 };
 const SP_KEYS = Object.keys(SPECIES);
 const SP_PRICE = new Proxy({}, { get: () => SP_COST }); // 캐릭터(펫) 값: 모두 1,000코인. 처음 고른 펫 말고는 코인을 내고 열어요
@@ -165,27 +166,27 @@ const bsp = k => (SPECIES[k] && SPECIES[k].b) || k || 'alpaca'; // 기술·AI �
 const cleanSp = k => SPECIES[k] ? k : 'alpaca';
 // 대기실 캐릭터 설명: 숫자는 위 상수와 기술 코드에서 가져와요
 const SP_INFO = {
-  alpaca: { f: '가장 흔한 캐릭터예요. 뒤는 뒷발로, 앞은 침으로 견제해요.', a: `뒤 칸의 캐릭터를 2칸 밀고(뒤가 막히면 1칸) 1초 굳혀요. 덩치가 커지면 뒤쪽 3칸을 한 번에 차요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `앞 ${SPIT_RANGE}칸 안에서 처음 만나는 캐릭터를 ${SPIT_BAN}초 마비시켜요. ${SPIT_CD}초마다 쓸 수 있어요.` },
-  cat: { f: '바로 앞을 밀어내고, 붐비는 곳에서 둘레를 한꺼번에 묶는 데 강해요.', a: `바로 앞 캐릭터를 1칸 밀고 1초 굳혀요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `꼬리를 세우고 등을 굽혀 몸 둘레 1칸(대각선까지 8방향)의 캐릭터를 모두 ${SPIT_BAN}초 마비시켜요. ${SPIT_CD}초마다 쓸 수 있어요.` },
-  bichon: { f: '지나간 길에 오줌을 남겨 뒤따라오는 캐릭터를 미끄러뜨리고, 짖어서 앞줄을 통째로 묶어요.', a: '뒤 칸에 오줌을 남겨요(한 번에 3개까지, 판이 끝나면 사라져요). 밟은 캐릭터는 가던 방향으로 1칸 미끄러져요. 3초마다 쓸 수 있어요.', b: `짖는 소리가 정면으로 퍼져 앞 ${SPIT_RANGE}칸 안의 캐릭터를 모두 ${SPIT_BAN}초 마비시켜요. ${SPIT_CD}초마다 쓸 수 있어요.` },
-  bird: { f: '옆에 붙은 캐릭터를 양쪽으로 밀어내요. 부리는 바로 앞 1칸에만 닿아요.', a: `양 날개 옆의 캐릭터를 1칸씩 밀고 1초 굳혀요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `몸을 숙여 바로 앞 1칸의 캐릭터를 부리로 두 번 쪼아 ${SPIT_BAN}초 마비시켜요. ${SPIT_CD}초마다 쓸 수 있어요.` },
-  lizard: { f: '다른 캐릭터 등에 올라타 같이 움직이고, 긴 혀로 멀리 있는 캐릭터를 묶고 느리게 해요.', a: '바로 앞 캐릭터 위에 3초 동안 올라타 같이 움직여요. 내려오고 5초가 지나면 다시 쓸 수 있어요.', b: `혀로 앞 ${SPIT_RANGE}칸 안에서 처음 만나는 캐릭터를 아래서 위로 핥아 ${SPIT_BAN}초 마비시키고, 그동안 움직이는 속도를 절반으로 늦춰요. ${SPIT_CD}초마다 쓸 수 있어요.` },
+  alpaca: { f: '가장 흔한 캐릭터예요. 뒤는 뒷발로, 앞은 침으로 견제해요.', a: `뒤 칸의 캐릭터를 2칸 밀고(뒤가 막히면 1칸) 1초 굳혀요. 덩치가 커지면 뒤쪽 3칸을 한 번에 차요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `앞 ${SPIT_RANGE}칸 안에서 처음 만나는 캐릭터를 ${SPIT_BAN}초 마비시켜요. ${CC_CD}초마다 쓸 수 있어요.` },
+  cat: { f: '바로 앞을 밀어내고, 붐비는 곳에서 둘레를 한꺼번에 묶는 데 강해요.', a: `바로 앞 캐릭터를 1칸 밀고 1초 굳혀요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `꼬리를 세우고 등을 굽혀 몸 둘레 1칸(대각선까지 8방향)의 캐릭터를 모두 ${SPIT_BAN}초 마비시켜요. ${CC_CD}초마다 쓸 수 있어요.` },
+  bichon: { f: '지나간 길에 오줌을 남겨 뒤따라오는 캐릭터를 미끄러뜨리고, 짖어서 앞줄을 통째로 묶어요.', a: '뒤 칸에 오줌을 남겨요(한 번에 3개까지, 판이 끝나면 사라져요). 밟은 캐릭터는 가던 방향으로 1칸 미끄러져요. 3초마다 쓸 수 있어요.', b: `짖는 소리가 정면으로 퍼져 앞 ${SPIT_RANGE}칸 안의 캐릭터를 모두 ${SPIT_BAN}초 마비시켜요. ${CC_CD}초마다 쓸 수 있어요.` },
+  bird: { f: '옆에 붙은 캐릭터를 양쪽으로 밀어내요. 부리는 바로 앞 1칸에만 닿아요.', a: `양 날개 옆의 캐릭터를 1칸씩 밀고 1초 굳혀요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `몸을 숙여 바로 앞 1칸의 캐릭터를 부리로 두 번 쪼아 ${SPIT_BAN}초 마비시켜요. ${CC_CD}초마다 쓸 수 있어요.` },
+  lizard: { f: '다른 캐릭터 등에 올라타 같이 움직이고, 긴 혀로 멀리 있는 캐릭터를 묶고 느리게 해요.', a: '바로 앞 캐릭터 위에 3초 동안 올라타 같이 움직여요. 내려오고 5초가 지나면 다시 쓸 수 있어요.', b: `혀로 앞 ${SPIT_RANGE}칸 안에서 처음 만나는 캐릭터를 아래서 위로 핥아 ${SPIT_BAN}초 마비시키고, 그동안 움직이는 속도를 절반으로 늦춰요. ${CC_CD}초마다 쓸 수 있어요.` },
   mole: { f: '땅속으로 숨어 다른 캐릭터 밑을 뚫고 지나가요. 땅속에 있는 동안은 다른 캐릭터의 기술에 맞지 않아요.', a: '3초 동안 땅속으로 들어가 다른 캐릭터 밑을 뚫고 다녀요. 나온 뒤 3초가 지나면 다시 들어갈 수 있어요. 마비 중에는 땅속에 1.5초만 있어요.', b: '땅속에서 일찍 나와요. 나올 자리에 누가 있으면 튀어 올라 빈 칸까지 날아가고, 그곳이 벽 밖이면 탈락해요.' },
 };
 { const T = (k, f, r) => { const s = SP_INFO[SPECIES[k].b]; SP_INFO[k] = { f, a: r(s.a), b: r(s.b) }; };
   SP_INFO.penguin = { f: '앞을 머리로 받아 밀고, 눈사람으로 길을 막아요.', a: `머리로 바로 앞 캐릭터를 받아 1칸 밀고 1초 굳혀요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `바로 앞 칸에 눈사람을 세워요. 눈사람은 그 문제가 끝날 때까지 남아 아무도 그 칸에 못 들어가요. 밀기 기술을 한 번 맞으면 부서지고, 부순 캐릭터는 ${SNOW_ICE}초 동안 몸이 얼어요. 앞 칸이 막혀 있으면 못 세워요. ${SPIT_CD}초마다 쓸 수 있어요.` };
-  SP_INFO.fox = { f: '꼬리로 앞을 밀어내고, 유혹해서 상대를 끌고 다녀요.', a: `한 바퀴 돌며 꼬리로 바로 앞 캐릭터를 1칸 밀고 1초 굳혀요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `꼬리를 살랑 흔들어 앞 ${SPIT_RANGE}칸 안에서 처음 만나는 캐릭터를 ${LURE_T}초 동안 마비시키고, 목줄처럼 여우가 움직이는 쪽으로 끌고 다녀요. ${SPIT_CD}초마다 쓸 수 있어요.` };
-  SP_INFO.wolf = { f: '앞을 물어 밀어내고, 울부짖어 앞줄을 공포에 얼려요.', a: `바로 앞 캐릭터를 물어 1칸 밀고 1초 굳혀요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `하늘을 보고 울부짖어 앞 ${SPIT_RANGE}칸 안의 캐릭터를 모두 ${FEAR_T}초 동안 얼려요. 얼어 있는 동안은 못 움직이고 기술과 점프도 못 해요. ${SPIT_CD}초마다 쓸 수 있어요.` };
+  SP_INFO.fox = { f: '꼬리로 앞을 밀어내고, 유혹해서 상대를 끌고 다녀요.', a: `한 바퀴 돌며 꼬리로 바로 앞 캐릭터를 1칸 밀고 1초 굳혀요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `꼬리를 살랑 흔들어 앞 ${SPIT_RANGE}칸 안에서 처음 만나는 캐릭터를 ${LURE_T}초 동안 마비시키고, 목줄처럼 여우가 움직이는 쪽으로 끌고 다녀요. ${CC_CD}초마다 쓸 수 있어요.` };
+  SP_INFO.wolf = { f: '앞을 물어 밀어내고, 울부짖어 앞줄을 공포에 얼려요.', a: `바로 앞 캐릭터를 물어 1칸 밀고 1초 굳혀요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `하늘을 보고 울부짖어 앞 ${SPIT_RANGE}칸 안의 캐릭터를 모두 ${FEAR_T}초 동안 얼려요. 얼어 있는 동안은 못 움직이고 기술과 점프도 못 해요. ${CC_CD}초마다 쓸 수 있어요.` };
   T('rabbit', '뒤는 뒷발로, 앞은 콧김으로 견제해요.', s => s);
   T('kangaroo', '바로 앞을 펀치로 밀어내고, 붐비는 곳에서 발을 굴러 둘레를 한꺼번에 묶어요.', s => s.replace('꼬리를 세우고 등을 굽혀', '발을 굴러'));
   T('camel', '뒤는 뒷발로, 앞은 침으로 견제해요.', s => s);
   T('snake', '다른 캐릭터 등에 올라타 같이 움직이고, 혀로 멀리 있는 캐릭터를 묶고 느리게 해요.', s => s);
-  SP_INFO.kangaroo = { f: '꼬리 발차기로 앞을 멀리 밀어내고, 더블펀치로 앞 캐릭터를 어지럽게 해요.', a: `꼬리로 몸을 받치고 두 발로 바로 앞 캐릭터를 차서 2칸(막히면 1칸) 밀고 1초 굳혀요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `바로 앞 1칸의 캐릭터를 두 번 때려 머리 위에 별이 돌며 ${PUNCH_STUN}초 마비돼요. ${SPIT_CD}초마다 쓸 수 있어요.` };
+  SP_INFO.kangaroo = { f: '꼬리 발차기로 앞을 멀리 밀어내고, 더블펀치로 앞 캐릭터를 어지럽게 해요.', a: `꼬리로 몸을 받치고 두 발로 바로 앞 캐릭터를 차서 2칸(막히면 1칸) 밀고 1초 굳혀요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `바로 앞 1칸의 캐릭터를 두 번 때려 머리 위에 별이 돌며 ${PUNCH_STUN}초 마비돼요. ${CC_CD}초마다 쓸 수 있어요.` };
   SP_INFO.snake = { f: '다른 캐릭터 등에 올라타 같이 움직이고, 독으로 앞 캐릭터를 느리게 해요.', a: '바로 앞 캐릭터 위에 3초 동안 올라타 같이 움직여요. 내려오고 5초가 지나면 다시 쓸 수 있어요.', b: `바로 앞 1칸의 캐릭터를 물어요. 물린 캐릭터는 보라색으로 변하고 ${POISON_T}초 동안 절반 속도로 느려져요. ${SPIT_CD}초마다 쓸 수 있어요.` };
-  SP_INFO.rabbit = { f: '앞발로 밀고 박치기로 묶어요. 거북이에게 점프하면 올라타서 2배로 빨라져요.', a: `앞발로 바로 앞 캐릭터를 1칸 밀고 1초 굳혀요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `바로 앞 1칸의 캐릭터를 박치기해 ${SPIT_BAN}초 동안 기술과 점프를 못 쓰게 해요. ${SPIT_CD}초마다 쓸 수 있어요.` };
+  SP_INFO.rabbit = { f: '앞발로 밀고 박치기로 묶어요. 거북이에게 점프하면 올라타서 2배로 빨라져요.', a: `앞발로 바로 앞 캐릭터를 1칸 밀고 1초 굳혀요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `바로 앞 1칸의 캐릭터를 박치기해 ${SPIT_BAN}초 동안 기술과 점프를 못 쓰게 해요. ${CC_CD}초마다 쓸 수 있어요.` };
   SP_INFO.camel = { f: '뒤는 뒷발로, 앞은 침으로 견제해요. 점프해 온 캐릭터를 등에 태워요.', a: SP_INFO.camel.a, b: SP_INFO.camel.b + ' 등에 누가 타면 절반 속도로 느려지고, 기술·점프를 쓰거나 밀기·침묵을 맞으면 태운 캐릭터가 떨어져요.' };
   SP_INFO.turtle = { f: '머리로 앞을 밀고, 위험하면 등껍질에 숨어요. 토끼를 태우면 빨라져요.', a: `머리로 바로 앞 캐릭터를 1칸 밀고 1초 굳혀요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `${SHELL_T}초 동안 등껍질에 숨어 어떤 기술에도 맞지 않아요. 그동안 제자리에서 못 움직여요(오답 탈락은 그대로예요). 나오고 ${SHELL_CD}초 뒤 다시 쓸 수 있어요.` };
-  SP_INFO.squirrel = { f: '뛰어올라 박치기하고, 귀여운 춤으로 둘레를 한꺼번에 묶어요.', a: `뛰어올라 바로 앞 캐릭터를 박치기로 1칸 밀고 ${SQ_BAN}초 침묵시켜요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `몸 둘레 1칸(대각선까지)의 캐릭터를 ${DANCE_T}초 동안 마비·침묵시켜요. ${SPIT_CD}초마다 쓸 수 있어요.` };
+  SP_INFO.squirrel = { f: '뛰어올라 박치기하고, 귀여운 춤으로 둘레를 한꺼번에 묶어요.', a: `뛰어올라 바로 앞 캐릭터를 박치기로 1칸 밀고 ${SQ_BAN}초 침묵시켜요. ${CC_CD}초마다 쓸 수 있어요.`, b: `몸 둘레 1칸(대각선까지)의 캐릭터를 ${DANCE_T}초 동안 마비·침묵시켜요. ${CC_CD}초마다 쓸 수 있어요.` };
 }
 // ---------- 경험치와 클로버 레벨 ----------
 // 색마다 한잎→두잎→세잎→네잎. 색이 한 단계 오를 때마다 그 색을 채우는 경험치는 전 색의 약 2.19배, 같은 색 안에서도 잎이 늘수록 더 많이 필요해요.
@@ -1451,7 +1452,7 @@ function frontTarget(e) { // 앞쪽 SPIT_RANGE칸 안에서 처음 만나는 알
 }
 function spit(e) { // 기술 B: 침뱉기·하악질·짖기·부리쪼기·낼름
   if (phase !== 'answer' || e.spitCd > 0 || !e.alive || e.fly) return;
-  e.spitCd = SPIT_CD; e.sc = (e.sc || 0) + 1;
+  e.spitCd = CC_SP.has(e.sp) ? CC_CD : SPIT_CD; e.sc = (e.sc || 0) + 1;
   skillBFx(e, true);
 }
 function hitLater(e, t, delay) { if (t) spits.push({ m: null, t: -delay, d: 0, target: t.id, from: e.id }); }
@@ -1646,7 +1647,7 @@ function spitTick(dt) {
         if (t.under) continue;
         throwRider(t); // 땅속 두더지는 안 맞아요
         const fsp0 = ents[sp.from].sp || 'alpaca', fsp = bsp(fsp0), fs = SPECIES[fsp0] || SPECIES.alpaca;
-        t.spitBan = SPIT_BAN; t.knock = 0.25; t.banBy = fs.B; ents[sp.from].hits = (ents[sp.from].hits || 0) + 1; // 마비: 모든 기술 B와 같은 5초
+        t.spitBan = SPIT_BAN; t.knock = 0.25; t.banBy = fs.B; ents[sp.from].hits = (ents[sp.from].hits || 0) + 1; // 마비: 모든 기술 B와 같은 2초
         if (fsp === 'lizard') t.slow = SPIT_BAN; // 낼름: 마비 동안 이동 속도 절반
         if (t.human) { say(t, `${esc(ents[sp.from].name)}의 ${fs.B}에 당했어요!<br>5초 동안 ${t.sp === 'mole' ? '점프를 못 하고 땅속 시간이 절반이에요' : '모든 기술과 점프를 못 해요'}${fsp === 'lizard' ? '<br>움직임도 절반으로 느려져요' : ''}`, 1.6); if (t === me) beep(250, 0.25, 'sine', 0.06, 120); }
         else if (ents[sp.from].human) say(ents[sp.from], `${esc(t.name)}에게 ${fs.B} 명중! 5초 동안 묶였어요`, 1.2);
@@ -2370,7 +2371,7 @@ function skillA(e) { // 기술1: 캐릭터마다 달라요
   if (e.shell > 0) return;
   throwRider(e);
   if (e.sp === 'turtle' || e.sp === 'rabbit') { e.kickCd = KICK_CD; e.kickT = 0.35; e.kc = (e.kc || 0) + 1; frontPush(e, e.sp === 'turtle' ? '박치기' : '앞발차기'); return; }
-  if (e.sp === 'squirrel') { e.kickCd = KICK_CD; e.kickT = 0.45; e.kc = (e.kc || 0) + 1; e.jc = (e.jc || 0) + 1; if (!e.jump) e.jump = { fx: e.rx, fz: e.rz, t: 0, d: 0.4, h: 0.7 };
+  if (e.sp === 'squirrel') { e.kickCd = CC_CD; e.kickT = 0.45; e.kc = (e.kc || 0) + 1; e.jc = (e.jc || 0) + 1; if (!e.jump) e.jump = { fx: e.rx, fz: e.rz, t: 0, d: 0.4, h: 0.7 };
     for (const id of edgeHits(e, e.fx, e.fy)) { const t = ents[id]; if (!guarded(t)) { t.spitBan = Math.max(t.spitBan || 0, SQ_BAN); t.banBy = '점프 박치기'; } }
     frontPush(e, '점프 박치기'); return; }
   if (e.sp === 'kangaroo') { e.kickCd = KICK_CD; e.kickT = 0.45; e.kc = (e.kc || 0) + 1; pushFar(e, edgeHits(e, e.fx, e.fy), e.fx, e.fy, '꼬리 발차기', 2); for (const c of chestsIn(edgeCells(e, e.fx, e.fy))) chestMove(c, e.fx, e.fy, 2, e); ballHit(e, edgeCells(e, e.fx, e.fy), e.fx, e.fy, 3); return; }
@@ -2386,7 +2387,7 @@ function skillA(e) { // 기술1: 캐릭터마다 달라요
   if (sp === 'cat') { pushHits(e, edgeHits(e, e.fx, e.fy), e.fx, e.fy, '냥냥펀치'); for (const c of chestsIn(edgeCells(e, e.fx, e.fy))) chestMove(c, e.fx, e.fy, 1, e); ballHit(e, edgeCells(e, e.fx, e.fy), e.fx, e.fy, 2); }
   else if (sp === 'bird') { pushHits(e, edgeHits(e, e.fy, -e.fx), e.fy, -e.fx, '날개치기'); pushHits(e, edgeHits(e, -e.fy, e.fx), -e.fy, e.fx, '날개치기'); for (const c of chestsIn(edgeCells(e, e.fy, -e.fx))) chestMove(c, e.fy, -e.fx, 1, e); for (const c of chestsIn(edgeCells(e, -e.fy, e.fx))) chestMove(c, -e.fy, e.fx, 1, e); }
 }
-function skillB(e) { // 기술2: 맞은 캐릭터를 5초 마비(두더지는 나오기)
+function skillB(e) { // 기술2: 맞은 캐릭터를 2초 마비(두더지는 나오기)
   if (phase !== 'answer' || !e.alive || e.fly) return;
   if (e.sp === 'mole') { if (e.under) emerge(e); return; }
   if (e.spitCd > 0) return;
@@ -2457,7 +2458,7 @@ function emerge(e) {
   if (!e.under) return;
   e.under = 0; e.kickCd = 3;
   if (canPlace(e, e.gx, e.gy)) { setOcc(e, e.id); e.hop = 1; updateRegion(e); return; }
-  // 위에 있던 캐릭터와 두더지가 각각 무작위 방향으로 1칸(막히면 그다음 빈 칸) 날아가요. 날아간 캐릭터는 5초 마비, 두더지는 마비 없어요
+  // 위에 있던 캐릭터와 두더지가 각각 무작위 방향으로 1칸(막히면 그다음 빈 칸) 날아가요. 날아간 캐릭터는 2초 마비, 두더지는 마비 없어요
   const o0 = occ[e.gy * W + e.gx], v = o0 >= 0 ? ents[o0] : null;
   if (v && v.alive) {
     if (v.shield || v.frozen || v.shell > 0) v.knock = 0.3; // 무적·얼음은 안 날아가요
@@ -2466,7 +2467,7 @@ function emerge(e) {
       if (L.fall) { setOcc(v, -1); v.gx = L.x; v.gy = L.y; v.jump = { fx, fz, t: 0, d: 0.3 + L.k * 0.09, h: 1.1 + L.k * 0.15 }; v.fallAfterJump = true; eliminate(v, `${esc(e.name)}이(가) 땅에서 튀어나와 벽 밖으로 날아갔어요!<br>탈락이에요`); }
       else {
         place(v, L.x, L.y); v.jump = { fx, fz, t: 0, d: 0.3 + L.k * 0.09, h: 1.1 + L.k * 0.15 };
-        v.spitBan = SPIT_BAN; v.banBy = '두더지'; e.hits = (e.hits || 0) + 1; // 날아간 캐릭터는 5초 마비
+        v.spitBan = SPIT_BAN; v.banBy = '두더지'; e.hits = (e.hits || 0) + 1; // 날아간 캐릭터는 2초 마비
         if (v.human) say(v, `${esc(e.name)}이(가) 발밑에서 튀어나와 날아갔어요!<br>5초 동안 모든 기술과 점프를 못 해요`, 1.6);
       }
     }
@@ -3508,7 +3509,7 @@ function render(dt, now) {
     if (onLob && phase === 'lobby') { // 로비 광장: 위에서 내려다보기. 가까이 보기는 맵 절반쯤과 내 캐릭터가 가운데, 전체 보기는 광장 전체를 고정 카메라로
       lobBaseV = bv.width < bv.height ? Math.PI / 2 : 0; const k = 2 * Math.tan(camera.fov * Math.PI / 360) / innerHeight, bw = bv.width, bh = bv.height, A = a + lobBase(), el = lobView === 'all' ? 0.95 : 0.72; let d, lx, lz;
       if (lobView === 'all') { const cs = Math.abs(Math.cos(A)), sn = Math.abs(Math.sin(A)), sx = (W + 3) * cs + (H + 3) * sn, sz = (W + 3) * sn + (H + 3) * cs; d = Math.max(sx / (k * bw), sz * Math.sin(el) * 1.15 / (k * bh)); lx = 0; lz = 0.6; }
-      else { d = Math.min(18, Math.max(1.3 / (0.11 * k * bh), 4.5 / (k * bw))); lx = me ? me.rx : 0; lz = me ? me.rz : 0; }
+      else { d = Math.min(18, Math.max(0.65 / (0.11 * k * bh), 4.5 / (k * bw))); lx = me ? me.rx : 0; lz = me ? me.rz : 0; }
       lobCamD = d; camPos.set(lx + Math.sin(A) * Math.cos(el) * d, 0.5 + Math.sin(el) * d, lz + Math.cos(A) * Math.cos(el) * d); camLook.set(lx, 0.5, lz);
     } else { if (onLob && !store.lbFold) lobBvH = bv.height; const bh = bv ? (onLob && store.lbFold ? Math.min(bv.height, lobBvH || bv.height * 0.45) : bv.height) : 0, r = bv ? Math.max(2.2, Math.min(16, lobbyCovV ? 2.0 * innerHeight / Math.min(bv.height, bv.width * 1.05) : 2.42 * innerHeight / bh)) : 3.4; const lx = me ? me.rx : wx(11), lz = me ? me.rz : wz(6); camPos.set(lx + Math.sin(a) * r, 0.75 + 0.34 * r, lz + Math.cos(a) * r); camLook.set(lx, 0.75, lz); // 창을 접어도 캐릭터 크기는 그대로, 광장만 넓게. 대기실: 처음엔 정면, 스크롤·드래그로 돌려 봐요. 상점·가방 칸은 머리부터 발까지 다 들어오게
     }
@@ -3687,7 +3688,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 10:40', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 11:00', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
