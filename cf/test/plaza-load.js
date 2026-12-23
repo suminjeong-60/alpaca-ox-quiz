@@ -4,7 +4,7 @@
 const WebSocket = require('ws');
 const SERVER = (process.env.SERVER || 'ws://127.0.0.1:8787').replace(/\/+$/, '');
 const HTTP = SERVER.replace(/^ws/, 'http');
-const N = +(process.env.N || 100), SECS = +(process.env.SECS || 20), SPREAD = +(process.env.SPREAD || 25), NS = process.env.NS || 'aoxt';
+const N = +(process.env.N || 100), SECS = +(process.env.SECS || 20), SPREAD = +(process.env.SPREAD || 25), NS = process.env.NS || 'aoxt', ACT = !!process.env.ACT, CHAT = !!process.env.CHAT;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const stats = async () => (await fetch(HTTP + '/plaza-stats')).json();
 (async () => {
@@ -33,6 +33,8 @@ const stats = async () => (await fetch(HTTP + '/plaza-stats')).json();
     for (const { b, ph } of walkers) {
       if (b.ws.readyState !== 1) continue;
       if (b.i === 0) { px = Math.round((px + 0.1) * 10) / 10; if (px > SPREAD) px = -SPREAD; probe.set(px, now); b.ws.send(JSON.stringify({ m: [px, 0, 1] })); sentMoves++; continue; } // 재는 봇: 늘 걸어요
+      if (ACT && Math.random() < 0.2 / 3) { b.ws.send(JSON.stringify({ a: Math.random() < 0.5 ? 'jump' : 'push', h: Math.floor(Math.random() * 10) })); sentMoves++; } // ACT=1: 3초에 한 번꼴 점프·공격
+      if (CHAT && Math.random() < 0.2 / 60) { b.ws.send(JSON.stringify({ c: '안녕 같이 퀴즈 할 사람 씨발' })); sentMoves++; } // CHAT=1: 1분에 한 줄꼴
       if (((now + ph) % 6000) < 3000) { b.d += (Math.random() - 0.5) * 0.6; b.x = Math.max(-SPREAD, Math.min(SPREAD, b.x + Math.sin(b.d) * 1.8)); b.z = Math.max(-SPREAD, Math.min(SPREAD, b.z + Math.cos(b.d) * 1.8)); b.ws.send(JSON.stringify({ m: [Math.round(b.x * 10) / 10, Math.round(b.z * 10) / 10, Math.round(b.d * 10) / 10] })); sentMoves++; }
     }
     await sleep(200);

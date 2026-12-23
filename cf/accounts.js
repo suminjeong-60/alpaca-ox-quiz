@@ -172,7 +172,8 @@ export class Acct extends DurableObject {
       const kind = b.kind === 'pet' ? 'pet' : b.kind === 'item' ? 'item' : bad('kind', '살 수 없는 물건이에요');
       const id = String(b.id || ''), price = kind === 'pet' ? (C.PETS.includes(id) ? C.PET_PRICE : null) : C.ITEMS[id];
       if (price == null) bad('id', '없는 물건이에요');
-      const cost = kind === 'item' && !(this.env && this.env.ITEM_PRICES === '1') ? 0 : price; // 모자·안경·넥타이는 지금 무료(ITEM_PRICES="1"로 켜면 값을 받아요). 펫은 늘 1,000코인
+      const on = kind === 'item' ? this.env && this.env.ITEM_PRICES === '1' : this.env && this.env.PET_PRICES === '1';
+      const cost = on ? price : 0; // 베타 동안 펫·모자·안경·넥타이 모두 무료(코인 안 줄어요). wrangler.jsonc 의 PET_PRICES / ITEM_PRICES 를 "1"로 바꾸면 값을 받아요(펫 1,000코인)
       this.ctx.storage.transactionSync(() => {
         if (this.one('SELECT 1 AS x FROM owned WHERE uid = ? AND kind = ? AND id = ?', u.id, kind, id)) bad('owned', '이미 가지고 있어요', 409);
         const left = this.one('SELECT coins FROM users WHERE id = ?', u.id).coins;

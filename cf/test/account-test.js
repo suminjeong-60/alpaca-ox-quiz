@@ -24,10 +24,11 @@ const R = Math.random().toString(36).slice(2, 7);
   r = await call('login', { email: em, password: 'wrong-pw' }); check(r._status === 401, '틀린 비밀번호는 로그인 안 됨', `(${r._ms}ms)`);
   r = await call('login', { email: 'nobody' + R + '@example.com', password: 'pw123456' }); check(r._status === 401 && r.msg === '이메일이나 비밀번호가 맞지 않아요', '없는 이메일도 같은 말(가입 여부가 드러나지 않게)', `(${r._ms}ms)`);
   r = await call('login', { email: em, password: 'pw123456' }); const A2 = r.token; check(r._status === 200 && r.me.coins === 3000 && r.me.pet === 'fox', '다른 기기에서 로그인하면 그대로 이어짐', `(${r._ms}ms)`);
-  // 구매: 펫 1,000코인, 아이템 무료
-  r = await call('buy', { kind: 'pet', id: 'wolf' }, B); check(r._status === 402, '코인이 모자라면 펫을 못 삼');
+  // 구매: 베타 동안 펫·아이템 무료(PET_PRICES="1" 로 서버를 켰을 때만 1,000코인) — 이 시험도 PET_PRICES=1 로 돌리면 유료 쪽을 봐요
+  const PRICED = process.env.PET_PRICES === '1';
+  r = await call('buy', { kind: 'pet', id: 'wolf' }, B); check(PRICED ? r._status === 402 : (r._status === 200 && r.paid === 0 && r.me.coins === 0 && r.me.pets.includes('wolf')), PRICED ? '코인이 모자라면 펫을 못 삼' : '베타: 코인이 없어도 펫을 무료로 사고 저장됨');
   r = await call('pet', { sp: 'wolf' }, A); check(r._status === 400 && r.error === 'locked', '안 산 펫은 대표펫으로 못 바꿈');
-  r = await call('buy', { kind: 'pet', id: 'wolf' }, A); check(r._status === 200 && r.me.coins === 2000 && r.me.pets.includes('wolf'), '펫 사기: 1,000코인 줄고 잠금 풀림');
+  r = await call('buy', { kind: 'pet', id: 'wolf' }, A); check(r._status === 200 && r.me.coins === (PRICED ? 2000 : 3000) && r.me.pets.includes('wolf'), PRICED ? '펫 사기: 1,000코인 줄고 잠금 풀림' : '베타: 펫을 사도 코인이 그대로, 잠금 풀림');
   r = await call('buy', { kind: 'pet', id: 'wolf' }, A2); check(r._status === 409 && r.error === 'owned', '같은 펫은 두 번 안 삼(다른 기기에서도)');
   r = await call('pet', { sp: 'wolf' }, A2); check(r._status === 200 && r.me.pet === 'wolf', '산 펫은 대표펫으로 바꿀 수 있음');
   r = await call('buy', { kind: 'item', id: 'tb1' }, B); check(r._status === 200 && r.paid === 0 && r.me.coins === 0 && r.me.items.includes('tb1'), '모자·안경·넥타이는 무료로 받고 가방에 저장');
