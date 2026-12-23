@@ -432,7 +432,7 @@ body.cover #lobby>*{visibility:hidden}
 @media (orientation:portrait){#mRoom.step2 #rRoom{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}#rRoom #roster{grid-template-columns:repeat(5,minmax(0,1fr))}#rRoom .rTop>button{padding:4px 8px;font-size:13px}}
 #rRoom .rSide .rDye .sw{padding:5px 3px 6px;align-items:center}#rRoom .rSide .rDye{overflow:visible} /* 고른 색의 테두리가 위아래로 잘리지 않게 */
 @media (orientation:portrait){#rRoom #spk.g74{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}#rRoom .rSide .rSel{flex:0 1 auto}#rRoom .rSide #bigView2{flex:1.3 1 0}} /* 세로: 얼굴을 한 줄 4개로 크게, 남는 높이는 큰 캐릭터에 */
-@media (orientation:landscape){#mRoom.step2 #rRoom{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}#rRoom .rSide{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);grid-template-rows:auto auto auto minmax(0,1fr) auto}#rRoom #spk.g74{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}#rRoom .rSide .rSel{overflow:visible}#rRoom .rSide .rBag{min-height:96px}} /* 가로: 캐릭터 선택은 한 줄 5개로 크게, 가방은 남는 높이를 다 써요 */
+@media (orientation:landscape){#mRoom.step2 #rRoom{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}#rRoom .rSide{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);grid-template-rows:auto auto auto minmax(0,1fr) auto}#rRoom #spk.g74{grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}#rRoom .rSide .rSel{overflow:visible;padding:4px 6px}#rRoom .rSide .rBag{min-height:0}#rRoom .rSide #bigView2{grid-row:2/5}#rRoom .rSide #roomNote,#rRoom .rSide #netNote{grid-column:1;grid-row:5}#rRoom .rSide .rDye .sw>*{min-width:30px;height:30px}#rRoom .rSide h3{font-size:13px}} /* 가로: 캐릭터 선택은 한 줄 5개로 크게, 가방은 남는 높이를 다 써요 */
 </style>
 </head>
 <body>
@@ -566,7 +566,7 @@ body.cover #lobby>*{visibility:hidden}
     <li>친구와 함께: 방을 만들고 방 코드나 링크를 보내면 친구가 들어와요. 공개 방은 방 찾기에서 바로, 비공개 방은 암호를 알아야 들어와요.</li>
     <li>폰에서는 조이스틱을 살짝 밀면 방향만 바뀌고, 끝까지 밀면 움직여요. 탈락하면 살아 있는 캐릭터를 골라 따라 볼 수 있어요.</li>
   </ul>
-  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 12:30</p>
+  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 12:35</p>
   </div>
 </div>
 
@@ -602,11 +602,11 @@ body.cover #lobby>*{visibility:hidden}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="preview/desk.js?v=12-24-1230"></script>
+<script src="preview/desk.js?v=12-24-1235"></script>
 <script src="props/props.js?v=1"></script>
 <script src="square/plaza.js?v=2"></script>
 <script src="square/room.js?v=1"></script>
-<script src="preview/walk.js?v=12-24-1230"></script>
-<script src="preview/game.js?v=12-24-1230"></script>
+<script src="preview/walk.js?v=12-24-1235"></script>
+<script src="preview/game.js?v=12-24-1235"></script>
 </body>
 </html>
