@@ -3293,11 +3293,16 @@ function lobbyHide(e) { // 상점·가방이 열리면 내 캐릭터만, 로비�
   if (!me) return false;
   const now = performance.now(); if (now - lobbyCovT > 100) { lobbyCovT = now; lobbyCovV = !$('mShop').classList.contains('hide') || !$('mBag').classList.contains('hide'); }
   if (lobbyCovV) return true;
-  const mx = me.rx, mz = me.rz, dx = e.rx - mx, dz = e.rz - mz; if (dx * dx + dz * dz < 1.6 * 1.6) return true;
-  const cx = camera.position.x - mx, cz = camera.position.z - mz, L2 = cx * cx + cz * cz; if (L2 < 1e-6) return false;
-  const t = (dx * cx + dz * cz) / L2; if (t <= 0) return false;
-  const px = dx - cx * Math.min(t, 1), pz = dz - cz * Math.min(t, 1); return t <= 1.05 && px * px + pz * pz < 1.15 * 1.15;
+  return false;
 }
+function lobbyFade(e) { // 로비: 카메라와 내 캐릭터 사이에 바짝 선 캐릭터만 반투명(숨기지 않아요)
+  if (!me || lobView === 'all') return false;
+  const mx = me.rx, mz = me.rz, dx = e.rx - mx, dz = e.rz - mz;
+  const cx = camera.position.x - mx, cz = camera.position.z - mz, L2 = cx * cx + cz * cz; if (L2 < 1e-6) return false;
+  const t = (dx * cx + dz * cz) / L2; if (t <= 0.02) return false;
+  const px = dx - cx * Math.min(t, 1), pz = dz - cz * Math.min(t, 1); return t <= 1.05 && px * px + pz * pz < 0.7 * 0.7 && dx * dx + dz * dz < 3.2 * 3.2;
+}
+function setFade(ms, on) { if (!!ms.faded === on || !ms.mat) return; ms.faded = on; const m = ms.mat; if (on) { if (m.__op == null) { m.__op = m.opacity; m.__tr = m.transparent; } m.transparent = true; m.opacity = 0.35; m.depthWrite = false; } else if (m.__op != null) { m.opacity = m.__op; m.transparent = m.__tr; m.depthWrite = true; } m.needsUpdate = true; } // 몸만 반투명(모자 등은 같은 재질을 함께 써서 그대로)
 function lobbyClear() { // 로비에 들어올 때: 내 캐릭터 앞(카메라 쪽)과 바로 옆 칸에 선 캐릭터는 다른 빈 자리로 비켜요
   if (!me || mode === 'client') return;
   for (const e of ents) { if (e === me || !e.alive) continue; const dx = e.gx - me.gx, dy = e.gy - me.gy; if ((Math.abs(dx) <= 1 && Math.abs(dy) <= 1) || (Math.abs(dx) <= 1 && dy > 0)) { for (let k = 0; k < 20; k++) { const s = freeCellNear(e, Math.floor(Math.random() * W), Math.floor(Math.random() * H), null); if (s && !(Math.abs(s[0] - me.gx) <= 2 && s[1] >= me.gy - 1)) { place(e, s[0], s[1]); e.rx = wx(e.gx); e.rz = wz(e.gy); break; } } } }
@@ -3506,7 +3511,8 @@ function render(dt, now) {
     if (ms.model) { const mv = Math.hypot(tx - e.rx, tz - e.rz) > 0.02 && !e.jump && !e.fly && !e.fall; ms.walk = mv ? (ms.walk || 0) + dt * 14 : 0; ms.bob = mv ? Math.abs(Math.sin(ms.walk)) * 0.09 : (ms.bob || 0) * 0.7; if (!ms.gait) y += ms.bob; } // 걷는 동안 몸 전체가 통통
     if (e.fall && !e.jump) { e.fall.v += dt * 18; e.fall.y -= e.fall.v * dt; y = e.fall.y; if (e.fall.y < -8) { ms.root.visible = false; } }
     else ms.root.visible = true;
-    if (phase === 'lobby' && e !== me && (lobbyHide(e) || (pzOn() && !e.pz))) ms.root.visible = false; // 로비·상점·가방: 다른 캐릭터가 내 캐릭터를 가리지 않게(게임 중엔 꺼짐)
+    if (phase === 'lobby' && e !== me && (lobbyHide(e) || (pzOn() && !e.pz))) ms.root.visible = false; // 상점·가방에선 내 캐릭터만
+    setFade(ms, phase === 'lobby' && e !== me && ms.root.visible && lobbyFade(e));
     if ((e.rideC || e.onChest) && !e.fall && !e.jump) y = 0.42; // 보물상자 위
     if (e.ride >= 0 && ents[e.ride] && ents[e.ride].mesh && !e.fall) { const t = ents[e.ride]; e.rx = t.rx; e.rz = t.rz; y = t.mesh.root.position.y + (t.mesh.G.top + (t.mesh.gait ? t.mesh.gait.g.position.y : 0)) * (t.size > 1 ? 2.7 : 1); } // 올라탄 도마뱀
     const iy = hidden === 1 && !e.fall && e.ride < 0 && onIce(e) ? ICE_H : 0; e.iceY = (e.iceY || 0) + (iy - (e.iceY || 0)) * Math.min(1, dt * (e.jump ? 6 : 14)); if (!e.fall) y += e.iceY;
@@ -3797,7 +3803,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 16:35', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 16:45', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
