@@ -753,8 +753,8 @@ function snakeSkin() { // 똬리 모델에서 잰 색: 등 초록 비늘, 진한
     x.fillStyle = '#8e9c68'; x.fillRect(0, 0, 128, 128);
     for (let r = 0; r < 16; r++) for (let q = 0; q < 12; q++) { const cx = q * 11 + (r % 2) * 5.5, cy = r * 8 + 4; x.fillStyle = (q * 7 + r * 3) % 5 ? '#93a26c' : '#8a9864'; x.strokeStyle = 'rgba(70,80,50,.22)'; x.lineWidth = 1; x.beginPath(); x.ellipse(cx, cy, 5.6, 4.4, 0, 0, Math.PI * 2); x.fill(); x.stroke(); }
     x.fillStyle = 'rgba(80,92,58,.16)'; x.fillRect(0, 0, 36, 26); x.fillRect(92, 0, 36, 26); // 옅은 띠(똬리의 줄무늬), 등쪽만
-    const gb = x.createLinearGradient(36, 0, 92, 0); gb.addColorStop(0, 'rgba(219,190,138,0)'); gb.addColorStop(0.25, '#dbbe8a'); gb.addColorStop(0.75, '#dbbe8a'); gb.addColorStop(1, 'rgba(219,190,138,0)'); x.fillStyle = gb; x.fillRect(36, 0, 56, 128); // 배·목 앞(머리 쪽 크림색과 같게)
-    x.strokeStyle = 'rgba(160,130,90,.25)'; x.lineWidth = 1; for (let y = 4; y < 128; y += 10) { x.beginPath(); x.moveTo(44, y); x.lineTo(84, y); x.stroke(); } // 배 비늘 줄
+    const gb = x.createLinearGradient(36, 0, 92, 0); gb.addColorStop(0, 'rgba(243,211,153,0)'); gb.addColorStop(0.25, '#f3d399'); gb.addColorStop(0.75, '#f3d399'); gb.addColorStop(1, 'rgba(243,211,153,0)'); x.fillStyle = gb; x.fillRect(36, 0, 56, 128); // 배·목 앞(머리 쪽 크림색과 같게)
+    x.strokeStyle = 'rgba(160,130,90,.1)'; x.lineWidth = 1; for (let y = 4; y < 128; y += 10) { x.beginPath(); x.moveTo(44, y); x.lineTo(84, y); x.stroke(); } // 배 비늘 줄
   } catch (e) {}
   snakeTex = new THREE.CanvasTexture(c); snakeTex.wrapS = snakeTex.wrapT = THREE.RepeatWrapping; return snakeTex;
 }
@@ -764,8 +764,10 @@ function snakeBodyGeo() { // 뼈 14개로 휘는 몸통 관(모양은 한 번만
   if (snakeGeo) return snakeGeo;
   const { N, M: R, NB, r0 } = SNK, pos = [], nor = [], uv = [], si = [], sw = [], ix = [];
   let v = 0; const seg = 1 / (N - 1);
-  for (let i = 0; i < N; i++) { const u = i / (N - 1), rr = u < 0.4 ? r0 + ((SNK.nk ? SNK.nk.r * 1.03 : r0 * SNK.top) - r0) * Math.max(0, 1 - u / 0.16) : r0 * (1 - 0.93 * Math.pow((u - 0.4) / 0.6, 1.3)), f = u * (NB - 1), b0 = Math.min(NB - 2, Math.floor(f)), w = f - b0;
-    for (let j = 0; j <= R; j++) { const ph = j / R * Math.PI * 2, x = Math.sin(ph), y = Math.cos(ph); pos.push(x * rr, y * rr, u); nor.push(x, y, 0); uv.push(j / R, u * 2.6); si.push(b0, b0 + 1, 0, 0); sw.push(1 - w, w, 0, 0); } }
+  for (let i = 0; i < N; i++) { const u = Math.pow(i / (N - 1), 1.5), rr = u < 0.4 ? r0 + ((SNK.nk ? SNK.nk.r * 1.03 : r0 * SNK.top) - r0) * Math.max(0, 1 - u / 0.16) : r0 * (1 - 0.93 * Math.pow((u - 0.4) / 0.6, 1.3)), f = u * (NB - 1), b0 = Math.min(NB - 2, Math.floor(f)), w = f - b0;
+    for (let j = 0; j <= R; j++) { const ph = j / R * Math.PI * 2, x = Math.sin(ph), y = Math.cos(ph), bl = SNK.rim ? Math.max(0, 1 - u / 0.16) : 0; let r2 = rr;
+      if (bl) { const RB = SNK.rim.length, a = (Math.atan2(-y, -x) / (Math.PI * 2) + 1) * RB, k0 = Math.floor(a) % RB, f = a - Math.floor(a), rmv = SNK.rim[k0] * (1 - f) + SNK.rim[(k0 + 1) % RB] * f; r2 = rr + (rmv * (0.78 + 0.25 * Math.max(0, Math.min(1, (u - 0.026) / 0.008))) - rr) * bl; } // 목 위쪽은 머리 테두리 모양으로(머리 안쪽 끝은 조금 가늘게 숨겨요)
+      pos.push(x * r2, y * r2, u); nor.push(x, y, 0); uv.push(j / R, u * 2.6); si.push(b0, b0 + 1, 0, 0); sw.push(1 - w, w, 0, 0); } }
   for (let i = 0; i < N - 1; i++) for (let j = 0; j < R; j++) { const a = i * (R + 1) + j, b = a + R + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); g.setIndex(ix); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 3);
@@ -777,7 +779,11 @@ function snakeSetup(ms, M) {
   if (!SNK.nk) { const p = M.hi.getAttribute('position'); let n = 0, cx = 0, cz = 0, x0 = 9, x1 = -9, z0 = 9, z1 = -9; // 자른 높이의 목 단면: 가운데와 굵기
     const hp = M.hiHead.getAttribute('position'), hix = M.hiHead.index.array; // 머리만 남긴 모양의 자른 테두리(한 높이로 맞춘 점)만
     for (let t = 0; t < hix.length; t++) { const i = hix[t]; if (Math.abs(hp.getY(i) - SNK.cut) < 0.004) { const x = hp.getX(i), z = hp.getZ(i); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } }
-    SNK.nk = x1 > x0 ? { x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: Math.min(0.17, (x1 - x0 + z1 - z0) / 4) } : { x: -0.012, z: 0.12, r: 0.14 }; }
+    SNK.nk = x1 > x0 ? { x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: Math.min(0.17, (x1 - x0 + z1 - z0) / 4) } : { x: -0.012, z: 0.12, r: 0.14 };
+    const RB = 24, rim = new Array(RB).fill(0); // 방향마다 머리 테두리까지 거리: 몸통 위 끝을 테두리 모양 그대로 맞춰 잘린 자국이 안 보이게
+    for (let t = 0; t < hix.length; t++) { const i = hix[t]; if (Math.abs(hp.getY(i) - SNK.cut) < 0.004) { const dx = hp.getX(i) - SNK.nk.x, dz = hp.getZ(i) - SNK.nk.z, k = Math.round((Math.atan2(dz, dx) / (Math.PI * 2) + 1) * RB) % RB; rim[k] = Math.max(rim[k], Math.hypot(dx, dz)); } }
+    for (let pass = 0; pass < 3; pass++) for (let k = 0; k < RB; k++) if (!rim[k]) rim[k] = Math.max(rim[(k + 1) % RB], rim[(k + RB - 1) % RB]);
+    SNK.rim = rim.map((r, k) => (r || SNK.nk.r) * 0.5 + (rim[(k + 1) % RB] || SNK.nk.r) * 0.25 + (rim[(k + RB - 1) % RB] || SNK.nk.r) * 0.25); }
   const NB = SNK.NB, bones = [], inv = [];
   for (let b = 0; b < NB; b++) { const bn = new THREE.Bone(); ms.pose.add(bn); bones.push(bn); inv.push(new THREE.Matrix4().makeTranslation(0, 0, -b / (NB - 1))); }
   const tm = new THREE.MeshLambertMaterial({ map: snakeSkin(), color: ms.mat.color, skinning: true }); // 몸 색(색변경)도 같이
@@ -1164,7 +1170,7 @@ function hatBuild(d) {
       const fl = [['#f4f0e0', 0.03, 0.0], ['#f2c94c', 0.0, 0.03], ['#f5a8b8', -0.03, 0.0], ['#c9706a', 0.0, -0.03], ['#ffffff', 0.025, 0.035]]; for (const [col, dx, dy] of fl) { const f = sph(0.026, lam(col)); f.position.set(0.13 + dx, 0.03 + dy, 0.09 + dx * 0.4); add(f); }
       for (const s of [-1, 1]) { const lf = sph(0.03, lam('#5f8f4a'), 0.5, 0.25, 1); lf.position.set(0.13 + s * 0.04, 0.02, 0.07); lf.rotation.y = s * 0.8; add(lf); } Object.assign(meta, { cr: 0.155, ch: 0.11, R: 0.27, H: 0.12 }); break; }
     case 'sunhat': { add(lathe([[0, 0.15], [0.1, 0.16], [0.15, 0.13], [0.16, 0.04], [0.165, 0], [0.165, -0.02]], m)); add(band(0.167, 0.04, lam(d.band), 0.03)); add(brim(0.16, 0.4, m, 0.0, 0.12, 0)); const bw = sph(0.03, lam(d.band), 1.4, 0.8, 0.5); bw.position.set(0.12, 0.03, 0.12); bw.rotation.y = 0.8; add(bw); Object.assign(meta, { cr: 0.165, ch: 0.15, R: 0.4, H: 0.16 }); break; }
-    case 'fascinator': { const fg = new THREE.Group(); fg.position.set(0.11, 0.02, 0.02); fg.rotation.set(-0.2, 0, -0.55); fg.scale.setScalar(1.5); add(fg); // 납작한 베이지 받침에 깃털과 장미가 비스듬히
+    case 'fascinator': { const fg = new THREE.Group(); fg.position.set(0.0, 0.05, 0.03); fg.rotation.set(-0.25, 0, -0.2); fg.scale.setScalar(1.5); add(fg); // 납작한 베이지 받침에 깃털과 장미가 비스듬히
       const base = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.018, 24), m); fg.add(base);
       [['#f2c4c4', -0.5], ['#9fd3ef', -0.2], ['#f6d9cf', 0.1], ['#86c2e8', 0.35], ['#efb4bd', 0.6]].forEach(([col, a], i) => { const f = sph(0.11, lam(col), 0.16, 1, 0.05); f.position.set(Math.sin(a) * 0.09, 0.09 + 0.01 * i, -0.02); f.rotation.set(0.15, 0, -a * 1.2); fg.add(f); });
       const puff = sph(0.035, lam('#9dd0ef')); puff.position.set(-0.01, 0.025, 0.04); fg.add(puff);
@@ -1176,7 +1182,7 @@ function hatBuild(d) {
       const bw = new THREE.Group(); bw.position.set(0, -0.33, 0.12); for (const s of [-1, 1]) { const l = sph(0.035, rbm, 1.2, 0.6, 0.4); l.position.x = s * 0.035; bw.add(l); } bw.add(sph(0.014, rbm)); add(bw); // 턱 아래 리본
       Object.assign(meta, { cr: 0.205, ch: 0.16, R: 0.22, H: 0.18 }); break; }
   }
-  if (['beanie', 'trapper', 'turban', 'bonnet', 'cloche'].includes(d.b)) meta.wrap = 1; if (['cap', 'beanie', 'beret', 'flatcap', 'trapper', 'turban', 'bonnet', 'cloche'].includes(d.b)) meta.dome = 1; if (d.b === 'cap') meta.back = 0.14; meta.low = { beanie: 0.05, cap: 0.05, cloche: 0.07, turban: 0.04, bonnet: 0.03, trapper: 0.03, beret: 0.02, flatcap: 0.02 }[d.b]; // 머리를 감싸는 모자: 머리 크기에 맞춰 깊게 써요
+  if (['beanie', 'trapper', 'turban', 'bonnet', 'cloche'].includes(d.b)) meta.wrap = 1; if (['cap', 'beanie', 'beret', 'flatcap', 'trapper', 'turban', 'bonnet', 'cloche'].includes(d.b)) meta.dome = 1; if (d.b === 'cap') meta.back = 0.14; meta.low = { beanie: 0.05, cap: 0.05, cloche: 0.07, turban: 0.04, bonnet: 0.03, trapper: 0.1, beret: 0.02, flatcap: 0.02 }[d.b]; // 머리를 감싸는 모자: 머리 크기에 맞춰 깊게 써요
   g.userData.meta = meta; return g;
 }
 const _hatC = {};
@@ -3115,9 +3121,8 @@ let padTurn = false, shiftHeld = false, padDir = null, touch = matchMedia('(poin
 function showTouch() { touch = true; $('joy').classList.remove('hide'); $('kick').classList.remove('hide'); $('spit').classList.remove('hide'); $('jumpB').classList.remove('hide'); $('turnB').classList.remove('hide'); $('keys').classList.add('hide'); }
 if (touch) showTouch();
 addEventListener('touchstart', () => { if (!touch) showTouch(); }, { once: true, passive: true });
-// 화면 조이스틱: 손가락을 민 쪽(가로·세로 중 큰 쪽)으로 한 칸씩 계속 이동
-{
-  const joy = $('joy'), knob = $('knob'); let pid = null;
+// 화면 조이스틱: 손가락을 민 쪽(가로·세로 중 큰 쪽)으로 한 칸씩 계속 이동 (게임 안, 그리고 폰 로비 광장에서 같은 조작)
+for (const [joy, knob] of [[$('joy'), $('knob')], [$('pzJoy'), $('pzJoy') && $('pzJoy').querySelector('.knob')]]) { if (!joy || !knob) continue; let pid = null;
   const setKnob = (x, y) => { knob.style.transform = `translate(${x}px,${y}px)`; };
   const moveTo = ev => {
     const r = joy.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
@@ -3233,7 +3238,8 @@ function pzMove(id, x, z, d, snap) {
 function pzGone(id) { const e = pzSlot(id); if (e) pzFree(e); }
 function pzFree(e) { e.pz = null; e.human = false; e.name = BOTS[(e.id - 1 + BOTS.length) % BOTS.length]; } // 빈 자리는 광장이 켜져 있으면 안 보여요
 function pzTick(dt) {
-  pzWant(); if (!pzOn() || !me) return;
+  pzWant(); const pj = $('pzJoy'), jOn = !!(touch && pzOn() && me && !pzBusy()); if (pj && pj.classList.contains('hide') === jOn) { pj.classList.toggle('hide', !jOn); if (!jOn) { padDir = null; padTurn = false; } } // 폰 로비: 광장이 켜졌을 때만 조이스틱
+  if (!pzOn() || !me) return;
   me.moveCd = Math.max(0, (me.moveCd || 0) - dt);
   if (!pzBusy() && me.moveCd <= 0) { const dd = heldDir(); if (dd) { const nx = me.gx + dd[0], ny = me.gy + dd[1]; me.fx = dd[0]; me.fy = dd[1]; if (nx >= 0 && ny >= 0 && nx < W && ny < H) { setOcc(me, -1); me.gx = nx; me.gy = ny; setOcc(me, me.id); } me.moveCd = MOVE_CD; } }
   PZ.move(me.gx, me.gy, Math.atan2(me.fx, me.fy)); pzPos = [me.gx, me.gy];
@@ -3592,7 +3598,7 @@ const CF_RELAY = /\.workers\.dev$/.test(location.hostname) ? location.origin : '
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY && { cf: CF_RELAY }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 07:10', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 07:50', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
