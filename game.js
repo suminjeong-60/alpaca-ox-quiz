@@ -1326,7 +1326,7 @@ const camRight = new THREE.Vector3(), tagOff = new THREE.Vector3(), YAX = new TH
 function updateTag(e, dt) { // 닉네임표와 이모지를 알파카 머리 위에
   const ms = e.mesh, kind = e === me ? 'm' : e.human ? 'h' : 'b', lv = cleanLv(e.lv), tc = hidden === 3 && e.fbt ? fbNames()[e.fbt].c : '', key = e.name + '|' + kind + '|' + lv + '|' + tc;
   if (ms.tagKey !== key) { if (ms.tag) { ms.root.remove(ms.tag); ms.tag.material.map.dispose(); ms.tag.material.dispose(); } ms.tag = nameTag(e.name, kind, lv, tc); ms.tag.position.set(0, ms.G.tagY, 0); ms.root.add(ms.tag); ms.tagKey = key; }
-  ms.tag.visible = phase !== 'lobby'; ms.tag.position.y = e.under ? 0.45 : Math.max(ms.G.tagY, ms.hatTop || 0); // 모자를 쓰면 이름표가 모자 위로
+  ms.tag.visible = phase !== 'lobby' || !!e.pz; ms.tag.position.y = e.under ? 0.45 : Math.max(ms.G.tagY, ms.hatTop || 0); // 모자를 쓰면 이름표가 모자 위로
   const spk = lv && lvTier(lv).sp; // 동·은·금 클로버는 반짝반짝
   if (spk && ms.tag.visible) {
     if (!ms.spark) { ms.spark = new THREE.Sprite(clvSparkMat); ms.spark.renderOrder = 7; ms.root.add(ms.spark); }
@@ -3035,6 +3035,7 @@ function newPreview() { // 대기실에서 보여줄 알파카들
     place(e, s[0], s[1]); e.rx = wx(e.gx); e.rz = wz(e.gy); e.fx = pick([-1, 0, 1]); e.fy = e.fx ? 0 : pick([-1, 1]);
   }
   me = ents[0]; me.fx = 0; me.fy = 1; me.lv = myLv(); me.human = true; me.mesh.mat.color.set(myColor()); setHat(me, P.hat); lobbyClear();
+  if (PZ && PZ.ok) { if (pzPos) { setOcc(me, -1); me.gx = pzPos[0]; me.gy = pzPos[1]; me.rx = wx(me.gx); me.rz = wz(me.gy); setOcc(me, me.id); } pzClearSlots(); for (const [id, q] of PZ.others) pzAdd(id, q.info, q.x, q.z, q.d); } // 캐릭터를 바꿔도 광장 사람들과 내 자리는 그대로
 }
 $('bots').addEventListener('input', ev => { P.bots = Math.max(0, Math.min(99, +ev.target.value | 0)); save(); renderRoom(); if (mode === 'host') sendRoster(); });
 $('nm').addEventListener('input', ev => { P.name = ev.target.value.slice(0, 10); save(); if (me) me.name = myName(); renderRank(); if (mode === 'host' && roster[0]) { roster[0].name = myName(); sendRoster(); renderRoom(); } else if (mode === 'client' && net) net.send(helloMsg()); });
@@ -3161,6 +3162,53 @@ function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h
 addEventListener('resize', resize); resize();
 let last = performance.now();
 const camPos = new THREE.Vector3(0, 20, 20), camLook = new THREE.Vector3(), camLookS = new THREE.Vector3();
+// ---------- 광장: Cloudflare 주소에서 열면 로비 배경에서 접속한 사람들이 같이 돌아다녀요(주소가 없거나 끊기면 지금 로비 그대로) ----------
+let PZ = null, pzRooms = [], pzRoomKey = '', pzPos = null;
+const PZ_URL = () => window.__oxPlazaUrl || (/\.workers\.dev$/.test(location.hostname) ? location.origin : '');
+const pzOn = () => !!(PZ && PZ.ok);
+const pzBusy = () => !$('mShop').classList.contains('hide') || !$('mBag').classList.contains('hide') || !$('mRoom').classList.contains('hide') || !$('mSet').classList.contains('hide');
+function pzMe() { return { n: myName(), sp: cleanSp(P.sp), c: myColor(), h: P.hat, g: P.gl, t: P.ti, lv: myLv() }; }
+function pzWant() {
+  const want = phase === 'lobby' && !inClaude && !!PZ_URL() && !!window.AoxPlaza && !!me;
+  if (want && !PZ) {
+    if (pzPos) { setOcc(me, -1); me.gx = pzPos[0]; me.gy = pzPos[1]; me.rx = wx(me.gx); me.rz = wz(me.gy); setOcc(me, me.id); } else { const sx = Math.max(1, Math.min(W - 2, 11 + Math.round((Math.random() - 0.5) * 8))), sy = Math.max(1, Math.min(H - 2, 6 + Math.round((Math.random() - 0.5) * 6))); setOcc(me, -1); me.gx = sx; me.gy = sy; me.rx = wx(sx); me.rz = wz(sy); setOcc(me, me.id); } // 광장에서는 사람마다 다른 자리에서 시작
+    try {
+      PZ = window.AoxPlaza.connect({ url: PZ_URL(), ns: 'aox1' + NET_TAG, me: pzMe(), x: me.gx, z: me.gy, d: Math.atan2(me.fx, me.fy), on: {
+        add: (id, info, x, z, d) => pzAdd(id, info, x, z, d), move: (id, x, z, d) => pzMove(id, x, z, d), gone: id => pzGone(id),
+        rooms: list => { pzRooms = Array.isArray(list) ? list.slice(0, 40) : []; renderRoomList(); }, welcome: (id, rooms) => { pzRooms = Array.isArray(rooms) ? rooms.slice(0, 40) : []; pzRoomKey = ''; renderRoomList(); },
+        status: st => { if (st === 'open') pzClearSlots(); if (st === 'closed') { pzRooms = []; renderRoomList(); } } } });
+    } catch (e) { PZ = null; }
+  }
+  if (!want && PZ) { try { PZ.close(); } catch (e) {} PZ = null; pzRooms = []; pzRoomKey = ''; for (const e of ents) if (e.pz) pzFree(e); }
+}
+function pzClearSlots() { for (const e of ents) if (e !== me && !e.pz) { setOcc(e, -1); } } // 광장이 켜지면 꾸밈용 AI는 비켜요
+function pzSlot(id) { return ents.find(e => e.pz === id); }
+function pzAdd(id, info, x, z, d) {
+  if (phase !== 'lobby' || !info) return;
+  let e = pzSlot(id) || ents.find(q => q !== me && !q.pz); if (!e) return;
+  const sp = cleanSp(info.sp), col = cleanColor(info.c);
+  if (e.sp !== sp || !e.pz) { scene.remove(e.mesh.root); e.sp = sp; e.mesh = makeAlpacaMesh(col, sp); }
+  else e.mesh.mat.color.set(col);
+  setOcc(e, -1); e.pz = id; e.name = cleanName(info.n); e.lv = cleanLv(info.lv); e.human = true; e.gl = cleanGl(info.g); e.ti = cleanTi(info.t); setHat(e, cleanHat(info.h));
+  pzMove(id, x, z, d, true);
+}
+function pzMove(id, x, z, d, snap) {
+  const e = pzSlot(id); if (!e) return;
+  e.gx = Math.max(0, Math.min(W - 1, Math.round(+x || 0))); e.gy = Math.max(0, Math.min(H - 1, Math.round(+z || 0)));
+  const a = +d || 0; e.fx = Math.round(Math.sin(a)); e.fy = Math.round(Math.cos(a)); if (!e.fx && !e.fy) e.fy = 1;
+  if (snap) { e.rx = wx(e.gx); e.rz = wz(e.gy); }
+}
+function pzGone(id) { const e = pzSlot(id); if (e) pzFree(e); }
+function pzFree(e) { e.pz = null; e.human = false; e.name = BOTS[(e.id - 1 + BOTS.length) % BOTS.length]; } // 빈 자리는 광장이 켜져 있으면 안 보여요
+function pzTick(dt) {
+  pzWant(); if (!pzOn() || !me) return;
+  me.moveCd = Math.max(0, (me.moveCd || 0) - dt);
+  if (!pzBusy() && me.moveCd <= 0) { const dd = heldDir(); if (dd) { const nx = me.gx + dd[0], ny = me.gy + dd[1]; me.fx = dd[0]; me.fy = dd[1]; if (nx >= 0 && ny >= 0 && nx < W && ny < H) { setOcc(me, -1); me.gx = nx; me.gy = ny; setOcc(me, me.id); } me.moveCd = MOVE_CD; } }
+  PZ.move(me.gx, me.gy, Math.atan2(me.fx, me.fy)); pzPos = [me.gx, me.gy];
+  if ((pzTick.t = (pzTick.t || 0) - dt) <= 0) { pzTick.t = 2; const mk = JSON.stringify(pzMe()); if (mk !== pzTick.mk) { pzTick.mk = mk; PZ.setMe(pzMe()); } } // 이름·옷이 바뀌면 알려요
+  const host = mode === 'host' && hostOpen && roomCode, room = host ? { c: roomCode, n: roomName || myName() + '의 방', p: Math.max(1, roster.length), mx: 12, lk: !!roomPriv, md: gameMode, st: 'wait' } : null, rk = room ? JSON.stringify(room) : '';
+  if (rk !== pzRoomKey) { pzRoomKey = rk; if (room) PZ.announceRoom(room); else PZ.removeRoom(); }
+}
 function update(dt) {
   if (mode === 'client') { clientUpdate(dt); return; }
   pt += dt; clock += dt;
@@ -3237,7 +3285,7 @@ function render(dt, now) {
     if (ms.model) { const mv = Math.hypot(tx - e.rx, tz - e.rz) > 0.02 && !e.jump && !e.fly && !e.fall; ms.walk = mv ? (ms.walk || 0) + dt * 14 : 0; ms.bob = mv ? Math.abs(Math.sin(ms.walk)) * 0.09 : (ms.bob || 0) * 0.7; y += ms.bob; } // 걷는 동안 몸 전체가 통통
     if (e.fall && !e.jump) { e.fall.v += dt * 18; e.fall.y -= e.fall.v * dt; y = e.fall.y; if (e.fall.y < -8) { ms.root.visible = false; } }
     else ms.root.visible = true;
-    if (phase === 'lobby' && e !== me && lobbyHide(e)) ms.root.visible = false; // 로비·상점·가방: 다른 캐릭터가 내 캐릭터를 가리지 않게(게임 중엔 꺼짐)
+    if (phase === 'lobby' && e !== me && (lobbyHide(e) || (pzOn() && !e.pz))) ms.root.visible = false; // 로비·상점·가방: 다른 캐릭터가 내 캐릭터를 가리지 않게(게임 중엔 꺼짐)
     if ((e.rideC || e.onChest) && !e.fall && !e.jump) y = 0.42; // 보물상자 위
     if (e.ride >= 0 && ents[e.ride] && ents[e.ride].mesh && !e.fall) { const t = ents[e.ride]; e.rx = t.rx; e.rz = t.rz; y = t.mesh.root.position.y + t.mesh.G.top * (t.size > 1 ? 2.7 : 1); } // 올라탄 도마뱀
     const iy = hidden === 1 && !e.fall && e.ride < 0 && onIce(e) ? ICE_H : 0; e.iceY = (e.iceY || 0) + (iy - (e.iceY || 0)) * Math.min(1, dt * (e.jump ? 6 : 14)); if (!e.fall) y += e.iceY;
@@ -3338,7 +3386,7 @@ function render(dt, now) {
   // 카메라
   const narrow = innerWidth / innerHeight < 0.8;
   if (phase === 'lobby' || phase === 'loading') {
-    const bv = bigRect(), a = lobbyAng, r = bv ? Math.max(2.2, Math.min(16, lobbyCovV ? 2.0 * innerHeight / Math.min(bv.height, bv.width * 1.05) : 2.25 * innerHeight / bv.height)) : 3.4; camPos.set(wx(11) + Math.sin(a) * r, 0.75 + 0.34 * r, wz(6) + Math.cos(a) * r); camLook.set(wx(11), 0.75, wz(6)); // 대기실: 처음엔 정면, 스크롤·드래그로 돌려 봐요. 상점·가방 칸은 머리부터 발까지 다 들어오게
+    const bv = bigRect(), a = lobbyAng, r = bv ? Math.max(2.2, Math.min(16, lobbyCovV ? 2.0 * innerHeight / Math.min(bv.height, bv.width * 1.05) : 2.25 * innerHeight / bv.height)) : 3.4; const lx = me ? me.rx : wx(11), lz = me ? me.rz : wz(6); camPos.set(lx + Math.sin(a) * r, 0.75 + 0.34 * r, lz + Math.cos(a) * r); camLook.set(lx, 0.75, lz); // 대기실: 처음엔 정면, 스크롤·드래그로 돌려 봐요. 상점·가방 칸은 머리부터 발까지 다 들어오게
   } else if ((camMode === 'follow' && me && me.alive) || (specE && specE.alive && me && !me.alive)) {
     const f = me.alive ? me : specE, big = f.size > 1 ? 1.8 : 1; camPos.set(f.rx * 0.85, (narrow ? 11 : 8) * big, f.rz + (narrow ? 9 : 8) * big); camLook.set(f.rx * 0.9, 0, f.rz - 1.5);
   } else { camPos.set(0, narrow ? 46 : 21, narrow ? 24 : 15); camLook.set(0, 0, 0.5); }
@@ -3354,6 +3402,7 @@ function render(dt, now) {
 }
 function loop(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  try { if (phase === 'lobby') pzTick(dt); else if (PZ) pzWant(); } catch (e) {} // 광장: 로비에서만 켜고, 퀴즈에 들어가면 닫아요
   if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') { const sub = speed === 3 ? 3 : 1; for (let i = 0; i < sub; i++) update(dt); }
   render(dt, now);
   requestAnimationFrame(loop);
@@ -3507,11 +3556,11 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 // 친구 방 연결: 직접 연결(PeerJS)과 중계 서버(Supabase 실시간 + 무료 공개 MQTT)를 함께 써요. 먼저 붙는 쪽으로 들어가요
 const SB_URL = 'https://itcyydbdcxgegvsbcgmv.supabase.co', SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml0Y3l5ZGJkY3hnZWd2c2JjZ212Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQxMjY1NzMsImV4cCI6MjEwOTcwMjU3M30.6HJwqOe49_5TbFn3puQ4WZgM5t9AJLRUxbJYHZ_eEsU'; // 공개(anon) 키: 브라우저에 넣어도 되는 키예요. 실시간 방송만 써요
-const CF_RELAY = ''; // Cloudflare 중계 주소(relay-cf 를 배포한 뒤 https://alpaca-ox-relay.<계정>.workers.dev 를 넣어요). 비어 있으면 안 써요
+const CF_RELAY = /\.workers\.dev$/.test(location.hostname) ? location.origin : ''; // Cloudflare 무료 주소에서 열면 같은 주소의 중계를 써요 // Cloudflare 중계 주소(relay-cf 를 배포한 뒤 https://alpaca-ox-relay.<계정>.workers.dev 를 넣어요). 비어 있으면 안 써요
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY && { cf: CF_RELAY }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 04:30', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 05:10', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
@@ -3571,7 +3620,9 @@ function boardIn(p) {
 }
 function renderRoomList() {
   const ul = $('roomList'); if (!ul || $('vMain').classList.contains('hide') || $('mRoom').classList.contains('hide')) return;
-  const now = Date.now(), rs = Object.values(boardRooms).filter(r => now - r.t <= BOARD_TTL && r.c !== roomCode).sort((a, b) => (a.s === 'p') - (b.s === 'p') || (a.k >= 12) - (b.k >= 12) || b.t - a.t);
+  const now = Date.now(), pzr = pzRooms.filter(r => r && typeof r.c === 'string' && /^[A-Z2-9]{5}$/.test(r.c)).map(r => ({ c: r.c, n: cleanName(r.by || ''), r: cleanRoomName(r.n), p: r.lk ? 1 : 0, g: r.md === 'team' ? 'team' : 'solo', k: Math.max(1, Math.min(12, r.p | 0)), s: r.st === 'play' ? 'p' : 'w', a: cleanSp(r.sp), l: 0, t: now }));
+  const all = Object.assign({}, boardRooms); for (const r of pzr) all[r.c] = Object.assign({}, all[r.c] || {}, r); // 광장 목록과 중계 목록을 합쳐요
+  const rs = Object.values(all).filter(r => now - r.t <= BOARD_TTL && r.c !== roomCode).sort((a, b) => (a.s === 'p') - (b.s === 'p') || (a.k >= 12) - (b.k >= 12) || b.t - a.t);
   const html = rs.map(r => { const ic = SP_ICON[r.a] ? `<img src="${SP_ICON[r.a]}" alt="">` : (SPECIES[r.a] || SPECIES.alpaca).i, st = r.s === 'p' ? '<b class="rst">게임 중</b>' : r.k >= 12 ? '<b class="rst">가득 참</b>' : `<button data-c="${r.c}"${r.p ? ' data-p="1"' : ''}>${r.p ? '🔒 들어가기' : '들어가기'}</button>`;
     return `<li class="${r.s === 'p' || r.k >= 12 ? 'off' : ''}"><span class="ri">${ic}</span><span class="rn"><b>${r.p ? '🔒 ' : ''}${esc(r.r || r.n + '의 방')}</b><small>방장 ${esc(r.n)} · ${r.g === 'team' ? '팀전' : '개인전'} · ${r.k}/12명 · ${r.p ? '비공개' : '공개'}</small></span>${st}</li>`; }).join('');
   if (ul.innerHTML !== html) ul.innerHTML = html;
@@ -3663,7 +3714,7 @@ function peerTransport() {
   return T;
 }
 function netNote(t, warn) { for (const id of ['netNote', 'netNote1']) { const n = $(id); if (n) { n.textContent = t; n.classList.toggle('warn', !!warn); } } const l = $('lnet'); if (l) { l.textContent = t; l.classList.toggle('warn', !!warn); } }
-const SITE = 'https://suminjeong-60.github.io/alpaca-ox-quiz/';
+const SITE = /\.workers\.dev$/.test(location.hostname) ? location.origin + '/' + (NET_TAG ? 'preview/' : '') : 'https://suminjeong-60.github.io/alpaca-ox-quiz/';
 function netBlocked() { // 친구 방을 못 여는 이유를 바로 알려요
   if (window.__oxTransport) return false;
   if (inClaude) { netNote(`이 Claude 페이지에서는 친구 방을 만들 수 없어요. 게임 웹사이트 ${SITE} 에서 만들어 주세요.`, true); return true; }
@@ -4174,7 +4225,7 @@ $('dyeBtn').onclick = openDye; $('bagBtn').onclick = openBag; $('dyeBtn2').oncli
 { const cov = () => document.body.classList.toggle('cover', !$('mShop').classList.contains('hide') || !$('mBag').classList.contains('hide') || (!$('mRoom').classList.contains('hide') && $('mRoom').classList.contains('step2'))); const mo = new MutationObserver(cov); for (const id of ['mShop', 'mBag', 'mRoom']) mo.observe($(id), { attributes: true, attributeFilter: ['class'] }); } // 창이 열리면 로비 단추는 가려요(3D 캐릭터는 보이게)
 $('dyeClose').onclick = () => $('mDye').classList.add('hide'); $('bagClose').onclick = () => { $('mBag').classList.add('hide'); if (peekSp) { peekSp = null; newPreview(); renderLobby(); } };
 for (const id of ['mDye', 'mBag']) $(id).addEventListener('click', ev => { if (ev.target.id === id) $(id).classList.add('hide'); });
-$('roomList').addEventListener('click', ev => { const b = ev.target.closest('button[data-c]'); if (!b || net) return; const c = b.dataset.c; if (!/^[A-Z2-9]{5}$/.test(c)) return; if (b.dataset.p) { const r = boardRooms[c]; askPw({ c, n: r ? (r.r || r.n + '의 방') : '' }); return; } joinKey = ''; $('code').value = c; view = 'room'; gameMode = 'solo'; myReady = false; joinRoom(c); boardWant(); renderRoom(); });
+$('roomList').addEventListener('click', ev => { const b = ev.target.closest('button[data-c]'); if (!b || net) return; const c = b.dataset.c; if (!/^[A-Z2-9]{5}$/.test(c)) return; if (b.dataset.p) { const r = boardRooms[c] || (() => { const q = pzRooms.find(x => x && x.c === c); return q && { r: cleanRoomName(q.n), n: cleanName(q.by) }; })(); askPw({ c, n: r ? (r.r || r.n + '의 방') : '' }); return; } joinKey = ''; $('code').value = c; view = 'room'; gameMode = 'solo'; myReady = false; joinRoom(c); boardWant(); renderRoom(); });
 [...$('gmSeg').children].forEach(b => b.onclick = () => { if (mode === 'client') return; gameMode = b.dataset.g; if (mode === 'host') { for (const p of roster) p.color = gameMode === 'team' ? TEAMS[p.team === 'W' ? 'W' : 'B'].c : p.color; roomProfile(); sendRoster(); } if (me && phase === 'lobby') me.mesh.mat.color.set(myColor()); renderRoom(); });
 [...$('teamSeg').children].forEach(b => b.onclick = () => { P.team = b.dataset.t === 'W' ? 'W' : 'B'; save(); roomProfile(); renderRoom(); });
 $('setRep').onclick = () => setRep();
@@ -4210,6 +4261,6 @@ async function boot() {
   requestAnimationFrame(t => { last = t; loop(t); });
 }
 // 테스트·디버그용 훅
-window.__ox = { get P() { return P; }, lobbyHide, lobbyClear, get lobbyAng() { return lobbyAng; }, showResults, placeOrder, snap: () => snapshot(), hidFromSnap, get ball() { return ball; }, clearBall() { ball = null; for (const e of ents) e.fbt = null; }, kickBall, get hidBy() { return hidBy; }, set hidBy(v) { hidBy = v; }, nextStage, get FB() { return FB; }, get hidden() { return hidden; }, get giant() { return giant; }, get coins() { return coins; }, hidWhite, startHidden, useIce, get heartCards() { return heartCards; }, drawCard, CARDS, setPending2(p) { pending = p; }, startRound, get arena() { return arena; }, get af() { return af; }, applyArena, planArena, grabOne, pushChain, ARENAS, get chests() { return chests; }, silvers, chestNew, fearTick, jump, emerge, eliminate, get storms() { return storms; }, fieldBox, fields, lvOf, LV_NEED, get xp() { return P.xp; }, get model() { return alpacaModel; }, get models() { return models; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, occ: () => occ, W, H };
+window.__ox = { get P() { return P; }, pzOn, pzTick, get PZ() { return PZ; }, get pzRooms() { return pzRooms; }, lobbyHide, lobbyClear, get lobbyAng() { return lobbyAng; }, showResults, placeOrder, snap: () => snapshot(), hidFromSnap, get ball() { return ball; }, clearBall() { ball = null; for (const e of ents) e.fbt = null; }, kickBall, get hidBy() { return hidBy; }, set hidBy(v) { hidBy = v; }, nextStage, get FB() { return FB; }, get hidden() { return hidden; }, get giant() { return giant; }, get coins() { return coins; }, hidWhite, startHidden, useIce, get heartCards() { return heartCards; }, drawCard, CARDS, setPending2(p) { pending = p; }, startRound, get arena() { return arena; }, get af() { return af; }, applyArena, planArena, grabOne, pushChain, ARENAS, get chests() { return chests; }, silvers, chestNew, fearTick, jump, emerge, eliminate, get storms() { return storms; }, fieldBox, fields, lvOf, LV_NEED, get xp() { return P.xp; }, get model() { return alpacaModel; }, get models() { return models; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, occ: () => occ, W, H };
 boot();
 }
