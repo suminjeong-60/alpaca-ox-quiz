@@ -383,6 +383,7 @@ body.cover #lobby>*{visibility:hidden}
 @media (max-aspect-ratio:4/5){#lobby{grid-template-rows:auto minmax(0,1fr);grid-template-areas:"left top" "left mid"}#lbMid{grid-template-rows:minmax(0,1fr)}}
 #lbDock{position:absolute;right:4px;bottom:40px;width:min(250px,56%);display:flex;flex-direction:column;gap:5px;pointer-events:auto;z-index:3}
 #chatLog{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;max-height:118px;overflow:hidden}
+#lbDock:not(.typing) #chatLog{max-height:66px;opacity:.82;pointer-events:none}#lbDock:not(.typing) #chatLog li{background:rgba(255,255,255,.62);font-size:11.5px;padding:1px 7px} /* 12-24: 쌓인 글은 세 줄쯤만 작게 비쳐 보이게(쓸 때는 더 많이) */
 #chatLog li{background:rgba(255,255,255,.85);border-radius:10px;padding:2px 8px;font-size:12.5px;line-height:1.35;color:var(--ink);overflow-wrap:anywhere}
 #chatLog li b{font:13px Jua,sans-serif;color:#6a4fd8;margin-right:5px}
 #chatF{display:flex;gap:4px}#chatIn{flex:1;min-width:0;min-height:38px;border-radius:12px;border:2px solid #e6dccb;padding:0 10px;font-size:16px;background:rgba(255,255,255,.95)}
@@ -573,7 +574,7 @@ body.cover #lobby>*{visibility:hidden}
     <li>친구와 함께: 방을 만들고 방 코드나 링크를 보내면 친구가 들어와요. 공개 방은 방 찾기에서 바로, 비공개 방은 암호를 알아야 들어와요.</li>
     <li>폰에서는 조이스틱을 살짝 밀면 방향만 바뀌고, 끝까지 밀면 움직여요. 탈락하면 살아 있는 캐릭터를 골라 따라 볼 수 있어요.</li>
   </ul>
-  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 17:00</p>
+  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 17:15</p>
   </div>
 </div>
 
@@ -609,11 +610,11 @@ body.cover #lobby>*{visibility:hidden}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="desk.js?v=12-24-1700"></script>
+<script src="desk.js?v=12-24-1715"></script>
 <script src="props/props.js?v=1"></script>
 <script src="square/plaza.js?v=2"></script>
 <script src="square/room.js?v=1"></script>
-<script src="walk.js?v=12-24-1700"></script>
-<script src="game.js?v=12-24-1700"></script>
+<script src="walk.js?v=12-24-1715"></script>
+<script src="game.js?v=12-24-1715"></script>
 </body>
 </html>
