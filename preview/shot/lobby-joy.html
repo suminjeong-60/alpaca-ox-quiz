@@ -374,7 +374,7 @@ body.cover #lobby>*{visibility:hidden}
 #lbMid{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 @media (max-aspect-ratio:4/5){#lobby{grid-template-rows:auto minmax(0,1fr);grid-template-areas:"left top" "left mid"}#lbMid{grid-template-rows:minmax(0,1fr)}}
 #lbDock{position:absolute;right:4px;bottom:40px;width:min(250px,56%);display:flex;flex-direction:column;gap:5px;pointer-events:auto;z-index:3}
-#chatLog{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;max-height:92px;overflow:hidden}
+#chatLog{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;max-height:118px;overflow:hidden}
 #chatLog li{background:rgba(255,255,255,.85);border-radius:10px;padding:2px 8px;font-size:12.5px;line-height:1.35;color:var(--ink);overflow-wrap:anywhere}
 #chatLog li b{font:13px Jua,sans-serif;color:#6a4fd8;margin-right:5px}
 #chatF{display:flex;gap:4px}#chatIn{flex:1;min-width:0;min-height:38px;border-radius:12px;border:2px solid #e6dccb;padding:0 10px;font-size:16px;background:rgba(255,255,255,.95)}
@@ -388,6 +388,11 @@ body.cover #lobby>*{visibility:hidden}
 .lpBox #friends{position:static!important;width:auto!important;max-height:none!important;min-height:0;margin:0!important;overflow-y:auto;box-shadow:none!important;background:#fffaf0;border-radius:14px;padding:8px;display:block}.lpBox #friends.hide{display:block}
 @media (max-aspect-ratio:4/5){.lpBox{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.7fr) minmax(0,1fr);height:88vh;height:88dvh}}
 @media (max-height:500px) and (min-aspect-ratio:4/5){.lpBox{height:94vh;height:94dvh;padding-top:40px}.lpBox .lpT{top:8px;font-size:17px}#chatLog{max-height:64px}.selBtn{min-height:36px;font-size:15px}#chatIn,#chatSend{min-height:34px}}
+#pzAct{position:absolute;right:4px;bottom:36px;width:176px;height:150px;pointer-events:none;z-index:3}#pzAct.hide{display:none}
+#pzAct button{position:absolute;border-radius:50%;pointer-events:auto;touch-action:none;line-height:1.1;padding:0;box-shadow:0 4px 0 rgba(0,0,0,.18)}
+#pzKick{right:0;bottom:0;width:88px;height:88px;background:var(--acc);font-size:17px}#pzSpit{right:94px;bottom:0;width:68px;height:68px;background:#8fe3ff;font-size:15px}#pzJump{right:10px;bottom:96px;width:62px;height:62px;background:#c9f2c7;font-size:15px}
+#bigView.act #lbDock{bottom:194px}
+@media (max-height:500px) and (min-aspect-ratio:4/5){#pzAct{width:150px;height:126px}#pzKick{width:74px;height:74px;font-size:15px}#pzSpit{right:80px;width:58px;height:58px;font-size:13px}#pzJump{right:8px;bottom:80px;width:52px;height:52px;font-size:13px}#bigView.act #lbDock{bottom:36px;right:166px;width:min(230px,40%)}#pzJoy{width:96px;height:96px}}
 </style>
 </head>
 <body class="">
@@ -412,7 +417,7 @@ body.cover #lobby>*{visibility:hidden}
   </div>
   <div id="auS3" class="hide">
     <p class="auQ">나와 함께할 대표펫을 한 마리 골라 주세요</p>
-    <p class="auSub">고른 펫만 열려요. 다른 펫은 상점에서 🪙 1,000으로 열 수 있어요.</p>
+    <p class="auSub">고른 펫만 열려요. 다른 펫은 상점에서 열 수 있어요(🪙 1,000, 베타 동안은 무료).</p>
     <div id="auPets" class="auPets" aria-label="대표펫"></div>
     <p id="auErr3" class="pwErr"></p>
     <div class="buyBtns"><button id="auBack3">뒤로</button><button id="auPetGo" class="main" disabled="">펫을 골라 주세요</button></div>
@@ -441,7 +446,7 @@ body.cover #lobby>*{visibility:hidden}
   <div id="lbTop"><div class="lobBtns" id="lobBtns"><button id="shopBtn">🛍️ 상점</button><button id="setBtn">⚙️ 환경설정</button></div></div>
   <nav id="lbLeft" aria-label="로비 메뉴"><button id="mkRoom" class="lbB"><span>🏠</span>방 만들기</button><button id="findRoom" class="lbB"><span>🔍</span>방 찾기</button><button id="dyeBtn" class="lbB"><span>🎨</span>색변경</button><button id="bagBtn" class="lbB bag"><span>🎒</span>가방</button></nav>
   <div id="lbMid">
-    <div id="bigView" class="bv"><b class="bvName" id="bvName">알파카</b><div class="bvTag" id="bvTag"><b class="lvN">Lv 1</b><span class="nk">나의 알파카</span></div><div id="pzJoy" class="" aria-label="광장 이동 조이스틱"><div class="knob" style="transform: translate(0px,0px);"></div></div><div id="lbDock"><ol id="chatLog" aria-live="polite" aria-label="채팅"></ol><form id="chatF" autocomplete="off"><input id="chatIn" maxlength="60" placeholder="채팅" aria-label="채팅" enterkeyhint="send"><button id="chatSend" type="submit">보내기</button></form><button id="selBtn" class="selBtn" aria-expanded="false">캐릭터선택</button></div></div>
+    <div id="bigView" class="bv act"><b class="bvName" id="bvName">알파카</b><div class="bvTag" id="bvTag"><b class="lvN">Lv 1</b><span class="nk">나의 알파카</span></div><div id="pzJoy" class="" aria-label="광장 이동 조이스틱"><div class="knob" style="transform: translate(0px,0px);"></div></div><div id="pzAct" class=""><button id="pzSpit" aria-label="침뱉기">침<br>뱉기</button><button id="pzJump" aria-label="점프">점프</button><button id="pzKick" aria-label="뒷발차기">뒷발<br>차기</button></div><div id="lbDock"><ol id="chatLog" aria-live="polite" aria-label="채팅"></ol><form id="chatF" autocomplete="off"><input id="chatIn" maxlength="60" placeholder="채팅" aria-label="채팅" enterkeyhint="send"><button id="chatSend" type="submit">보내기</button></form><button id="selBtn" class="selBtn" aria-expanded="false">캐릭터선택</button></div></div>
     
   </div>
   
@@ -537,7 +542,7 @@ body.cover #lobby>*{visibility:hidden}
     <li>답을 고르는 동안 정답 칸에 가장 먼저 들어가 버티는 알파카가 금색으로 반짝여요. 1등이 바뀌면 금색도 옮겨 가요.</li>
     <li>끝까지 살아남으면 100포인트, 점수 1·2·3등은 100·50·20포인트를 더 받아요. 모두 탈락하면 그 자리에서 게임이 끝나고, 가장 늦게 탈락한 순서(같으면 점수 순)로 1·2·3등이 100·50·20포인트를 받아요.</li>
   </ul>
-  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 08:30</p>
+  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 09:20</p>
   </div>
 </div>
 

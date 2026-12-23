@@ -3242,7 +3242,7 @@ function pzMove(id, x, z, d, snap) {
 function pzGone(id) { const e = pzSlot(id); if (e) pzFree(e); }
 function pzFree(e) { e.pz = null; e.human = false; e.name = BOTS[(e.id - 1 + BOTS.length) % BOTS.length]; } // 빈 자리는 광장이 켜져 있으면 안 보여요
 function pzTick(dt) {
-  pzWant(); const pj = $('pzJoy'), jOn = !!(touch && pzOn() && me && !pzBusy()); if (pj && pj.classList.contains('hide') === jOn) { pj.classList.toggle('hide', !jOn); if (!jOn) { padDir = null; padTurn = false; } } // 폰 로비: 광장이 켜졌을 때만 조이스틱
+  pzWant(); const pj = $('pzJoy'), jOn = !!(touch && pzOn() && me && !pzBusy()); if (pj && pj.classList.contains('hide') === jOn) { pj.classList.toggle('hide', !jOn); $('pzAct').classList.toggle('hide', !jOn); $('bigView').classList.toggle('act', jOn); if (!jOn) { padDir = null; padTurn = false; } } // 폰 로비: 광장이 켜졌을 때만 조이스틱(왼쪽 아래)과 점프·스킬(오른쪽 아래) // 폰 로비: 광장이 켜졌을 때만 조이스틱
   if (!pzOn() || !me) return;
   me.moveCd = Math.max(0, (me.moveCd || 0) - dt);
   if (!pzBusy() && me.moveCd <= 0) { const dd = heldDir(); if (dd) { const nx = me.gx + dd[0], ny = me.gy + dd[1]; me.fx = dd[0]; me.fy = dd[1]; if (nx >= 0 && ny >= 0 && nx < W && ny < H) { setOcc(me, -1); me.gx = nx; me.gy = ny; setOcc(me, me.id); } me.moveCd = MOVE_CD; } }
@@ -3602,7 +3602,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 09:00', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 09:20', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
@@ -4058,7 +4058,7 @@ function renderShop() { // 클로버 상점: 왼쪽 고른 캐릭터·보유 캐
   ownTiles('shopOwn'); renderBig();
   $('coinTxt').textContent = `🪙 ${(P.coins | 0).toLocaleString()}`;
   [...$('shopSeg').children].forEach(b => { b.classList.toggle('on', b.dataset.c === shopKind); b.onclick = () => { shopKind = b.dataset.c; shopPrevClear(); renderShop(); }; });
-  const price = (own, p) => own ? '' : BETA_FREE && shopKind !== 'sp' ? (p ? `<s>🪙 ${p}</s> 베타 무료` : '베타 무료') : p ? `🪙 ${p}` : '준비 중';
+  const price = (own, p) => own ? '' : BETA_FREE ? (p ? `<s>🪙 ${p}</s> 베타 무료` : '베타 무료') : p ? `🪙 ${p}` : '준비 중';
   const card = (key, icon, name, own, on, pr) => `<div class="shItem${on ? ' on' : ''}${own ? '' : ' lk'}"><button class="pv" data-v="${key}" aria-label="${name} 미리 보기"><span class="ic">${icon}</span><b>${name}</b></button><div class="shRow">${on ? '<span class="wearing">착용 중</span>' : own ? `<button class="wear" data-w="${key}">착용하기</button>` : `<span class="pr">🪙 ${pr}</span><button class="buy" data-b="${key}">구매하기</button>`}</div></div>`;
   if (shopKind === 'sp') { // 애니멀: 그림을 누르면 크게보기로 보고, 구매하기로 사요
     $('shopL').innerHTML = SP_KEYS.map(k => card(k, `<span class="spI">${SP_ICON[k] ? `<img src="${SP_ICON[k]}" alt="">` : SPECIES[k].i}</span>`, SPECIES[k].n, ownSp(k), P.sp === k && !peekSp, SP_PRICE[k] || 1000).replace('>착용 중<', '>선택 중<').replace('>착용하기<', '>고르기<')).join('');
@@ -4089,8 +4089,8 @@ function buyInfo(id) { if (shopKind === 'sp') { const k = cleanSp(id); return { 
   const S = SHOP[shopKind], it = S && S.list.find(x => x.id === id); return it && it.id !== 'none' ? { id: it.id, name: it.name, price: it.price, icon: itemIc(it.id) } : null; }
 function buyAsk(id) { // 정말 구매하시겠습니까?
   const B = buyInfo(id); if (!B || (B.sp ? ownSp(B.id) : P.owned.includes(B.id))) return; buyWhat = B; buyBusy = false;
-  const short = !(BETA_FREE && !B.sp) && (P.coins | 0) < B.price; // 펫은 코인이 실제로 줄고, 모자·안경·넥타이는 베타 동안 무료
-  $('buyIc').innerHTML = B.icon; $('buyName').textContent = B.name; $('buyPrice').innerHTML = BETA_FREE && !B.sp ? `<s>🪙 ${B.price}</s> 베타 무료` : `🪙 ${B.price}`;
+  const short = !BETA_FREE && (P.coins | 0) < B.price; // 베타 동안은 펫·모자·안경·넥타이 모두 무료(구매하기를 눌러야 열려요)
+  $('buyIc').innerHTML = B.icon; $('buyName').textContent = B.name; $('buyPrice').innerHTML = BETA_FREE ? `<s>🪙 ${B.price}</s> 베타 무료` : `🪙 ${B.price}`;
   $('buyQ').textContent = short ? `코인이 부족해요. ${B.price - (P.coins | 0)}개가 더 있어야 해요.` : '정말 구매하시겠습니까?';
   $('buyOk').disabled = short; $('buyOk').classList.toggle('hide', short); $('mBuy').classList.remove('hide');
 }
@@ -4100,7 +4100,7 @@ function buyDo() {
   if (ACCT_ON) { $('buyOk').disabled = true; acctBuy(B).then(r => { // 로그인했으면 서버가 코인 확인·차감·잠금 해제
     if (r.error && r.status !== 409) { buyBusy = false; $('buyQ').textContent = r.status === 402 ? '코인이 부족해요.' : (r.msg || '사지 못했어요. 다시 눌러 주세요.'); $('buyOk').disabled = r.status === 402; return; }
     beep(880, 0.1, 'triangle'); $('mBuy').classList.add('hide'); buyWhat = null; renderShop(); $('shopNote').textContent = `${B.name}을(를) 샀어요. 가방에 넣었어요.`; }); return; }
-  if (!(BETA_FREE && !B.sp)) { if ((P.coins | 0) < B.price) { $('buyQ').textContent = '코인이 부족해요.'; $('buyOk').disabled = true; return; } P.coins = (P.coins | 0) - B.price; }
+  if (!BETA_FREE) { if ((P.coins | 0) < B.price) { $('buyQ').textContent = '코인이 부족해요.'; $('buyOk').disabled = true; return; } P.coins = (P.coins | 0) - B.price; }
   if (B.sp) P.ownSp.push(B.id); else P.owned.push(B.id); save(); beep(880, 0.1, 'triangle'); // 사면 가방으로(바로 쓰지는 않아요)
   $('mBuy').classList.add('hide'); buyWhat = null; renderShop(); $('shopNote').textContent = `${B.name}을(를) 샀어요. 가방에 넣었어요.`;
 }
@@ -4268,6 +4268,13 @@ $('rClose').onclick = () => { // ✕: 고르는 단계면 창만 닫고, 방 안
   closeArm = 0; leaveRoom(mode === 'client' ? '방에서 나왔어요' : '');
 };
 $('backLobby').onclick = () => $('rClose').onclick();
+function pzAct(kind) { // 광장: 게임과 같은 점프·스킬 버튼(상자·얼음은 서버가 정하면 함께)
+  if (phase !== 'lobby' || !me || !pzOn() || pzBusy()) return;
+  if (kind === 'jump') { if (!me.jump) me.jump = { fx: me.rx, fz: me.rz, t: 0, d: 0.45, h: 0.9 }; me.jc = (me.jc || 0) + 1; }
+  else if (kind === 'kick') { me.kickT = 0.35; me.kc = (me.kc || 0) + 1; } else { me.sc = (me.sc || 0) + 1; }
+  if (PZ && typeof PZ.act === 'function') PZ.act(kind, me.gx, me.gy, Math.atan2(me.fx, me.fy));
+}
+for (const [id, k] of [['pzKick', 'kick'], ['pzSpit', 'spit'], ['pzJump', 'jump']]) $(id).addEventListener('pointerdown', ev => { ev.preventDefault(); pzAct(k); });
 // 로비: 캐릭터 선택은 팝업(친구 목록도 그 안), 오른쪽 아래 채팅·캐릭터선택 버튼
 $('lbPop').querySelector('.lpBox').append($('lbSel'), $('friends'));
 const selOpen = on => { $('lbPop').classList.toggle('hide', !on); $('selBtn').classList.toggle('on', !!on); $('selBtn').setAttribute('aria-expanded', on ? 'true' : 'false'); if (on) { try { renderLobby(); } catch (e) {} } };
@@ -4399,7 +4406,7 @@ function acctStart(force) { // 처음 화면: 로그인돼 있으면 바로 로�
       acctBusy = true; const r = await acctCall('nick-ok?n=' + encodeURIComponent(n)); acctBusy = false; if (r.error && r.error !== 'net') return err(2, r.msg || '이 닉네임은 쓸 수 없어요.'); if (r.ok === false) return err(2, r.msg || '이미 쓰는 닉네임이에요.'); nick = n; step(3); };
     $('auNickGo').onclick = nickGo; $('auNick').onkeydown = ev => { if (ev.key === 'Enter') nickGo(); }; $('auBack2').onclick = () => step(1); $('auBack3').onclick = () => step(2);
     const pets = () => { $('auPets').innerHTML = SP_KEYS.map(k => `<button data-k="${k}" class="${pet === k ? 'on' : ''}" aria-pressed="${pet === k}">${SP_ICON[k] ? `<img src="${SP_ICON[k]}" alt="">` : `<span style="font-size:34px">${SPECIES[k].i}</span>`}${SPECIES[k].n}</button>`).join('');
-      for (const b of $('auPets').children) b.onclick = () => { pet = b.dataset.k; for (const c of $('auPets').children) { c.classList.toggle('on', c === b); c.setAttribute('aria-pressed', c === b); } $('auPetGo').disabled = false; $('auPetGo').textContent = `${SPECIES[pet].n}와(과) 시작하기`; }; };
+      for (const b of $('auPets').children) b.onclick = () => { pet = b.dataset.k; for (const c of $('auPets').children) { c.classList.toggle('on', c === b); c.setAttribute('aria-pressed', c === b); } $('auPetGo').disabled = false; const nm2 = SPECIES[pet].n, jj = (nm2.charCodeAt(nm2.length - 1) - 0xac00) % 28 ? '과' : '와'; $('auPetGo').textContent = `${nm2}${jj} 시작`; }; };
     const showCode = code => { $('auCode').textContent = code || ''; step(4); };
     $('auPetGo').onclick = async () => { if (!pet || acctBusy) return; acctBusy = true; $('auPetGo').disabled = true;
       const items = (P.owned || []).filter(x => x && x !== 'none').slice(0, 10), imp = (P.xp | 0) > 0 || (P.coins | 0) > 0 || items.length ? { import: { xp: P.xp | 0, coins: P.coins | 0, items } } : {}; // 이 기기 기록은 한 번만 옮겨요(서버가 한도까지만 받아요)
