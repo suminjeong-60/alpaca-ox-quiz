@@ -574,7 +574,7 @@ const matCache = {};
 let alpacaModel = null;
 const MODEL_H = 1.35, HI_MAX = 12; // 알파카 키(예전 도형 알파카와 같은 높이), 자세한 모양으로 그릴 가까운 캐릭터 수
 // 직접 만든 3D 모델이 있는 캐릭터: 파일, 키, 머리 위치 같은 자리 정보. 못 불러오면 그 캐릭터만 도형으로 그려요
-const MODEL_SPECS = { alpaca: { url: 'alpaca-game.glb', h: MODEL_H, g: 'alpaca3d' }, cat: { url: 'cat-game.glb', h: 1.2, g: 'cat3d' }, bichon: { url: 'bichon-game.glb', h: 1.2, g: 'bichon3d' }, bird: { url: 'bird-game.glb', h: 1.15, g: 'bird3d' }, lizard: { url: 'lizard-game.glb', h: 0.95, g: 'lizard3d' }, mole: { url: 'mole-game.glb', h: 1.0, g: 'mole3d' }, penguin: { url: 'penguin-game.glb', h: 1.05, g: 'penguin3d' }, turtle: { url: 'turtle-game.glb', h: 0.92, g: 'turtle3d' }, squirrel: { url: 'squirrel-game.glb', h: 1.15, g: 'squirrel3d' }, fox: { url: 'fox-game.glb', h: 1.15, g: 'fox3d' }, wolf: { url: 'wolf-game.glb', h: 1.2, g: 'wolf3d' }, rabbit: { url: 'rabbit-game.glb', h: 1.3, g: 'rabbit3d' }, kangaroo: { url: 'kangaroo-game.glb', h: 1.45, g: 'kangaroo3d' }, camel: { url: 'camel-game.glb', h: 1.4, g: 'camel3d' }, snake: { url: 'snake-game.glb', h: 1.2, g: 'snake3d' } };
+const MODEL_SPECS = { alpaca: { url: 'alpaca-game.glb', h: MODEL_H, g: 'alpaca3d' }, cat: { url: 'cat-game.glb', h: 1.2, g: 'cat3d' }, bichon: { url: 'bichon-game.glb', h: 1.2, g: 'bichon3d', noLo: 1 }, bird: { url: 'bird-game.glb', h: 1.15, g: 'bird3d' }, lizard: { url: 'lizard-game.glb', h: 0.95, g: 'lizard3d' }, mole: { url: 'mole-game.glb', h: 1.0, g: 'mole3d' }, penguin: { url: 'penguin-game.glb', h: 1.05, g: 'penguin3d' }, turtle: { url: 'turtle-game.glb', h: 0.92, g: 'turtle3d' }, squirrel: { url: 'squirrel-game.glb', h: 1.15, g: 'squirrel3d' }, fox: { url: 'fox-game.glb', h: 1.15, g: 'fox3d' }, wolf: { url: 'wolf-game.glb', h: 1.2, g: 'wolf3d' }, rabbit: { url: 'rabbit-game.glb', h: 1.3, g: 'rabbit3d' }, kangaroo: { url: 'kangaroo-game.glb', h: 1.45, g: 'kangaroo3d' }, camel: { url: 'camel-game.glb', h: 1.4, g: 'camel3d' }, snake: { url: 'snake-game.glb', h: 1.2, g: 'snake3d' } };
 const models = {};
 SPECIES_GEO.cat3d = { tagY: 1.42, hat: [1.07, 0.04], head: [0.85, 0.3], mouth: 0.54, top: 1.1, sweatW: 1.7, kickTilt: 0.35 };
 SPECIES_GEO.bird3d = { tagY: 1.36, hat: [1.12, 0.02], head: [0.86, 0.3], mouth: 0.66, top: 1.1, sweatW: 1.6, kickTilt: 0.35 };
@@ -647,12 +647,12 @@ function makeModelAlpaca(color, sp = 'alpaca') { // 사용자가 만든 3D 캐�
   if (M.tintMap) tintEyes(mat, M.tintMap);
   let hi, lo, bones = null;
   if (M.rig) { // 캐릭터마다 뼈대를 따로: 0 몸, 1 머리, 2·3 앞발(왼·오), 4·5 뒷발, 6 꼬리, 7·8 날개
-    hi = new THREE.SkinnedMesh(M.hi, mat); lo = new THREE.SkinnedMesh(M.lo, mat);
+    hi = new THREE.SkinnedMesh(M.hi, mat); lo = new THREE.SkinnedMesh(MODEL_SPECS[sp].noLo ? M.hi : M.lo, mat);
     const root = new THREE.Bone(); bones = [root];
     const inv = [new THREE.Matrix4()];
     for (let i = 1; i < M.rig.pivots.length; i++) { const p = M.rig.pivots[i], b = new THREE.Bone(); b.position.set(p[0], p[1], p[2]); b.userData.y0 = p[1]; root.add(b); bones.push(b); inv.push(new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2])); }
     pose.add(root); root.position.y = 0.015; const sk = new THREE.Skeleton(bones, inv); hi.bind(sk, new THREE.Matrix4()); lo.bind(sk, new THREE.Matrix4());
-  } else { hi = new THREE.Mesh(M.hi, mat); lo = new THREE.Mesh(M.lo, mat); } lo.visible = false; hi.position.y = lo.position.y = 0.015; pose.add(hi, lo); // 판 윗면(y 0.01)보다 살짝 위
+  } else { hi = new THREE.Mesh(M.hi, mat); lo = new THREE.Mesh(MODEL_SPECS[sp].noLo ? M.hi : M.lo, mat); } lo.visible = false; hi.position.y = lo.position.y = 0.015; pose.add(hi, lo); // 판 윗면(y 0.01)보다 살짝 위
   if (!M.half) { M.hi.computeBoundingBox(); const b = M.hi.boundingBox; M.half = [Math.max(-b.min.x, b.max.x), Math.max(-b.min.z, b.max.z)]; }
   const legs = new THREE.Group(); pose.add(legs); // 움직이는 다리가 없어서 빈 자리만
   const arms = [1, -1].map(sd => { const a = new THREE.Group(); a.userData.sd = sd; pose.add(a); return a; });
@@ -829,9 +829,9 @@ function hatFit(ms) { // 머리 너비에 맞춘 크기, 머리 위 자리, 귀�
   if (!n) return (ms.G._hatFit = { y: ms.G.hat[0], z: hz, s: 1, tilt: 0, earZ: null, earIn: 9 });
   const topAt = (z, dz = 0.05) => { let t = -9; for (let i = 0; i < n; i++) if (Math.abs(A[i * 3]) < 0.045 && Math.abs(A[i * 3 + 2] - z) < dz) t = Math.max(t, A[i * 3 + 1]); return t; };
   const top = topAt(hz, 0.06); let hw = 0; for (let i = 0; i < n; i++) if (Math.abs(A[i * 3 + 1] - (top - 0.12)) < 0.02 && Math.abs(A[i * 3 + 2] - hz) < 0.25) hw = Math.max(hw, Math.abs(A[i * 3]));
-  let earIn = 9, ez1 = -9, et = -9; if (!ms.G.noEars) for (let i = 0; i < n; i++) if (A[i * 3 + 1] > top + 0.04 && Math.abs(A[i * 3 + 2] - hz) < 0.3) { earIn = Math.min(earIn, Math.abs(A[i * 3])); ez1 = Math.max(ez1, A[i * 3 + 2]); et = Math.max(et, A[i * 3 + 1]); }
+  let earIn = 9, ez1 = -9, et = -9, eo = 0; if (!ms.G.noEars) for (let i = 0; i < n; i++) if (A[i * 3 + 1] > top + 0.04 && Math.abs(A[i * 3 + 2] - hz) < 0.3) { earIn = Math.min(earIn, Math.abs(A[i * 3])); ez1 = Math.max(ez1, A[i * 3 + 2]); et = Math.max(et, A[i * 3 + 1]); eo = Math.max(eo, Math.abs(A[i * 3])); }
   let zf = -9; for (let i = 0; i < n; i++) if (Math.abs(A[i * 3]) < 0.05 && A[i * 3 + 1] > top - 0.2) zf = Math.max(zf, A[i * 3 + 2]); // 이마 앞 끝
-  return (ms.G._hatFit = { y: top, z: hz, s: Math.max(0.9, Math.min(2.2, hw * 4.7)), tilt: 0, earZ: ez1 > -9 ? ez1 : null, earIn, earTop: et, zf, topAt });
+  return (ms.G._hatFit = { y: top, z: hz, s: Math.max(0.9, Math.min(2.2, hw * 4.7)), tilt: 0, earZ: ez1 > -9 ? ez1 : null, earIn, earTop: et, earOut: eo, zf, topAt });
 }
 function setHat(e, id) {
   const ms = e.mesh, head = ms.bones && ms.bones[1];
@@ -839,13 +839,16 @@ function setHat(e, id) {
   if (id && id !== 'none') {
     const F = hatFit(ms), h = hatMesh(id), r = (HAT_R[id] || 0.17) * F.s; let z = F.z, y = F.y, tilt = 0, s = F.s;
     if (F.earZ != null && F.earIn < r * (id === 'straw' ? 0.62 : 0.85) + 0.01 && F.earTop - F.y < 0.2 && !ms.G.longEars) { // 귀가 짧으면 모자를 귀 위까지 깊게 눌러 써서 귀는 모자 속에, 챙은 귀 끝보다 위
-      if (id === 'straw') { const d = F.earTop + 0.012 - F.y; y = F.earTop + 0.012; const ext = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, d / s + 0.02, 18), lam('#e6b93c')); ext.position.y = -(d / s) / 2 + 0.01; h.add(ext); } else y = F.earTop - 0.05 * s; }
+      if (id === 'straw') { // 챙은 머리에 닿게, 귀는 넓고 높은 모자 통 안으로
+        const cr = Math.max(0.15, (F.earOut + 0.05) / s), chh = Math.max(0.12, (F.earTop + 0.03 - F.y) / s), m = c => lam(c);
+        h.clear(); const b = new THREE.Mesh(new THREE.CylinderGeometry(cr + 0.11, cr + 0.11, 0.03, 22), m('#f2c94c')); const c = new THREE.Mesh(new THREE.CylinderGeometry(cr * 0.92, cr, chh, 20), m('#e6b93c')); c.position.y = chh / 2 + 0.01; const rb = new THREE.Mesh(new THREE.CylinderGeometry(cr + 0.004, cr + 0.004, 0.03, 20), m('#e63946')); rb.position.y = 0.03; h.add(b, c, rb); y = F.y - 0.01; HAT_H.strawE = chh + 0.02;
+      } else y = F.earTop - 0.05 * s; }
     else if (F.earZ != null && F.earIn < r * (id === 'straw' ? 0.62 : 0.85) + 0.01 && F.topAt) { // 귀와 겹치면 귀 앞(이마 쪽)으로, 이마 기울기만큼 앞으로 숙여요
       z = Math.min(F.earZ + r * 0.8 + 0.01, F.zf - 0.06); if (z - F.earZ < r * 0.8) { s = Math.max(F.s * 0.85, (z - F.earZ - 0.01) / (0.8 * (HAT_R[id] || 0.17))); }
       y = F.topAt(z, 0.04); const y2 = F.topAt(z + 0.06, 0.03); tilt = Math.max(0, Math.min(0.3, Math.atan2(y - y2, 0.06)));
     }
     y += ms.G.hatUp || 0; h.scale.setScalar(s); h.rotation.x = tilt; h.position.set(0, y - 0.012 * s, z);
-    ms.hatTop = y + (HAT_H[id] || 0.2) * s + 0.12; // 이름표 높이
+    ms.hatTop = y + ((h.children.length === 3 && id === 'straw' && HAT_H.strawE) || HAT_H[id] || 0.2) * s + 0.12; // 이름표 높이
     if (head) { h.position.sub(head.position).y -= 0.015; head.add(h); } else ms.pose.add(h); ms.hat = h;
   }
   setAcc(e);
@@ -3130,7 +3133,7 @@ const SB_URL = 'https://itcyydbdcxgegvsbcgmv.supabase.co', SB_KEY = 'eyJhbGciOiJ
 const CF_RELAY = ''; // Cloudflare 중계 주소(relay-cf 를 배포한 뒤 https://alpaca-ox-relay.<계정>.workers.dev 를 넣어요). 비어 있으면 안 써요
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY && { cf: CF_RELAY }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
-const RELAY_NS = 'aox1/', BUILD = '12-23 23:10', RELAY_TO = 25000;
+const RELAY_NS = 'aox1/', BUILD = '12-23 23:40', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
