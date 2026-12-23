@@ -31,8 +31,8 @@ P.team = P.team === 'W' ? 'W' : 'B';
 store.friends = store.friends || {};
 const TEAMS = { B: { n: '흑', c: '#3a3840' }, W: { n: '백', c: '#f7f5f0' } };
 let view = 'main', gameMode = 'solo'; // 로비/대기방, 개인전/팀전
-const myColor = () => gameMode === 'team' ? TEAMS[P.team].c : P.color;
-const myRep = () => P.rep && P.rep.sp ? P.rep : { sp: P.sp || 'alpaca', color: P.color, hat: P.hat, gl: P.gl, ti: P.ti };
+const myColor = () => '#ffffff'; // 모든 캐릭터는 원래 그림의 털색 그대로(팀은 이름표 색으로 구분)
+const myRep = () => P.rep && P.rep.sp ? P.rep : { sp: P.sp || 'alpaca', color: '#ffffff', hat: P.hat, gl: P.gl, ti: P.ti };
 
 const A1 = ['말랑', '폭신', '보송', '몽실', '뽀짝', '새침', '느긋', '씩씩', '졸린', '반짝'];
 const A2 = ['알파카', '라마', '솜뭉치', '구름', '털뭉치', '풀뜯개', '콩떡', '모찌', '하품이', '당근'];
@@ -584,7 +584,7 @@ SPECIES_GEO.turtle3d = { tagY: 1.22, hat: [0.76, 0.42], head: [0.52, 0.5], mouth
 SPECIES_GEO.squirrel3d = { tagY: 1.4, hat: [1.03, 0.18], head: [0.76, 0.32], mouth: 0.68, top: 1.0, sweatW: 1.6, kickTilt: 0.35 };
 SPECIES_GEO.alpaca3d = { tagY: 1.72, hat: [1.21, 0.08], head: [1.05, 0.21], mouth: 0.77, top: 1.24, sweatW: 2, kickTilt: 0.5 };
 // 불러오기 게이지용: 파일 크기(바이트). 웹사이트는 .glb, Claude 페이지는 .b64.txt
-const MODEL_BYTES = { 'alpaca-game.glb': 917680, 'alpaca-game.b64.txt': 1223576, 'cat-game.glb': 1689208, 'cat-game.b64.txt': 2252280, 'bichon-game.glb': 1592160, 'bichon-game.b64.txt': 2122880, 'bird-game.glb': 2135668, 'bird-game.b64.txt': 2847560, 'lizard-game.glb': 2080952, 'lizard-game.b64.txt': 2774604, 'mole-game.glb': 1964420, 'mole-game.b64.txt': 2619228, 'penguin-game.glb': 1520240, 'penguin-game.b64.txt': 2026988, 'fox-game.glb': 1527984, 'fox-game.b64.txt': 2037312, 'wolf-game.glb': 1589164, 'wolf-game.b64.txt': 2118888, 'rabbit-game.glb': 1472856, 'rabbit-game.b64.txt': 1963808, 'kangaroo-game.glb': 1553560, 'kangaroo-game.b64.txt': 2071416, 'camel-game.glb': 1617524, 'camel-game.b64.txt': 2156700, 'snake-game.glb': 1623636, 'snake-game.b64.txt': 2164848 , 'turtle-game.glb': 1480064, 'turtle-game.b64.txt': 1973420, 'squirrel-game.glb': 1684192, 'squirrel-game.b64.txt': 2245592 };
+const MODEL_BYTES = { 'alpaca-game.glb': 917680, 'alpaca-game.b64.txt': 1223576, 'cat-game.glb': 1689208, 'cat-game.b64.txt': 2252280, 'bichon-game.glb': 1592160, 'bichon-game.b64.txt': 2122880, 'bird-game.glb': 2135668, 'bird-game.b64.txt': 2847560, 'lizard-game.glb': 2080952, 'lizard-game.b64.txt': 2774604, 'mole-game.glb': 1964420, 'mole-game.b64.txt': 2619228, 'penguin-game.glb': 1520240, 'penguin-game.b64.txt': 2026988, 'fox-game.glb': 1527984, 'fox-game.b64.txt': 2037312, 'wolf-game.glb': 1589164, 'wolf-game.b64.txt': 2118888, 'rabbit-game.glb': 1472856, 'rabbit-game.b64.txt': 1963808, 'kangaroo-game.glb': 1553560, 'kangaroo-game.b64.txt': 2071416, 'camel-game.glb': 1617524, 'camel-game.b64.txt': 2156700, 'snake-game.glb': 1623636, 'snake-game.b64.txt': 2164848 , 'turtle-game.glb': 1505400, 'turtle-game.b64.txt': 2007200, 'squirrel-game.glb': 1712564, 'squirrel-game.b64.txt': 2283420 };
 async function readProg(res, name, onProg) { // 받는 만큼 onProg(0~1) 알려 주며 끝까지 읽기
   const total = MODEL_BYTES[name] || (res.headers && +res.headers.get('content-length')) || 0;
   if (!res.body || !res.body.getReader || !onProg) { const b = res.arrayBuffer ? new Uint8Array(await res.arrayBuffer()) : new TextEncoder().encode(await res.text()); onProg && onProg(1); return b; }
@@ -1180,7 +1180,7 @@ function newGame() {
   for (let i = 0; i < total; i++) {
     const isP = i === 0, rm = i > 0 && i < nH ? seatsH[i - 1] : null, sp = isP ? cleanSp(P.sp) : rm ? cleanSp(rm.sp) : botSp();
     const tm = gameMode === 'team' ? (isP ? P.team : rm ? (rm.team === 'W' ? 'W' : 'B') : (nB <= nW ? 'B' : 'W')) : null; if (tm === 'B') nB++; else if (tm === 'W') nW++; // 팀전: 흑·백만, AI는 인원 맞춰 나눠요
-    const color = tm ? TEAMS[tm].c : isP ? P.color : rm ? rm.color : sp === 'alpaca' ? pick(PALETTE) : '#ffffff';
+    const color = '#ffffff'; // 원래 털색
     const e = { id: i, isPlayer: isP, human: isP || !!rm, remote: rm ? rm.pid : null, hat: isP ? P.hat : rm ? rm.hat : 'none', gl: isP ? P.gl : rm ? rm.gl : 'none', ti: isP ? P.ti : rm ? rm.ti : 'none', inp: null, kc: 0, sc: 0, flc: 0, name: isP ? myName() : rm ? rm.name : BOTS[i - nH], gx: 0, gy: 0, size: 1, fx: 0, fy: -1, alive: true, score: 0, firsts: 0, moveCd: 0, kickCd: 0, kickT: 0, spitCd: 0, spitT: 0, spitBan: 0, region: 'N', enter: Infinity, shield: false, leashBy: -1, leashOn: -1, fly: null, fall: null, out: 0, bot: {}, rx: 0, rz: 0, hop: 0, knock: 0, sp, ride: -1, rider: -1, under: 0, mesh: makeAlpacaMesh(color, sp), outRound: 0, lv: isP ? myLv() : rm ? cleanLv(rm.lv) : 0, team: tm };
     ents.push(e);
   }
@@ -2517,7 +2517,7 @@ function newPreview() { // 대기실에서 보여줄 알파카들
   occ.fill(-1); ents = [];
   for (let i = 0; i < 30; i++) {
     const e = { id: i, isPlayer: i === 0, name: i ? BOTS[i - 1] : myName(), gx: 0, gy: 0, size: 1, fx: 0, fy: 1, alive: true, region: 'N', enter: Infinity, sp: i ? (i % 3 ? 'alpaca' : SP_KEYS[i % SP_KEYS.length]) : cleanSp(P.sp), ride: -1, rider: -1, under: 0, mesh: null, rx: 0, rz: 0, hop: 0, knock: 0, kickT: 0, leashBy: -1, leashOn: -1 };
-    e.mesh = makeAlpacaMesh(i ? (e.sp === 'alpaca' ? pick(PALETTE) : '#ffffff') : P.color, e.sp);
+    e.mesh = makeAlpacaMesh('#ffffff', e.sp);
     ents.push(e);
     const s = i === 0 ? [11, 6] : freeCellNear(e, Math.floor(Math.random() * W), Math.floor(Math.random() * H), null);
     place(e, s[0], s[1]); e.rx = wx(e.gx); e.rz = wz(e.gy); e.fx = pick([-1, 0, 1]); e.fy = e.fx ? 0 : pick([-1, 1]);
@@ -2973,7 +2973,7 @@ const SB_URL = 'https://itcyydbdcxgegvsbcgmv.supabase.co', SB_KEY = 'eyJhbGciOiJ
 const CF_RELAY = ''; // Cloudflare 중계 주소(relay-cf 를 배포한 뒤 https://alpaca-ox-relay.<계정>.workers.dev 를 넣어요). 비어 있으면 안 써요
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY && { cf: CF_RELAY }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
-const RELAY_NS = 'aox1/', BUILD = '12-23 14:30', RELAY_TO = 25000;
+const RELAY_NS = 'aox1/', BUILD = '12-23 15:00', RELAY_TO = 25000;
 function peerTransport() {
   const T = { conns: {}, peer: null, relays: [], sn: 0 };
   T.host = (code, cb) => {
@@ -3214,7 +3214,7 @@ function renderRoom() {
   renderFriends();
 }
 // ---------- 친구 목록 (이 기기에 저장, 같이 방에서 논 사람만) ----------
-const repBadge = r => { r = r || { sp: 'alpaca', color: '#f6ead7' }; return `<i class="rep" style="background:${cleanColor(r.color)}">${(SPECIES[r.sp] || SPECIES.alpaca).i}</i>`; };
+const repBadge = r => { r = r || { sp: 'alpaca', color: '#f6ead7' }; return `<i class="rep" style="background:#fff6e8">${(SPECIES[r.sp] || SPECIES.alpaca).i}</i>`; };
 function addFriend(p) { if (!p.uid || p.uid === P.uid) return; store.friends[p.uid] = { uid: p.uid, name: p.name, lv: cleanLv(p.lv), xp: p.xp | 0, rep: p.rep || { sp: p.sp, color: p.color, hat: p.hat || 'none', gl: p.gl || 'none', ti: p.ti || 'none' }, games: p.gm | 0, last: Date.now() }; save(); }
 function touchFriends() { let ch = false; for (const p of roster) { const f = p.uid && store.friends[p.uid]; if (!f) continue; Object.assign(f, { name: p.name, lv: cleanLv(p.lv), xp: p.xp | 0, rep: p.rep || f.rep, games: p.gm != null ? p.gm | 0 : f.games, last: Date.now() }); ch = true; } if (ch) save(); }
 function renderFriends() {
@@ -3241,7 +3241,7 @@ const accName = r => { r = r || {}; const a = [HATS, GLASSES, TIES].map((L, i) =
 function openFriend(uid) {
   const isMe = !uid, f = isMe ? { name: myName(), lv: myLv(), xp: P.xp | 0, rep: myRep(), games: store.games | 0 } : store.friends[uid]; if (!f) return;
   const r = f.rep || { sp: 'alpaca', color: '#f6ead7', hat: 'none' }, S = SPECIES[r.sp] || SPECIES.alpaca, L = cleanLv(f.lv || lvOf(f.xp || 0)), on = !isMe && socOn(uid);
-  $('frCard').innerHTML = `<div class="frBig" style="background:${cleanColor(r.color)}">${S.i}</div><h2>${isMe ? '' : `<i class="dot ${on ? 'on' : 'off'}"></i>`}${esc(f.name)}${isMe ? ' (나)' : ''}</h2>${isMe ? '' : `<p class="cash">${on ? (SOC.st[uid] === 'game' ? '지금 게임 중이에요' : '지금 접속 중이에요') : '지금은 접속해 있지 않아요'}</p>`}
+  $('frCard').innerHTML = `<div class="frBig" style="background:#fff6e8">${S.i}</div><h2>${isMe ? '' : `<i class="dot ${on ? 'on' : 'off'}"></i>`}${esc(f.name)}${isMe ? ' (나)' : ''}</h2>${isMe ? '' : `<p class="cash">${on ? (SOC.st[uid] === 'game' ? '지금 게임 중이에요' : '지금 접속 중이에요') : '지금은 접속해 있지 않아요'}</p>`}
     <table class="frInfo"><tbody><tr><td>레벨</td><td>${cloverImg(L)} ${esc(lvName(L))} · Lv ${L}</td></tr><tr><td>대표 캐릭터</td><td>${S.i} ${S.n}${accName(r)}</td></tr><tr><td>판수</td><td>${f.games != null ? (f.games | 0).toLocaleString() + '판' : '아직 몰라요'}</td></tr><tr><td>누적 경험치</td><td>${(f.xp || 0).toLocaleString()}</td></tr></tbody></table>` +
     (isMe ? `<button id="frSetRep" class="main">지금 고른 캐릭터를 대표로 정하기</button><p class="cash">대표 캐릭터는 친구 목록에서 친구에게 보여요.</p>` : `${f.last ? `<p class="cash">마지막으로 같이 논 날 ${new Date(f.last).toLocaleDateString('ko-KR')}</p>` : ''}<button id="frInv" class="main"${on ? '' : ' disabled'}>${on ? '초대하기' : '접속하면 초대할 수 있어요'}</button><button id="frDel">친구 삭제</button>`) + `<button id="frClose">닫기</button>`;
   $('mFriend').classList.remove('hide');
@@ -3383,7 +3383,7 @@ $('setBtn').onclick = openSettings;
 window.aoxUi = { openSettings, openShop: () => $('shopBtn').onclick(), renderSettings };
 document.addEventListener('fullscreenchange', () => { if (!$('mSet').classList.contains('hide')) renderSettings(); });
 window.addEventListener('aoxscreen', () => { if (!$('mSet').classList.contains('hide')) renderSettings(); });
-function setRep() { P.rep = { sp: cleanSp(P.sp), color: P.color, hat: P.hat, gl: P.gl, ti: P.ti }; save(); renderLobby(); roomProfile(); }
+function setRep() { P.rep = { sp: cleanSp(P.sp), color: '#ffffff', hat: P.hat, gl: P.gl, ti: P.ti }; save(); renderLobby(); roomProfile(); }
 function placeFriends() { // 넓은 화면은 오른쪽, 좁은 화면은 로비 안에
   const fr = $('friends'), wide = DESK || innerWidth > 900;
   if (wide && fr.parentNode !== document.body) document.body.insertBefore(fr, $('lobby').nextSibling);
