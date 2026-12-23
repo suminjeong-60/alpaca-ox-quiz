@@ -584,7 +584,7 @@ SPECIES_GEO.turtle3d = { tagY: 1.22, hat: [0.76, 0.42], head: [0.52, 0.5], mouth
 SPECIES_GEO.squirrel3d = { tagY: 1.4, hat: [1.03, 0.18], head: [0.76, 0.32], mouth: 0.68, top: 1.0, sweatW: 1.6, kickTilt: 0.35 };
 SPECIES_GEO.alpaca3d = { tagY: 1.72, hat: [1.21, 0.08], head: [1.05, 0.21], mouth: 0.77, top: 1.24, sweatW: 2, kickTilt: 0.5 };
 // 불러오기 게이지용: 파일 크기(바이트). 웹사이트는 .glb, Claude 페이지는 .b64.txt
-const MODEL_BYTES = { 'alpaca-game.glb': 917680, 'alpaca-game.b64.txt': 1223576, 'cat-game.glb': 1689208, 'cat-game.b64.txt': 2252280, 'bichon-game.glb': 1592160, 'bichon-game.b64.txt': 2122880, 'bird-game.glb': 2135668, 'bird-game.b64.txt': 2847560, 'lizard-game.glb': 2080952, 'lizard-game.b64.txt': 2774604, 'mole-game.glb': 1964420, 'mole-game.b64.txt': 2619228, 'penguin-game.glb': 1520240, 'penguin-game.b64.txt': 2026988, 'fox-game.glb': 1527984, 'fox-game.b64.txt': 2037312, 'wolf-game.glb': 1589164, 'wolf-game.b64.txt': 2118888, 'rabbit-game.glb': 1472856, 'rabbit-game.b64.txt': 1963808, 'kangaroo-game.glb': 1553560, 'kangaroo-game.b64.txt': 2071416, 'camel-game.glb': 1617524, 'camel-game.b64.txt': 2156700, 'snake-game.glb': 1623636, 'snake-game.b64.txt': 2164848 , 'turtle-game.glb': 1634884, 'turtle-game.b64.txt': 2179848, 'squirrel-game.glb': 1625996, 'squirrel-game.b64.txt': 2167996 };
+const MODEL_BYTES = { 'alpaca-game.glb': 917680, 'alpaca-game.b64.txt': 1223576, 'cat-game.glb': 1689208, 'cat-game.b64.txt': 2252280, 'bichon-game.glb': 1592160, 'bichon-game.b64.txt': 2122880, 'bird-game.glb': 2135668, 'bird-game.b64.txt': 2847560, 'lizard-game.glb': 2080952, 'lizard-game.b64.txt': 2774604, 'mole-game.glb': 1964420, 'mole-game.b64.txt': 2619228, 'penguin-game.glb': 1520240, 'penguin-game.b64.txt': 2026988, 'fox-game.glb': 1527984, 'fox-game.b64.txt': 2037312, 'wolf-game.glb': 1589164, 'wolf-game.b64.txt': 2118888, 'rabbit-game.glb': 1472856, 'rabbit-game.b64.txt': 1963808, 'kangaroo-game.glb': 1553560, 'kangaroo-game.b64.txt': 2071416, 'camel-game.glb': 1617524, 'camel-game.b64.txt': 2156700, 'snake-game.glb': 1623636, 'snake-game.b64.txt': 2164848 , 'turtle-game.glb': 1480064, 'turtle-game.b64.txt': 1973420, 'squirrel-game.glb': 1684192, 'squirrel-game.b64.txt': 2245592 };
 async function readProg(res, name, onProg) { // 받는 만큼 onProg(0~1) 알려 주며 끝까지 읽기
   const total = MODEL_BYTES[name] || (res.headers && +res.headers.get('content-length')) || 0;
   if (!res.body || !res.body.getReader || !onProg) { const b = res.arrayBuffer ? new Uint8Array(await res.arrayBuffer()) : new TextEncoder().encode(await res.text()); onProg && onProg(1); return b; }
@@ -730,8 +730,8 @@ function animRig(e, ms, dt, now, dancing) {
     else if (ms.sp === 'snake') { add('head', 0.6 * bThrust(u)); } // 물기
     else if (ms.sp === 'rabbit') { add('head', u < 0.4 ? -0.4 * (u / 0.4) : 0.6 * Math.sin((u - 0.4) / 0.6 * Math.PI)); } // 박치기
   }
-  if (ms.sp === 'turtle') { const tgt = e.shell > 0 && e.alive ? 0.12 : 1; ms.shellK = (ms.shellK == null ? 1 : ms.shellK) + (tgt - (ms.shellK == null ? 1 : ms.shellK)) * Math.min(1, dt * 14);
-    for (const k of ['head', 'FL', 'FR', 'BL', 'BR', 'tail']) { const bn = b[RB[k]]; if (bn) bn.scale.setScalar(Math.max(0.05, ms.shellK)); } } // 등껍질 숨기: 머리·다리·꼬리를 쏙
+  if (ms.sp === 'turtle') { const tgt = e.shell > 0 && e.alive ? 0 : 1; ms.shellK = (ms.shellK == null ? 1 : ms.shellK) + (tgt - (ms.shellK == null ? 1 : ms.shellK)) * Math.min(1, dt * 14);
+    for (const k of ['head', 'FL', 'FR', 'BL', 'BR', 'tail']) { const bn = b[RB[k]]; if (bn) bn.scale.setScalar(Math.max(0.001, ms.shellK)); } } // 등껍질 숨기: 머리·다리·꼬리를 쏙
   if (e.ride >= 0 && e.mount) { set('FL', -0.3, 0, 0.35); set('FR', -0.3, 0, -0.35); set('BL', 0.3); set('BR', 0.3); } // 태운 등에 꼭 붙어 앉기
   if (ms.arch) { ms.arch.value += (arch - ms.arch.value) * Math.min(1, dt * 18); const hb = b[1]; if (hb) hb.position.y = hb.userData.y0 + ms.arch.value * 0.98; } // 등이 올라간 만큼 머리도 같이
   // 올라탄 도마뱀은 다리로 꼭 붙잡기
@@ -2973,7 +2973,7 @@ const SB_URL = 'https://itcyydbdcxgegvsbcgmv.supabase.co', SB_KEY = 'eyJhbGciOiJ
 const CF_RELAY = ''; // Cloudflare 중계 주소(relay-cf 를 배포한 뒤 https://alpaca-ox-relay.<계정>.workers.dev 를 넣어요). 비어 있으면 안 써요
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY && { cf: CF_RELAY }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
-const RELAY_NS = 'aox1/', BUILD = '12-23 14:00', RELAY_TO = 25000;
+const RELAY_NS = 'aox1/', BUILD = '12-23 14:30', RELAY_TO = 25000;
 function peerTransport() {
   const T = { conns: {}, peer: null, relays: [], sn: 0 };
   T.host = (code, cb) => {
