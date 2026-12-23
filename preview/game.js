@@ -87,7 +87,7 @@ const HATS = [
   { id: 'hm2', name: '갈색 중절모', price: 520, d: { b: 'fedora', c: '#6b4630', band: '#3a2a1e' } },
   { id: 'hm3', name: '하얀 썬캡', price: 430, d: { b: 'visor', c: '#f4f4f2' } },
   { id: 'hm4', name: '베이지 벙거지', price: 460, d: { b: 'bucket', c: '#d9c9a3' } },
-  { id: 'hm5', name: '회색 꽈배기 털모자', price: 470, d: { b: 'beanie', c: '#bcc0c5', p: 'cable' } },
+  { id: 'hm5', name: '회색 꽈배기 털모자', price: 470, d: { b: 'beanie', c: '#9ea2a7', p: 'cable' } },
   { id: 'hm6', name: '가죽 카우보이 모자', price: 560, d: { b: 'cowboy', c: '#6e4a2e', band: '#4e3320' } },
   { id: 'hm7', name: '체크 헌팅캡', price: 490, d: { b: 'flatcap', p: 'hound', c: '#6b6b6b' } },
   { id: 'hm8', name: '파나마 밀짚모자', price: 510, d: { b: 'fedora', p: 'straw', c: '#efe2bf', band: '#151515' } },
@@ -102,7 +102,7 @@ const HATS = [
   { id: 'hw2', name: '연보라 중절모', price: 520, d: { b: 'fedora', c: '#c9b5e3', band: '#f3ead8' } },
   { id: 'hw3', name: '꽃무늬 띠 밀짚 썬캡', price: 470, d: { b: 'visor', p: 'straw', c: '#efe2bf', bandp: 'floralPeach' } },
   { id: 'hw4', name: '하늘 잎무늬 벙거지', price: 470, d: { b: 'bucket', p: 'leaf', c: '#a9c8ea' } },
-  { id: 'hw5', name: '노란 털모자', price: 460, d: { b: 'beanie', c: '#f6e38a', p: 'knit' } },
+  { id: 'hw5', name: '노란 털모자', price: 460, d: { b: 'beanie', c: '#f4e9ae', p: 'knit' } },
   { id: 'hw6', name: '연보라 클로슈', price: 530, d: { b: 'cloche', c: '#dcd2e4' } },
   { id: 'hw7', name: '체크 베일 필박스', price: 550, d: { b: 'pillbox', p: 'plaidW' } },
   { id: 'hw8', name: '꽃 장식 밀짚 보터', price: 540, d: { b: 'boater', p: 'straw', c: '#f1e6c8', band: '#ef8a73' } },
@@ -110,7 +110,7 @@ const HATS = [
   { id: 'hw10', name: '연보라 베레모', price: 480, d: { b: 'beret', c: '#c7a7df' } },
   { id: 'hw11', name: '민트 물결 터번', price: 540, d: { b: 'turban', p: 'marble3', gem: '#e3a24f', pearls: 1 } },
   { id: 'hw12', name: '챙 넓은 밀짚 모자', price: 520, d: { b: 'sunhat', p: 'straw', c: '#efe2c6', band: '#f5efe2' } },
-  { id: 'hw13', name: '베이지 체크 털 귀덮개 모자', price: 550, d: { b: 'trapper', p: 'plaidB', fur: '#c4ad96' } },
+  { id: 'hw13', name: '베이지 체크 털 귀덮개 모자', price: 550, d: { b: 'trapper', p: 'plaidB', fur: '#e6d6c3' } },
   { id: 'hw14', name: '깃털 장식 모자', price: 580, d: { b: 'fascinator', c: '#e9c9c0' } },
   { id: 'hw15', name: '하늘 레이스 보닛', price: 560, d: { b: 'bonnet', c: '#b8d4f0' } },
 ];
@@ -1196,7 +1196,7 @@ function hatBuild(d) {
       if (d.pearls) for (let i = -2; i <= 2; i++) { if (!i) continue; const p = sph(0.014, new THREE.MeshPhongMaterial({ color: '#f6efe2', shininess: 90 })); p.position.set(0, 0.1 + i * 0.03, 0.22); add(p); }
       Object.assign(meta, { cr: 0.2, ch: 0.2, R: 0.22, H: 0.22 }); break; }
     case 'cloche': { add(lathe([[0, 0.2], [0.1, 0.2], [0.17, 0.13], [0.19, 0.02], [0.21, -0.05], [0.235, -0.07]], m)); add(band(0.188, 0.04, m, 0.03)).material.color.set(new THREE.Color(d.c).multiplyScalar(0.92));
-      const bm = m.clone(); for (const s of [-1, 1]) { const l = sph(0.05, bm, 1, 0.6, 0.4); l.position.set(0.13 + s * 0.045, 0.04, 0.12); l.rotation.y = 0.6; add(l); } const kn = sph(0.022, bm); kn.position.set(0.13, 0.04, 0.135); add(kn); Object.assign(meta, { cr: 0.19, ch: 0.2, R: 0.235, H: 0.21 }); break; }
+      const bm = m.clone(); bm.color = new THREE.Color(d.c).multiplyScalar(0.86); for (const s of [-1, 1]) { const l = sph(0.075, bm, 1, 0.55, 0.35); l.position.set(0.145 + s * 0.06, 0.04, 0.15); l.rotation.y = 0.75; add(l); } const kn = sph(0.032, bm); kn.position.set(0.148, 0.04, 0.168); add(kn); Object.assign(meta, { cr: 0.19, ch: 0.2, R: 0.235, H: 0.21 }); break; } // 그림처럼 큰 리본
     case 'pillbox': { const pm = itemMat('#ffffff', d.p); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.155, 0.1, 28), pm); c.position.set(0, 0.04, 0.02); c.rotation.x = 0.12; add(c);
       const v = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.14, 24, 1, true, -1.2, 2.4), new THREE.MeshLambertMaterial({ map: pat('veil'), transparent: true, side: THREE.DoubleSide, depthWrite: false })); v.position.set(0, -0.04, 0.02); add(v); Object.assign(meta, { cr: 0.155, ch: 0.1, R: 0.2, H: 0.12 }); break; }
     case 'boater': { add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.155, 0.11, 28), m)).position.y = 0.045; add(band(0.157, 0.04, lam(d.band), 0.03)); add(brim(0.15, 0.27, m, 0.03, 0, 0));
@@ -3784,7 +3784,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 14:05', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 14:20', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
@@ -4510,7 +4510,8 @@ function chatAdd(name, text) { // 이름과 글은 글자로만(HTML로 풀리�
 $('chatF').addEventListener('submit', ev => { ev.preventDefault(); const raw = $('chatIn').value.trim(); if (!raw) return; const t = cleanChat(raw); $('chatIn').value = ''; if (PZ && typeof PZ.chat === 'function' && pzOn()) PZ.chat(t); else { chatAdd(myName(), t); chatSay(me, t); } }); // 광장에 붙어 있으면 서버가 거른 글(chatMine)로 내 화면에도 그려요
 { const dock = $('lbDock'), vv = window.visualViewport; const kb = () => { const off = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0; dock.style.setProperty('--kb', (off + 8) + 'px'); };
   $('chatIn').addEventListener('focus', () => { if (touch) { dock.classList.add('typing'); kb(); } }); $('chatIn').addEventListener('blur', () => { dock.classList.remove('typing'); });
-  if (vv) vv.addEventListener('resize', () => { if (dock.classList.contains('typing')) kb(); }); } // 폰 자판이 올라와도 입력칸이 보이게 $('dyeBtn2').onclick = () => roomTabTo('dye'); $('bagBtn2').onclick = () => roomTabTo('bag');
+  if (vv) vv.addEventListener('resize', () => { if (dock.classList.contains('typing')) kb(); }); } // 폰 자판이 올라와도 입력칸이 보이게
+$('dyeBtn2').onclick = () => roomTabTo('dye'); $('bagBtn2').onclick = () => roomTabTo('bag');
 { const cov = () => document.body.classList.toggle('cover', !$('mShop').classList.contains('hide') || !$('mBag').classList.contains('hide') || (!$('mRoom').classList.contains('hide') && $('mRoom').classList.contains('step2'))); const mo = new MutationObserver(cov); for (const id of ['mShop', 'mBag', 'mRoom']) mo.observe($(id), { attributes: true, attributeFilter: ['class'] }); } // 창이 열리면 로비 단추는 가려요(3D 캐릭터는 보이게)
 $('dyeClose').onclick = () => $('mDye').classList.add('hide'); $('bagClose').onclick = () => { $('mBag').classList.add('hide'); if (peekSp) { peekSp = null; newPreview(); renderLobby(); } };
 for (const id of ['mDye', 'mBag']) $(id).addEventListener('click', ev => { if (ev.target.id === id) $(id).classList.add('hide'); });
