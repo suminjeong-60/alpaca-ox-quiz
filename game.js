@@ -85,7 +85,7 @@ const HATS = [
   { id: 'hm2', name: '갈색 중절모', price: 520, d: { b: 'fedora', c: '#6b4630', band: '#3a2a1e' } },
   { id: 'hm3', name: '하얀 썬캡', price: 430, d: { b: 'visor', c: '#f4f4f2' } },
   { id: 'hm4', name: '베이지 벙거지', price: 460, d: { b: 'bucket', c: '#d9c9a3' } },
-  { id: 'hm5', name: '회색 꽈배기 털모자', price: 470, d: { b: 'beanie', c: '#9a9ea4', p: 'cable' } },
+  { id: 'hm5', name: '회색 꽈배기 털모자', price: 470, d: { b: 'beanie', c: '#bcc0c5', p: 'cable' } },
   { id: 'hm6', name: '가죽 카우보이 모자', price: 560, d: { b: 'cowboy', c: '#6e4a2e', band: '#4e3320' } },
   { id: 'hm7', name: '체크 헌팅캡', price: 490, d: { b: 'flatcap', p: 'hound', c: '#6b6b6b' } },
   { id: 'hm8', name: '파나마 밀짚모자', price: 510, d: { b: 'fedora', p: 'straw', c: '#efe2bf', band: '#151515' } },
@@ -93,7 +93,7 @@ const HATS = [
   { id: 'hm10', name: '검은 베레모', price: 470, d: { b: 'beret', c: '#141414' } },
   { id: 'hm11', name: '검은 중산모', price: 520, d: { b: 'bowler', c: '#141414', band: '#050505' } },
   { id: 'hm12', name: '하얀 요리사 모자', price: 480, d: { b: 'chef', c: '#fbfbf8' } },
-  { id: 'hm13', name: '체크 털 귀덮개 모자', price: 550, d: { b: 'trapper', p: 'plaidM', fur: '#8d7b6a' } },
+  { id: 'hm13', name: '체크 털 귀덮개 모자', price: 550, d: { b: 'trapper', p: 'plaidM', fur: '#a89078' } },
   { id: 'hm14', name: '검은 실크 높은 모자', price: 580, d: { b: 'tophat', c: '#111111', band: '#000000' } },
   { id: 'hm15', name: '파스텔 터번', price: 540, d: { b: 'turban', p: 'marble1', gem: '#2a9d8f' } },
   { id: 'hw1', name: '민트 꽃무늬 야구모자', price: 460, d: { b: 'cap', p: 'floral', c: '#a9dcca', vc: '#9ed6c0' } },
@@ -659,7 +659,7 @@ SPECIES_GEO.rabbit3d = { longEars: 1, tagY: 1.52, hat: [0.92, 0.16], head: [0.66
 SPECIES_GEO.kangaroo3d = { longEars: 1, tagY: 1.66, hat: [1.12, 0.17], head: [0.98, 0.2], mouth: 0.9, top: 1.1, sweatW: 1.4, kickTilt: 0.35 };
 SPECIES_GEO.camel3d = { tagY: 1.62, hat: [1.3, 0.3], head: [1.1, 0.36], mouth: 1.0, top: 1.1, sweatW: 1.6, kickTilt: 0.35 };
 SPECIES_GEO.snake3d = { tagY: 1.44, hat: [1.18, 0.1], head: [0.96, 0.18], mouth: 0.88, top: 1.18, sweatW: 1.7, kickTilt: 0.35 };
-SPECIES_GEO.turtle3d = { noEars: 1, hatUp: 0.07, tagY: 1.22, hat: [0.76, 0.42], head: [0.52, 0.5], mouth: 0.46, top: 0.9, sweatW: 1.9, kickTilt: 0.3 };
+SPECIES_GEO.turtle3d = { noEars: 1, hatUp: 0.1, tagY: 1.22, hat: [0.76, 0.42], head: [0.52, 0.5], mouth: 0.46, top: 0.9, sweatW: 1.9, kickTilt: 0.3 };
 SPECIES_GEO.squirrel3d = { tagY: 1.4, hat: [1.03, 0.18], head: [0.76, 0.32], mouth: 0.68, top: 1.0, sweatW: 1.6, kickTilt: 0.35 };
 SPECIES_GEO.alpaca3d = { tagY: 1.72, hat: [1.21, 0.08], head: [1.05, 0.21], mouth: 0.77, top: 1.24, sweatW: 2, kickTilt: 0.5 };
 // 불러오기 게이지용: 파일 크기(바이트). 웹사이트는 .glb, Claude 페이지는 .b64.txt
@@ -820,12 +820,11 @@ function snakeCrawl(e, ms, dt) {
     const bl = Math.max(0, Math.min(1, S.c * 1.6 - u * 0.6)), bb = bl * bl * (3 - 2 * bl);
     p.set(kx + (cx - kx) * bb, ky + (cy - ky) * bb, kz + (cz - kz) * bb);
   }
-  const side = _sS, BM = S.bm; let first = true; // 꼬리(땅 위)에서 머리 쪽으로 방향을 이어 가며 비틀림 없이
+  const side = _sS, BM = S.bm; // 배(크림색)가 늘 목에선 머리 앞, 땅에선 아래를 보게 마디마다 맞춰요
   for (let b = NB - 1; b >= 0; b--) {
     _sT.subVectors(pts[Math.min(NB - 1, b + 1)], pts[Math.max(0, b - 1)]).normalize();
-    if (first) { side.crossVectors(_sUp, _sT); if (side.lengthSq() < 1e-4) side.set(1, 0, 0); first = false; }
-    side.addScaledVector(_sT, -side.dot(_sT)); if (side.lengthSq() < 1e-6) side.set(1, 0, 0); side.normalize();
-    const up = _sv.crossVectors(_sT, side).normalize(); BM.makeBasis(side, up, _sT);
+    const vy = Math.min(1, Math.abs(_sT.y) * 1.4), up = _sv.set(0, 1 - vy, -vy); up.addScaledVector(_sT, -up.dot(_sT)); if (up.lengthSq() < 1e-6) up.set(0, 1, 0).addScaledVector(_sT, -_sT.y); up.normalize();
+    side.crossVectors(up, _sT).normalize(); BM.makeBasis(side, up, _sT);
     const bn = S.bones[b]; bn.quaternion.setFromRotationMatrix(BM); bn.position.copy(pts[b]);
     if (b) { const sl = pts[b].distanceTo(pts[b - 1]) * (NB - 1); bn.scale.set(1, 1, Math.max(0.05, sl)); } else bn.scale.set(1, 1, Math.max(0.05, pts[1].distanceTo(pts[0]) * (NB - 1))); // 마디 사이 길이
   }
@@ -1100,7 +1099,7 @@ function pat(kind, a, b) { // 무늬 그림(캔버스): 한 번만 만들어 함
   T.wrapS = T.wrapT = THREE.RepeatWrapping; _patC[key] = T; return T;
 }
 const PATS = { cable: ['cable'], knit: ['knit'], hound: ['img', 'hm7'], straw: ['straw'], floral: ['img', 'hw1'], floralPeach: ['floralPeach', '#f2a98e', '#fbe9dc'], leaf: ['img', 'hw4'],
-  plaidM: ['img', 'hm13'], plaidW: ['plaid', ['#f4eedc', '#9bb3d9', '#d9c7a5']], plaidB: ['plaid', ['#e6dccb', '#b6a58e', '#ffffff']],
+  plaidM: ['plaid', ['#8a6a4e', '#2f3d5c', '#a3402f']], plaidW: ['plaid', ['#f4eedc', '#9bb3d9', '#d9c7a5']], plaidB: ['plaid', ['#e6dccb', '#b6a58e', '#ffffff']],
   marble1: ['marble', ['#f2c4b7', '#b9d7e8', '#f0dca0', '#c9b6e2']], marble2: ['img', 'hw9'], marble3: ['marble', ['#bfe6dc', '#f6cdb4', '#f4efe2', '#9ad3c6']] };
 function itemMat(color, p, rep = 1, extra) { // 몸통 재료: 단색 또는 무늬
   const o = Object.assign({ color: p ? '#ffffff' : color }, extra || {});
@@ -1145,9 +1144,9 @@ function hatBuild(d) {
     case 'chef': { add(lathe([[0.17, 0.15], [0.17, 0], [0.17, -0.02]], m)); const top = new THREE.Group(); // 부풀어 오른 윗부분: 둥근 덩어리 여러 개
       const c0 = sph(0.2, m, 1, 0.62, 1); c0.position.y = 0.25; top.add(c0); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, b = sph(0.1, m, 1, 1.25, 1); b.position.set(Math.sin(a) * 0.15, 0.22, Math.cos(a) * 0.15); top.add(b); }
       add(top); Object.assign(meta, { cr: 0.17, ch: 0.34, R: 0.25, H: 0.38 }); break; }
-    case 'trapper': { const pm = itemMat('#ffffff', d.p), fm = itemMat(d.fur, null, 1, { map: pat('fur', d.fur) }); const cr = new THREE.Mesh(new THREE.SphereGeometry(0.185, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), pm); cr.scale.y = 0.95; cr.position.y = -0.03; add(cr);
-      const fr = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.05, 10, 24, Math.PI * 0.85), fm); fr.rotation.set(-Math.PI / 2 + 0.25, 0, Math.PI * 0.075 + Math.PI / 2 - Math.PI * 0.425); fr.position.set(0, 0.0, 0.03); add(fr); // 앞쪽 접어 올린 털
-      for (const s of [-1, 1]) { const f = sph(0.1, fm, 0.42, 1.6, 0.9); f.position.set(s * 0.185, -0.15, -0.01); add(f); const o = sph(0.098, pm, 0.38, 1.55, 0.85); o.position.set(s * 0.2, -0.15, -0.01); add(o); } // 길게 내려오는 귀덮개
+    case 'trapper': { const pm = itemMat('#ffffff', d.p), fm = itemMat(d.fur, null, 1, { map: pat('fur', d.fur) }); const cr = new THREE.Mesh(new THREE.SphereGeometry(0.185, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), pm); cr.scale.y = 0.9; cr.position.y = 0.0; add(cr); // 체크 천 정수리
+      const fr = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.05, 10, 28, Math.PI * 1.1), fm); fr.rotation.set(Math.PI / 2, 0, -Math.PI * 0.05); fr.scale.set(1, 1, 1.5); fr.position.set(0, 0.03, 0); add(fr); // 앞이마에 접어 올린 털
+      for (const s of [-1, 1]) { const f = sph(0.075, fm, 0.5, 1.7, 0.95); f.position.set(s * 0.17, -0.1, 0.0); add(f); const o = sph(0.075, pm, 0.42, 1.65, 0.9); o.position.set(s * 0.19, -0.1, 0.0); add(o); } // 옆으로 내려오는 귀덮개(안쪽 털, 바깥 체크)
       Object.assign(meta, { cr: 0.19, ch: 0.15, R: 0.23, H: 0.17 }); break; }
     case 'tophat': { const sm = new THREE.MeshPhongMaterial({ color: d.c, shininess: 60, specular: '#555555' }); add(lathe([[0, 0.34], [0.15, 0.34], [0.15, 0.32], [0.14, 0.1], [0.145, 0], [0.145, -0.02]], sm)); add(band(0.147, 0.05, lam(d.band), 0.035)); add(brim(0.14, 0.25, sm, 0.5, 0, 0)); Object.assign(meta, { cr: 0.15, ch: 0.34, R: 0.25, H: 0.36 }); break; }
     case 'turban': { add(lathe([[0, 0.2], [0.11, 0.19], [0.18, 0.13], [0.2, 0.03], [0.195, -0.04]], m)); // 천이 양옆에서 가운데 앞으로 모이는 주름
@@ -1165,7 +1164,7 @@ function hatBuild(d) {
       const fl = [['#f4f0e0', 0.03, 0.0], ['#f2c94c', 0.0, 0.03], ['#f5a8b8', -0.03, 0.0], ['#c9706a', 0.0, -0.03], ['#ffffff', 0.025, 0.035]]; for (const [col, dx, dy] of fl) { const f = sph(0.026, lam(col)); f.position.set(0.13 + dx, 0.03 + dy, 0.09 + dx * 0.4); add(f); }
       for (const s of [-1, 1]) { const lf = sph(0.03, lam('#5f8f4a'), 0.5, 0.25, 1); lf.position.set(0.13 + s * 0.04, 0.02, 0.07); lf.rotation.y = s * 0.8; add(lf); } Object.assign(meta, { cr: 0.155, ch: 0.11, R: 0.27, H: 0.12 }); break; }
     case 'sunhat': { add(lathe([[0, 0.15], [0.1, 0.16], [0.15, 0.13], [0.16, 0.04], [0.165, 0], [0.165, -0.02]], m)); add(band(0.167, 0.04, lam(d.band), 0.03)); add(brim(0.16, 0.4, m, 0.0, 0.12, 0)); const bw = sph(0.03, lam(d.band), 1.4, 0.8, 0.5); bw.position.set(0.12, 0.03, 0.12); bw.rotation.y = 0.8; add(bw); Object.assign(meta, { cr: 0.165, ch: 0.15, R: 0.4, H: 0.16 }); break; }
-    case 'fascinator': { const fg = new THREE.Group(); fg.position.set(0.11, 0.02, 0.02); fg.rotation.set(-0.2, 0, -0.55); add(fg); // 납작한 베이지 받침에 깃털과 장미가 비스듬히
+    case 'fascinator': { const fg = new THREE.Group(); fg.position.set(0.11, 0.02, 0.02); fg.rotation.set(-0.2, 0, -0.55); fg.scale.setScalar(1.5); add(fg); // 납작한 베이지 받침에 깃털과 장미가 비스듬히
       const base = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.018, 24), m); fg.add(base);
       [['#f2c4c4', -0.5], ['#9fd3ef', -0.2], ['#f6d9cf', 0.1], ['#86c2e8', 0.35], ['#efb4bd', 0.6]].forEach(([col, a], i) => { const f = sph(0.11, lam(col), 0.16, 1, 0.05); f.position.set(Math.sin(a) * 0.09, 0.09 + 0.01 * i, -0.02); f.rotation.set(0.15, 0, -a * 1.2); fg.add(f); });
       const puff = sph(0.035, lam('#9dd0ef')); puff.position.set(-0.01, 0.025, 0.04); fg.add(puff);
@@ -1321,10 +1320,13 @@ function tieFit(ms, sp) { // 나비넥타이: 얼굴(입·코·턱·볼) 아래 
   const A = TIE_ADJ[ms.sp || sp]; if (A) { y += A.y || 0; sc *= A.s || 1; } // 모양이 특이한 캐릭터는 따로 맞춰요
   let z = frontAt(V, y, 0.03) - 0.01 * sc + (A && A.z || 0); // 넥타이 한가운데 높이의 몸 앞면에 붙여요(배·턱이 튀어나와도 뜨지 않게)
   if (z < -8) z = frontInY(V, y, half * sc) + 0.012 * sc;
-  const xw = TIE_HW * sc, sAt = x => { let m = -9; for (let i = 0, n = V.length / 3; i < n; i++) if (Math.abs(V[i * 3] - x) < 0.03 && Math.abs(V[i * 3 + 1] - y) < 0.03) m = Math.max(m, V[i * 3 + 2]); return m; };
-  const zl = sAt(-xw), zr = sAt(xw), zc = Math.max(z, sAt(0) - 0.005); // 날개 끝 자리의 몸 앞면(양쪽 중 덜 들어간 쪽에 맞춰 둘 다 보이게)
-  const drop = Math.max(0, zc - Math.max(zl > -8 ? zl : zc - 0.2, zr > -8 ? zr : zc - 0.2) - 0.012), bend = Math.min(1.8, drop / (TIE_HW * TIE_HW * sc));
-  return (ms.G._tieFit = { y, z: zc + 0.02 * sc, s: sc, bend });
+  const xw = TIE_HW * sc, hh = half * sc * 1.05, m = 0.031 * sc + 0.005, B = []; // 넥타이가 덮는 넓이 전체에서 몸 앞면을 재요(배가 가장 튀어나온 곳까지)
+  for (let k = -8; k <= 8; k++) { const x = xw * k / 8; let b = -9; for (let i = 0; i < n; i++) if (Math.abs(V[i * 3] - x) < 0.022 && Math.abs(V[i * 3 + 1] - y) < hh) b = Math.max(b, V[i * 3 + 2]); B.push([x, b]); }
+  const Bv = B.filter(q => q[1] > -8); let bend = 0, zc = z, bestG = 1e9;
+  if (Bv.length) for (let kb = 0; kb <= 1.8001; kb += 0.1) { // 날개 전체가 몸 앞에 나오는 휨 중에서 몸과 가장 가까운 것
+    const off = x => kb * x * x / sc, c = Math.max(...Bv.map(q => q[1] + m + off(q[0]))), gap = Bv.reduce((a, q) => a + (c - off(q[0]) - q[1]), 0);
+    if (gap < bestG - 1e-6) { bestG = gap; bend = kb; zc = c; } }
+  return (ms.G._tieFit = { y, z: zc, s: sc, bend });
 }
 function frontAt(V, y, dy) { const zs = []; for (let i = 0, n = V.length / 3; i < n; i++) if (Math.abs(V[i * 3]) < 0.045 && Math.abs(V[i * 3 + 1] - y) < dy) zs.push(V[i * 3 + 2]); if (!zs.length) return -9; zs.sort((a, b) => b - a); return zs[Math.min(zs.length - 1, 1)]; } // 가운데 줄 맨 앞(튀는 점 하나는 빼고)
 function frontInY(V, y, dy) { let z = -9; for (let i = 0, n = V.length / 3; i < n; i++) if (Math.abs(V[i * 3]) < 0.13 && Math.abs(V[i * 3 + 1] - y) < dy) z = Math.max(z, V[i * 3 + 2]); return z; }
@@ -3590,7 +3592,7 @@ const CF_RELAY = /\.workers\.dev$/.test(location.hostname) ? location.origin : '
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY && { cf: CF_RELAY }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 06:20', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 07:10', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
