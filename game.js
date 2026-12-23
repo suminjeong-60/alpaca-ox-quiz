@@ -735,8 +735,15 @@ function makeModelAlpaca(color, sp = 'alpaca') { // 사용자가 만든 3D 캐�
 function headOnly(geo, yCut = 0) { // 머리·목(뼈 1)만 남긴 같은 모양(똬리 부분만 숨김), 목은 yCut 높이에서 깔끔하게
   const si = geo.getAttribute('skinIndex'), sw = geo.getAttribute('skinWeight'), ix = geo.index; if (!si || !ix) return geo;
   const dom = i => { let b = 0, w = -1; for (let k = 0; k < 4; k++) { const v = sw.getComponent ? sw.getComponent(i, k) : sw.array[i * 4 + k]; if (v > w) { w = v; b = si.getComponent ? si.getComponent(i, k) : si.array[i * 4 + k]; } } return b; };
-  const keep = [], a = ix.array, py = geo.getAttribute('position').clone(); for (let t = 0; t < a.length; t += 3) if (dom(a[t]) === 1 && dom(a[t + 1]) === 1 && dom(a[t + 2]) === 1 && Math.max(py.getY(a[t]), py.getY(a[t + 1]), py.getY(a[t + 2])) >= yCut) { keep.push(a[t], a[t + 1], a[t + 2]); for (let q = 0; q < 3; q++) if (py.getY(a[t + q]) < yCut) py.setY(a[t + q], yCut); } // 자른 자리를 톱니 없이 한 높이로
+  const keep = [], a = ix.array, py = geo.getAttribute('position').clone(); for (let t = 0; t < a.length; t += 3) if (dom(a[t]) === 1 && dom(a[t + 1]) === 1 && dom(a[t + 2]) === 1 && Math.max(py.getY(a[t]), py.getY(a[t + 1]), py.getY(a[t + 2])) >= yCut && Math.min(py.getY(a[t]), py.getY(a[t + 1]), py.getY(a[t + 2])) >= yCut - 0.05) { keep.push(a[t], a[t + 1], a[t + 2]); for (let q = 0; q < 3; q++) if (py.getY(a[t + q]) < yCut) py.setY(a[t + q], yCut); } // 자른 자리를 톱니 없이 한 높이로
   const g = new THREE.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, k === 'position' ? py : geo.attributes[k]); g.setIndex(keep); g.boundingSphere = geo.boundingSphere; return g;
+}
+function coilOnly(geo, head) { // 머리 부분을 뺀 나머지(똬리)를 몸 뼈 하나에만 붙여요: 풀릴 때 한 덩어리로 줄어들게
+  const keep = new Set(), hi = head.index.array; for (let t = 0; t < hi.length; t += 3) keep.add(hi[t] + ',' + hi[t + 1] + ',' + hi[t + 2]);
+  const a = geo.index.array, ix = []; for (let t = 0; t < a.length; t += 3) if (!keep.has(a[t] + ',' + a[t + 1] + ',' + a[t + 2])) ix.push(a[t], a[t + 1], a[t + 2]);
+  const g = new THREE.BufferGeometry(); for (const k in geo.attributes) if (k !== 'skinIndex' && k !== 'skinWeight') g.setAttribute(k, geo.attributes[k]);
+  const n = geo.attributes.position.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4); for (let i = 0; i < n; i++) sw[i * 4] = 1;
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); g.setIndex(ix); g.boundingSphere = geo.boundingSphere; return g;
 }
 let snakeTex = null;
 function snakeSkin() { // 똬리 모델에서 잰 색: 등 초록 비늘, 진한 띠, 크림색 배
@@ -751,13 +758,13 @@ function snakeSkin() { // 똬리 모델에서 잰 색: 등 초록 비늘, 진한
   } catch (e) {}
   snakeTex = new THREE.CanvasTexture(c); snakeTex.wrapS = snakeTex.wrapT = THREE.RepeatWrapping; return snakeTex;
 }
-const SNK = { N: 40, M: 14, NB: 18, L: 1.2, A: 0.16, lam: 1.0, r0: 0.138, cut: 0.53, UK: 0.28 }; // 몸 마디 수·둘레·뼈 수, 몸길이(칸), 흔들림 폭·파장, 목 굵기·목 밑 자리
+const SNK = { top: 1.06, N: 40, M: 14, NB: 18, L: 1.2, A: 0.16, lam: 1.0, r0: 0.138, cut: 0.53, UK: 0.28 }; // 몸 마디 수·둘레·뼈 수, 몸길이(칸), 흔들림 폭·파장, 목 굵기·목 밑 자리
 let snakeGeo = null;
 function snakeBodyGeo() { // 뼈 14개로 휘는 몸통 관(모양은 한 번만 만들고, 매 프레임 뼈만 옮겨요)
   if (snakeGeo) return snakeGeo;
   const { N, M: R, NB, r0 } = SNK, pos = [], nor = [], uv = [], si = [], sw = [], ix = [];
   let v = 0; const seg = 1 / (N - 1);
-  for (let i = 0; i < N; i++) { const u = i / (N - 1), rr = r0 * (u < 0.4 ? 1 + 0.1 * Math.max(0, 1 - u / 0.12) : 1 - 0.93 * Math.pow((u - 0.4) / 0.6, 1.3)), f = u * (NB - 1), b0 = Math.min(NB - 2, Math.floor(f)), w = f - b0;
+  for (let i = 0; i < N; i++) { const u = i / (N - 1), rr = u < 0.4 ? r0 + ((SNK.nk ? SNK.nk.r * 1.03 : r0 * SNK.top) - r0) * Math.max(0, 1 - u / 0.16) : r0 * (1 - 0.93 * Math.pow((u - 0.4) / 0.6, 1.3)), f = u * (NB - 1), b0 = Math.min(NB - 2, Math.floor(f)), w = f - b0;
     for (let j = 0; j <= R; j++) { const ph = j / R * Math.PI * 2, x = Math.sin(ph), y = Math.cos(ph); pos.push(x * rr, y * rr, u); nor.push(x, y, 0); uv.push(j / R, u * 2.6); si.push(b0, b0 + 1, 0, 0); sw.push(1 - w, w, 0, 0); } }
   for (let i = 0; i < N - 1; i++) for (let j = 0; j < R; j++) { const a = i * (R + 1) + j, b = a + R + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
@@ -766,12 +773,18 @@ function snakeBodyGeo() { // 뼈 14개로 휘는 몸통 관(모양은 한 번만
 }
 function snakeSetup(ms, M) {
   M.hiHead = M.hiHead || headOnly(M.hi, SNK.cut); M.loHead = M.loHead || (M.lo === M.hi ? M.hiHead : headOnly(M.lo, SNK.cut));
+  M.coil = M.coil || coilOnly(M.hi, M.hiHead);
+  if (!SNK.nk) { const p = M.hi.getAttribute('position'); let n = 0, cx = 0, cz = 0, x0 = 9, x1 = -9, z0 = 9, z1 = -9; // 자른 높이의 목 단면: 가운데와 굵기
+    const hp = M.hiHead.getAttribute('position'), hix = M.hiHead.index.array; // 머리만 남긴 모양의 자른 테두리(한 높이로 맞춘 점)만
+    for (let t = 0; t < hix.length; t++) { const i = hix[t]; if (Math.abs(hp.getY(i) - SNK.cut) < 0.004) { const x = hp.getX(i), z = hp.getZ(i); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } }
+    SNK.nk = x1 > x0 ? { x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: Math.min(0.17, (x1 - x0 + z1 - z0) / 4) } : { x: -0.012, z: 0.12, r: 0.14 }; }
   const NB = SNK.NB, bones = [], inv = [];
   for (let b = 0; b < NB; b++) { const bn = new THREE.Bone(); ms.pose.add(bn); bones.push(bn); inv.push(new THREE.Matrix4().makeTranslation(0, 0, -b / (NB - 1))); }
   const tm = new THREE.MeshLambertMaterial({ map: snakeSkin(), color: ms.mat.color, skinning: true }); // 몸 색(색변경)도 같이
+  const coil = new THREE.SkinnedMesh(M.coil, ms.mat); coil.bind(ms.hi.skeleton, new THREE.Matrix4()); coil.position.copy(ms.hi.position); coil.visible = false; coil.frustumCulled = false; ms.pose.add(coil);
   const body = new THREE.SkinnedMesh(snakeBodyGeo(), tm); body.bind(new THREE.Skeleton(bones, inv), new THREE.Matrix4()); body.visible = false; body.frustumCulled = false; ms.pose.add(body);
   const hb0 = ms.bones[1]; hb0.userData.x0 = hb0.position.x; hb0.userData.z0 = hb0.position.z;
-  Object.assign(ms, { snk: { body, bones, M, c: 0, hold: 0, trail: [], dist: 0, last: null, sp: [], inv: new THREE.Matrix4(), bm: new THREE.Matrix4() } });
+  Object.assign(ms, { snk: { coil, body, bones, M, c: 0, hold: 0, trail: [], dist: 0, last: null, sp: [], inv: new THREE.Matrix4(), bm: new THREE.Matrix4() } });
 }
 const _sv = new THREE.Vector3(), _sT = new THREE.Vector3(), _sS = new THREE.Vector3(), _sU = new THREE.Vector3(), _sUp = new THREE.Vector3(0, 1, 0);
 function snakeCrawl(e, ms, dt) {
@@ -783,7 +796,7 @@ function snakeCrawl(e, ms, dt) {
   if (S.last) { const d = Math.hypot(rp.x - S.last.x, rp.z - S.last.z); if (d > 0.5 * ms.root.scale.x) S.trail.length = 0; S.dist += d; } S.last = { x: rp.x, z: rp.z }; // 순간 이동(밀려남 등)은 길을 새로
   const on = S.c > 0.001;
   const headOnlyOn = S.c >= 0.6, kc = headOnlyOn || !on ? 1 : Math.max(0.02, 1 - S.c / 0.6); // 풀릴 때 똬리는 땅으로 줄어들고, 머리는 그대로
-  ms.hi.geometry = headOnlyOn ? S.M.hiHead : S.M.hi; ms.lo.geometry = headOnlyOn ? S.M.loHead : (MODEL_SPECS.snake.noLo ? S.M.hi : S.M.lo); S.body.visible = on && ms.pose.visible;
+  ms.hi.geometry = on ? S.M.hiHead : S.M.hi; ms.lo.geometry = on ? S.M.loHead : (MODEL_SPECS.snake.noLo ? S.M.hi : S.M.lo); S.body.visible = on && ms.pose.visible; S.coil.visible = on && !headOnlyOn && ms.pose.visible; // 풀리는 동안: 머리는 그대로, 똬리만 땅으로 줄어요
   const rb = ms.bones[0], hb = ms.bones[1]; rb.scale.setScalar(kc); hb.scale.setScalar(1 / kc); hb.position.x = hb.userData.x0 / kc; hb.position.z = hb.userData.z0 / kc; S.kc = kc; // 높이는 머리 동작 뒤에(snakeHeadFix)
   if (!on) { S.trail.length = 0; S.key = null; return; }
   const key = rp.x * 7.1 + rp.z * 3.3 + ms.root.rotation.y * 11 + S.c * 13 + ms.root.scale.x + ms.pose.rotation.x + ms.pose.position.y; if (key === S.key) return; S.key = key; // 그대로면 다시 안 만들어요
@@ -797,10 +810,10 @@ function snakeCrawl(e, ms, dt) {
     const e0 = T[T.length - 1], r = s - acc; let dx = bx, dz = bz; if (T.length > 1) { const p = T[T.length - 2], l = Math.hypot(e0.x - p.x, e0.z - p.z); if (l > 1e-6) { dx = (e0.x - p.x) / l; dz = (e0.z - p.z) / l; } } return [e0.x + dx * r, e0.z + dz * r, dx, dz]; };
   const NB = SNK.NB, pts = S.sp, r0 = SNK.r0, UK = SNK.UK; // UK: 목 → 땅으로 내려오는 앞부분
   for (let b = 0; b < NB; b++) {
-    const u = b / (NB - 1), p = pts[b] || (pts[b] = new THREE.Vector3()), rr = r0 * (u < 0.4 ? 1 + 0.1 * Math.max(0, 1 - u / 0.12) : 1 - 0.93 * Math.pow((u - 0.4) / 0.6, 1.3));
+    const u = b / (NB - 1), p = pts[b] || (pts[b] = new THREE.Vector3()), rr = u < 0.4 ? r0 + ((SNK.nk ? SNK.nk.r * 1.03 : r0 * SNK.top) - r0) * Math.max(0, 1 - u / 0.16) : r0 * (1 - 0.93 * Math.pow((u - 0.4) / 0.6, 1.3));
     let cx, cy, cz; // 기는 모습(목 → 땅 → 지나온 길)
     if (u < UK) { const t = u / UK, a = 1 - t, B0 = a * a * a, B1 = 3 * a * a * t, B2 = 3 * a * t * t, B3 = t * t * t; // 목 안(0.56) → 목 밑 자른 곳 → 땅
-      cx = B0 * -0.012 + B1 * -0.008 + B2 * 0 + B3 * 0; cy = B0 * 0.66 + B1 * 0.36 + B2 * r0 + B3 * r0; cz = B0 * 0.1 + B1 * 0.15 + B2 * 0.16 + B3 * -0.14; }
+      const Nk = SNK.nk || { x: -0.012, z: 0.12 }; cx = (B0 + B1) * Nk.x; cy = B0 * (SNK.cut + 0.12) + B1 * (SNK.cut - 0.26) + B2 * r0 + B3 * r0; cz = B0 * Nk.z + B1 * (Nk.z + 0.02) + B2 * (Nk.z + 0.06) + B3 * -0.14; } // 목 단면 가운데에서 곧게 내려와 땅으로
     else { const s = (u - UK) / (1 - UK) * L, q = at(s), amp = SNK.A * ks * Math.min(1, s / (0.35 * ks)) * (1 - 0.3 * s / L), w = Math.sin((S.dist - s) * Math.PI * 2 / (SNK.lam * ks)) * amp;
       _sv.set(q[0] - q[3] * w, 0, q[1] + q[2] * w).applyMatrix4(S.inv); cx = _sv.x; cy = Math.max(rr, r0 * 0.6); cz = _sv.z; }
     const th = -u * Math.PI * 2 * 1.9, R = 0.33 - 0.1 * u, kx = Math.sin(th) * R, kz = Math.cos(th) * R, ky = Math.max(rr, 0.4 - 0.27 * u); // 똬리 모습(풀리기 전) 나선: 줄어드는 똬리 안에 숨어 있다가 풀려 나와요
@@ -1050,7 +1063,7 @@ function glassesFit(ms, sp) { // 한 가지 기본형(동그란 렌즈·코다�
   const yaw = Math.max(-0.6, Math.min(0.6, Math.atan2(E.e[0][6], E.e[0][8]) * (wrap ? wrap.yk || 1 : 0.45)));
   return (ms.G._glFit = { k, y: ey, z, bz: Math.max(z, nose + 0.015), yaw: Math.abs(yaw) });
 }
-const GL_WRAP = { snake: { yk: 1, z: 0.01 } };
+const GL_WRAP = { snake: { yk: 0.45, z: 0.012 } }; // 기본형 그대로(같은 기울기), 렌즈만 눈 앞으로 당기고 코다리는 주둥이 위로
 const GL_LR = 0.78; // 렌즈 반지름 / 두 렌즈 가운데 사이의 반
 // ---------- 상점 물건 3D (안경 33·모자 30·나비넥타이 15): 한 번 만든 모양은 캐릭터마다 복사해 써요 ----------
 const _patC = {};
@@ -1288,6 +1301,7 @@ function setAcc(e) {
     const T = tieFit(ms, e.sp); const m = tieMesh(e.ti, T.bend); m.position.set(0, T.y, T.z); m.scale.setScalar(T.s); ms.pose.add(m); ms.ti = m;
   }
 }
+const TIE_HW = 0.16; // 나비넥타이 날개 끝까지(모양 단위)
 const TIE_ADJ = { lizard: { y: -0.09, s: 0.72, zr: 0.5, z: -0.02 }, squirrel: { y: 0.1, s: 0.68, zr: 0.3, z: -0.01 }, mole: { y: -0.07, s: 0.85 }, turtle: { y: 0.06, s: 0.85 }, penguin: { y: -0.05, s: 0.78 } }; // 도마뱀: 턱 아래 가슴, 다람쥐: 앞발 위 목, 두더지: 입에서 조금 아래
 function tieFit(ms, sp) { // 나비넥타이: 얼굴(입·코·턱·볼) 아래 목 자리를 재서 그 아래에, 자리가 좁으면 작게
   if (ms.G._tieFit) return ms.G._tieFit;
@@ -1307,9 +1321,10 @@ function tieFit(ms, sp) { // 나비넥타이: 얼굴(입·코·턱·볼) 아래 
   const A = TIE_ADJ[ms.sp || sp]; if (A) { y += A.y || 0; sc *= A.s || 1; } // 모양이 특이한 캐릭터는 따로 맞춰요
   let z = frontAt(V, y, 0.03) - 0.01 * sc + (A && A.z || 0); // 넥타이 한가운데 높이의 몸 앞면에 붙여요(배·턱이 튀어나와도 뜨지 않게)
   if (z < -8) z = frontInY(V, y, half * sc) + 0.012 * sc;
-  let nr = 0; for (let i = 0, n = V.length / 3; i < n; i++) if (Math.abs(V[i * 3 + 1] - y) < 0.025 && V[i * 3 + 2] > z - 0.2) nr = Math.max(nr, Math.abs(V[i * 3])); // 넥타이 높이의 목(앞쪽) 반너비
-  const bend = Math.min(2.6, sc / (2 * Math.max(0.1, nr * 1.3))); // 목 둘레 원을 따라
-  return (ms.G._tieFit = { y, z, s: sc, bend });
+  const xw = TIE_HW * sc, sAt = x => { let m = -9; for (let i = 0, n = V.length / 3; i < n; i++) if (Math.abs(V[i * 3] - x) < 0.03 && Math.abs(V[i * 3 + 1] - y) < 0.03) m = Math.max(m, V[i * 3 + 2]); return m; };
+  const zl = sAt(-xw), zr = sAt(xw), zc = Math.max(z, sAt(0) - 0.005); // 날개 끝 자리의 몸 앞면(양쪽 중 덜 들어간 쪽에 맞춰 둘 다 보이게)
+  const drop = Math.max(0, zc - Math.max(zl > -8 ? zl : zc - 0.2, zr > -8 ? zr : zc - 0.2) - 0.012), bend = Math.min(1.8, drop / (TIE_HW * TIE_HW * sc));
+  return (ms.G._tieFit = { y, z: zc + 0.02 * sc, s: sc, bend });
 }
 function frontAt(V, y, dy) { const zs = []; for (let i = 0, n = V.length / 3; i < n; i++) if (Math.abs(V[i * 3]) < 0.045 && Math.abs(V[i * 3 + 1] - y) < dy) zs.push(V[i * 3 + 2]); if (!zs.length) return -9; zs.sort((a, b) => b - a); return zs[Math.min(zs.length - 1, 1)]; } // 가운데 줄 맨 앞(튀는 점 하나는 빼고)
 function frontInY(V, y, dy) { let z = -9; for (let i = 0, n = V.length / 3; i < n; i++) if (Math.abs(V[i * 3]) < 0.13 && Math.abs(V[i * 3 + 1] - y) < dy) z = Math.max(z, V[i * 3 + 2]); return z; }
@@ -3575,7 +3590,7 @@ const CF_RELAY = /\.workers\.dev$/.test(location.hostname) ? location.origin : '
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY && { cf: CF_RELAY }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 05:40', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 06:20', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
