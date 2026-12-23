@@ -248,6 +248,17 @@ i.tieI{display:inline-block;width:34px;height:20px;background:var(--c);clip-path
 .rCtl .rrow{flex:1;min-width:0;display:flex;gap:4px}.rCtl #invite{flex:1;min-width:0;font-size:12px;padding:4px 6px;min-height:34px}.rCtl #copyInv{font-size:13px;padding:4px 8px;min-height:34px}
 .rCtl #bots{flex:1;min-width:60px;height:30px;accent-color:#ffb703}
 #vRoom #roomNote,#rSel #netNote{font-size:12px;margin:4px 0 0}
+/* 대기창: 색변경·가방을 누르면 오른쪽 캐릭터 칸 자리가 바뀌어요 */
+.rTab{display:flex;flex-direction:column;gap:6px;flex:0 0 auto}.rTab.hide,#rSelSlot.hide{display:none}
+.rTab h3{margin:0;font:17px Jua,sans-serif;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.rTab h3 small{font:12px "Gowun Dodum",sans-serif;color:#6a6280}
+#rDyeP .sw{gap:8px}
+#rBagSeg{display:flex;gap:4px}#rBagSeg button{flex:1;min-height:34px;padding:2px 6px;font-size:14px}
+#rBagL{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
+#rBagL button{aspect-ratio:1;padding:2px;min-height:0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:26px;line-height:1;border:2px solid #eadfca;background:#fff;border-radius:10px;box-shadow:none;overflow:hidden}
+#rBagL button small{font:10px "Gowun Dodum",sans-serif;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rBagL button .tieI{width:60%;height:34%}
+#rBagL button.on{border-color:var(--o);box-shadow:0 0 0 2px var(--o)}
+#rRoom .rLeft .lbB.on{background:#ffe7a3;box-shadow:inset 0 0 0 3px var(--o),0 3px 10px rgba(0,0,0,.12)}
 #mDye,#mBag{z-index:22}
 #mDye .panel,#mBag .panel{max-width:440px;width:92vw;max-height:86vh;overflow-y:auto}
 /* 세로 화면: 친구목록은 아래로, 가운데는 위아래로 */
@@ -269,7 +280,19 @@ i.tieI{display:inline-block;width:34px;height:20px;background:var(--c);clip-path
   .bvName{font-size:18px;padding:2px 12px}.bvTag{font-size:14px;padding:2px 10px}
   #spk.g74{gap:4px}
   .rwin{border-radius:16px}#vMain{padding:10px 14px}#vMain h2{font-size:22px}.rMode button{font-size:18px;padding:6px}.rMode button span{font-size:20px}
-  #rRoom .rLeft,.rSel{margin-top:40px}
+  #mRoom.step2 .rx{top:-12px;right:-12px;width:36px;height:36px;min-height:36px;font-size:17px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+  #rRoom .rLeft{margin-top:0}
+  #rRoom .rMid{grid-template-columns:minmax(0,.62fr) minmax(0,1.6fr)}
+  /* 오른쪽 칸을 둘로: 왼쪽은 캐릭터 고르기·스킬 설명(또는 색변경·가방), 오른쪽은 대기자 목록. 넘치면 칸마다 따로 넘겨 봐요 */
+  .rSel{margin-top:0;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;overflow:hidden;gap:6px;padding:6px}
+  #rSelSlot,.rSel .rTab{grid-column:1;grid-row:1;overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:6px}
+  #rSelSlot.hide,.rSel .rTab.hide{display:none}
+  #vRoom{grid-column:2;grid-row:1/span 2;overflow-y:auto;min-height:0;background:#fffaf0;border-radius:12px;padding:4px 6px}
+  #rSel #netNote{grid-column:1;grid-row:2}
+  .rSel #spDesc{padding:6px 8px;gap:3px;margin:0}.rSel #spDesc .spn{font-size:16px}.rSel #spDesc .spf,.rSel #spDesc .skl{font-size:12px;line-height:1.35}.rSel #spDesc .skl b{font-size:13px}
+  #vRoom .wlH{font-size:14px;flex-wrap:wrap}.rCtl #start,.rCtl #readyBtn{font-size:15px;min-height:36px}
+  #rBagL{grid-template-columns:repeat(auto-fill,minmax(52px,1fr))}#rBagL button{font-size:22px}
+  #rDyeP .sw button{width:32px;height:32px;min-height:32px}
 }
 
 /* 12-23 상점·가방 (손그림): 위 가운데 제목, 오른쪽 위 닫기, 왼쪽 고른 캐릭터(3D)·보유 캐릭터, 오른쪽 탭과 물건 */
@@ -339,6 +362,8 @@ body.cover #lobby>*{visibility:hidden}
       <div id="bigView2" class="bv"><b class="bvName" id="bvName2"></b><div class="bvTag" id="bvTag2"></div></div>
       <div class="rSel" id="rSel">
         <div id="rSelSlot"></div>
+        <div id="rDyeP" class="rTab hide"><h3>색 변경 <small>누르면 왼쪽 캐릭터에 바로 보여요</small></h3><div id="rSwSlot"></div></div>
+        <div id="rBagP" class="rTab hide"><h3>가방 <small>누르면 왼쪽 캐릭터에 바로 씌워 봐요</small></h3><div class="seg" id="rBagSeg"><button data-c="hat">모자</button><button data-c="gl">안경</button><button data-c="ti">나비넥타이</button></div><div id="rBagL"></div><p class="cash" id="rBagNote"></p></div>
         <div id="vRoom" class="hide">
           <h3 class="wlH">대기자 목록 <span class="big" id="roomTitle">내 방</span></h3>
           <ul id="roster"></ul>
@@ -384,7 +409,7 @@ body.cover #lobby>*{visibility:hidden}
     <li>히든 스테이지: 4번과 5번 문제 사이엔 올라타자(흰 바닥에 직사각형 얼음 덩이가 생기고, 얼음엔 점프로만 올라가요. 누가 있는 자리로 점프하면 그 캐릭터는 부딪힌 방향으로 1칸 날아가고, 점프한 캐릭터는 원래 칸으로 떨어지며 둘 다 2초 마비돼요. 얼음 칸은 살아남은 수에서 10분의 1(반올림)을 뺀 만큼이라 못 올라간 캐릭터는 모두 떨어져요), 9번과 10번 문제 사이엔 거대 보물상자(20번 공격하면 금·은·동 코인이 쏟아져요. 금 5, 은 3, 동 1 경험치를 게임이 끝나면 더해 줘요. 탈락해도 받아요). 히든 스테이지엔 퀴즈가 없어요.</li>
     <li>AI는 모두 알파카예요.</li>
     <li>팀전: 흑·백 두 팀으로 나뉘어요. 누구든 한 판 1등을 하면 그 팀 전원이 1등 점수를 받아요. 팀원 점수를 합해 이긴 팀 전원은 개인전 2등과 같은 150P를 받아요. 팀은 이름표 색으로 구분해요.</li>
-    <li>문제마다 보물상자가 나와요. 마비 효과를 3번 맞으면 열려 하트가 나오고, 하트를 먼저 얻으면 그 문제는 무조건 살아남고 카드도 한 장 받아요(꽝이 나올 확률은 두 배, 1회 무적은 안 나와요). 그 카드는 다음 문제에 발동해요.</li>
+    <li>문제마다 보물상자가 나와요. 밀기나 마비 공격을 합쳐 3번 맞으면 열려 하트가 나오고, 하트를 먼저 얻으면 그 문제는 무조건 살아남고 카드도 한 장 받아요(꽝이 나올 확률은 두 배, 1회 무적은 안 나와요). 그 카드는 다음 문제에 발동해요.</li>
     <li>Q(폰은 점프 버튼)로 바라보는 앞 칸에 점프해요. 앞에 알파카가 있으면 밟고 빈 칸까지 넘어가요. 그 끝이 벽 밖이면 떨어져 탈락이에요(1초마다). 뱁새는 점프 중에 한 번 더 점프할 수 있어요.</li>
     <li>얼음 카드는 다음 문제가 끝나기 전에 '얼음 카드 쓰기'를 눌러 한 명을 얼려요. 언 알파카는 움직이지도, 밀리지도 않아요. 안 쓰면 사라져요.</li>
     <li>경기장 7곳 중 하나가 무작위로 나와요. 정글은 먹구름 번개(3초 못 움직임), 심해는 옆에서 쓸고 가는 물기둥(3초 마비, 1칸 밀림), 사막은 오아시스(밟으면 3초 마비), 동굴은 블랙홀(다른 블랙홀로 나오고 3초 느려짐), 바닷가는 따가운 햇빛(5초 느려짐), 광화문은 독수리, 사이버펑크는 인형뽑기 집게(한 명을 9×9칸 안 아무 데나 옮겨요).</li>
@@ -399,7 +424,7 @@ body.cover #lobby>*{visibility:hidden}
     <li>답을 고르는 동안 정답 칸에 가장 먼저 들어가 버티는 알파카가 금색으로 반짝여요. 1등이 바뀌면 금색도 옮겨 가요.</li>
     <li>끝까지 살아남으면 100포인트, 점수 1·2·3등은 100·50·20포인트를 더 받아요. 모두 탈락하면 그 자리에서 게임이 끝나고, 가장 늦게 탈락한 순서(같으면 점수 순)로 1·2·3등이 100·50·20포인트를 받아요.</li>
   </ul>
-  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 00:00 시험판</p>
+  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 00:20</p>
   </div>
 </div>
 
@@ -434,7 +459,7 @@ body.cover #lobby>*{visibility:hidden}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="preview/desk.js?v=12-24-0000"></script>
-<script src="preview/game.js?v=12-24-0000"></script>
+<script src="preview/desk.js?v=12-24-0020"></script>
+<script src="preview/game.js?v=12-24-0020"></script>
 </body>
 </html>
