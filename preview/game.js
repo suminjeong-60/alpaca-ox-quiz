@@ -1362,10 +1362,21 @@ const EMOS = [null, { e: '😠', n: '화남' }, { e: '😢', n: '슬픔' }, { e:
 const emoMats = EMOS.map(x => x && new THREE.SpriteMaterial({ map: tex(96, 96, (g, w, h) => { g.font = '76px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(x.e, 48, 54); }), depthWrite: false, transparent: true }));
 const clvSparkMat = new THREE.SpriteMaterial({ map: tex(64, 64, (g, w, h) => { const gr = g.createRadialGradient && g.createRadialGradient(32, 32, 0, 32, 32, 30); if (gr && gr.addColorStop) { gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,250,220,0.9)'); gr.addColorStop(1, 'rgba(255,240,180,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); } g.fillStyle = '#fff'; g.beginPath(); g.moveTo(32, 2); g.quadraticCurveTo(32, 32, 62, 32); g.quadraticCurveTo(32, 32, 32, 62); g.quadraticCurveTo(32, 32, 2, 32); g.quadraticCurveTo(32, 32, 32, 2); g.fill(); }), depthWrite: false, depthTest: false, transparent: true, blending: THREE.AdditiveBlending });
 const camRight = new THREE.Vector3(), tagOff = new THREE.Vector3(), YAX = new THREE.Vector3(0, 1, 0);
+let lobOnMain = true;
+function chatSay(e, t) { if (!e) return; const s = [...String(t || '').replace(/\s+/g, ' ').trim()]; if (!s.length) return; e.chatS = s.length > 8 ? s.slice(0, 8).join('') + '…' : s.join(''); e.chatT = 5; } // 5초 안에 또 치면 새 글로 바뀌고 다시 5초
+function chatBubble(text) { // 말풍선(글자로만 그려요)
+  const c = document.createElement('canvas'), g = c.getContext('2d'), font = '30px Jua, sans-serif'; g.font = font;
+  const tw = Math.max(30, Math.ceil(g.measureText(text).width || text.length * 26)); c.width = tw + 32; c.height = 58;
+  g.fillStyle = '#ffffff'; g.strokeStyle = '#2b2340'; g.lineWidth = 3; g.beginPath(); g.roundRect ? g.roundRect(3, 3, c.width - 6, 42, 16) : g.rect(3, 3, c.width - 6, 42); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(c.width / 2 - 9, 43); g.lineTo(c.width / 2, 55); g.lineTo(c.width / 2 + 9, 43); g.closePath(); g.fill(); g.beginPath(); g.moveTo(c.width / 2 - 9, 44); g.lineTo(c.width / 2, 55); g.lineTo(c.width / 2 + 9, 44); g.stroke();
+  g.font = font; g.fillStyle = '#2b2340'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, c.width / 2, 25);
+  const tx = new THREE.CanvasTexture(c), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthWrite: false, transparent: true })); const h = 0.38; s.scale.set(h * c.width / 58, h, 1); s.renderOrder = 6; return s;
+}
 function updateTag(e, dt) { // 닉네임표와 이모지를 알파카 머리 위에
+  if (e === me && phase === 'lobby') { e.name = myName(); e.lv = myLv(); } // 로비(광장)에서도 내 머리 위에 레벨·닉네임
   const ms = e.mesh, kind = e === me ? 'm' : e.human ? 'h' : 'b', lv = cleanLv(e.lv), tc = hidden === 3 && e.fbt ? fbNames()[e.fbt].c : '', key = e.name + '|' + kind + '|' + lv + '|' + tc;
   if (ms.tagKey !== key) { if (ms.tag) { ms.root.remove(ms.tag); ms.tag.material.map.dispose(); ms.tag.material.dispose(); } ms.tag = nameTag(e.name, kind, lv, tc); ms.tag.position.set(0, ms.G.tagY, 0); ms.root.add(ms.tag); ms.tagKey = key; }
-  ms.tag.visible = phase !== 'lobby' || !!e.pz; ms.tag.position.y = e.under ? 0.45 : Math.max(ms.G.tagY, ms.hatTop || 0); // 모자를 쓰면 이름표가 모자 위로
+  ms.tag.visible = phase !== 'lobby' || !!e.pz || (e === me && lobOnMain); ms.tag.position.y = e.under ? 0.45 : Math.max(ms.G.tagY, ms.hatTop || 0); // 모자를 쓰면 이름표가 모자 위로
   const spk = lv && lvTier(lv).sp; // 동·은·금 클로버는 반짝반짝
   if (spk && ms.tag.visible) {
     if (!ms.spark) { ms.spark = new THREE.Sprite(clvSparkMat); ms.spark.renderOrder = 7; ms.root.add(ms.spark); }
@@ -1373,6 +1384,11 @@ function updateTag(e, dt) { // 닉네임표와 이모지를 알파카 머리 위
     tagOff.copy(camRight).applyAxisAngle(YAX, -ms.root.rotation.y).multiplyScalar(ms.tag.userData.clx - 0.05);
     ms.spark.visible = true; ms.spark.scale.set(sc, sc, 1); ms.spark.position.set(tagOff.x, ms.tag.position.y + 0.07, tagOff.z);
   } else if (ms.spark) ms.spark.visible = false;
+  if (e.chatT > 0) e.chatT -= dt;
+  if (e.chatT > 0 && ms.tag.visible) { // 채팅: 닉네임 위에 8글자까지 5초
+    if (!ms.cb || ms.cbKey !== e.chatS) { if (ms.cb) { ms.root.remove(ms.cb); ms.cb.material.map.dispose(); ms.cb.material.dispose(); } ms.cb = chatBubble(e.chatS); ms.cbKey = e.chatS; ms.root.add(ms.cb); }
+    ms.cb.visible = e.chatT > 0; ms.cb.position.set(0, ms.tag.position.y + 0.36, 0);
+  } else if (ms.cb) ms.cb.visible = false;
   if (e.emoT > 0) {
     e.emoT -= dt;
     if (!ms.emo) { ms.emo = new THREE.Sprite(emoMats[1]); ms.emo.renderOrder = 6; ms.root.add(ms.emo); }
@@ -3215,38 +3231,90 @@ function pzWant() {
     if (pzPos) { setOcc(me, -1); me.gx = pzPos[0]; me.gy = pzPos[1]; me.rx = wx(me.gx); me.rz = wz(me.gy); setOcc(me, me.id); } else { const sx = Math.max(1, Math.min(W - 2, 11 + Math.round((Math.random() - 0.5) * 8))), sy = Math.max(1, Math.min(H - 2, 6 + Math.round((Math.random() - 0.5) * 6))); setOcc(me, -1); me.gx = sx; me.gy = sy; me.rx = wx(sx); me.rz = wz(sy); setOcc(me, me.id); } // 광장에서는 사람마다 다른 자리에서 시작
     try {
       PZ = window.AoxPlaza.connect({ url: PZ_URL(), ns: 'aox1' + NET_TAG, me: pzMe(), x: me.gx, z: me.gy, d: Math.atan2(me.fx, me.fy), on: {
-        add: (id, info, x, z, d) => pzAdd(id, info, x, z, d), move: (id, x, z, d) => pzMove(id, x, z, d), gone: id => pzGone(id), chat: (id, t, n) => { const e = pzSlot(id); chatAdd(n || (e && e.name) || '광장 친구', cleanChat(t)); }, chatMine: t => chatAdd(myName(), cleanChat(t)), chatWarn: w => chatAdd('알림', w === 'fast' ? '조금 천천히 보내 주세요.' : w === 'many' ? '너무 자주 보냈어요. 잠깐 쉬었다 보내 주세요.' : '같은 말은 그만 보내 주세요.'),
-        rooms: list => { pzRooms = Array.isArray(list) ? list.slice(0, 40) : []; renderRoomList(); }, welcome: (id, rooms) => { pzRooms = Array.isArray(rooms) ? rooms.slice(0, 40) : []; pzRoomKey = ''; renderRoomList(); },
+        add: (id, info, x, z, d, y) => pzAdd(id, info, x, z, d, y), move: (id, x, z, d, y) => pzMove(id, x, z, d, false, y), act: (id, k) => pzActOf(pzSlot(id), k), obj: (i, hp, up, by) => pzObjSet(i, hp, up, by), gone: id => pzGone(id), chat: (id, t, n) => { const e = pzSlot(id); chatAdd(n || (e && e.name) || '광장 친구', cleanChat(t)); chatSay(e, cleanChat(t)); }, chatMine: t => { chatAdd(myName(), cleanChat(t)); chatSay(me, cleanChat(t)); }, chatWarn: w => chatAdd('알림', w === 'fast' ? '조금 천천히 보내 주세요.' : w === 'many' ? '너무 자주 보냈어요. 잠깐 쉬었다 보내 주세요.' : '같은 말은 그만 보내 주세요.'),
+        rooms: list => { pzRooms = Array.isArray(list) ? list.slice(0, 40) : []; renderRoomList(); }, welcome: (id, rooms, objs) => { pzRooms = Array.isArray(rooms) ? rooms.slice(0, 40) : []; pzRoomKey = ''; renderRoomList(); pzObjsBuild(objs); },
         status: st => { if (st === 'open') pzClearSlots(); if (st === 'closed') { pzRooms = []; renderRoomList(); } } } });
     } catch (e) { PZ = null; }
   }
-  if (!want && PZ) { try { PZ.close(); } catch (e) {} PZ = null; pzRooms = []; pzRoomKey = ''; for (const e of ents) if (e.pz) pzFree(e); }
+  if (!want && PZ) { try { PZ.close(); } catch (e) {} PZ = null; pzRooms = []; pzRoomKey = ''; pzObjsBuild([]); me.pzY = 0; for (const e of ents) if (e.pz) pzFree(e); }
 }
 function pzClearSlots() { for (const e of ents) if (e !== me && !e.pz) { setOcc(e, -1); } } // 광장이 켜지면 꾸밈용 AI는 비켜요
 function pzSlot(id) { return ents.find(e => e.pz === id); }
-function pzAdd(id, info, x, z, d) {
+function pzAdd(id, info, x, z, d, y) {
   if (phase !== 'lobby' || !info) return;
   let e = pzSlot(id) || ents.find(q => q !== me && !q.pz); if (!e) return;
   const sp = cleanSp(info.sp), col = cleanColor(info.c);
   if (e.sp !== sp || !e.pz) { scene.remove(e.mesh.root); e.sp = sp; e.mesh = makeAlpacaMesh(col, sp); }
   else e.mesh.mat.color.set(col);
   setOcc(e, -1); e.pz = id; e.name = cleanName(info.n); e.lv = cleanLv(info.lv); e.human = true; e.gl = cleanGl(info.g); e.ti = cleanTi(info.t); setHat(e, cleanHat(info.h));
-  pzMove(id, x, z, d, true);
+  pzMove(id, x, z, d, true, y);
 }
-function pzMove(id, x, z, d, snap) {
-  const e = pzSlot(id); if (!e) return;
+function pzMove(id, x, z, d, snap, y) {
+  const e = pzSlot(id); if (!e) return; e.pzY = Math.max(0, Math.min(2, +y || 0)); // 얼음 위에 올라탄 높이
   e.gx = Math.max(0, Math.min(W - 1, Math.round(+x || 0))); e.gy = Math.max(0, Math.min(H - 1, Math.round(+z || 0)));
   const a = +d || 0; e.fx = Math.round(Math.sin(a)); e.fy = Math.round(Math.cos(a)); if (!e.fx && !e.fy) e.fy = 1;
   if (snap) { e.rx = wx(e.gx); e.rz = wz(e.gy); }
 }
 function pzGone(id) { const e = pzSlot(id); if (e) pzFree(e); }
-function pzFree(e) { e.pz = null; e.human = false; e.name = BOTS[(e.id - 1 + BOTS.length) % BOTS.length]; } // 빈 자리는 광장이 켜져 있으면 안 보여요
+function pzFree(e) { e.pz = null; e.human = false; e.pzY = 0; e.name = BOTS[(e.id - 1 + BOTS.length) % BOTS.length]; } // 빈 자리는 광장이 켜져 있으면 안 보여요
+// 광장 보물상자·얼음: 자리와 남은 횟수는 서버가 정하고(모두 같은 화면), 여기서는 새 소품 모델로 그리기만 해요
+const PZ_ICE_H = 0.5; let pzObjs = [];
+const pzObjAt = (x, y) => pzObjs.find(o => o.x === x && o.z === y);
+const pzCanStep = (x, y) => { const o = pzObjAt(x, y); if (!o) return true; if (o.k === 'box') return false; return !o.up || !!me.jump || (me.pzY || 0) > 0; }; // 상자는 못 지나가요, 얼음은 점프로 올라타요(부서지면 그냥 땅)
+function pzHitTarget() { let best = null, bd = 9; for (const o of pzObjs) { if (!o.up) continue; const d = Math.hypot(o.x - me.gx, o.z - me.gy); if (d <= 2 && d < bd) { bd = d; best = o; } } return best; }
+function pzCamDir(d) { // 조이스틱·방향키는 화면 기준(위 = 화면 안쪽): 카메라를 돌려도 같은 쪽으로 걸어요
+  if (!d) return d; const a = lobbyAng, wxv = Math.cos(a) * d[0] + Math.sin(a) * d[1], wzv = -Math.sin(a) * d[0] + Math.cos(a) * d[1];
+  return Math.abs(wxv) >= Math.abs(wzv) ? [Math.sign(wxv), 0] : [0, Math.sign(wzv)];
+}
+function pzBtnNames() { // 광장 버튼: 고른 캐릭터의 기술 이름(늑대면 물어뜯기·공포), 캐릭터를 바꾸면 바로
+  const S = SPECIES[cleanSp((me && me.sp) || P.sp)] || SPECIES.alpaca;
+  for (const [id, h, n] of [['pzKick', S.Al, S.A], ['pzSpit', S.Bl, S.B]]) { const b = $(id); if (b && b.dataset.n !== n) { b.dataset.n = n; b.innerHTML = h; b.setAttribute('aria-label', n); } }
+}
+function pzActOf(e, k) { // 다른 사람의 점프·스킬을 내 화면에서도
+  if (!e || phase !== 'lobby') return;
+  if (k === 'jump') { if (!e.jump) e.jump = { fx: e.rx, fz: e.rz, t: 0, d: 0.5, h: 0.9, lob: 1 }; e.jc = (e.jc || 0) + 1; }
+  else if (k === 'kick' || k === 'push' || k === 'skill' || k === 'dash') { e.kickT = 0.35; e.kc = (e.kc || 0) + 1; }
+  else { e.sc = (e.sc || 0) + 1; e.hop = 1; bLabel(e); }
+}
+function pzObjMesh(o) { // 새 소품 모델(아직 안 읽혔으면 잠시 간단한 모양)
+  const name = o.k === 'box' ? 'chest' : o.hp < 3 ? 'ice-cracked' : 'ice', P = window.OXProps && OXProps.make(name); o.mk = P ? name : '';
+  if (P) { if (o.k === 'box') P.g.scale.setScalar(1.2); return P; }
+  const m = o.k === 'box' ? new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.55, 0.6), new THREE.MeshLambertMaterial({ color: '#b5713a' })) : new THREE.Mesh(new THREE.BoxGeometry(1, PZ_ICE_H, 1), new THREE.MeshLambertMaterial({ color: '#bfe9ff', transparent: true, opacity: 0.8 }));
+  m.position.y = o.k === 'box' ? 0.275 : PZ_ICE_H / 2; const g = new THREE.Group(); g.add(m); return { g, nodes: {} };
+}
+function pzObjPut(o) { if (o.g) scene.remove(o.g); const P = pzObjMesh(o); o.g = P.g; o.lid = P.nodes.lid || null; o.g.position.set(wx(o.x), 0, wz(o.z)); o.g.rotation.y = o.k === 'box' ? (o.z < H / 2 ? 0 : Math.PI) : 0; scene.add(o.g); }
+function pzObjsBuild(list) {
+  for (const o of pzObjs) { if (o.g) scene.remove(o.g); for (const s of o.bits || []) scene.remove(s); }
+  pzObjs = (Array.isArray(list) ? list : []).slice(0, 40).filter(o => o && (o.k === 'box' || o.k === 'ice')).map(o => ({ i: o.i | 0, k: o.k, x: Math.max(0, Math.min(W - 1, Math.round(+o.x || 0))), z: Math.max(0, Math.min(H - 1, Math.round(+o.z || 0))), hp: +o.hp || 0, up: o.up ? 1 : 0, lidA: o.up ? 0 : -1.2, pop: 1, shake: 0 }));
+  if (window.OXProps) for (const n of ['chest', 'ice', 'ice-cracked']) OXProps.load(n).catch(() => {});
+  for (const o of pzObjs) pzObjPut(o);
+}
+function pzObjSet(i, hp, up, by) {
+  const o = pzObjs.find(q => q.i === i); if (!o) return; const was = o.up, hp0 = o.hp; o.hp = +hp || 0; o.up = up ? 1 : 0;
+  if (o.up && !was) { o.pop = 0; o.lidA = 0; for (const s of o.bits || []) scene.remove(s); o.bits = null; } // 다시 생겨요
+  else if (o.hp < hp0 || (!o.up && was)) o.shake = 0.3;
+  if (!o.up && was && o.k === 'ice') pzShatter(o); // 얼음이 부서져요
+  if (o.k === 'ice' && o.up && (o.hp < 3) !== (o.mk === 'ice-cracked')) pzObjPut(o); // 금 간 얼음
+}
+function pzShatter(o) { o.bits = []; const m = new THREE.MeshLambertMaterial({ color: '#cdeeff', transparent: true, opacity: 0.9 }); for (let k = 0; k < 10; k++) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.16), m); s.position.set(wx(o.x) + (Math.random() - 0.5) * 0.6, 0.3, wz(o.z) + (Math.random() - 0.5) * 0.6); s.userData.v = [(Math.random() - 0.5) * 3, 2 + Math.random() * 2, (Math.random() - 0.5) * 3]; s.userData.t = 0.8; scene.add(s); o.bits.push(s); } }
+function pzObjTick(dt) {
+  for (const o of pzObjs) {
+    if (!o.g) continue; if (!o.mk && window.OXProps && (o.rt = (o.rt || 0) - dt) <= 0) { o.rt = 1; if (OXProps.ready.includes(o.k === 'box' ? 'chest' : o.hp < 3 ? 'ice-cracked' : 'ice')) pzObjPut(o); } // 모델이 읽히면 바꿔 끼워요
+    const vis = phase === 'lobby' && pzOn(); o.g.visible = vis && (o.k === 'box' || !!o.up);
+    o.pop = Math.min(1, (o.pop == null ? 1 : o.pop) + dt * 3); const sc = (o.k === 'box' ? 1.2 : 1) * (0.2 + 0.8 * (1 - Math.pow(1 - o.pop, 3)));
+    o.g.scale.setScalar(sc); o.shake = Math.max(0, o.shake - dt); const j = o.shake > 0 ? Math.sin(o.shake * 60) * 0.06 : 0; o.g.position.x = wx(o.x) + j;
+    if (o.lid) { const ta = o.up ? 0 : -1.2; o.lidA += (ta - o.lidA) * Math.min(1, dt * 8); o.lid.rotation.x = o.lidA; } // 열린 상자는 뚜껑이 열려 있어요
+    if (o.bits) for (const s of o.bits) { const u = s.userData; u.t -= dt; u.v[1] -= dt * 9; s.position.x += u.v[0] * dt; s.position.y = Math.max(0.06, s.position.y + u.v[1] * dt); s.position.z += u.v[2] * dt; s.visible = vis && u.t > 0; }
+  }
+}
 function pzTick(dt) {
-  pzWant(); const pj = $('pzJoy'), jOn = !!(touch && pzOn() && me && !pzBusy()); if (pj && pj.classList.contains('hide') === jOn) { pj.classList.toggle('hide', !jOn); $('pzAct').classList.toggle('hide', !jOn); $('bigView').classList.toggle('act', jOn); if (!jOn) { padDir = null; padTurn = false; } } // 폰 로비: 광장이 켜졌을 때만 조이스틱(왼쪽 아래)과 점프·스킬(오른쪽 아래) // 폰 로비: 광장이 켜졌을 때만 조이스틱
+  pzWant(); try { pzObjTick(dt); } catch (e) {} const pj = $('pzJoy'), jOn = !!(touch && pzOn() && me && !pzBusy()); if (pj && pj.classList.contains('hide') === jOn) { pj.classList.toggle('hide', !jOn); $('pzAct').classList.toggle('hide', !jOn); $('bigView').classList.toggle('act', jOn); if (!jOn) { padDir = null; padTurn = false; } } // 폰 로비: 광장이 켜졌을 때만 조이스틱(왼쪽 아래)과 점프·스킬(오른쪽 아래) // 폰 로비: 광장이 켜졌을 때만 조이스틱
+  pzBtnNames();
   if (!pzOn() || !me) return;
   me.moveCd = Math.max(0, (me.moveCd || 0) - dt);
-  if (!pzBusy() && me.moveCd <= 0) { const dd = heldDir(); if (dd) { const nx = me.gx + dd[0], ny = me.gy + dd[1]; me.fx = dd[0]; me.fy = dd[1]; if (nx >= 0 && ny >= 0 && nx < W && ny < H) { setOcc(me, -1); me.gx = nx; me.gy = ny; setOcc(me, me.id); } me.moveCd = MOVE_CD; } }
-  PZ.move(me.gx, me.gy, Math.atan2(me.fx, me.fy)); pzPos = [me.gx, me.gy];
+  if (!pzBusy() && me.moveCd <= 0) { const dd = pzCamDir(heldDir()); if (dd) { const nx = me.gx + dd[0], ny = me.gy + dd[1]; me.fx = dd[0]; me.fy = dd[1]; if (nx >= 0 && ny >= 0 && nx < W && ny < H && pzCanStep(nx, ny)) { setOcc(me, -1); me.gx = nx; me.gy = ny; setOcc(me, me.id); } me.moveCd = MOVE_CD; } }
+  { const o = pzObjAt(me.gx, me.gy); me.pzY = o && o.k === 'ice' && o.up ? PZ_ICE_H : 0; } // 얼음 위에 서 있으면 그만큼 위에
+  PZ.move(me.gx, me.gy, Math.atan2(me.fx, me.fy), me.pzY); pzPos = [me.gx, me.gy];
   if ((pzTick.t = (pzTick.t || 0) - dt) <= 0) { pzTick.t = 2; const mk = JSON.stringify(pzMe()); if (mk !== pzTick.mk) { pzTick.mk = mk; PZ.setMe(pzMe()); } } // 이름·옷이 바뀌면 알려요
   const host = mode === 'host' && hostOpen && roomCode, room = host ? { c: roomCode, n: roomName || myName() + '의 방', p: Math.max(1, roster.length), mx: 12, lk: !!roomPriv, md: gameMode, st: 'wait' } : null, rk = room ? JSON.stringify(room) : '';
   if (rk !== pzRoomKey) { pzRoomKey = rk; if (room) PZ.announceRoom(room); else PZ.removeRoom(); }
@@ -3308,12 +3376,13 @@ function hudTick() {
   $('top5').innerHTML = top.map(e => `<li>${esc(e.name)} ${e.score}</li>`).join('');
 }
 let put = (s, e, h) => { if (!e || !e.mesh || !e.mesh.root.visible) { s.visible = false; return; } s.position.set(e.rx, (e.mesh.root.position.y) + h * (e.size > 1 ? 2.7 : 1), e.rz); };
+function walkTo(e, tx, tz, dt) { const ddx = tx - e.rx, ddz = tz - e.rz, dd = Math.hypot(ddx, ddz), st = (dd > 1.6 ? 22 : (1 / MOVE_CD + 0.6) / cdMul(e)) * dt; if (dd <= st) { e.rx = tx; e.rz = tz; } else { e.rx += ddx / dd * st; e.rz += ddz / dd * st; } }
 function render(dt, now) {
   const k = Math.min(1, dt * 16);
   for (const e of ents) {
     const ms = e.mesh, s = e.size, tx = wx(e.gx) + (s - 1) / 2, tz = wz(e.gy) + (s - 1) / 2;
     let y = 0;
-    if (e.jump) { const J = e.jump; J.t += dt; const u = Math.min(1, J.t / J.d); e.rx = J.fx + (tx - J.fx) * u; e.rz = J.fz + (tz - J.fz) * u; y = (J.y0 || 0) * (1 - u) + Math.sin(u * Math.PI) * J.h; if (u >= 1) { e.jump = null; e.dj = false; if (e.fallAfterJump) { e.fallAfterJump = false; e.fall = { v: 2, y: 0 }; } } }
+    if (e.jump) { const J = e.jump; J.t += dt; const u = Math.min(1, J.t / J.d); if (J.lob) walkTo(e, tx, tz, dt); else { e.rx = J.fx + (tx - J.fx) * u; e.rz = J.fz + (tz - J.fz) * u; } y = (J.y0 || 0) * (1 - u) + Math.sin(u * Math.PI) * J.h; if (u >= 1) { e.jump = null; e.dj = false; if (e.fallAfterJump) { e.fallAfterJump = false; e.fall = { v: 2, y: 0 }; } } }
     else if (e.fly && e.fly.c) { // 독수리·집게에 들려 옮겨지는 중: 들어 올리고, 옮기고, 떨어뜨리거나 내려놓아요
       const F = e.fly; F.t += dt; const a = F.t, ex = F.tx != null ? F.tx : tx, ez = F.tz != null ? F.tz : tz; let px = F.fx, pz = F.fz;
       if (a >= 0.7 && a < 1.3) y = GRAB_LIFT * sm3((a - 0.7) / 0.6);
@@ -3322,8 +3391,9 @@ function render(dt, now) {
       e.rx = px; e.rz = pz;
       if (a >= F.d) { e.fly = null; if (Math.hypot(ex - tx, ez - tz) > 0.1) e.jump = { fx: ex, fz: ez, t: 0, d: 0.35, h: 0.8 }; else e.hop = 1; } }
     else if (e.fly) { e.fly.t += dt; const u = Math.min(1, e.fly.t / e.fly.d); e.rx = e.fly.fx + (tx - e.fly.fx) * u; e.rz = e.fly.fz + (tz - e.fly.fz) * u; y = Math.sin(u * Math.PI) * 5; ms.pose.rotation.z = u * Math.PI * 2; if (u >= 1) { e.fly = null; ms.pose.rotation.z = 0; } }
-    else { const ddx = tx - e.rx, ddz = tz - e.rz, dd = Math.hypot(ddx, ddz), st = (dd > 1.6 ? 22 : (1 / MOVE_CD + 0.6) / cdMul(e)) * dt; if (dd <= st) { e.rx = tx; e.rz = tz; } else { e.rx += ddx / dd * st; e.rz += ddz / dd * st; } }
+    else walkTo(e, tx, tz, dt);
     if (e.hop > 0) { e.hop = Math.max(0, e.hop - dt * 7); y += Math.sin((1 - e.hop) * Math.PI) * 0.08; }
+    if (phase === 'lobby') { e.pzYr = (e.pzYr || 0) + ((pzOn() ? e.pzY || 0 : 0) - (e.pzYr || 0)) * Math.min(1, dt * 12); y += e.pzYr; } // 광장: 얼음 위에 올라탄 높이
     if (ms.model) { const mv = Math.hypot(tx - e.rx, tz - e.rz) > 0.02 && !e.jump && !e.fly && !e.fall; ms.walk = mv ? (ms.walk || 0) + dt * 14 : 0; ms.bob = mv ? Math.abs(Math.sin(ms.walk)) * 0.09 : (ms.bob || 0) * 0.7; y += ms.bob; } // 걷는 동안 몸 전체가 통통
     if (e.fall && !e.jump) { e.fall.v += dt * 18; e.fall.y -= e.fall.v * dt; y = e.fall.y; if (e.fall.y < -8) { ms.root.visible = false; } }
     else ms.root.visible = true;
@@ -3428,7 +3498,7 @@ function render(dt, now) {
   // 카메라
   const narrow = innerWidth / innerHeight < 0.8;
   if (phase === 'lobby' || phase === 'loading') {
-    const bv = bigRect(), a = lobbyAng, onLob = bv && $('mRoom').classList.contains('hide') && $('mShop').classList.contains('hide') && $('mBag').classList.contains('hide'); if (onLob && !store.lbFold) lobBvH = bv.height; const bh = bv ? (onLob && store.lbFold ? Math.min(bv.height, lobBvH || bv.height * 0.45) : bv.height) : 0, r = bv ? Math.max(2.2, Math.min(16, lobbyCovV ? 2.0 * innerHeight / Math.min(bv.height, bv.width * 1.05) : 2.42 * innerHeight / bh)) : 3.4; // 창을 접어도 캐릭터 크기는 그대로, 광장만 넓게 const lx = me ? me.rx : wx(11), lz = me ? me.rz : wz(6); camPos.set(lx + Math.sin(a) * r, 0.75 + 0.34 * r, lz + Math.cos(a) * r); camLook.set(lx, 0.75, lz); // 대기실: 처음엔 정면, 스크롤·드래그로 돌려 봐요. 상점·가방 칸은 머리부터 발까지 다 들어오게
+    const bv = bigRect(), a = lobbyAng, onLob = bv && $('mRoom').classList.contains('hide') && $('mShop').classList.contains('hide') && $('mBag').classList.contains('hide'); lobOnMain = !!onLob; if (onLob && !store.lbFold) lobBvH = bv.height; const bh = bv ? (onLob && store.lbFold ? Math.min(bv.height, lobBvH || bv.height * 0.45) : bv.height) : 0, r = bv ? Math.max(2.2, Math.min(16, lobbyCovV ? 2.0 * innerHeight / Math.min(bv.height, bv.width * 1.05) : 2.42 * innerHeight / bh)) : 3.4; const lx = me ? me.rx : wx(11), lz = me ? me.rz : wz(6); camPos.set(lx + Math.sin(a) * r, 0.75 + 0.34 * r, lz + Math.cos(a) * r); camLook.set(lx, 0.75, lz); // 창을 접어도 캐릭터 크기는 그대로, 광장만 넓게. 대기실: 처음엔 정면, 스크롤·드래그로 돌려 봐요. 상점·가방 칸은 머리부터 발까지 다 들어오게
   } else if ((camMode === 'follow' && me && me.alive) || (specE && specE.alive && me && !me.alive)) {
     const f = me.alive ? me : specE, big = f.size > 1 ? 1.8 : 1; camPos.set(f.rx * 0.85, (narrow ? 11 : 8) * big, f.rz + (narrow ? 9 : 8) * big); camLook.set(f.rx * 0.9, 0, f.rz - 1.5);
   } else { camPos.set(0, narrow ? 46 : 21, narrow ? 24 : 15); camLook.set(0, 0, 0.5); }
@@ -3438,7 +3508,7 @@ function render(dt, now) {
   else if (lob && !narrow && vw > 700) camera.setViewOffset(vw, vh, DESK ? 0 : Math.min(220, vw * 0.25), 0, vw, vh);
   else if (lob) camera.setViewOffset(vw, vh, 0, vh * 0.31, vw, vh);
   else if (DESK && !narrow) camera.setViewOffset(vw, vh, 0, -vh * 0.09, vw, vh); else if (camera.view && camera.view.enabled) camera.clearViewOffset();
-  const sm = 1 - Math.exp(-dt * 3.5); camera.position.lerp(camPos, sm); camLookS.lerp(camLook, sm); camera.lookAt(camLookS);
+  const sm = lob && pzOn() && !lobbyDrag ? 1 : 1 - Math.exp(-dt * 3.5); camera.position.lerp(camPos, sm); camLookS.lerp(camLook, sm); camera.lookAt(camLookS);
   modelLod();
   renderer.render(scene, camera);
 }
@@ -3602,7 +3672,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 09:40', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 10:10', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
@@ -4268,11 +4338,14 @@ $('rClose').onclick = () => { // ✕: 고르는 단계면 창만 닫고, 방 안
   closeArm = 0; leaveRoom(mode === 'client' ? '방에서 나왔어요' : '');
 };
 $('backLobby').onclick = () => $('rClose').onclick();
-function pzAct(kind) { // 광장: 게임과 같은 점프·스킬 버튼(상자·얼음은 서버가 정하면 함께)
+function pzAct(kind) { // 광장: 게임과 같은 점프·스킬 버튼. 점프는 앞이 얼음이면 올라타고, 공격은 2칸 안의 보물상자·얼음을 때려요(서버가 3번째에 열거나 부숴요)
   if (phase !== 'lobby' || !me || !pzOn() || pzBusy()) return;
-  if (kind === 'jump') { if (!me.jump) me.jump = { fx: me.rx, fz: me.rz, t: 0, d: 0.45, h: 0.9 }; me.jc = (me.jc || 0) + 1; }
-  else if (kind === 'kick') { me.kickT = 0.35; me.kc = (me.kc || 0) + 1; } else { me.sc = (me.sc || 0) + 1; }
-  if (PZ && typeof PZ.act === 'function') PZ.act(kind, me.gx, me.gy, Math.atan2(me.fx, me.fy));
+  if (kind === 'jump') { if (me.jump) return; const fx = me.rx, fz = me.rz, nx = me.gx + me.fx, ny = me.gy + me.fy, o = pzObjAt(nx, ny);
+    if (o && o.k === 'ice' && o.up && nx >= 0 && ny >= 0 && nx < W && ny < H) { setOcc(me, -1); me.gx = nx; me.gy = ny; setOcc(me, me.id); }
+    me.jump = { fx, fz, t: 0, d: 0.5, h: 0.9, lob: 1 }; me.jc = (me.jc || 0) + 1; if (PZ.act) PZ.act('jump'); return; }
+  if (kind === 'kick') { me.kickT = 0.35; me.kc = (me.kc || 0) + 1; } else { me.sc = (me.sc || 0) + 1; me.hop = 1; bLabel(me); }
+  const t = pzHitTarget(); if (t) t.shake = 0.3; // 맞는 모습은 바로, 열림·부서짐은 서버가 알려 준 것만
+  if (PZ.act) { if (t) PZ.act(kind, t.i); else PZ.act(kind); }
 }
 for (const [id, k] of [['pzKick', 'kick'], ['pzSpit', 'spit'], ['pzJump', 'jump']]) $(id).addEventListener('pointerdown', ev => { ev.preventDefault(); pzAct(k); });
 // 로비: 캐릭터 선택은 팝업(친구 목록도 그 안), 오른쪽 아래 채팅·캐릭터선택 버튼
@@ -4296,7 +4369,7 @@ function chatAdd(name, text) { // 이름과 글은 글자로만(HTML로 풀리�
   chatLines.push([String(name || '').slice(0, 12), text]); if (chatLines.length > 4) chatLines.shift();
   const ol = $('chatLog'); ol.textContent = ''; for (const [n, t] of chatLines) { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = n; li.append(b, document.createTextNode(t)); ol.append(li); }
 }
-$('chatF').addEventListener('submit', ev => { ev.preventDefault(); const raw = $('chatIn').value.trim(); if (!raw) return; const t = cleanChat(raw); $('chatIn').value = ''; if (PZ && typeof PZ.chat === 'function' && pzOn()) PZ.chat(t); else chatAdd(myName(), t); }); // 광장에 붙어 있으면 서버가 거른 글(chatMine)로 내 화면에도 그려요
+$('chatF').addEventListener('submit', ev => { ev.preventDefault(); const raw = $('chatIn').value.trim(); if (!raw) return; const t = cleanChat(raw); $('chatIn').value = ''; if (PZ && typeof PZ.chat === 'function' && pzOn()) PZ.chat(t); else { chatAdd(myName(), t); chatSay(me, t); } }); // 광장에 붙어 있으면 서버가 거른 글(chatMine)로 내 화면에도 그려요
 { const dock = $('lbDock'), vv = window.visualViewport; const kb = () => { const off = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0; dock.style.setProperty('--kb', (off + 8) + 'px'); };
   $('chatIn').addEventListener('focus', () => { if (touch) { dock.classList.add('typing'); kb(); } }); $('chatIn').addEventListener('blur', () => { dock.classList.remove('typing'); });
   if (vv) vv.addEventListener('resize', () => { if (dock.classList.contains('typing')) kb(); }); } // 폰 자판이 올라와도 입력칸이 보이게 $('dyeBtn2').onclick = () => roomTabTo('dye'); $('bagBtn2').onclick = () => roomTabTo('bag');
@@ -4430,6 +4503,6 @@ function acctStart(force) { // 처음 화면: 로그인돼 있으면 바로 로�
   });
 }
 // 테스트·디버그용 훅
-window.__ox = { get P() { return P; }, acctStart, save, get acctOn() { return ACCT_ON; }, pzOn, pzTick, get PZ() { return PZ; }, get pzRooms() { return pzRooms; }, lobbyHide, lobbyClear, get lobbyAng() { return lobbyAng; }, showResults, placeOrder, snap: () => snapshot(), hidFromSnap, get ball() { return ball; }, clearBall() { ball = null; for (const e of ents) e.fbt = null; }, kickBall, get hidBy() { return hidBy; }, set hidBy(v) { hidBy = v; }, nextStage, get FB() { return FB; }, get hidden() { return hidden; }, get giant() { return giant; }, get coins() { return coins; }, hidWhite, startHidden, useIce, get heartCards() { return heartCards; }, drawCard, CARDS, setPending2(p) { pending = p; }, startRound, get arena() { return arena; }, get af() { return af; }, applyArena, planArena, grabOne, pushChain, ARENAS, get chests() { return chests; }, silvers, chestNew, fearTick, jump, emerge, eliminate, get storms() { return storms; }, fieldBox, fields, lvOf, LV_NEED, get xp() { return P.xp; }, get model() { return alpacaModel; }, get models() { return models; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, occ: () => occ, W, H };
+window.__ox = { get P() { return P; }, acctStart, save, get acctOn() { return ACCT_ON; }, pzOn, pzTick, pzAct, get camera() { return camera; }, get lobbyAngV() { return lobbyAng; }, set lobbyAngV(v) { lobbyAng = v; }, get pzObjs() { return pzObjs; }, get PZ() { return PZ; }, get pzRooms() { return pzRooms; }, lobbyHide, lobbyClear, get lobbyAng() { return lobbyAng; }, showResults, placeOrder, snap: () => snapshot(), hidFromSnap, get ball() { return ball; }, clearBall() { ball = null; for (const e of ents) e.fbt = null; }, kickBall, get hidBy() { return hidBy; }, set hidBy(v) { hidBy = v; }, nextStage, get FB() { return FB; }, get hidden() { return hidden; }, get giant() { return giant; }, get coins() { return coins; }, hidWhite, startHidden, useIce, get heartCards() { return heartCards; }, drawCard, CARDS, setPending2(p) { pending = p; }, startRound, get arena() { return arena; }, get af() { return af; }, applyArena, planArena, grabOne, pushChain, ARENAS, get chests() { return chests; }, silvers, chestNew, fearTick, jump, emerge, eliminate, get storms() { return storms; }, fieldBox, fields, lvOf, LV_NEED, get xp() { return P.xp; }, get model() { return alpacaModel; }, get models() { return models; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, occ: () => occ, W, H };
 boot();
 }
