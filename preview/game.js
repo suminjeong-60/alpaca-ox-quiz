@@ -3508,7 +3508,8 @@ const SB_URL = 'https://itcyydbdcxgegvsbcgmv.supabase.co', SB_KEY = 'eyJhbGciOiJ
 const CF_RELAY = ''; // Cloudflare 중계 주소(relay-cf 를 배포한 뒤 https://alpaca-ox-relay.<계정>.workers.dev 를 넣어요). 비어 있으면 안 써요
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY && { cf: CF_RELAY }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
-const RELAY_NS = 'aox1/', BUILD = '12-24 03:40', RELAY_TO = 25000;
+const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 04:10', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
@@ -3519,8 +3520,33 @@ function relayBoard() {
   B.close = () => { for (const R of B.rs) R.close(); };
   return B;
 }
+// ---------- 방 이름·공개/비공개: 암호는 방장만 알고(목록·방송에 안 실어요), 손님이 들어올 때 방장이 한 번 쓰는 질문으로 확인해요 ----------
+let roomKind = 'make', roomName = '', roomPriv = false, roomKey = '', roomAuth = new Set(), roomChal = {}, joinKey = '', joinInfo = null;
+const cleanRoomName = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+function sha256(str) { // 작은 SHA-256(브라우저마다 안전한 연결이 아니어도 돌아가게)
+  const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  const b = Array.from(unescape(encodeURIComponent(str)), c => c.charCodeAt(0)), l = b.length * 8; b.push(0x80); while (b.length % 64 !== 56) b.push(0); for (let i = 7; i >= 0; i--) b.push(i > 3 ? 0 : (l >>> (i * 8)) & 255);
+  let H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]; const r = (x, n) => (x >>> n) | (x << (32 - n)), W = new Array(64);
+  for (let o = 0; o < b.length; o += 64) { for (let i = 0; i < 16; i++) W[i] = (b[o + i * 4] << 24) | (b[o + i * 4 + 1] << 16) | (b[o + i * 4 + 2] << 8) | b[o + i * 4 + 3];
+    for (let i = 16; i < 64; i++) { const s0 = r(W[i - 15], 7) ^ r(W[i - 15], 18) ^ (W[i - 15] >>> 3), s1 = r(W[i - 2], 17) ^ r(W[i - 2], 19) ^ (W[i - 2] >>> 10); W[i] = (W[i - 16] + s0 + W[i - 7] + s1) | 0; }
+    let [a, bb, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) { const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + W[i]) | 0, t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & bb) ^ (a & c) ^ (bb & c))) | 0; h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = bb; bb = a; a = (t1 + t2) | 0; }
+    H = H.map((x, i) => (x + [a, bb, c, d, e, f, g, h][i]) | 0); }
+  return H.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');
+}
+const pwKey = (code, pw) => sha256('aox-room|' + String(code).toUpperCase() + '|' + pw); // 방마다 다른 열쇠(암호 자체는 어디에도 안 보내요)
+function askPw(info, bad) { // 비공개 방 암호 창
+  joinInfo = info; $('pwRoom').textContent = info.n ? `${info.n}` : `방 코드 ${info.c}`; $('pwIn').value = ''; $('pwErr').textContent = bad || ''; $('mPw').classList.remove('hide'); setTimeout(() => { try { $('pwIn').focus(); } catch (e) {} }, 50);
+}
+function pwSubmit() {
+  const pw = $('pwIn').value; if (!pw) { $('pwErr').textContent = '암호를 넣어 주세요.'; return; }
+  const info = joinInfo; if (!info) return; joinKey = pwKey(info.c, pw); $('mPw').classList.add('hide'); $('pwIn').value = '';
+  if (net && mode === 'client' && roomCode === info.c && info.n2) { net.send({ ...helloMsg(), pp: sha256(info.n2 + '|' + joinKey) }); netNote('암호를 확인하는 중…'); return; } // 방장이 물어본 뒤
+  if (net) return; $('code').value = info.c; view = 'room'; gameMode = 'solo'; myReady = false; joinRoom(info.c); boardWant(); renderRoom();
+}
+function pwCancel() { $('mPw').classList.add('hide'); joinKey = ''; if (net && mode === 'client' && !roster.length) leaveRoom('비공개 방 들어가기를 그만뒀어요.', true); joinInfo = null; }
 function boardWant() {
-  const listen = phase === 'lobby' && roomPick && view !== 'room', host = mode === 'host' && hostOpen;
+  const listen = phase === 'lobby' && roomPick && view !== 'room' && roomKind === 'find', host = mode === 'host' && hostOpen;
   const want = (listen || host) && (!inClaude || !!window.__oxBoard);
   if (want && !board) { try { board = window.__oxBoard ? window.__oxBoard() : relayBoard(); board.onmsg = boardIn; board.up = () => boardTick(); boardT0 = Date.now(); } catch (e) { board = null; } }
   if (!want && board) { board.close(); board = null; boardRooms = {}; }
@@ -3529,7 +3555,7 @@ function boardWant() {
 }
 function boardTick() {
   if (!board) return;
-  if (mode === 'host' && hostOpen && roomCode) board.pub(JSON.stringify({ v: 1, c: roomCode, n: myName(), g: gameMode, k: Math.max(1, roster.length), s: phase === 'lobby' || phase === 'result' ? 'w' : 'p', a: cleanSp(P.sp), l: myLv() }));
+  if (mode === 'host' && hostOpen && roomCode) board.pub(JSON.stringify({ v: 1, c: roomCode, n: myName(), r: roomName || '', p: roomPriv ? 1 : 0, g: gameMode, k: Math.max(1, roster.length), s: phase === 'lobby' || phase === 'result' ? 'w' : 'p', a: cleanSp(P.sp), l: myLv() }));
   const now = Date.now(); for (const c in boardRooms) if (now - boardRooms[c].t > BOARD_TTL) delete boardRooms[c];
   renderRoomList();
 }
@@ -3538,14 +3564,14 @@ function boardIn(p) {
   if (!o || o.v !== 1 || typeof o.c !== 'string' || !/^[A-Z2-9]{5}$/.test(o.c)) return;
   if (o.z) { delete boardRooms[o.c]; renderRoomList(); return; }
   if (!boardRooms[o.c] && Object.keys(boardRooms).length >= 40) return;
-  boardRooms[o.c] = { c: o.c, n: cleanName(o.n), g: o.g === 'team' ? 'team' : 'solo', k: Math.max(1, Math.min(12, o.k | 0)), s: o.s === 'p' ? 'p' : 'w', a: cleanSp(o.a), l: cleanLv(o.l), t: Date.now() };
+  boardRooms[o.c] = { c: o.c, n: cleanName(o.n), r: cleanRoomName(o.r), p: o.p ? 1 : 0, g: o.g === 'team' ? 'team' : 'solo', k: Math.max(1, Math.min(12, o.k | 0)), s: o.s === 'p' ? 'p' : 'w', a: cleanSp(o.a), l: cleanLv(o.l), t: Date.now() };
   renderRoomList();
 }
 function renderRoomList() {
   const ul = $('roomList'); if (!ul || $('vMain').classList.contains('hide') || $('mRoom').classList.contains('hide')) return;
   const now = Date.now(), rs = Object.values(boardRooms).filter(r => now - r.t <= BOARD_TTL && r.c !== roomCode).sort((a, b) => (a.s === 'p') - (b.s === 'p') || (a.k >= 12) - (b.k >= 12) || b.t - a.t);
-  const html = rs.map(r => { const ic = SP_ICON[r.a] ? `<img src="${SP_ICON[r.a]}" alt="">` : (SPECIES[r.a] || SPECIES.alpaca).i, st = r.s === 'p' ? '<b class="rst">게임 중</b>' : r.k >= 12 ? '<b class="rst">가득 참</b>' : `<button data-c="${r.c}">들어가기</button>`;
-    return `<li class="${r.s === 'p' || r.k >= 12 ? 'off' : ''}"><span class="ri">${ic}</span><span class="rn"><b>${esc(r.n)}의 방</b><small>${r.g === 'team' ? '팀전' : '개인전'} · ${r.k}/12명 · 코드 ${r.c}</small></span>${st}</li>`; }).join('');
+  const html = rs.map(r => { const ic = SP_ICON[r.a] ? `<img src="${SP_ICON[r.a]}" alt="">` : (SPECIES[r.a] || SPECIES.alpaca).i, st = r.s === 'p' ? '<b class="rst">게임 중</b>' : r.k >= 12 ? '<b class="rst">가득 참</b>' : `<button data-c="${r.c}"${r.p ? ' data-p="1"' : ''}>${r.p ? '🔒 들어가기' : '들어가기'}</button>`;
+    return `<li class="${r.s === 'p' || r.k >= 12 ? 'off' : ''}"><span class="ri">${ic}</span><span class="rn"><b>${r.p ? '🔒 ' : ''}${esc(r.r || r.n + '의 방')}</b><small>방장 ${esc(r.n)} · ${r.g === 'team' ? '팀전' : '개인전'} · ${r.k}/12명 · ${r.p ? '비공개' : '공개'}</small></span>${st}</li>`; }).join('');
   if (ul.innerHTML !== html) ul.innerHTML = html;
   $('roomListNote').textContent = !board ? (inClaude ? '이 Claude 페이지에서는 열린 방을 볼 수 없어요. 게임 웹사이트에서 열어 주세요.' : '') : rs.length ? (rs.some(r => r.s === 'p') ? '게임 중인 방은 그 판이 끝나면 들어갈 수 있어요.' : '') : now - boardT0 < 6000 ? '열린 방을 찾는 중이에요…' : '지금 열린 방이 없어요. 개인전이나 팀전을 눌러 방을 만들어 보세요.';
 }
@@ -3557,7 +3583,7 @@ function peerTransport() {
     const failCheck = () => { if (!opened && peerFail && T.relays.every(p => p.failed)) cb.error(peerFail); };
     if (window.Peer) {
       try {
-        const peer = T.peer = new Peer('alpacaox-' + code.toLowerCase(), { debug: 0 });
+        const peer = T.peer = new Peer('alpacaox' + NET_TAG + '-' + code.toLowerCase(), { debug: 0 });
         peer.on('open', open);
         peer.on('error', er => { const t = er && er.type || 'error'; if (t === 'unavailable-id') { peerFail = t; cb.error(t); return; } if (!peerFail) peerFail = t; failCheck(); });
         peer.on('disconnected', () => { try { if (!T.closed) peer.reconnect(); } catch (e) {} });
@@ -3615,7 +3641,7 @@ function peerTransport() {
     const attempt = () => {
       if (done || T.closed || peer.destroyed) return;
       tries++; if (!relayOn) cb.status && cb.status(tries); // 중계로 넘어간 뒤엔 중계 상태만 보여요
-      const c = peer.connect('alpacaox-' + code.toLowerCase(), { reliable: true, serialization: 'json' });
+      const c = peer.connect('alpacaox' + NET_TAG + '-' + code.toLowerCase(), { reliable: true, serialization: 'json' });
       const to = setTimeout(() => { if (!done && !c.open) { try { c.close(); } catch (e) {} attempt(); } }, 6000);
       c.on('open', () => { if (done) { try { c.close(); } catch (e) {} return; } clearTimeout(to); done = true; for (const o of T.relays) o.close(); T.conns.host = c; cb.open(); });
       c.on('data', d => { if (T.conns.host === c) cb.msg('host', d); });
@@ -3665,8 +3691,14 @@ function makeRoom() {
 }
 function hostMsg(pid, m) {
   if (!m || typeof m !== 'object') return;
+  if (roomPriv && !roomAuth.has(pid) && m.t !== 'hello') return; // 비공개 방: 암호 확인 전엔 아무것도 안 받아요
   if (m.t === 'hello') {
     if (phase !== 'lobby' && phase !== 'result') { net.to(pid, { t: 'busy' }); return; }
+    if (roomPriv && !roomAuth.has(pid)) { // 방장이 한 번 쓰는 질문(n)을 보내고, 손님은 암호로 만든 답(pp)만 보내요
+      const C = roomChal[pid];
+      if (C && typeof m.pp === 'string' && m.pp === sha256(C.n + '|' + pwKey(roomCode, roomKey))) { roomAuth.add(pid); delete roomChal[pid]; }
+      else { const tries = C ? C.k + (m.pp ? 1 : 0) : 0; if (tries >= 5) { net.to(pid, { t: 'pwlock' }); return; } const n = Math.random().toString(36).slice(2) + Date.now().toString(36); roomChal[pid] = { n, k: tries }; net.to(pid, { t: 'pw', n, bad: !!(C && m.pp), name: roomName }); return; }
+    }
     if (roster.length >= 12 && !roster.some(p => p.pid === pid)) { net.to(pid, { t: 'full' }); return; }
     const p = roster.find(x => x.pid === pid) || (roster.push({ pid }), roster[roster.length - 1]);
     p.name = uniqName(cleanName(m.name), pid); p.color = cleanColor(m.color); p.hat = cleanHat(m.hat); p.gl = cleanGl(m.gl); p.ti = cleanTi(m.ti); p.gm = Math.max(0, m.gm | 0); p.sp = cleanSp(m.sp); p.lv = cleanLv(m.lv); p.uid = cleanUid(m.u); p.xp = Math.max(0, +m.x || 0) | 0; p.rep = cleanRep(m.rp); p.team = m.tm === 'W' ? 'W' : 'B'; if (gameMode === 'team') p.color = TEAMS[p.team].c; touchFriends();
@@ -3690,12 +3722,13 @@ function hostMsg(pid, m) {
   }
 }
 function onLeave(pid) {
+  roomAuth.delete(pid); delete roomChal[pid];
   const i = roster.findIndex(p => p.pid === pid); if (i > 0) roster.splice(i, 1);
   const e = ents.find(x => x.remote === pid);
   if (e) { e.remote = null; e.human = false; e.inp = null; e.left = true; if (e.alive) { sayAll(`${esc(e.name)}이(가) 나가서 AI가 대신해요`, 1.6); const q = Q[round - 1]; e.bot = { knows: q ? Math.random() < KNOW[q.stars] : true, react: 0, decided: false, side: null, tx: e.gx, ty: e.gy, stuck: 0, cd: 0.2 }; } }
   sendRoster(); renderRoom();
 }
-function sendRoster() { if (net && mode === 'host') net.all({ t: 'roster', code: roomCode, ps: roster.map(p => ({ s: p.sp, n: p.name, c: p.color, h: p.hat, g: p.gl || 'none', ti: p.ti || 'none', gm: p.gm | 0, l: p.lv || 0, host: p.pid === 'host' ? 1 : 0, r: p.pid === 'host' || p.ready ? 1 : 0, u: p.uid || '', x: p.xp || 0, rp: p.rep || null, tm: p.team || 'B', w: p.wait ? 1 : 0 })), bots: P.bots, gm: gameMode }); }
+function sendRoster() { if (net && mode === 'host') net.all({ t: 'roster', code: roomCode, rn: roomName, rp: roomPriv ? 1 : 0, ps: roster.map(p => ({ s: p.sp, n: p.name, c: p.color, h: p.hat, g: p.gl || 'none', ti: p.ti || 'none', gm: p.gm | 0, l: p.lv || 0, host: p.pid === 'host' ? 1 : 0, r: p.pid === 'host' || p.ready ? 1 : 0, u: p.uid || '', x: p.xp || 0, rp: p.rep || null, tm: p.team || 'B', w: p.wait ? 1 : 0 })), bots: P.bots, gm: gameMode }); }
 function joinRoom(code) {
   code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
   if (!code || net) { if (!code) netNote('방 코드를 넣어 주세요.'); return; }
@@ -3756,6 +3789,7 @@ setInterval(() => { try { waitBtns(); if (waitRoom && roomGame()) renderWait(); 
 function closeNet() { if (mode === 'client' && view === 'room') { view = 'main'; roomPick = true; } /* 못 들어간 손님은 첫 화면으로 */ if (board && mode === 'host' && roomCode) { try { board.pub(JSON.stringify({ v: 1, c: roomCode, z: 1 })); } catch (e) {} } try { sessionStorage.removeItem('aoxRoom'); } catch (e) {} keepAwake(false); if (net) net.close(); net = null; mode = 'solo'; roster = []; roomCode = ''; myReady = false; hostOpen = false; renderRoom(); setTimeout(boardWant, 800); }
 function setView(v) { view = v; if (v === 'main') { gameMode = 'solo'; if (me && phase === 'lobby') me.mesh.mat.color.set(myColor()); } renderRoom(); }
 function leaveRoom(msg, stay) { // stay: 방장이 닫았거나 못 들어간 손님은 방 만들기 창 첫 화면(열린 방 목록)으로
+  if (mode === 'client') roomKind = 'find'; roomAuth = new Set(); roomChal = {}; joinKey = '';
   waitRoom = false; $('mWait').classList.add('hide');
   closeNet(); view = 'main'; roomPick = !!stay; gameMode = 'solo'; if (me && phase === 'lobby') me.mesh.mat.color.set(myColor());
   if (phase !== 'lobby') { $('mRes').classList.add('hide'); $('mCard').classList.add('hide'); $('mTgt').classList.add('hide'); openLobby(); }
@@ -3765,7 +3799,7 @@ function renderRoom() {
   const inRoom = view === 'room', netOn = !!net && (mode === 'host' ? hostOpen : roster.length > 0);
   const win = phase === 'lobby' && (inRoom || roomPick);
   $('mRoom').classList.toggle('hide', !win); $('mRoom').classList.toggle('step2', inRoom);
-  $('vMain').classList.toggle('hide', inRoom); $('rRoom').classList.toggle('hide', !inRoom); $('vRoom').classList.toggle('hide', !inRoom);
+  $('vMain').classList.toggle('hide', inRoom); $('vMake').classList.toggle('hide', roomKind !== 'make'); $('vFind').classList.toggle('hide', roomKind !== 'find'); $('mRoom').setAttribute('aria-label', roomKind === 'find' ? '방 찾기' : '방 만들기'); $('rRoom').classList.toggle('hide', !inRoom); $('vRoom').classList.toggle('hide', !inRoom);
   { const box = inRoom && win ? $('rSelSlot') : $('lbSel'); if ($('spk').parentNode !== box) box.append($('spk'), $('spDesc')); } // 방 안에서도 같은 선택 창
   { if (!(inRoom && win)) roomTab = 'sp'; const rt = roomTab; // 대기창: 색변경·가방은 새 창 없이 오른쪽 캐릭터 칸 자리에서
     $('rSelSlot').classList.toggle('hide', rt !== 'sp'); $('rDyeP').classList.toggle('hide', rt !== 'dye'); $('rBagP').classList.toggle('hide', rt !== 'bag');
@@ -3788,7 +3822,7 @@ function renderRoom() {
   $('readyBtn').classList.toggle('hide', !(mode === 'client' && netOn));
   $('readyBtn').textContent = myReady ? '레디 취소' : '레디'; $('readyBtn').classList.toggle('on', myReady);
   $('botsLbl').textContent = `· ${P.bots}마리 (사람까지 ${nH + P.bots}마리)`;
-  $('roomTitle').textContent = netOn ? `방 코드 ${roomCode}` : mode === 'client' ? '방에 들어가는 중…' : '내 방';
+  $('roomTitle').textContent = netOn ? `${roomPriv ? '🔒 ' : ''}${roomName || '방'} · 코드 ${roomCode}` : mode === 'client' ? '방에 들어가는 중…' : '내 방';
   if (netOn) $('invite').value = (window.aoxDesktop || !/^https?:$/.test(location.protocol) ? SITE : location.origin + location.pathname) + '?room=' + roomCode;
   const list = roster.length ? roster : [{ pid: mode === 'client' ? 'me' : 'host', name: myName(), color: myColor(), sp: P.sp, lv: myLv(), uid: P.uid, team: P.team }];
   $('roster').innerHTML = list.map(p => { const fr = p.uid && p.uid !== P.uid ? (store.friends[p.uid] ? '<b class="frd">친구</b>' : `<button class="addFr" data-u="${p.uid}">친구 추가</button>`) : '';
@@ -4010,7 +4044,9 @@ let roomBots = 0;
 $('readyBtn').onclick = () => { if (mode !== 'client' || !net) return; myReady = !myReady; net.send({ t: 'ready', on: myReady }); beep(myReady ? 720 : 420, 0.1, 'triangle', 0.05); renderRoom(); };
 function clientMsg(m) {
   if (!m || typeof m !== 'object') return;
-  if (m.t === 'roster') { roster = (Array.isArray(m.ps) ? m.ps : []).slice(0, 12).map(p => ({ sp: cleanSp(p.s), name: cleanName(p.n), color: cleanColor(p.c), hat: cleanHat(p.h), gl: cleanGl(p.g), ti: cleanTi(p.ti), gm: Math.max(0, p.gm | 0), lv: cleanLv(p.l), host: !!p.host, ready: !!p.r, uid: cleanUid(p.u), xp: Math.max(0, +p.x || 0) | 0, rep: cleanRep(p.rp), team: p.tm === 'W' ? 'W' : 'B', wait: !!p.w })); const gm = m.gm === 'team' ? 'team' : 'solo'; if (gm !== gameMode) { gameMode = gm; if (me && phase === 'lobby') me.mesh.mat.color.set(myColor()); } touchFriends(); roomBots = Math.max(0, Math.min(99, m.bots | 0)); netNote(''); renderRoom(); }
+  if (m.t === 'roster') { roomName = cleanRoomName(m.rn); roomPriv = !!m.rp; roster = (Array.isArray(m.ps) ? m.ps : []).slice(0, 12).map(p => ({ sp: cleanSp(p.s), name: cleanName(p.n), color: cleanColor(p.c), hat: cleanHat(p.h), gl: cleanGl(p.g), ti: cleanTi(p.ti), gm: Math.max(0, p.gm | 0), lv: cleanLv(p.l), host: !!p.host, ready: !!p.r, uid: cleanUid(p.u), xp: Math.max(0, +p.x || 0) | 0, rep: cleanRep(p.rp), team: p.tm === 'W' ? 'W' : 'B', wait: !!p.w })); const gm = m.gm === 'team' ? 'team' : 'solo'; if (gm !== gameMode) { gameMode = gm; if (me && phase === 'lobby') me.mesh.mat.color.set(myColor()); } touchFriends(); roomBots = Math.max(0, Math.min(99, m.bots | 0)); netNote(''); renderRoom(); }
+  else if (m.t === 'pw') { const n = String(m.n || '').slice(0, 40); if (joinKey && !m.bad) { net.send({ ...helloMsg(), pp: sha256(n + '|' + joinKey) }); netNote('암호를 확인하는 중…'); } else { joinKey = ''; netNote('비공개 방이에요. 암호를 넣어 주세요.'); askPw({ c: roomCode, n: cleanRoomName(m.name), n2: n }, m.bad ? '암호가 맞지 않아요. 다시 넣어 주세요.' : ''); } }
+  else if (m.t === 'pwlock') { $('mPw').classList.add('hide'); joinKey = ''; leaveRoom('암호를 여러 번 틀려서 들어가지 못했어요.', true); }
   else if (m.t === 'busy') { leaveRoom('이 방은 지금 게임 중이에요. 끝나면 다시 들어와 주세요.', true); }
   else if (m.t === 'full') { leaveRoom('방이 가득 찼어요.', true); }
   else if (m.t === 'start') { myReady = false; for (const p of roster) p.ready = false; waitRoom = false; $('mWait').classList.add('hide'); clientStart(m); }
@@ -4113,8 +4149,18 @@ function clientUpdate(dt) {
   hudTick();
 }
 $('iceBtn').onclick = () => chooseIce();
-$('mkRoom').onclick = () => { roomPick = true; netNote(''); boardWant(); renderRoom(); }; // 방 만들기 창: 개인전·팀전 고르기, 열린 방 목록, 방 코드
-[...$('rMode').children].forEach(b => b.onclick = () => { if (net) return; view = 'room'; gameMode = b.dataset.g === 'team' ? 'team' : 'solo'; myReady = false; makeRoom(); boardWant(); if (me && phase === 'lobby') me.mesh.mat.color.set(myColor()); renderRoom(); });
+function roomSetup() { // 방 이름·공개/비공개·암호를 정해요
+  roomName = cleanRoomName($('rName').value) || `${myName()}의 방`; P.roomName = cleanRoomName($('rName').value); save();
+  roomPriv = $('rPriv').classList.contains('on'); roomAuth = new Set(); roomChal = {};
+  if (roomPriv) { const pw = $('rPw').value; if (pw.length < 4) { netNote('비공개 방은 암호를 4글자 이상 넣어 주세요.', true); $('rPw').focus(); return false; } roomKey = pw; } else roomKey = ''; // 암호는 방장 기기 안에만(보내지 않아요)
+  return true;
+}
+function roomVis(priv) { $('rPub').classList.toggle('on', !priv); $('rPriv').classList.toggle('on', priv); $('rPwRow').classList.toggle('hide', !priv); }
+$('rPub').onclick = () => roomVis(false); $('rPriv').onclick = () => roomVis(true);
+$('findRoom').onclick = () => { roomKind = 'find'; roomPick = true; netNote(''); boardWant(); renderRoom(); };
+$('pwOk').onclick = pwSubmit; $('pwNo').onclick = pwCancel; $('pwIn').addEventListener('keydown', ev => { if (ev.key === 'Enter') pwSubmit(); });
+$('mkRoom').onclick = () => { roomKind = 'make'; $('rName').value = P.roomName || ''; $('rName').placeholder = `${myName()}의 방`; roomVis(false); $('rPw').value = ''; roomPick = true; netNote(''); boardWant(); renderRoom(); }; // 방 만들기 창: 개인전·팀전 고르기, 열린 방 목록, 방 코드
+[...$('rMode').children].forEach(b => b.onclick = () => { if (net) return; if (!roomSetup()) return; view = 'room'; gameMode = b.dataset.g === 'team' ? 'team' : 'solo'; myReady = false; makeRoom(); boardWant(); if (me && phase === 'lobby') me.mesh.mat.color.set(myColor()); renderRoom(); });
 let closeArm = 0;
 $('rClose').onclick = () => { // ✕: 고르는 단계면 창만 닫고, 방 안이면 방을 나가요(친구가 있는 방장은 한 번 더 눌러야 해요)
   if (view !== 'room') { roomPick = false; boardWant(); renderRoom(); return; }
@@ -4126,7 +4172,7 @@ $('dyeBtn').onclick = openDye; $('bagBtn').onclick = openBag; $('dyeBtn2').oncli
 { const cov = () => document.body.classList.toggle('cover', !$('mShop').classList.contains('hide') || !$('mBag').classList.contains('hide') || (!$('mRoom').classList.contains('hide') && $('mRoom').classList.contains('step2'))); const mo = new MutationObserver(cov); for (const id of ['mShop', 'mBag', 'mRoom']) mo.observe($(id), { attributes: true, attributeFilter: ['class'] }); } // 창이 열리면 로비 단추는 가려요(3D 캐릭터는 보이게)
 $('dyeClose').onclick = () => $('mDye').classList.add('hide'); $('bagClose').onclick = () => { $('mBag').classList.add('hide'); if (peekSp) { peekSp = null; newPreview(); renderLobby(); } };
 for (const id of ['mDye', 'mBag']) $(id).addEventListener('click', ev => { if (ev.target.id === id) $(id).classList.add('hide'); });
-$('roomList').addEventListener('click', ev => { const b = ev.target.closest('button[data-c]'); if (!b || net) return; const c = b.dataset.c; if (!/^[A-Z2-9]{5}$/.test(c)) return; $('code').value = c; view = 'room'; gameMode = 'solo'; myReady = false; joinRoom(c); boardWant(); renderRoom(); });
+$('roomList').addEventListener('click', ev => { const b = ev.target.closest('button[data-c]'); if (!b || net) return; const c = b.dataset.c; if (!/^[A-Z2-9]{5}$/.test(c)) return; if (b.dataset.p) { const r = boardRooms[c]; askPw({ c, n: r ? (r.r || r.n + '의 방') : '' }); return; } joinKey = ''; $('code').value = c; view = 'room'; gameMode = 'solo'; myReady = false; joinRoom(c); boardWant(); renderRoom(); });
 [...$('gmSeg').children].forEach(b => b.onclick = () => { if (mode === 'client') return; gameMode = b.dataset.g; if (mode === 'host') { for (const p of roster) p.color = gameMode === 'team' ? TEAMS[p.team === 'W' ? 'W' : 'B'].c : p.color; roomProfile(); sendRoster(); } if (me && phase === 'lobby') me.mesh.mat.color.set(myColor()); renderRoom(); });
 [...$('teamSeg').children].forEach(b => b.onclick = () => { P.team = b.dataset.t === 'W' ? 'W' : 'B'; save(); roomProfile(); renderRoom(); });
 $('setRep').onclick = () => setRep();
