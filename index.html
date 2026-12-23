@@ -264,15 +264,16 @@ i.tieI{display:inline-block;width:34px;height:20px;background:var(--c);clip-path
 .sright .shopL button{min-height:max-content;align-content:start}
 body.cover #friends{visibility:hidden}
 /* 상점 상품 칸: 그림(누르면 미리 보기), 아래 줄에 코인 값과 구매하기 */
-.sright .shopL{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+.sright .shopL{grid-template-columns:repeat(auto-fill,minmax(136px,1fr))}
+#shopSeg button{white-space:nowrap;padding-inline:6px;min-width:0}
 .shItem{display:flex;flex-direction:column;gap:4px;background:#fff;border:2px solid #eadfca;border-radius:14px;padding:6px;min-width:0}
 .shItem.on{border-color:var(--o);background:#fff6dc}.shItem.pvOn{box-shadow:0 0 0 3px #8fd3ff}
 .shItem .pv{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;box-shadow:none;padding:2px;min-height:0;border-radius:10px;font-size:14px;line-height:1.2}
 .shItem .pv b{font-weight:400;font-size:13px;text-align:center;word-break:keep-all;overflow-wrap:anywhere}
 .shItem .ic{display:grid;place-items:center;min-height:56px}.shItem .ic .itI{width:56px;height:56px}
 .shRow{display:flex;align-items:center;justify-content:space-between;gap:3px;min-height:34px;margin-top:auto}
-.shRow .pr{font:12px "Gowun Dodum",sans-serif;color:#7a5a00;white-space:nowrap}
-.shRow button{min-height:32px;padding:3px 7px;font-size:13px;border-radius:10px;white-space:nowrap}
+.shRow .pr{flex:0 0 auto;font:13px "Gowun Dodum",sans-serif;color:#7a5a00;white-space:nowrap}
+.shRow button{min-height:36px;padding:3px 9px;font-size:14px;border-radius:10px;white-space:nowrap;flex:0 0 auto;min-width:0}
 .shRow .buy{background:#ffb703;color:#3a2a00}.shRow .wear{flex:1}.shRow .wearing{flex:1;text-align:center;font:13px Jua,sans-serif;color:#b2730f}
 #mBuy{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(30,24,48,.45)}#mBuy.hide{display:none}
 .buyBox{background:var(--card);border-radius:20px;padding:16px 18px;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:240px;max-width:86vw;box-shadow:0 10px 40px rgba(0,0,0,.3)}
