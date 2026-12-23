@@ -3550,7 +3550,7 @@ function render(dt, now) {
       if (lobView === 'all') { const cs = Math.abs(Math.cos(A)), sn = Math.abs(Math.sin(A)), sx = (W + 3) * cs + (H + 3) * sn, sz = (W + 3) * sn + (H + 3) * cs; d = fitAllD(A, el, bw, bh); lx = 0; lz = 0; void sx; void sz; } // 맵 네 귀퉁이가 보이는 칸 안에 여백을 두고 들어오는 거리
       else { d = Math.min(18, Math.max(0.65 / (0.11 * k * bh), 4.5 / (k * bw))); lx = me ? me.rx : 0; lz = me ? me.rz : 0; }
       lobCamD = d; camPos.set(lx + Math.sin(A) * Math.cos(el) * d, 0.5 + Math.sin(el) * d, lz + Math.cos(A) * Math.cos(el) * d); camLook.set(lx, 0.5, lz);
-    } else { if (onLob && !store.lbFold) lobBvH = bv.height; const bh = bv ? (onLob && store.lbFold ? Math.min(bv.height, lobBvH || bv.height * 0.45) : bv.height) : 0, r = bv ? Math.max(2.2, Math.min(16, lobbyCovV ? 2.0 * innerHeight / Math.min(bv.height, bv.width * 1.05) : 2.42 * innerHeight / bh)) : 3.4; const lx = me ? me.rx : wx(11), lz = me ? me.rz : wz(6); camPos.set(lx + Math.sin(a) * r, 0.75 + 0.34 * r, lz + Math.cos(a) * r); camLook.set(lx, 0.75, lz); // 창을 접어도 캐릭터 크기는 그대로, 광장만 넓게. 대기실: 처음엔 정면, 스크롤·드래그로 돌려 봐요. 상점·가방 칸은 머리부터 발까지 다 들어오게
+    } else { if (onLob && !store.lbFold) lobBvH = bv.height; const bh = bv ? (onLob && store.lbFold ? Math.min(bv.height, lobBvH || bv.height * 0.45) : bv.height) : 0, r = bv ? Math.max(2.2, Math.min(16, lobbyCovV ? 2.0 * innerHeight / Math.min(bv.height, bv.width * 1.05) : 2.42 * innerHeight / bh)) : 3.4; const lx = me ? me.rx : wx(11), lz = me ? me.rz : wz(6), af2 = a + (me && !onLob ? Math.atan2(me.fx, me.fy) : 0); camPos.set(lx + Math.sin(af2) * r, 0.75 + 0.34 * r, lz + Math.cos(af2) * r); camLook.set(lx, 0.75, lz); // 창을 접어도 캐릭터 크기는 그대로, 광장만 넓게. 대기실: 처음엔 정면, 스크롤·드래그로 돌려 봐요. 상점·가방 칸은 머리부터 발까지 다 들어오게
     }
   } else if ((camMode === 'follow' && me && me.alive) || (specE && specE.alive && me && !me.alive)) {
     const f = me.alive ? me : specE, big = f.size > 1 ? 1.8 : 1; camPos.set(f.rx * 0.85, (narrow ? 11 : 8) * big, f.rz + (narrow ? 9 : 8) * big); camLook.set(f.rx * 0.9, 0, f.rz - 1.5);
@@ -3729,7 +3729,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 12:20', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 12:30', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
@@ -3741,6 +3741,7 @@ function relayBoard() {
   return B;
 }
 // ---------- 방 이름·공개/비공개: 암호는 방장만 알고(목록·방송에 안 실어요), 손님이 들어올 때 방장이 한 번 쓰는 질문으로 확인해요 ----------
+let roomKeyD = ''; // 이어받은 방장은 암호 대신 암호로 만든 열쇠만 알아요
 let roomKind = 'make', roomName = '', roomPriv = false, roomKey = '', roomAuth = new Set(), roomChal = {}, joinKey = '', joinInfo = null;
 const cleanRoomName = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
 function sha256(str) { // 작은 SHA-256(브라우저마다 안전한 연결이 아니어도 돌아가게)
@@ -3918,7 +3919,7 @@ function hostMsg(pid, m) {
     if (phase !== 'lobby' && phase !== 'result') { net.to(pid, { t: 'busy' }); return; }
     if (roomPriv && !roomAuth.has(pid)) { // 방장이 한 번 쓰는 질문(n)을 보내고, 손님은 암호로 만든 답(pp)만 보내요
       const C = roomChal[pid];
-      if (C && typeof m.pp === 'string' && m.pp === sha256(C.n + '|' + pwKey(roomCode, roomKey))) { roomAuth.add(pid); delete roomChal[pid]; }
+      if (C && typeof m.pp === 'string' && m.pp === sha256(C.n + '|' + (roomKeyD || pwKey(roomCode, roomKey)))) { roomAuth.add(pid); delete roomChal[pid]; }
       else { const tries = C ? C.k + (m.pp ? 1 : 0) : 0; if (tries >= 5) { net.to(pid, { t: 'pwlock' }); return; } const n = Math.random().toString(36).slice(2) + Date.now().toString(36); roomChal[pid] = { n, k: tries }; net.to(pid, { t: 'pw', n, bad: !!(C && m.pp), name: roomName }); return; }
     }
     if (roster.length >= ROOM_CAP() && !roster.some(p => p.pid === pid)) { net.to(pid, { t: 'full' }); return; }
@@ -3959,11 +3960,27 @@ function joinRoom(code) {
   const timer = setTimeout(() => { if (mode === 'client' && !roster.length) { closeNet(); netNote('방장에게 연결하지 못했어요. 방장이 게임 화면을 켜 둔 채인지 확인하고 들어가기를 다시 눌러 주세요. 계속 안 되면 와이파이나 데이터를 바꿔 보세요.', true); } }, 120000);
   net.join(code, {
     open: () => { netNote('방장과 연결됐어요. 대기실 정보를 받는 중…'); net.send(helloMsg()); keepAwake(true); },
-    status: (n, a, b, c) => { if (n === -1) netNote('직접 연결이 안 돼서 중계 서버로 연결하는 중… 잠시만 기다려 주세요'); else if (n === -2) netNote(a ? `중계 서버 ${a}/${c}곳에 연결했어요. 방장 응답을 기다리는 중… 방장도 새로고침한 최신 버전이어야 해요` : b >= c ? '중계 서버에 하나도 연결할 수 없어요. 이 브라우저나 인터넷이 막고 있어요. 크롬에서 열어 보거나 와이파이·데이터를 바꿔 보세요.' : '중계 서버에 연결하는 중…', a === 0 && b >= c); else if (n > 1) netNote(`방장을 찾는 중… (${n}번째 시도) 방장이 게임 화면을 켜 두어야 들어갈 수 있어요`); },
+    status: (n, a, b, c) => { if (n === -3) { netNote('방장 연결이 끊겼어요. 다시 붙거나 다른 사람이 방장을 이어받을 때까지 기다리는 중…'); return; } if (n === -1) netNote('직접 연결이 안 돼서 중계 서버로 연결하는 중… 잠시만 기다려 주세요'); else if (n === -2) netNote(a ? `중계 서버 ${a}/${c}곳에 연결했어요. 방장 응답을 기다리는 중… 방장도 새로고침한 최신 버전이어야 해요` : b >= c ? '중계 서버에 하나도 연결할 수 없어요. 이 브라우저나 인터넷이 막고 있어요. 크롬에서 열어 보거나 와이파이·데이터를 바꿔 보세요.' : '중계 서버에 연결하는 중…', a === 0 && b >= c); else if (n > 1) netNote(`방장을 찾는 중… (${n}번째 시도) 방장이 게임 화면을 켜 두어야 들어갈 수 있어요`); },
     error: t => { clearTimeout(timer); closeNet(); if (t === 'quota') { netNote('오늘은 자리가 다 찼어요. 아침 9시에 다시 열려요.', true); renderRoom(); return; } netNote(t === 'peer-unavailable' ? '방을 찾지 못했어요. 코드를 확인하거나 방장이 방을 열어 두었는지 확인해 주세요.' : t === 'browser-incompatible' ? '이 브라우저는 친구 방을 지원하지 않아요. 크롬이나 사파리 최신 버전으로 열어 주세요.' : `연결하지 못했어요(${String(t).slice(0, 30)}). 인터넷 연결을 확인해 주세요.`, true); },
     close: () => { clearTimeout(timer); if (mode === 'client') leaveRoom('방장이 방을 닫았어요', true); },
     msg: (from, m) => { if (from === 'host') clientMsg(m); },
+    promote(mem) { clearTimeout(timer); takeOver(this, mem); },
   });
+}
+function takeOver(cb, mem) { // 방장이 돌아오지 않으면 서버가 고른 손님(나)이 방장을 이어받아요
+  if (!net || mode !== 'client' || typeof net.becomeHost !== 'function') { leaveRoom('방장이 방을 닫았어요', true); return; }
+  const inGame = phase !== 'lobby' && phase !== 'result';
+  mode = 'host'; hostOpen = true; roomKeyD = joinKey; roomKey = ''; roomAI = roomAIc.slice(); roomAIc = []; roomChal = {}; myReady = false;
+  roomAuth = new Set((Array.isArray(mem) ? mem : []).map(id => 'm-' + String(id).slice(0, 40)));
+  roster = [{ pid: 'host', name: myName(), color: myColor(), hat: P.hat, gl: P.gl, ti: P.ti, gm: store.games | 0, sp: P.sp, lv: myLv(), uid: P.uid, xp: P.xp | 0, rep: myRep(), team: P.team }];
+  cb.msg = (pid, m) => hostMsg(pid, m); cb.leave = pid => onLeave(pid); cb.open = () => {}; cb.status = () => {}; cb.close = () => leaveRoom('방 연결이 끊겼어요', true);
+  net.becomeHost();
+  try { sessionStorage.setItem('aoxRoom', JSON.stringify({ c: roomCode, t: Date.now() })); } catch (e) {}
+  if (inGame) { waitRoom = false; $('mWait').classList.add('hide'); $('mRes').classList.add('hide'); openLobby(); }
+  view = 'room'; renderRoom(); boardWant(); keepAwake(true);
+  netNote(inGame ? '방장이 나가서 내가 방장이 됐어요. 하던 게임은 끝나고 모두 대기실로 돌아와요.' : '방장이 나가서 내가 방장이 됐어요. 친구들이 레디하면 시작할 수 있어요.');
+  const ask = () => { if (net && mode === 'host') net.all({ t: 'rehello', g: inGame ? 1 : 0 }); }; // 남은 손님에게 다시 인사(hello)를 받아 명단을 새로 만들어요
+  for (const ms of [800, 2500, 6000]) setTimeout(ask, ms);
 }
 // ---------- 친구 방 대기실: 탈락하면 대기실에서 기다렸다가 다음 게임을 이어서 ----------
 let waitRoom = false, forcing = false, forceArm = 0;
@@ -4011,7 +4028,7 @@ setInterval(() => { try { waitBtns(); if (waitRoom && roomGame()) renderWait(); 
 function closeNet() { if (mode === 'client' && view === 'room') { view = 'main'; roomPick = true; } /* 못 들어간 손님은 첫 화면으로 */ if (board && mode === 'host' && roomCode) { try { board.pub(JSON.stringify({ v: 1, c: roomCode, z: 1 })); } catch (e) {} } try { sessionStorage.removeItem('aoxRoom'); } catch (e) {} keepAwake(false); if (net) net.close(); net = null; mode = 'solo'; roster = []; roomCode = ''; myReady = false; hostOpen = false; renderRoom(); setTimeout(boardWant, 800); }
 function setView(v) { view = v; if (v === 'main') { gameMode = 'solo'; if (me && phase === 'lobby') me.mesh.mat.color.set(myColor()); } renderRoom(); }
 function leaveRoom(msg, stay) { // stay: 방장이 닫았거나 못 들어간 손님은 방 만들기 창 첫 화면(열린 방 목록)으로
-  if (mode === 'client') roomKind = 'find'; roomAuth = new Set(); roomChal = {}; joinKey = '';
+  if (mode === 'client') roomKind = 'find'; roomAuth = new Set(); roomChal = {}; joinKey = ''; roomKeyD = '';
   waitRoom = false; $('mWait').classList.add('hide'); roomAI = []; roomAIc = [];
   closeNet(); view = 'main'; roomPick = !!stay; gameMode = 'solo'; if (me && phase === 'lobby') me.mesh.mat.color.set(myColor());
   if (phase !== 'lobby') { $('mRes').classList.add('hide'); $('mCard').classList.add('hide'); $('mTgt').classList.add('hide'); openLobby(); }
@@ -4047,9 +4064,9 @@ function renderRoom() {
   $('roomTitle').textContent = netOn ? `${roomPriv ? '🔒 ' : ''}${roomName || '방'} · 코드 ${roomCode}` : mode === 'client' ? '방에 들어가는 중…' : '내 방';
   if (netOn) $('invite').value = (window.aoxDesktop || !/^https?:$/.test(location.protocol) || NET_TAG ? SITE : location.origin + location.pathname) + '?room=' + roomCode;
   const list = roster.length ? roster : [{ pid: mode === 'client' ? 'me' : 'host', name: myName(), color: myColor(), sp: P.sp, lv: myLv(), uid: P.uid, team: P.team }];
-  const AIs = roomAIList().slice(0, Math.max(0, PLAYERS - list.length)), hostPid = mode === 'client' ? (roster.find(p => p.host) || {}).pid : 'host';
+  const AIs = roomAIList().slice(0, Math.max(0, PLAYERS - list.length));
   const cell = (p, ai) => { const mine = !ai && (p.pid === 'me' || (p.uid && p.uid === P.uid) || (mode !== 'client' && p.pid === 'host')); if (mine) p = Object.assign({}, p, { sp: P.sp, name: myName(), lv: myLv() }); const sp = cleanSp(p.sp), ic = SP_ICON[sp] ? `<img src="${SP_ICON[sp]}" alt="">` : (SPECIES[sp] || SPECIES.alpaca).i, me = mine;
-    const st = ai ? '<span class="st rdy">레디 중</span>' : (p.host || p.pid === 'host' || p.pid === hostPid) ? '<span class="st hst">방장</span>' : p.ready ? '<span class="st rdy">레디 중</span>' : '<span class="st">고르는 중</span>';
+    const st = ai ? '<span class="st rdy">레디 중</span>' : (mode === 'client' ? !!p.host : p.pid === 'host') ? '<span class="st hst">방장</span>' : p.ready ? '<span class="st rdy">레디 중</span>' : '<span class="st">고르는 중</span>';
     const fr = !ai && p.uid && p.uid !== P.uid ? (store.friends[p.uid] ? '<b class="frd">친구</b>' : `<button class="addFr" data-u="${p.uid}" aria-label="${esc(p.name)} 친구 추가">+친구</button>`) : '';
     const tm = gameMode === 'team' && !ai ? (p.team === 'W' ? ' tW' : ' tB') : '';
     return `<li class="${ai ? 'ai' : 'hu'}${me ? ' me' : ''}${tm}"><span class="ic">${ic}</span><span class="lv">${ai ? 'AI' : 'Lv ' + cleanLv(p.lv)}</span><span class="nm">${esc(ai ? p.n : p.name)}</span>${st}${fr}</li>`; };
@@ -4285,6 +4302,7 @@ function clientMsg(m) {
   else if (m.t === 'busy') { leaveRoom('이 방은 지금 게임 중이에요. 끝나면 다시 들어와 주세요.', true); }
   else if (m.t === 'full') { leaveRoom('방이 가득 찼어요.', true); }
   else if (m.t === 'start') { myReady = false; for (const p of roster) p.ready = false; waitRoom = false; $('mWait').classList.add('hide'); clientStart(m); }
+  else if (m.t === 'rehello') { if (m.g && phase !== 'lobby') { $('mRes').classList.add('hide'); backFromWait(true); } net.send(helloMsg()); if (myReady) net.send({ t: 'ready', on: true }); netNote('방장이 바뀌었어요. 새 방장과 이어졌어요.'); }
   else if (m.t === 'tolobby') { if (phase !== 'lobby') { $('mRes').classList.add('hide'); backFromWait(true); } }
   else if (m.t === 's') applySnap(m);
   else if (m.t === 'ban') banner(String(m.h || ''), Math.min(4, +m.d || 2));
@@ -4386,7 +4404,7 @@ function clientUpdate(dt) {
 $('iceBtn').onclick = () => chooseIce();
 function roomSetup() { // 방 이름·공개/비공개·암호를 정해요
   roomName = cleanRoomName($('rName').value) || `${myName()}의 방`; P.roomName = cleanRoomName($('rName').value); save();
-  roomPriv = $('rPriv').classList.contains('on'); roomAuth = new Set(); roomChal = {};
+  roomPriv = $('rPriv').classList.contains('on'); roomAuth = new Set(); roomChal = {}; roomKeyD = '';
   if (roomPriv) { const pw = $('rPw').value; if (pw.length < 4) { netNote('비공개 방은 암호를 4글자 이상 넣어 주세요.', true); $('rPw').focus(); return false; } roomKey = pw; } else roomKey = ''; // 암호는 방장 기기 안에만(보내지 않아요)
   return true;
 }
