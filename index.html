@@ -409,20 +409,20 @@ body.cover #lobby>*{visibility:hidden}
 #rRoom #roster li .ic{width:100%;aspect-ratio:1;border-radius:8px;background:#fff1d6;display:grid;place-items:center;overflow:hidden;font-size:22px}
 #rRoom #roster li .ic img{width:100%;height:100%;object-fit:cover}
 #rRoom #roster li .lv{font:11px Jua,sans-serif;color:#b2730f;margin-top:2px}#rRoom #roster li.ai .lv{color:#fff;background:#7a7290;border-radius:5px;padding:0 4px}
-#rRoom #roster li .nm{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:11px Jua,sans-serif;color:var(--ink)}
+#rRoom #roster li .nm{max-width:100%;overflow:hidden;font:11px/1.15 Jua,sans-serif;color:var(--ink);word-break:break-all;text-align:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 #rRoom #roster li .st{font-size:10px;color:#868e96;white-space:nowrap}#rRoom #roster li .st.rdy{color:#2f9e44}#rRoom #roster li .st.hst{color:#e8590c}
 #rRoom #roster li.me{box-shadow:inset 0 0 0 2px var(--o)}#rRoom #roster li.ai{background:#f3f1f7}
 #rRoom #roster li.tB .ic{box-shadow:inset 0 0 0 3px #3a3840}#rRoom #roster li.tW .ic{box-shadow:inset 0 0 0 3px #cfc7dd}
 #rRoom #roster li .addFr{font:10px Jua,sans-serif;padding:0 4px;min-height:0;border-radius:6px;margin-top:1px}#rRoom #roster li .frd{font:10px Jua,sans-serif;color:#fff;background:#ff8fa3;border-radius:5px;padding:0 4px}
 #rRoom .rSide{display:flex;flex-direction:column;gap:6px;min-height:0;overflow:hidden}
 #rRoom .rTop{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
-#rRoom .rTop>button{min-height:36px;padding:4px 12px;font-size:14px;flex:0 0 auto}#rRoom .rTop #start.main,#rRoom .rTop #readyBtn.main{font-size:14px}
+#rRoom .rTop{flex-wrap:nowrap}#rRoom .rTop>button{min-height:36px;padding:4px 12px;font-size:14px;flex:0 1 auto;width:auto;margin:0}#rRoom .rTop #start.main,#rRoom .rTop #readyBtn.main{font-size:14px}
 #rRoom .rTop #teamBox{display:flex;align-items:center;gap:4px}#rRoom .rTop #teamBox.hide{display:none}#rRoom .rTop .ctlL{font-size:12px;white-space:nowrap}#rRoom .rTop .seg button{min-height:32px;padding:2px 8px;font-size:13px}
 #rRoom .rSide #bigView2{flex:1.15 1 0;min-height:80px;border-radius:14px}
 #rRoom .rSide .rSel{flex:1 1 0;min-height:0;overflow-y:auto;margin:0;display:flex;flex-direction:column;gap:4px;padding:6px}
 #rRoom .rSide #rSelSlot{display:block;overflow:visible}#rRoom #spDesc{display:none}
 #rRoom .rSide .rDye{flex:0 0 auto;background:#fff8ec;border-radius:14px;padding:4px 8px}
-#rRoom .rSide .rDye .sw{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:4px}
+#rRoom .rSide .rDye .sw{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:4px;padding-bottom:2px}#rRoom .rSide .rDye .sw>*{flex:0 0 auto;min-width:34px;height:34px}
 #rRoom .rSide .rBag{flex:1 1 0;min-height:0;overflow-y:auto;background:#fff8ec;border-radius:14px;padding:6px;display:flex;flex-direction:column;gap:4px}
 #rRoom .rSide h3{margin:0 0 2px;font:14px Jua,sans-serif}
 #rRoom .rSide .cash{margin:0;font-size:12px}#rRoom .rSide #roomNote:empty,#rRoom .rSide #netNote:empty{display:none}
