@@ -292,7 +292,9 @@ body.cover #lobby>*{visibility:hidden}
 .sright .shopL{flex:1;min-height:0;overflow-y:auto;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));align-content:start}
 .shopL .spI{display:block;width:56px;height:56px;margin:0 auto}.shopL .spI img{width:100%;height:100%;object-fit:cover}
 .shopL button.lk{opacity:.85}
-.sright #shopNote{margin:0;font-size:12px}
+.sright #shopNote{margin:0;font-size:12px}.sright #shopNote:empty{display:none}
+.sright .shopL button{border:2px solid #eadfca}.sright .shopL button.on{border-color:var(--o)}
+#shopBig,#bagBig{touch-action:none;cursor:grab}
 .bagG{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px;align-content:start}
 .bagG button{aspect-ratio:1;min-height:0;padding:0;border-radius:7px;font-size:clamp(14px,2.6vw,26px);background:#fff;border:2px solid #eadfca;display:grid;place-items:center;line-height:1}
 .bagG button.on{border-color:var(--o);background:#ffe8a8}.bagG button.e{background:#f4efe5;border-color:#efe6d4;cursor:default}
@@ -396,7 +398,7 @@ body.cover #lobby>*{visibility:hidden}
     <li>답을 고르는 동안 정답 칸에 가장 먼저 들어가 버티는 알파카가 금색으로 반짝여요. 1등이 바뀌면 금색도 옮겨 가요.</li>
     <li>끝까지 살아남으면 100포인트, 점수 1·2·3등은 100·50·20포인트를 더 받아요. 모두 탈락하면 그 자리에서 게임이 끝나고, 가장 늦게 탈락한 순서(같으면 점수 순)로 1·2·3등이 100·50·20포인트를 받아요.</li>
   </ul>
-  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-23 20:40</p>
+  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-23 22:20</p>
   </div>
 </div>
 
@@ -431,7 +433,7 @@ body.cover #lobby>*{visibility:hidden}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="desk.js?v=12-23-2040"></script>
-<script src="game.js?v=12-23-2040"></script>
+<script src="desk.js?v=12-23-2220"></script>
+<script src="game.js?v=12-23-2220"></script>
 </body>
 </html>

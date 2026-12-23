@@ -592,7 +592,7 @@ SPECIES_GEO.turtle3d = { tagY: 1.22, hat: [0.76, 0.42], head: [0.52, 0.5], mouth
 SPECIES_GEO.squirrel3d = { tagY: 1.4, hat: [1.03, 0.18], head: [0.76, 0.32], mouth: 0.68, top: 1.0, sweatW: 1.6, kickTilt: 0.35 };
 SPECIES_GEO.alpaca3d = { tagY: 1.72, hat: [1.21, 0.08], head: [1.05, 0.21], mouth: 0.77, top: 1.24, sweatW: 2, kickTilt: 0.5 };
 // 불러오기 게이지용: 파일 크기(바이트). 웹사이트는 .glb, Claude 페이지는 .b64.txt
-const MODEL_BYTES = { 'alpaca-game.glb': 917680, 'alpaca-game.b64.txt': 1223576, 'cat-game.glb': 1689208, 'cat-game.b64.txt': 2252280, 'bichon-game.glb': 1592160, 'bichon-game.b64.txt': 2122880, 'bird-game.glb': 2135668, 'bird-game.b64.txt': 2847560, 'lizard-game.glb': 2080952, 'lizard-game.b64.txt': 2774604, 'mole-game.glb': 1964420, 'mole-game.b64.txt': 2619228, 'penguin-game.glb': 1460316, 'penguin-game.b64.txt': 1947088, 'fox-game.glb': 1511856, 'fox-game.b64.txt': 2015808, 'wolf-game.glb': 1541120, 'wolf-game.b64.txt': 2054828, 'rabbit-game.glb': 1404148, 'rabbit-game.b64.txt': 1872200, 'kangaroo-game.glb': 1524532, 'kangaroo-game.b64.txt': 2032712, 'camel-game.glb': 1538612, 'camel-game.b64.txt': 2051484, 'snake-game.glb': 1580000, 'snake-game.b64.txt': 2106668 , 'turtle-game.glb': 1381876, 'turtle-game.b64.txt': 1842504, 'squirrel-game.glb': 1671684, 'squirrel-game.b64.txt': 2228912 };
+const MODEL_BYTES = { 'alpaca-game.glb': 917680, 'alpaca-game.b64.txt': 1223576, 'cat-game.glb': 1689208, 'cat-game.b64.txt': 2252280, 'bichon-game.glb': 1592160, 'bichon-game.b64.txt': 2122880, 'bird-game.glb': 2135668, 'bird-game.b64.txt': 2847560, 'lizard-game.glb': 2080952, 'lizard-game.b64.txt': 2774604, 'mole-game.glb': 1964420, 'mole-game.b64.txt': 2619228, 'penguin-game.glb': 1460316, 'penguin-game.b64.txt': 1947088, 'fox-game.glb': 1511856, 'fox-game.b64.txt': 2015808, 'wolf-game.glb': 1594472, 'wolf-game.b64.txt': 2125964, 'rabbit-game.glb': 1404148, 'rabbit-game.b64.txt': 1872200, 'kangaroo-game.glb': 1524532, 'kangaroo-game.b64.txt': 2032712, 'camel-game.glb': 1538612, 'camel-game.b64.txt': 2051484, 'snake-game.glb': 1580000, 'snake-game.b64.txt': 2106668 , 'turtle-game.glb': 1381876, 'turtle-game.b64.txt': 1842504, 'squirrel-game.glb': 1671684, 'squirrel-game.b64.txt': 2228912 };
 async function readProg(res, name, onProg) { // 받는 만큼 onProg(0~1) 알려 주며 끝까지 읽기
   const total = MODEL_BYTES[name] || (res.headers && +res.headers.get('content-length')) || 0;
   if (!res.body || !res.body.getReader || !onProg) { const b = res.arrayBuffer ? new Uint8Array(await res.arrayBuffer()) : new TextEncoder().encode(await res.text()); onProg && onProg(1); return b; }
@@ -2263,6 +2263,7 @@ let lobbyAng = 0, lobbyDrag = null;
 canvas.addEventListener('wheel', ev => { if (phase !== 'lobby') return; ev.preventDefault(); lobbyAng += (ev.deltaY || ev.deltaX) * 0.004; }, { passive: false });
 canvas.addEventListener('pointerdown', ev => { if (phase === 'lobby') lobbyDrag = { x: ev.clientX, a: lobbyAng }; });
 addEventListener('pointermove', ev => { if (lobbyDrag && phase === 'lobby') lobbyAng = lobbyDrag.a - (ev.clientX - lobbyDrag.x) * 0.012; });
+for (const id of ['shopBig', 'bagBig']) $(id).addEventListener('pointerdown', ev => { if (phase === 'lobby') { lobbyDrag = { x: ev.clientX, a: lobbyAng }; ev.preventDefault(); } }); // 상점·가방: 좌우로 밀면 캐릭터를 360도 돌려 봐요
 addEventListener('pointerup', () => { lobbyDrag = null; }); addEventListener('pointercancel', () => { lobbyDrag = null; });
 function tapUse(id) { // 내가 고른 알파카에게 대상 카드 쓰기
   const t = ents[id]; if (!myCard || !t) return;
@@ -2509,7 +2510,7 @@ function renderLevel() { // 대기실: 내 클로버와 경험치 게이지
   $('lvGauge').setAttribute('aria-valuenow', L >= LV_MAX ? 100 : Math.floor(100 * (P.xp - LV_NEED[L]) / (LV_NEED[L + 1] - LV_NEED[L])));
 }
 function pickSp(k) { // 가진 캐릭터는 고르고, 없는 캐릭터는 크게보기에만 보여요(게임에는 가진 캐릭터만)
-  k = cleanSp(k);
+  k = cleanSp(k); lobbyAng = 0;
   if (!ownSp(k)) { if (viewSp() === k) return; peekSp = k; newPreview(); renderLobby(); shopRefresh(); return; }
   if (P.sp === k && !peekSp) return;
   peekSp = null; P.sp = k; P.rep = { sp: k, color: '#ffffff', hat: P.hat, gl: P.gl, ti: P.ti }; save(); newPreview(); renderLobby(); roomProfile(); shopRefresh();
@@ -2535,7 +2536,7 @@ function renderBag() { // 가방: 고른 캐릭터·색 변경·보유 캐릭터
   $('bagPg').textContent = `${bagPg + 1} / ${pages}`; $('bagPrev').disabled = bagPg <= 0; $('bagNext').disabled = bagPg >= pages - 1;
 }
 $('bagPrev').onclick = () => { bagPg = Math.max(0, bagPg - 1); renderBag(); }; $('bagNext').onclick = () => { bagPg++; renderBag(); };
-function openBag() { $('swSlot').append($('sw')); renderLobby(); renderBag(); $('mBag').classList.remove('hide'); }
+function openBag() { lobbyAng = 0; $('swSlot').append($('sw')); renderLobby(); renderBag(); $('mBag').classList.remove('hide'); }
 function openDye() { $('mDye').querySelector('.panel').insertBefore($('sw'), $('mDye').querySelector('.panel p')); $('mDye').classList.remove('hide'); }
 function renderSpInfo() { // 고른 캐릭터 설명
   const vs = viewSp(), S = SPECIES[vs], I = SP_INFO[vs] || SP_INFO.alpaca;
@@ -2570,7 +2571,7 @@ function openLobby() {
   lblFirst.visible = lblCard.visible = false; rope.visible = false; setGold(null); for (const e of ents) e.dance = false;
   fields.O.drop = fields.X.drop = 0;
   me.fx = 0; me.fy = 1;
-  renderLobby(); boardWant();
+  lobbyClear(); renderLobby(); boardWant();
 }
 function newPreview() { // 대기실에서 보여줄 알파카들
   lobbyAng = 0;
@@ -2583,7 +2584,7 @@ function newPreview() { // 대기실에서 보여줄 알파카들
     const s = i === 0 ? [11, 6] : freeCellNear(e, Math.floor(Math.random() * W), Math.floor(Math.random() * H), null);
     place(e, s[0], s[1]); e.rx = wx(e.gx); e.rz = wz(e.gy); e.fx = pick([-1, 0, 1]); e.fy = e.fx ? 0 : pick([-1, 1]);
   }
-  me = ents[0]; me.fx = 0; me.fy = 1; me.lv = myLv(); me.human = true; me.mesh.mat.color.set(myColor()); setHat(me, P.hat);
+  me = ents[0]; me.fx = 0; me.fy = 1; me.lv = myLv(); me.human = true; me.mesh.mat.color.set(myColor()); setHat(me, P.hat); lobbyClear();
 }
 $('bots').addEventListener('input', ev => { P.bots = Math.max(0, Math.min(99, +ev.target.value | 0)); save(); renderRoom(); if (mode === 'host') sendRoster(); });
 $('nm').addEventListener('input', ev => { P.name = ev.target.value.slice(0, 10); save(); if (me) me.name = myName(); renderRank(); if (mode === 'host' && roster[0]) { roster[0].name = myName(); sendRoster(); renderRoom(); } else if (mode === 'client' && net) net.send(helloMsg()); });
@@ -2692,6 +2693,20 @@ function bigRect() { // 보이는 크게보기 칸(로비 또는 방 창)
   const el = !$('mRoom').classList.contains('hide') && $('mRoom').classList.contains('step2') ? $('bigView2') : $('mRoom').classList.contains('hide') ? $('bigView') : null;
   if (!el) return null; const r = el.getBoundingClientRect(); return r.width > 20 && r.height > 20 ? r : null;
 }
+let lobbyCovT = -1, lobbyCovV = false;
+function lobbyHide(e) { // 상점·가방이 열리면 내 캐릭터만, 로비에선 카메라와 내 캐릭터 사이·바로 옆에 선 캐릭터는 안 보이게
+  if (!me) return false;
+  const now = performance.now(); if (now - lobbyCovT > 100) { lobbyCovT = now; lobbyCovV = !$('mShop').classList.contains('hide') || !$('mBag').classList.contains('hide'); }
+  if (lobbyCovV) return true;
+  const mx = me.rx, mz = me.rz, dx = e.rx - mx, dz = e.rz - mz; if (dx * dx + dz * dz < 1.6 * 1.6) return true;
+  const cx = camera.position.x - mx, cz = camera.position.z - mz, L2 = cx * cx + cz * cz; if (L2 < 1e-6) return false;
+  const t = (dx * cx + dz * cz) / L2; if (t <= 0) return false;
+  const px = dx - cx * Math.min(t, 1), pz = dz - cz * Math.min(t, 1); return t <= 1.05 && px * px + pz * pz < 1.15 * 1.15;
+}
+function lobbyClear() { // 로비에 들어올 때: 내 캐릭터 앞(카메라 쪽)과 바로 옆 칸에 선 캐릭터는 다른 빈 자리로 비켜요
+  if (!me || mode === 'client') return;
+  for (const e of ents) { if (e === me || !e.alive) continue; const dx = e.gx - me.gx, dy = e.gy - me.gy; if ((Math.abs(dx) <= 1 && Math.abs(dy) <= 1) || (Math.abs(dx) <= 1 && dy > 0)) { for (let k = 0; k < 20; k++) { const s = freeCellNear(e, Math.floor(Math.random() * W), Math.floor(Math.random() * H), null); if (s && !(Math.abs(s[0] - me.gx) <= 2 && s[1] >= me.gy - 1)) { place(e, s[0], s[1]); e.rx = wx(e.gx); e.rz = wz(e.gy); break; } } } }
+}
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 let last = performance.now();
@@ -2772,6 +2787,7 @@ function render(dt, now) {
     if (ms.model) { const mv = Math.hypot(tx - e.rx, tz - e.rz) > 0.02 && !e.jump && !e.fly && !e.fall; ms.walk = mv ? (ms.walk || 0) + dt * 14 : 0; ms.bob = mv ? Math.abs(Math.sin(ms.walk)) * 0.09 : (ms.bob || 0) * 0.7; y += ms.bob; } // 걷는 동안 몸 전체가 통통
     if (e.fall && !e.jump) { e.fall.v += dt * 18; e.fall.y -= e.fall.v * dt; y = e.fall.y; if (e.fall.y < -8) { ms.root.visible = false; } }
     else ms.root.visible = true;
+    if (phase === 'lobby' && e !== me && lobbyHide(e)) ms.root.visible = false; // 로비·상점·가방: 다른 캐릭터가 내 캐릭터를 가리지 않게(게임 중엔 꺼짐)
     if ((e.rideC || e.onChest) && !e.fall && !e.jump) y = 0.42; // 보물상자 위
     if (e.ride >= 0 && ents[e.ride] && ents[e.ride].mesh && !e.fall) { const t = ents[e.ride]; e.rx = t.rx; e.rz = t.rz; y = t.mesh.root.position.y + t.mesh.G.top * (t.size > 1 ? 2.7 : 1); } // 올라탄 도마뱀
     const iy = hidden === 1 && !e.fall && e.ride < 0 && onIce(e) ? ICE_H : 0; e.iceY = (e.iceY || 0) + (iy - (e.iceY || 0)) * Math.min(1, dt * (e.jump ? 6 : 14)); if (!e.fall) y += e.iceY;
@@ -2870,7 +2886,7 @@ function render(dt, now) {
   // 카메라
   const narrow = innerWidth / innerHeight < 0.8;
   if (phase === 'lobby' || phase === 'loading') {
-    const bv = bigRect(), a = lobbyAng, r = bv ? Math.max(2.2, Math.min(14, 2.25 * innerHeight / bv.height)) : 3.4; camPos.set(wx(11) + Math.sin(a) * r, 0.75 + 0.34 * r, wz(6) + Math.cos(a) * r); camLook.set(wx(11), 0.75, wz(6)); // 대기실: 처음엔 정면, 스크롤·드래그로 돌려 봐요
+    const bv = bigRect(), a = lobbyAng, r = bv ? Math.max(2.2, Math.min(16, lobbyCovV ? 2.0 * innerHeight / Math.min(bv.height, bv.width * 1.05) : 2.25 * innerHeight / bv.height)) : 3.4; camPos.set(wx(11) + Math.sin(a) * r, 0.75 + 0.34 * r, wz(6) + Math.cos(a) * r); camLook.set(wx(11), 0.75, wz(6)); // 대기실: 처음엔 정면, 스크롤·드래그로 돌려 봐요. 상점·가방 칸은 머리부터 발까지 다 들어오게
   } else if ((camMode === 'follow' && me && me.alive) || (specE && specE.alive && me && !me.alive)) {
     const f = me.alive ? me : specE, big = f.size > 1 ? 1.8 : 1; camPos.set(f.rx * 0.85, (narrow ? 11 : 8) * big, f.rz + (narrow ? 9 : 8) * big); camLook.set(f.rx * 0.9, 0, f.rz - 1.5);
   } else { camPos.set(0, narrow ? 46 : 21, narrow ? 24 : 15); camLook.set(0, 0, 0.5); }
@@ -3042,7 +3058,7 @@ const SB_URL = 'https://itcyydbdcxgegvsbcgmv.supabase.co', SB_KEY = 'eyJhbGciOiJ
 const CF_RELAY = ''; // Cloudflare 중계 주소(relay-cf 를 배포한 뒤 https://alpaca-ox-relay.<계정>.workers.dev 를 넣어요). 비어 있으면 안 써요
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY && { cf: CF_RELAY }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
-const RELAY_NS = 'aox1/', BUILD = '12-23 20:40', RELAY_TO = 25000;
+const RELAY_NS = 'aox1/', BUILD = '12-23 22:20', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
@@ -3454,7 +3470,7 @@ setTimeout(socStart, 1200);
 const SHOP = { hat: { list: HATS, key: 'hat', n: '모자' }, gl: { list: GLASSES, key: 'gl', n: '선글라스' }, ti: { list: TIES, key: 'ti', n: '나비넥타이' } };
 const SHOP_IC = { none: '🚫', ribbon: '🎀', straw: '👒', beanie: '🧶', party: '🥳', crown: '👑', g_round: '👓', g_black: '🕶️', g_star: '⭐', g_heart: '💗', g_rainbow: '🌈' };
 const TIE_C = { t_red: '#e63946', t_blue: '#3a86ff', t_dot: '#ff6f91', t_check: '#2a9d8f', t_gold: '#ffc83d' };
-let shopCat = 'hat';
+let shopNoteT = 0; new MutationObserver(() => { clearTimeout(shopNoteT); if ($('shopNote').textContent) shopNoteT = setTimeout(() => { $('shopNote').textContent = ''; }, 3000); }).observe(document.getElementById('shopNote'), { childList: true, characterData: true, subtree: true });
 let shopKind = 'sp';
 function renderShop() { // 클로버 상점: 왼쪽 고른 캐릭터·보유 캐릭터, 오른쪽 애니멀·모자·안경·넥타이·기타
   ownTiles('shopOwn'); renderBig();
@@ -3472,10 +3488,10 @@ function renderShop() { // 클로버 상점: 왼쪽 고른 캐릭터·보유 캐
       return `<button data-i="${it.id}" class="${on ? 'on' : ''}"><span class="ic">${ic}</span><b>${it.name}</b><small>${on ? '착용 중' : own ? '착용하기' : price(false, it.price)}</small></button>`; }).join('');
     [...$('shopL').children].forEach(b => b.onclick = () => shopPick(b.dataset.i));
   }
-  $('shopNote').textContent = shopKind === 'etc' ? '아직 물건이 없어요.' : (BETA_FREE ? '베타 기간이라 모두 무료로 받을 수 있어요. ' : '') + `코인은 한 판이 끝나면 받아요(이기면 많이, 지면 적게). 하트 상자와 거대 보물상자, 레벨 업으로도 벌어요.`;
+  $('shopNote').textContent = shopKind === 'etc' ? '아직 물건이 없어요.' : ''; // 안내 글은 없음(살 수 없을 때만 잠깐)
 }
 function shopSp(k) { // 애니멀: 없는 캐릭터는 받고(베타 무료), 가진 캐릭터는 골라요
-  k = cleanSp(k);
+  k = cleanSp(k); lobbyAng = 0;
   if (!ownSp(k)) {
     if (!BETA_FREE) { const p = SP_PRICE[k]; if (!p) { $('shopNote').textContent = '이 캐릭터는 아직 살 수 없어요.'; return; } if ((P.coins | 0) < p) { $('shopNote').textContent = `코인이 ${p - (P.coins | 0)}개 모자라요. 레벨을 올려 코인을 모아요.`; return; } P.coins -= p; }
     P.ownSp.push(k); save(); beep(880, 0.1, 'triangle');
@@ -3487,7 +3503,7 @@ function shopPick(id) {
   if (it.id !== 'none' && !P.owned.includes(it.id)) { if (!BETA_FREE) { if ((P.coins | 0) < it.price) { $('shopNote').textContent = `코인이 ${it.price - (P.coins | 0)}개 모자라요. 레벨을 올려 코인을 모아요.`; return; } P.coins -= it.price; } P.owned.push(it.id); beep(880, 0.1, 'triangle'); }
   P[S.key] = it.id; if (P.rep) Object.assign(P.rep, { hat: P.hat, gl: P.gl, ti: P.ti }); save(); if (me && phase === 'lobby') setHat(me, P.hat); roomProfile(); renderShop(); renderFriends();
 }
-$('shopBtn').onclick = () => { $('mSet').classList.add('hide'); $('mBag').classList.add('hide'); renderShop(); $('mShop').classList.remove('hide'); };
+$('shopBtn').onclick = () => { lobbyAng = 0; $('mSet').classList.add('hide'); $('mBag').classList.add('hide'); renderShop(); $('mShop').classList.remove('hide'); };
 $('shopClose').onclick = () => $('mShop').classList.add('hide');
 // ---------- 환경설정 (사운드, 화면, 조작키, 이모지 단축키) ----------
 const isFull = () => window.aoxDesktop ? !!window.__aoxFull : !!(document.fullscreenElement || document.webkitFullscreenElement);
@@ -3676,6 +3692,6 @@ async function boot() {
   requestAnimationFrame(t => { last = t; loop(t); });
 }
 // 테스트·디버그용 훅
-window.__ox = { get P() { return P; }, showResults, placeOrder, snap: () => snapshot(), hidFromSnap, get ball() { return ball; }, clearBall() { ball = null; for (const e of ents) e.fbt = null; }, kickBall, get hidBy() { return hidBy; }, set hidBy(v) { hidBy = v; }, nextStage, get FB() { return FB; }, get hidden() { return hidden; }, get giant() { return giant; }, get coins() { return coins; }, hidWhite, startHidden, useIce, get heartCards() { return heartCards; }, drawCard, CARDS, setPending2(p) { pending = p; }, startRound, get arena() { return arena; }, get af() { return af; }, applyArena, planArena, grabOne, pushChain, ARENAS, get chests() { return chests; }, silvers, chestNew, fearTick, jump, emerge, eliminate, get storms() { return storms; }, fieldBox, fields, lvOf, LV_NEED, get xp() { return P.xp; }, get model() { return alpacaModel; }, get models() { return models; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, occ: () => occ, W, H };
+window.__ox = { get P() { return P; }, lobbyHide, lobbyClear, get lobbyAng() { return lobbyAng; }, showResults, placeOrder, snap: () => snapshot(), hidFromSnap, get ball() { return ball; }, clearBall() { ball = null; for (const e of ents) e.fbt = null; }, kickBall, get hidBy() { return hidBy; }, set hidBy(v) { hidBy = v; }, nextStage, get FB() { return FB; }, get hidden() { return hidden; }, get giant() { return giant; }, get coins() { return coins; }, hidWhite, startHidden, useIce, get heartCards() { return heartCards; }, drawCard, CARDS, setPending2(p) { pending = p; }, startRound, get arena() { return arena; }, get af() { return af; }, applyArena, planArena, grabOne, pushChain, ARENAS, get chests() { return chests; }, silvers, chestNew, fearTick, jump, emerge, eliminate, get storms() { return storms; }, fieldBox, fields, lvOf, LV_NEED, get xp() { return P.xp; }, get model() { return alpacaModel; }, get models() { return models; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, occ: () => occ, W, H };
 boot();
 }
