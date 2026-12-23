@@ -6,7 +6,7 @@
 //     ns: 'aox1p',                                   // 시험판 'aox1p', 웹판 'aox1' (서로 안 섞여요)
 //     me: { n: '내이름', sp: 'alpaca', c: '#ffd9a0', h: '모자id', g: '안경id', t: '넥타이id', lv: 3 },
 //     x: 0, z: 0, d: 0,                              // 처음 자리와 방향(라디안)
-//     on: { welcome(id, rooms, objs) {}, add(id, info, x, z, d, y) {}, move(id, x, z, d, y) {}, act(id, kind) {}, obj(i, hp, up, byId, x, z) {}, ball(x, z, vx, vz, byId) {}, quota(pct, full) {}, gone(id) {}, emo(id, k) {}, chat(id, text, name) {}, chatMine(text) {}, chatWarn(why) {}, rooms(list) {}, status(s) {} }
+//     on: { welcome(id, rooms, objs) {}, add(id, info, x, z, d, y) {}, move(id, x, z, d, y) {}, act(id, kind) {}, obj(i, hp, up, byId, x, z) {}, ball(x, z, vx, vz, byId) {}, fix(x, z) {}, quota(pct, full) {}, gone(id) {}, emo(id, k) {}, chat(id, text, name) {}, chatMine(text) {}, chatWarn(why) {}, rooms(list) {}, status(s) {} }
 //   });
 //   P.move(x, z, d, y)    // 내 자리(바뀔 때만, 1초에 최대 5번 보내요). y = 올라탄 높이(얼음 위 등, 땅이면 0)
 //   P.act('jump')         // 동작을 다른 사람에게 보여 주기: jump push kick spit skill dash shell snow dig fly
@@ -63,6 +63,7 @@
         if (m.em) for (const [id, k] of m.em) if (id !== P.id) fire('emo', id, k);
         if (m.ch) for (const [id, n, t] of m.ch) { if (id === P.id) fire('chatMine', t); else fire('chat', id, t, n); }
         if (m.cw) fire('chatWarn', m.cw);
+        if (m.fx) { pos[0] = m.fx[0]; pos[1] = m.fx[1]; sent = ''; fire('fix', m.fx[0], m.fx[1]); } // 서버가 자리를 고쳐 줬어요(다른 사람과 겹침·공이 막힘)
         if (m.rooms) { P.rooms = m.rooms; fire('rooms', m.rooms); }
       };
       ws.onclose = ev => { P.ok = false; clearInterval(pingT); for (const id of P.others.keys()) fire('gone', id); P.others.clear(); if (ev && ev.code === 4003) { fire('status', 'quota'); if (!P.closed) setTimeout(open, 10 * 60000); return; } fire('status', 'closed'); retry(); }; // 4003: 오늘 무료 사용량이 다 참(10분마다 다시 봐요)

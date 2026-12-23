@@ -184,12 +184,15 @@ export class Hub extends DurableObject {
     for (const o of P.objs) if (o.k === 'box') { [o.x, o.z] = this.freeSpot(P, o); o.up = 1; o.hp = OB.HP.box; o.by = ''; }
     P.ball = null; const [bx, bz] = this.freeSpot(P, null); P.ball = { x: bx, z: bz, vx: 0, vz: 0, by: '' }; P.ballDirty = true;
   }
+  cellBusy(P, x, z, skip) { const cx = Math.round(x), cz = Math.round(z); for (const q of P.players.values()) if (q !== skip && Math.round(q.x) === cx && Math.round(q.z) === cz) return true; return false; } // 한 칸에는 한 사람만
+  cellFree(P, x, z, skip) { if (x < 0 || z < 0 || x > OB.MAP_W - 1 || z > OB.MAP_H - 1) return false; if (P.objs.some(o => o.up === 1 && o.x === x && o.z === z)) return false; if (P.ball && Math.abs(P.ball.x - x) < 0.6 && Math.abs(P.ball.z - z) < 0.6) return false; return !this.cellBusy(P, x, z, skip); }
+  freeNear(P, x, z, skip) { const cx = Math.round(x), cz = Math.round(z); for (let r = 1; r < 8; r++) { const L = []; for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) if (Math.max(Math.abs(dx), Math.abs(dz)) === r && this.cellFree(P, cx + dx, cz + dz, skip)) L.push([cx + dx, cz + dz]); if (L.length) { L.sort((a, b) => Math.hypot(a[0] - cx, a[1] - cz) - Math.hypot(b[0] - cx, b[1] - cz)); return L[0]; } } return [cx, cz]; }
   objList(P) { return P.objs.map(o => [o.i, o.k, o.x, o.z, o.hp, o.up]); }
   ballMsg(P) { const b = P.ball; return [r2(b.x), r2(b.z), r2(b.vx), r2(b.vz), b.by]; }
   kickBall(P, p, speed, range) { // 사람이 공에 닿거나 찼을 때: 바라보는 쪽(공이 사람 앞에 있으면 사람→공 쪽)으로 굴려요
     const b = P.ball; if (!b) return false; const dx = b.x - p.x, dz = b.z - p.z, dd = Math.hypot(dx, dz); if (dd > range) return false;
     let ux = Math.sin(p.d), uz = Math.cos(p.d); if (dd > 0.05) { const fx = dx / dd, fz = dz / dd; ux = (ux + fx) / 2; uz = (uz + fz) / 2; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l; }
-    b.vx = ux * speed; b.vz = uz * speed; b.by = p.id; P.ballDirty = true; return true;
+    b.vx = ux * speed; b.vz = uz * speed; b.by = p.id; b.kt = Date.now(); P.ballDirty = true; return true;
   }
   ballStep(P, dt) { // 0.2초를 0.05초씩 나눠 굴려요: 벽·상자·얼음에 튕기고 점점 느려져요
     const b = P.ball, B = OB.BALL; if (!b || (!b.vx && !b.vz)) return;
@@ -199,6 +202,8 @@ export class Hub extends DurableObject {
       if (nz < 0) { nz = -nz; b.vz = -b.vz * B.bounce; } if (nz > OB.MAP_H - 1) { nz = 2 * (OB.MAP_H - 1) - nz; b.vz = -b.vz * B.bounce; }
       for (const o of P.objs) { if (o.up !== 1) continue; const dx = nx - o.x, dz = nz - o.z, rr = 0.5 + B.r; if (Math.abs(dx) < rr && Math.abs(dz) < rr) { // 물건(한 칸 네모)에 부딪힘
         if (Math.abs(dx) > Math.abs(dz)) { b.vx = -b.vx * B.bounce; nx = o.x + Math.sign(dx || 1) * rr; } else { b.vz = -b.vz * B.bounce; nz = o.z + Math.sign(dz || 1) * rr; } } }
+      for (const q of P.players.values()) { if (q.y >= 0.5 || (q.id === b.by && Date.now() - (b.kt || 0) < 300)) continue; const qx = Math.round(q.x), qz = Math.round(q.z), dx = nx - qx, dz = nz - qz, rr = 0.42 + B.r; if (Math.abs(dx) < rr && Math.abs(dz) < rr) { // 사람에게도 튕겨요(겹쳐 지나가지 않게)
+        if (Math.abs(dx) > Math.abs(dz)) { b.vx = -b.vx * B.bounce; nx = qx + Math.sign(dx || 1) * rr; } else { b.vz = -b.vz * B.bounce; nz = qz + Math.sign(dz || 1) * rr; } } }
       b.x = nx; b.z = nz; const f = Math.max(0, 1 - B.drag * h); b.vx *= f; b.vz *= f;
       if (Math.hypot(b.vx, b.vz) < B.stop) { b.vx = 0; b.vz = 0; break; }
     }
@@ -213,6 +218,7 @@ export class Hub extends DurableObject {
     if (!P.players.size && P.emptyAt && Date.now() - P.emptyAt > 60000) this.reroll(P); // 비었다가 다시 켜지면 새 자리
     P.emptyAt = 0;
     const p = { ws, id: a.id, ns: a.ns, x: a.x, z: a.z, d: a.d, y: a.y || 0, info: a.info, seen: new Map(), moved: true, emo: null, room: a.room || null };
+    if (this.cellBusy(P, p.x, p.z, p)) { const [fx, fz] = this.freeNear(P, p.x, p.z, p); p.x = fx; p.z = fz; a.x = fx; a.z = fz; p.fix = 1; } // 들어올 때 자리가 겹치면 가까운 빈칸으로
     P.players.set(p.id, p);
     if (p.room) { P.rooms.set(p.room.c, p.room); P.roomsDirty = true; }
     this.startTick();
@@ -260,12 +266,19 @@ export class Hub extends DurableObject {
       a.info = info; a.x = r1(clampN(o.x, -WORLD, WORLD)); a.z = r1(clampN(o.z, -WORLD, WORLD)); a.d = r1(clampN(o.d, -7, 7));
       ws.serializeAttachment(a);
       if (p) { p.info = info; p.infoV = (p.infoV || 0) + 1; } else p = this.addPlayer(ws, a);
-      try { ws.send(JSON.stringify({ w: { id: a.id }, rooms: [...P.rooms.values()], obj: this.objList(P), ball: this.ballMsg(P) })); } catch (e) {}
+      try { ws.send(JSON.stringify({ w: { id: a.id }, rooms: [...P.rooms.values()], obj: this.objList(P), ball: this.ballMsg(P) })); if (p.fix) { p.fix = 0; ws.send(JSON.stringify({ fx: [p.x, p.z] })); ws.serializeAttachment(a); } } catch (e) {}
       return;
     }
     if (!p) return;
     if (Array.isArray(o.m)) { // 움직임 [x, z, 방향, 높이(얼음 위 등, 없으면 0)]
       const x = r1(clampN(o.m[0], -WORLD, WORLD)), z = r1(clampN(o.m[1], -WORLD, WORLD)), d = r1(clampN(o.m[2], -7, 7)), y = r1(clampN(o.m[3], 0, 9));
+      const ncx = Math.round(x), ncz = Math.round(z), ocx = Math.round(p.x), ocz = Math.round(p.z);
+      if ((ncx !== ocx || ncz !== ocz) && this.cellBusy(P, x, z, p)) { try { ws.send(JSON.stringify({ fx: [p.x, p.z] })); } catch (e) {} return; } // 다른 사람이 선 칸으로는 못 들어가요
+      if ((ncx !== ocx || ncz !== ocz) && y < 0.5 && P.ball && Math.abs(P.ball.x - ncx) < 0.6 && Math.abs(P.ball.z - ncz) < 0.6) { // 공이 있는 칸: 굴릴 수 있으면 한 칸 밀고, 막혔으면 멈춰요
+        const sx = Math.sign(ncx - ocx), sz = Math.sign(ncz - ocz), bx = ncx + sx, bz = ncz + sz;
+        if (!this.cellFree(P, bx, bz, p) && !(Math.abs(P.ball.x - bx) < 0.6 && Math.abs(P.ball.z - bz) < 0.6)) { try { ws.send(JSON.stringify({ fx: [p.x, p.z] })); } catch (e) {} return; }
+        const b = P.ball; b.x = bx; b.z = bz; const l = Math.hypot(sx, sz) || 1; b.vx = sx / l * OB.BALL.push; b.vz = sz / l * OB.BALL.push; b.by = p.id; b.kt = Date.now(); P.ballDirty = true;
+      }
       if (x !== p.x || z !== p.z || d !== p.d || y !== p.y) { p.x = x; p.z = z; p.d = d; p.y = y; p.moved = true; a.x = x; a.z = z; a.d = d; a.y = y; ws.serializeAttachment(a); if (y < 0.5) this.kickBall(P, p, OB.BALL.push, OB.BALL.touch); } // 몸으로 밀기
       if (typeof o.a !== 'string' && o.h == null) return;
     }
