@@ -735,8 +735,8 @@ function makeModelAlpaca(color, sp = 'alpaca') { // 사용자가 만든 3D 캐�
 function headOnly(geo, yCut = 0) { // 머리·목(뼈 1)만 남긴 같은 모양(똬리 부분만 숨김), 목은 yCut 높이에서 깔끔하게
   const si = geo.getAttribute('skinIndex'), sw = geo.getAttribute('skinWeight'), ix = geo.index; if (!si || !ix) return geo;
   const dom = i => { let b = 0, w = -1; for (let k = 0; k < 4; k++) { const v = sw.getComponent ? sw.getComponent(i, k) : sw.array[i * 4 + k]; if (v > w) { w = v; b = si.getComponent ? si.getComponent(i, k) : si.array[i * 4 + k]; } } return b; };
-  const keep = [], a = ix.array, py = geo.getAttribute('position'); for (let t = 0; t < a.length; t += 3) if (dom(a[t]) === 1 && dom(a[t + 1]) === 1 && dom(a[t + 2]) === 1 && py.getY(a[t]) >= yCut && py.getY(a[t + 1]) >= yCut && py.getY(a[t + 2]) >= yCut) keep.push(a[t], a[t + 1], a[t + 2]);
-  const g = new THREE.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(keep); g.boundingSphere = geo.boundingSphere; return g;
+  const keep = [], a = ix.array, py = geo.getAttribute('position').clone(); for (let t = 0; t < a.length; t += 3) if (dom(a[t]) === 1 && dom(a[t + 1]) === 1 && dom(a[t + 2]) === 1 && Math.max(py.getY(a[t]), py.getY(a[t + 1]), py.getY(a[t + 2])) >= yCut) { keep.push(a[t], a[t + 1], a[t + 2]); for (let q = 0; q < 3; q++) if (py.getY(a[t + q]) < yCut) py.setY(a[t + q], yCut); } // 자른 자리를 톱니 없이 한 높이로
+  const g = new THREE.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, k === 'position' ? py : geo.attributes[k]); g.setIndex(keep); g.boundingSphere = geo.boundingSphere; return g;
 }
 let snakeTex = null;
 function snakeSkin() { // 똬리 모델에서 잰 색: 등 초록 비늘, 진한 띠, 크림색 배
@@ -751,13 +751,13 @@ function snakeSkin() { // 똬리 모델에서 잰 색: 등 초록 비늘, 진한
   } catch (e) {}
   snakeTex = new THREE.CanvasTexture(c); snakeTex.wrapS = snakeTex.wrapT = THREE.RepeatWrapping; return snakeTex;
 }
-const SNK = { N: 40, M: 14, NB: 18, L: 1.2, A: 0.16, lam: 1.0, r0: 0.138, cut: 0.48, UK: 0.28 }; // 몸 마디 수·둘레·뼈 수, 몸길이(칸), 흔들림 폭·파장, 목 굵기·목 밑 자리
+const SNK = { N: 40, M: 14, NB: 18, L: 1.2, A: 0.16, lam: 1.0, r0: 0.138, cut: 0.53, UK: 0.28 }; // 몸 마디 수·둘레·뼈 수, 몸길이(칸), 흔들림 폭·파장, 목 굵기·목 밑 자리
 let snakeGeo = null;
 function snakeBodyGeo() { // 뼈 14개로 휘는 몸통 관(모양은 한 번만 만들고, 매 프레임 뼈만 옮겨요)
   if (snakeGeo) return snakeGeo;
   const { N, M: R, NB, r0 } = SNK, pos = [], nor = [], uv = [], si = [], sw = [], ix = [];
   let v = 0; const seg = 1 / (N - 1);
-  for (let i = 0; i < N; i++) { const u = i / (N - 1), rr = r0 * (u < 0.4 ? 1 : 1 - 0.93 * Math.pow((u - 0.4) / 0.6, 1.3)), f = u * (NB - 1), b0 = Math.min(NB - 2, Math.floor(f)), w = f - b0;
+  for (let i = 0; i < N; i++) { const u = i / (N - 1), rr = r0 * (u < 0.4 ? 1 + 0.1 * Math.max(0, 1 - u / 0.12) : 1 - 0.93 * Math.pow((u - 0.4) / 0.6, 1.3)), f = u * (NB - 1), b0 = Math.min(NB - 2, Math.floor(f)), w = f - b0;
     for (let j = 0; j <= R; j++) { const ph = j / R * Math.PI * 2, x = Math.sin(ph), y = Math.cos(ph); pos.push(x * rr, y * rr, u); nor.push(x, y, 0); uv.push(j / R, u * 2.6); si.push(b0, b0 + 1, 0, 0); sw.push(1 - w, w, 0, 0); } }
   for (let i = 0; i < N - 1; i++) for (let j = 0; j < R; j++) { const a = i * (R + 1) + j, b = a + R + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
@@ -797,10 +797,10 @@ function snakeCrawl(e, ms, dt) {
     const e0 = T[T.length - 1], r = s - acc; let dx = bx, dz = bz; if (T.length > 1) { const p = T[T.length - 2], l = Math.hypot(e0.x - p.x, e0.z - p.z); if (l > 1e-6) { dx = (e0.x - p.x) / l; dz = (e0.z - p.z) / l; } } return [e0.x + dx * r, e0.z + dz * r, dx, dz]; };
   const NB = SNK.NB, pts = S.sp, r0 = SNK.r0, UK = SNK.UK; // UK: 목 → 땅으로 내려오는 앞부분
   for (let b = 0; b < NB; b++) {
-    const u = b / (NB - 1), p = pts[b] || (pts[b] = new THREE.Vector3()), rr = r0 * (u < 0.4 ? 1 : 1 - 0.93 * Math.pow((u - 0.4) / 0.6, 1.3));
+    const u = b / (NB - 1), p = pts[b] || (pts[b] = new THREE.Vector3()), rr = r0 * (u < 0.4 ? 1 + 0.1 * Math.max(0, 1 - u / 0.12) : 1 - 0.93 * Math.pow((u - 0.4) / 0.6, 1.3));
     let cx, cy, cz; // 기는 모습(목 → 땅 → 지나온 길)
     if (u < UK) { const t = u / UK, a = 1 - t, B0 = a * a * a, B1 = 3 * a * a * t, B2 = 3 * a * t * t, B3 = t * t * t; // 목 안(0.56) → 목 밑 자른 곳 → 땅
-      cx = B0 * -0.012 + B1 * -0.006 + B2 * 0 + B3 * 0; cy = B0 * 0.575 + B1 * 0.27 + B2 * r0 + B3 * r0; cz = B0 * 0.115 + B1 * 0.245 + B2 * 0.13 + B3 * -0.14; }
+      cx = B0 * -0.012 + B1 * -0.008 + B2 * 0 + B3 * 0; cy = B0 * 0.66 + B1 * 0.36 + B2 * r0 + B3 * r0; cz = B0 * 0.1 + B1 * 0.15 + B2 * 0.16 + B3 * -0.14; }
     else { const s = (u - UK) / (1 - UK) * L, q = at(s), amp = SNK.A * ks * Math.min(1, s / (0.35 * ks)) * (1 - 0.3 * s / L), w = Math.sin((S.dist - s) * Math.PI * 2 / (SNK.lam * ks)) * amp;
       _sv.set(q[0] - q[3] * w, 0, q[1] + q[2] * w).applyMatrix4(S.inv); cx = _sv.x; cy = Math.max(rr, r0 * 0.6); cz = _sv.z; }
     const th = -u * Math.PI * 2 * 1.9, R = 0.33 - 0.1 * u, kx = Math.sin(th) * R, kz = Math.cos(th) * R, ky = Math.max(rr, 0.4 - 0.27 * u); // 똬리 모습(풀리기 전) 나선: 줄어드는 똬리 안에 숨어 있다가 풀려 나와요
@@ -1044,11 +1044,13 @@ function glassesFit(ms, sp) { // 한 가지 기본형(동그란 렌즈·코다�
   const k = Math.max(ex, er * 1.08 / GL_LR); // 크기 하나: 렌즈 사이가 눈 사이, 렌즈가 눈을 다 덮게
   const ez = Math.max(...E.e.map(x => x[2] + Math.max(x[3], x[4]) * 0.5));
   const ring = frontIn(A, (px, py) => Math.abs(Math.abs(px) - k) < k * GL_LR && Math.abs(py - ey) < k * GL_LR * 0.9); // 렌즈 뒤 얼굴(눈 둘레)
-  const z = Math.max(ez, Math.min(ring, ez + k * 0.35)) + 0.02 * k / 0.15;
+  const wrap = GL_WRAP[sp]; // 눈이 옆에 붙은 얼굴: 렌즈는 눈 앞에, 코다리만 주둥이 위로
+  const z = wrap ? ez + 0.02 * k / 0.15 + (wrap.z || 0) : Math.max(ez, Math.min(ring, ez + k * 0.35)) + 0.02 * k / 0.15;
   const nose = frontIn(A, (px, py) => Math.abs(px) < k * 0.2 && Math.abs(py - (ey + k * 0.25)) < k * 0.15); // 코다리 자리의 코·부리 앞 끝
-  const yaw = Math.max(-0.45, Math.min(0.45, Math.atan2(E.e[0][6], E.e[0][8]) * 0.45));
+  const yaw = Math.max(-0.6, Math.min(0.6, Math.atan2(E.e[0][6], E.e[0][8]) * (wrap ? wrap.yk || 1 : 0.45)));
   return (ms.G._glFit = { k, y: ey, z, bz: Math.max(z, nose + 0.015), yaw: Math.abs(yaw) });
 }
+const GL_WRAP = { snake: { yk: 1, z: 0.01 } };
 const GL_LR = 0.78; // 렌즈 반지름 / 두 렌즈 가운데 사이의 반
 // ---------- 상점 물건 3D (안경 33·모자 30·나비넥타이 15): 한 번 만든 모양은 캐릭터마다 복사해 써요 ----------
 const _patC = {};
@@ -1262,7 +1264,16 @@ function tieBuild(d) {
   if (d.deco === 'pearl') { const r = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.006, 8, 24), new THREE.MeshPhongMaterial({ color: '#d4a73a', shininess: 90 })); r.position.z = 0.04; g.add(r); const p = sph(0.024, new THREE.MeshPhongMaterial({ color: '#f8f4ee', shininess: 100, specular: '#ffffff' }), 1, 1, 0.8); p.position.z = 0.045; g.add(p); }
   return g;
 }
-function tieMesh(id) { const it = TIES.find(x => x.id === id); if (!it || !it.d) return new THREE.Group(); if (!_tieC[id]) _tieC[id] = dimMats(tieBuild(it.d), 0.92); return _tieC[id].clone(); }
+function tieMesh(id, bend) { const it = TIES.find(x => x.id === id); if (!it || !it.d) return new THREE.Group(); if (!_tieC[id]) _tieC[id] = dimMats(tieBuild(it.d), 0.92);
+  const k = Math.round((bend || 0) * 20) / 20, key = id + '|' + k; if (!k) return _tieC[id].clone();
+  if (!_tieC[key]) { // 날개를 목 둘레를 따라 뒤로 살짝 감아요(옆에서 봐도 뜨지 않게)
+    const g = _tieC[id].clone(true); g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.scale.set(1, 1, 1); g.updateMatrixWorld(true);
+    const M = new THREE.Matrix4(), Mi = new THREE.Matrix4(), v = new THREE.Vector3();
+    g.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return; o.geometry = o.geometry.clone(); M.copy(o.matrixWorld); Mi.copy(M).invert(); const p = o.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(M); v.z -= k * v.x * v.x; v.applyMatrix4(Mi); p.setXYZ(i, v.x, v.y, v.z); } p.needsUpdate = true; o.geometry.computeVertexNormals(); });
+    _tieC[key] = g;
+  }
+  return _tieC[key].clone(); }
 function setAcc(e) {
   const ms = e.mesh; if (!ms || !ms.pose) return;
   if (e.isPlayer) { e.gl = shopPrev && shopPrev.key === 'gl' ? shopPrev.id : P.gl; e.ti = shopPrev && shopPrev.key === 'ti' ? shopPrev.id : P.ti; } // 상점 미리 보기는 내 화면에서만
@@ -1274,10 +1285,10 @@ function setAcc(e) {
     ms.gl = m;
   }
   if (e.ti && e.ti !== 'none') { // 나비넥타이: 몸 너비에 맞춰 크게, 턱·가슴 털보다 앞에
-    const T = tieFit(ms, e.sp); const m = tieMesh(e.ti); m.position.set(0, T.y, T.z); m.scale.setScalar(T.s); ms.pose.add(m); ms.ti = m;
+    const T = tieFit(ms, e.sp); const m = tieMesh(e.ti, T.bend); m.position.set(0, T.y, T.z); m.scale.setScalar(T.s); ms.pose.add(m); ms.ti = m;
   }
 }
-const TIE_ADJ = { lizard: { y: -0.09, s: 0.72, zr: 0.5, z: -0.02 }, squirrel: { y: 0.1, s: 0.68, zr: 0.3, z: -0.01 }, mole: { y: -0.07, s: 0.85 } }; // 도마뱀: 턱 아래 가슴, 다람쥐: 앞발 위 목, 두더지: 입에서 조금 아래
+const TIE_ADJ = { lizard: { y: -0.09, s: 0.72, zr: 0.5, z: -0.02 }, squirrel: { y: 0.1, s: 0.68, zr: 0.3, z: -0.01 }, mole: { y: -0.07, s: 0.85 }, turtle: { y: 0.06, s: 0.85 }, penguin: { y: -0.05, s: 0.78 } }; // 도마뱀: 턱 아래 가슴, 다람쥐: 앞발 위 목, 두더지: 입에서 조금 아래
 function tieFit(ms, sp) { // 나비넥타이: 얼굴(입·코·턱·볼) 아래 목 자리를 재서 그 아래에, 자리가 좁으면 작게
   if (ms.G._tieFit) return ms.G._tieFit;
   const key = Object.keys(SPECIES_GEO).find(x => SPECIES_GEO[x] === ms.G) || 'x', V = accVerts(ms, key), n = V.length / 3, E = EYES[ms.sp || sp];
@@ -1294,9 +1305,13 @@ function tieFit(ms, sp) { // 나비넥타이: 얼굴(입·코·턱·볼) 아래 
   const half = 0.085; if (room > 0 && half * sc > room + 0.05) sc = Math.max(0.6, (room + 0.05) / half);
   let y = Math.min(neckY, (chinY != null ? chinY : mouthY) - 0.01 - half * sc * 0.8);
   const A = TIE_ADJ[ms.sp || sp]; if (A) { y += A.y || 0; sc *= A.s || 1; } // 모양이 특이한 캐릭터는 따로 맞춰요
-  let z = frontInY(V, y, half * sc * (A && A.zr || 1)) + 0.012 * sc + (A && A.z || 0);
-  return (ms.G._tieFit = { y, z, s: sc });
+  let z = frontAt(V, y, 0.03) - 0.01 * sc + (A && A.z || 0); // 넥타이 한가운데 높이의 몸 앞면에 붙여요(배·턱이 튀어나와도 뜨지 않게)
+  if (z < -8) z = frontInY(V, y, half * sc) + 0.012 * sc;
+  let nr = 0; for (let i = 0, n = V.length / 3; i < n; i++) if (Math.abs(V[i * 3 + 1] - y) < 0.025 && V[i * 3 + 2] > z - 0.2) nr = Math.max(nr, Math.abs(V[i * 3])); // 넥타이 높이의 목(앞쪽) 반너비
+  const bend = Math.min(2.6, sc / (2 * Math.max(0.1, nr * 1.3))); // 목 둘레 원을 따라
+  return (ms.G._tieFit = { y, z, s: sc, bend });
 }
+function frontAt(V, y, dy) { const zs = []; for (let i = 0, n = V.length / 3; i < n; i++) if (Math.abs(V[i * 3]) < 0.045 && Math.abs(V[i * 3 + 1] - y) < dy) zs.push(V[i * 3 + 2]); if (!zs.length) return -9; zs.sort((a, b) => b - a); return zs[Math.min(zs.length - 1, 1)]; } // 가운데 줄 맨 앞(튀는 점 하나는 빼고)
 function frontInY(V, y, dy) { let z = -9; for (let i = 0, n = V.length / 3; i < n; i++) if (Math.abs(V[i * 3]) < 0.13 && Math.abs(V[i * 3 + 1] - y) < dy) z = Math.max(z, V[i * 3 + 2]); return z; }
 function setBubble(e, on) { const ms = e.mesh; if (on && !ms.bubble) { ms.bubble = new THREE.Mesh(bubbleGeo, bubbleMat); ms.bubble.position.y = 0.6; ms.pose.add(ms.bubble); } if (!on && ms.bubble) { ms.pose.remove(ms.bubble); ms.bubble = null; } }
 
@@ -3560,7 +3575,7 @@ const CF_RELAY = /\.workers\.dev$/.test(location.hostname) ? location.origin : '
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY && { cf: CF_RELAY }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 05:10', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 05:40', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
