@@ -3201,7 +3201,9 @@ let last = performance.now();
 const camPos = new THREE.Vector3(0, 20, 20), camLook = new THREE.Vector3(), camLookS = new THREE.Vector3();
 // ---------- 광장: Cloudflare 주소에서 열면 로비 배경에서 접속한 사람들이 같이 돌아다녀요(주소가 없거나 끊기면 지금 로비 그대로) ----------
 let PZ = null, pzRooms = [], pzRoomKey = '', pzPos = null;
-const PZ_URL = () => window.__oxPlazaUrl || (/\.workers\.dev$/.test(location.hostname) ? location.origin : '');
+const CF_HOME = 'https://alpaca-ox-quiz.mdr5234.workers.dev'; // jeong의 Cloudflare 무료 주소
+const CF_BASE = () => /\.workers\.dev$/.test(location.hostname) ? location.origin : NET_TAG ? CF_HOME : ''; // 시험판은 깃허브에서 열어도 같은 광장·중계로
+const PZ_URL = () => window.__oxPlazaUrl !== undefined ? window.__oxPlazaUrl : CF_BASE();
 const pzOn = () => !!(PZ && PZ.ok);
 const pzBusy = () => !$('mShop').classList.contains('hide') || !$('mBag').classList.contains('hide') || !$('mRoom').classList.contains('hide') || !$('mSet').classList.contains('hide');
 function pzMe() { return { n: myName(), sp: cleanSp(P.sp), c: myColor(), h: P.hat, g: P.gl, t: P.ti, lv: myLv() }; }
@@ -3594,11 +3596,11 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 // 친구 방 연결: 직접 연결(PeerJS)과 중계 서버(Supabase 실시간 + 무료 공개 MQTT)를 함께 써요. 먼저 붙는 쪽으로 들어가요
 const SB_URL = 'https://itcyydbdcxgegvsbcgmv.supabase.co', SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml0Y3l5ZGJkY3hnZWd2c2JjZ212Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQxMjY1NzMsImV4cCI6MjEwOTcwMjU3M30.6HJwqOe49_5TbFn3puQ4WZgM5t9AJLRUxbJYHZ_eEsU'; // 공개(anon) 키: 브라우저에 넣어도 되는 키예요. 실시간 방송만 써요
-const CF_RELAY = /\.workers\.dev$/.test(location.hostname) ? location.origin : ''; // Cloudflare 무료 주소에서 열면 같은 주소의 중계를 써요 // Cloudflare 중계 주소(relay-cf 를 배포한 뒤 https://alpaca-ox-relay.<계정>.workers.dev 를 넣어요). 비어 있으면 안 써요
+const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // Cloudflare 무료 주소에서 열면 같은 주소의 중계를 써요 // Cloudflare 중계 주소(relay-cf 를 배포한 뒤 https://alpaca-ox-relay.<계정>.workers.dev 를 넣어요). 비어 있으면 안 써요
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
-const RELAYS = code => (window.__oxRelays || [CF_RELAY && { cf: CF_RELAY }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
+const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 07:50', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 08:00', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
@@ -3752,7 +3754,7 @@ function peerTransport() {
   return T;
 }
 function netNote(t, warn) { for (const id of ['netNote', 'netNote1']) { const n = $(id); if (n) { n.textContent = t; n.classList.toggle('warn', !!warn); } } const l = $('lnet'); if (l) { l.textContent = t; l.classList.toggle('warn', !!warn); } }
-const SITE = /\.workers\.dev$/.test(location.hostname) ? location.origin + '/' + (NET_TAG ? 'preview/' : '') : 'https://suminjeong-60.github.io/alpaca-ox-quiz/';
+const SITE = /\.workers\.dev$/.test(location.hostname) ? location.origin + '/' + (NET_TAG ? 'preview/' : '') : NET_TAG ? CF_HOME + '/preview/' : 'https://suminjeong-60.github.io/alpaca-ox-quiz/'; // 시험판 초대 링크는 새 주소로
 function netBlocked() { // 친구 방을 못 여는 이유를 바로 알려요
   if (window.__oxTransport) return false;
   if (inClaude) { netNote(`이 Claude 페이지에서는 친구 방을 만들 수 없어요. 게임 웹사이트 ${SITE} 에서 만들어 주세요.`, true); return true; }
@@ -3914,7 +3916,7 @@ function renderRoom() {
   $('readyBtn').textContent = myReady ? '레디 취소' : '레디'; $('readyBtn').classList.toggle('on', myReady);
   $('botsLbl').textContent = `· ${P.bots}마리 (사람까지 ${nH + P.bots}마리)`;
   $('roomTitle').textContent = netOn ? `${roomPriv ? '🔒 ' : ''}${roomName || '방'} · 코드 ${roomCode}` : mode === 'client' ? '방에 들어가는 중…' : '내 방';
-  if (netOn) $('invite').value = (window.aoxDesktop || !/^https?:$/.test(location.protocol) ? SITE : location.origin + location.pathname) + '?room=' + roomCode;
+  if (netOn) $('invite').value = (window.aoxDesktop || !/^https?:$/.test(location.protocol) || NET_TAG ? SITE : location.origin + location.pathname) + '?room=' + roomCode;
   const list = roster.length ? roster : [{ pid: mode === 'client' ? 'me' : 'host', name: myName(), color: myColor(), sp: P.sp, lv: myLv(), uid: P.uid, team: P.team }];
   $('roster').innerHTML = list.map(p => { const fr = p.uid && p.uid !== P.uid ? (store.friends[p.uid] ? '<b class="frd">친구</b>' : `<button class="addFr" data-u="${p.uid}">친구 추가</button>`) : '';
     return `<li><i style="background:${cleanColor(p.color)}"></i><span>${(SPECIES[p.sp] || SPECIES.alpaca).i} ${cloverImg(p.lv)}${esc(p.name)}${gameMode === 'team' ? ` <b class="tm ${p.team === 'W' ? 'W' : 'B'}">${TEAMS[p.team === 'W' ? 'W' : 'B'].n}</b>` : ''}</span>${fr}${p.host || p.pid === 'host' ? '<b>방장</b>' : p.ready ? '<b class="rdy">준비 완료</b>' : '<b class="wt">준비 중</b>'}</li>`; }).join('');
