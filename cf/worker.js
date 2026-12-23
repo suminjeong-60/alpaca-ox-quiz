@@ -4,6 +4,7 @@
 // - /plaza : 광장. 접속한 사람들이 한 맵에서 같이 돌아다니고, 열린 방 목록을 봐요.
 // 무료 플랜 실행 시간 한도(하루 13,000 GB-s) 안에 들도록 중계와 광장을 객체(Hub) 하나에서 같이 돌려요.
 import { DurableObject } from 'cloudflare:workers';
+import { clean } from './filter.js';
 export { Acct } from './accounts.js';
 
 const MAX_MSG = 16384, MAX_TOPICS = 4, MAX_RATE = 200;
@@ -15,6 +16,10 @@ const VIEW_MAX = 40;         // 한 사람에게 보이는 최대 인원(가까�
 const CELL = 10;             // 가까운 사람 찾기용 칸 크기
 const WORLD = 100;           // 광장 크기: -100 ~ 100
 const PLAZA_MAX = 2000;      // 광장 최대 인원(넘으면 들어오지 못해요)
+// 방 채널(/room): 방장이 한 번 보내면 서버가 방 사람 모두에게 나눠 보내요(나가는 메시지는 무료). 한 방 최대 100명
+// 광장 채팅: 60글자, 1초에 한 번, 10초에 5번까지, 같은 말 되풀이 막기. 대화는 저장하지 않아요(보내고 바로 잊어요).
+const CHAT_LEN = 60, CHAT_GAP = 1000, CHAT_WIN = 10000, CHAT_IN_WIN = 5, CHAT_ALL = 300;
+const ROOM_MAX = 100, GRACE_MS = 15000, HOST_RATE = 60, GUEST_RATE = 25;
 
 function okTopic(ns, room, t) {
   if (typeof t !== 'string' || t.length > 64) return false;
@@ -55,14 +60,15 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname.startsWith('/api/')) return api(req, env, url);
-    if (url.pathname === '/ws' || url.pathname === '/plaza' || url.pathname === '/plaza-stats') {
+    if (url.pathname === '/ws' || url.pathname === '/room' || url.pathname === '/plaza' || url.pathname === '/plaza-stats') {
       if (url.pathname !== '/plaza-stats') {
         if ((req.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return new Response('websocket only\n', { status: 426 });
         if (!originOk(req, env)) return new Response('origin not allowed\n', { status: 403 });
       }
       const ns = (url.searchParams.get('ns') || 'aox1').toLowerCase();
       if (!NS_RE.test(ns)) return new Response('bad ns\n', { status: 400 });
-      if (url.pathname === '/ws' && !ROOM_RE.test((url.searchParams.get('room') || '').toLowerCase())) return new Response('bad room\n', { status: 400 });
+      if ((url.pathname === '/ws' || url.pathname === '/room') && !ROOM_RE.test((url.searchParams.get('room') || '').toLowerCase())) return new Response('bad room\n', { status: 400 });
+      if (url.pathname === '/room' && !ID_RE.test(url.searchParams.get('id') || '')) return new Response('bad id\n', { status: 400 });
       const stub = env.HUB.get(env.HUB.idFromName('hub-0'));
       return stub.fetch(req);
     }
@@ -86,6 +92,17 @@ export class Hub extends DurableObject {
     if (url.pathname === '/plaza-stats') return Response.json(this.stats(), { headers: { 'Access-Control-Allow-Origin': '*' } });
     const ns = (url.searchParams.get('ns') || 'aox1').toLowerCase();
     const pair = new WebSocketPair(); const [client, server] = Object.values(pair);
+    if (url.pathname === '/room') { // 방 채널: 방장(role=host) 또는 손님
+      this.wake();
+      const room = (url.searchParams.get('room') || '').toLowerCase(), id = url.searchParams.get('id'), host = url.searchParams.get('role') === 'host';
+      const R = this.roomOf(ns, room);
+      if (host && R.hostId && R.hostId !== id && (R.host || R.hostGone)) return new Response('room taken\n', { status: 409 }); // 방장 자리는 한 사람(끊긴 방장·새 방장 후보만 다시 앉아요)
+      if (!host && !R.members.has(id) && R.members.size + 1 >= ROOM_MAX) return new Response('room full\n', { status: 503 });
+      this.ctx.acceptWebSocket(server, ['room']);
+      server.serializeAttachment({ k: 'm', ns, room, id, host, at: Date.now() });
+      this.roomAdd(R, server, id, host);
+      return new Response(null, { status: 101, webSocket: client });
+    }
     if (url.pathname === '/plaza') {
       const P = this.plaza(ns);
       if (P.players.size >= PLAZA_MAX) return new Response('plaza full\n', { status: 503 });
@@ -105,11 +122,12 @@ export class Hub extends DurableObject {
   // ── 쉬었다 깨어났을 때 붙어 있는 연결에서 상태를 다시 만들어요
   wake() {
     if (this.subs) return;
-    this.subs = new Map(); this.pl = {};
+    this.subs = new Map(); this.pl = {}; this.rooms = new Map();
     for (const ws of this.ctx.getWebSockets()) {
       const a = ws.deserializeAttachment(); if (!a) continue;
       if (a.k === 'r') for (const t of a.t || []) this.addSub(t, ws);
       else if (a.k === 'p' && a.info) this.addPlayer(ws, a);
+      else if (a.k === 'm') this.roomAdd(this.roomOf(a.ns, a.room), ws, a.id, a.host, true);
     }
   }
   plaza(ns) { this.wake(); return this.pl[ns] || (this.pl[ns] = { players: new Map(), rooms: new Map(), roomsDirty: false, grid: new Map() }); }
@@ -137,6 +155,7 @@ export class Hub extends DurableObject {
     const a = ws.deserializeAttachment(); if (!a) return;
     if (a.k === 'r') return this.relayMsg(ws, a, o);
     if (a.k === 'p') return this.plazaMsg(ws, a, o);
+    if (a.k === 'm') return this.roomMsg(ws, a, o);
   }
 
   // ── 친구 방 중계
@@ -160,7 +179,7 @@ export class Hub extends DurableObject {
     const P = this.plaza(a.ns);
     let p = P.players.get(a.id);
     if (o.j && typeof o.j === 'object') { // 들어오기: 겉모습과 처음 자리
-      const info = { n: cleanStr(o.j.n, 12) || '알파카', sp: cleanStr(o.j.sp, 16), c: cleanStr(o.j.c, 9), h: cleanStr(o.j.h, 24), g: cleanStr(o.j.g, 24), t: cleanStr(o.j.t, 24), lv: clampN(o.j.lv, 0, 99) | 0 };
+      const info = { n: clean(cleanStr(o.j.n, 12), 12).text || '알파카', sp: cleanStr(o.j.sp, 16), c: cleanStr(o.j.c, 9), h: cleanStr(o.j.h, 24), g: cleanStr(o.j.g, 24), t: cleanStr(o.j.t, 24), lv: clampN(o.j.lv, 0, 99) | 0 };
       a.info = info; a.x = r1(clampN(o.x, -WORLD, WORLD)); a.z = r1(clampN(o.z, -WORLD, WORLD)); a.d = r1(clampN(o.d, -7, 7));
       ws.serializeAttachment(a);
       if (p) { p.info = info; p.infoV = (p.infoV || 0) + 1; } else p = this.addPlayer(ws, a);
@@ -174,14 +193,27 @@ export class Hub extends DurableObject {
       return;
     }
     if (typeof o.e === 'string') { p.emo = cleanStr(o.e, 4); return; }
+    if (typeof o.c === 'string') return this.chat(P, p, o.c);
     if (o.ra && typeof o.ra === 'object') { // 방장: 방 알리기·바꾸기
       const c = cleanStr(o.ra.c, 8).toUpperCase(); if (!/^[A-Z0-9]{3,8}$/.test(c)) return;
       if (p.room && p.room.c !== c) P.rooms.delete(p.room.c);
-      const room = { c, n: cleanStr(o.ra.n, 20) || c, p: clampN(o.ra.p, 0, 12) | 0, mx: clampN(o.ra.mx, 1, 12) | 0, lk: !!o.ra.lk, md: cleanStr(o.ra.md, 8), st: cleanStr(o.ra.st, 8), by: p.info ? p.info.n : '', x: p.x, z: p.z };
+      const room = { c, n: clean(cleanStr(o.ra.n, 20), 20).text || c, p: clampN(o.ra.p, 0, 12) | 0, mx: clampN(o.ra.mx, 1, 12) | 0, lk: !!o.ra.lk, md: cleanStr(o.ra.md, 8), st: cleanStr(o.ra.st, 8), by: p.info ? p.info.n : '', x: p.x, z: p.z };
       p.room = room; P.rooms.set(c, room); P.roomsDirty = true; a.room = room; ws.serializeAttachment(a);
       return;
     }
     if (o.rd) { if (p.room) { P.rooms.delete(p.room.c); p.room = null; P.roomsDirty = true; a.room = null; ws.serializeAttachment(a); } return; }
+  }
+
+  // 광장 채팅: 거른 글을 다음 묶음(0.2초)에 같은 광장 사람들에게 보내요. 300명이 넘으면 보이는 거리 안 사람에게만.
+  chat(P, p, text) {
+    const now = Date.now(), c = p.chat || (p.chat = { last: 0, win: [], prev: '', rep: 0 });
+    const r = clean(text, CHAT_LEN); if (!r.text) return;
+    const why = now - c.last < CHAT_GAP ? 'fast' : (c.win = c.win.filter(t => now - t < CHAT_WIN)).length >= CHAT_IN_WIN ? 'many' : (r.text === c.prev && ++c.rep >= 2 && now - c.last < 30000) ? 'same' : '';
+    if (why) { try { p.ws.send(JSON.stringify({ cw: why })); } catch (e) {} this.stat.chatDrop = (this.stat.chatDrop || 0) + 1; return; }
+    if (r.text !== c.prev) c.rep = 0;
+    c.last = now; c.win.push(now); c.prev = r.text;
+    (P.chat || (P.chat = [])).push([p.id, p.info ? p.info.n : '', r.text, p]);
+    this.stat.chat = (this.stat.chat || 0) + 1; if (r.bad) this.stat.chatMasked = (this.stat.chatMasked || 0) + 1;
   }
 
   removePlayer(ws, a) {
@@ -201,6 +233,7 @@ export class Hub extends DurableObject {
       const grid = new Map();
       for (const p of P.players.values()) { if (!p.info) continue; const k = Math.floor(p.x / CELL) + ',' + Math.floor(p.z / CELL); let g = grid.get(k); if (!g) grid.set(k, g = []); g.push(p); }
       const R = Math.ceil(VIEW / CELL), rooms = P.roomsDirty ? [...P.rooms.values()] : null; P.roomsDirty = false;
+      const chats = P.chat && P.chat.length ? P.chat : null, chatAll = P.players.size <= CHAT_ALL; P.chat = null;
       for (const me of P.players.values()) {
         if (!me.info) continue;
         const cx = Math.floor(me.x / CELL), cz = Math.floor(me.z / CELL), near = [];
@@ -215,8 +248,9 @@ export class Hub extends DurableObject {
         }
         for (const id of me.seen.keys()) if (!vis.has(id)) { gone.push(id); me.seen.delete(id); }
         if (me.emo) em.push([me.id, me.emo]);
-        if (s.length || add.length || gone.length || em.length || rooms) {
-          const out = {}; if (s.length) out.s = s; if (add.length) out.a = add; if (gone.length) out.g = gone; if (em.length) out.em = em; if (rooms) out.rooms = rooms;
+        let ch = null; if (chats) for (const c of chats) if (chatAll || c[3] === me || vis.has(c[0])) (ch || (ch = [])).push([c[0], c[1], c[2]]);
+        if (s.length || add.length || gone.length || em.length || rooms || ch) {
+          const out = {}; if (s.length) out.s = s; if (add.length) out.a = add; if (gone.length) out.g = gone; if (em.length) out.em = em; if (rooms) out.rooms = rooms; if (ch) out.ch = ch;
           try { me.ws.send(JSON.stringify(out)); this.stat.sent++; } catch (e) {}
         }
       }
@@ -226,16 +260,71 @@ export class Hub extends DurableObject {
     if (!any) { clearInterval(this.timer); this.timer = 0; } // 아무도 없으면 멈추고 쉬어요(요금 없음)
   }
 
+  // ── 방 채널
+  roomOf(ns, room) { this.wake(); const k = ns + '/' + room; let R = this.rooms.get(k); if (!R) this.rooms.set(k, R = { k, host: null, hostId: '', hostGone: 0, members: new Map(), gone: new Map(), tm: 0 }); return R; }
+  send(ws, o) { try { ws.send(typeof o === 'string' ? o : JSON.stringify(o)); this.stat.sent++; } catch (e) {} }
+  roomAdd(R, ws, id, host, rebuilt) {
+    if (host) {
+      const back = R.hostGone && R.hostId === id; clearTimeout(R.tm); R.hostGone = 0;
+      if (R.host && R.host !== ws) { try { R.host.close(4000, 'replaced'); } catch (e) {} }
+      R.host = ws; R.hostId = id; R.members.delete(id); // 손님이 새 방장이 되면 손님 자리에서 빼요
+      if (rebuilt) return;
+      this.send(ws, { hi: 1, members: [...R.members.keys()], back });
+      for (const w of R.members.values()) this.send(w, { ok: 1, host: id, back });
+    } else {
+      const old = R.members.get(id); const g = R.gone.get(id); if (g) { clearTimeout(g); R.gone.delete(id); }
+      if (old && old !== ws) { try { old.close(4000, 'replaced'); } catch (e) {} }
+      R.members.set(id, ws);
+      if (rebuilt) return;
+      if (R.host && !R.hostGone) { this.send(ws, { ok: 1, host: R.hostId, back: !!(old || g) }); if (!old && !g) this.send(R.host, { j: id }); }
+      else this.send(ws, { wait: 1 }); // 방장을 기다려요
+    }
+  }
+  roomMsg(ws, a, o) {
+    const R = this.roomOf(a.ns, a.room), t = Math.floor(Date.now() / 1000), r = this.rate.get(ws), max = a.host ? HOST_RATE : GUEST_RATE;
+    if (r && r[0] === t) { if (++r[1] > max) return; } else this.rate.set(ws, [t, 1]);
+    if (a.host) {
+      if (R.host !== ws) return;
+      if (typeof o.b === 'string') { const out = JSON.stringify({ d: o.b }); for (const w of R.members.values()) this.send(w, out); return; } // 모두에게(한 번 받고 나눠 보내요)
+      if (typeof o.to === 'string' && typeof o.d === 'string') { const w = R.members.get(o.to); if (w) this.send(w, { d: o.d }); return; }
+      if (typeof o.kick === 'string') { const w = R.members.get(o.kick); if (w) { R.members.delete(o.kick); this.send(w, { kicked: 1 }); try { w.close(4001, 'kicked'); } catch (e) {} } return; }
+      return;
+    }
+    if (typeof o.d === 'string' && R.host && !R.hostGone) this.send(R.host, { f: a.id, d: o.d });
+  }
+  roomClosed(ws, a) {
+    const R = this.rooms && this.rooms.get(a.ns + '/' + a.room); if (!R) return;
+    if (a.host) {
+      if (R.host !== ws) return;
+      R.hostGone = Date.now(); for (const w of R.members.values()) this.send(w, { hw: 1 }); // 방장 연결이 잠깐 끊김(15초 기다려요)
+      R.tm = setTimeout(() => this.hostLost(R), GRACE_MS);
+    } else {
+      if (R.members.get(a.id) !== ws) return;
+      R.members.delete(a.id);
+      R.gone.set(a.id, setTimeout(() => { R.gone.delete(a.id); if (R.host && !R.hostGone) this.send(R.host, { l: a.id }); this.roomGc(R); }, GRACE_MS)); // 15초 안에 돌아오면 그대로
+    }
+  }
+  hostLost(R) { // 방장이 15초 안에 안 돌아오면: 가장 먼저 온 손님을 새 방장 후보로 알려요(게임이 이어받을 수 있으면 이어서, 아니면 방이 끝나요)
+    if (!R.hostGone) return;
+    R.host = null; const ids = [...R.members.keys()], nh = ids[0] || '';
+    for (const [id, w] of R.members) this.send(w, { hl: 1, nh, members: id === nh ? ids.filter(x => x !== nh) : undefined });
+    R.hostId = nh; R.hostGone = nh ? Date.now() : 0; // 새 방장이 role=host 로 다시 붙으면 이어져요
+    if (nh) R.tm = setTimeout(() => this.hostLost(R), GRACE_MS * 2);
+    this.roomGc(R);
+  }
+  roomGc(R) { if (!R.host && !R.members.size && !R.gone.size) { clearTimeout(R.tm); this.rooms.delete(R.k); } }
+
   stats() {
     let players = 0, rooms = 0; if (this.pl) for (const ns in this.pl) { players += this.pl[ns].players.size; rooms += this.pl[ns].rooms.size; }
     const s = this.stat, sec = Math.max(1, (Date.now() - s.since) / 1000);
-    return { players, rooms, relaySockets: this.ctx.getWebSockets('relay').length, inMsgs: s.inMsgs, inPerSec: +(s.inMsgs / sec).toFixed(1), sent: s.sent, ticks: s.ticks, tickAvgMs: +(s.tickMs / Math.max(1, s.ticks)).toFixed(2), tickMaxMs: s.tickMax, seconds: Math.round(sec) };
+    let roomChans = 0, roomPeople = 0; if (this.rooms) for (const R of this.rooms.values()) { roomChans++; roomPeople += R.members.size + (R.host ? 1 : 0); }
+    return { players, rooms, roomChans, roomPeople, relaySockets: this.ctx.getWebSockets('relay').length, chat: s.chat || 0, chatMasked: s.chatMasked || 0, chatDrop: s.chatDrop || 0, inMsgs: s.inMsgs, inPerSec: +(s.inMsgs / sec).toFixed(1), sent: s.sent, ticks: s.ticks, tickAvgMs: +(s.tickMs / Math.max(1, s.ticks)).toFixed(2), tickMaxMs: s.tickMax, seconds: Math.round(sec) };
   }
 
   async webSocketClose(ws, code) { this.closed(ws); try { ws.close(code === 1005 ? 1000 : code); } catch (e) {} }
   async webSocketError(ws) { this.closed(ws); }
   closed(ws) {
     this.wake(); const a = ws.deserializeAttachment(); if (!a) return;
-    if (a.k === 'r') this.dropSub(ws, a); else if (a.k === 'p') this.removePlayer(ws, a);
+    if (a.k === 'r') this.dropSub(ws, a); else if (a.k === 'p') this.removePlayer(ws, a); else if (a.k === 'm') this.roomClosed(ws, a);
   }
 }

@@ -17,6 +17,7 @@ const R = Math.random().toString(36).slice(2, 7);
   check(r.me.pet === 'fox' && r.me.pets.join() === 'fox', '처음 고른 펫만 가짐, 나머지는 잠김');
   check(r.me.coins === 3000 && r.me.lv === 10 && r.me.items.length === 2, '폰 기록 옮기기: 한도(10레벨·3,000코인)까지만, 없는 아이템은 빼고', JSON.stringify({ lv: r.me.lv, coins: r.me.coins, items: r.me.items }));
   r = await call('signup', { email: em.toUpperCase(), password: 'pw123456', nick: 'zz' + R, pet: 'cat', age14: true, agree: true }); check(r._status === 409, '같은 이메일(대소문자 달라도)은 다시 가입 안 됨');
+  r = await call('signup', { email: em2, password: 'pw123456', nick: '씨발' + R.slice(0, 2), pet: 'cat', age14: true, agree: true }); check(r._status === 400 && r.error === 'nick', '욕설 닉네임은 안 됨');
   r = await call('signup', { email: em2, password: 'pw123456', nick: nickA, pet: 'cat', age14: true, agree: true }); check(r._status === 409 && r.error === 'nick_taken', '같은 닉네임은 안 됨');
   r = await call('signup', { email: em2, password: 'pw123456', nick: '토끼' + R.slice(0, 3), pet: 'rabbit', age14: true, agree: true }); const B = r.token, nickB = r.me.nick; check(r._status === 200 && r.me.coins === 0, '두 번째 사람 가입(옮길 기록 없음 → 0코인)');
   // 로그인·다른 기기

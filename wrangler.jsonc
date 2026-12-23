@@ -8,7 +8,7 @@
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
-    "run_worker_first": ["/ws", "/plaza", "/plaza-stats", "/api/*"]
+    "run_worker_first": ["/ws", "/room", "/plaza", "/plaza-stats", "/api/*"]
   },
   "durable_objects": {
     "bindings": [{ "name": "HUB", "class_name": "Hub" }, { "name": "ACCT", "class_name": "Acct" }]

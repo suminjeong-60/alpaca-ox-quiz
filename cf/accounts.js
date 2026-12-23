@@ -5,6 +5,7 @@
 // - 비밀번호 해시는 계산이 무거워서(Worker 무료 CPU 10ms를 넘어요) Worker가 아니라 이 객체 안에서 해요(요청마다 30초까지).
 import { DurableObject } from 'cloudflare:workers';
 import * as C from './catalog.js';
+import { isClean } from './filter.js';
 
 const PBKDF2_ITER = 100000;            // Cloudflare Workers 가 허용하는 최대
 const SESSION_DAYS = 90;
@@ -100,7 +101,7 @@ export class Acct extends DurableObject {
   nickCheck(nick, selfId = 0) {
     nick = String(nick || '').trim();
     if (!NICK_RE.test(nick)) bad('nick', '닉네임은 2~10자, 한글·영문·숫자·_ 만 돼요');
-    const key = nick.toLowerCase(); if (RESERVED.includes(key)) bad('nick', '쓸 수 없는 닉네임이에요');
+    const key = nick.toLowerCase(); if (RESERVED.includes(key) || !isClean(nick)) bad('nick', '쓸 수 없는 닉네임이에요');
     const o = this.one('SELECT id FROM users WHERE nick_key = ?', key); if (o && o.id !== selfId) bad('nick_taken', '이미 쓰는 닉네임이에요', 409);
     return [nick, key];
   }

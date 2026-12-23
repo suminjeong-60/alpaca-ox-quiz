@@ -4,7 +4,7 @@ global.window = global; global.location = { origin: process.env.SERVER || 'http:
 require('../../square/plaza.js');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let fail = 0; const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (!ok) fail++; };
-const mk = (ns, n, x) => { const L = { add: [], move: [], gone: [], rooms: null, emo: [] }; const P = AoxPlaza.connect({ ns, me: { n, sp: 'alpaca', c: '#ffffff', lv: 2 }, x, z: 0, d: 0, on: { add: (id, info) => L.add.push([id, info.n]), move: (id, x) => L.move.push([id, x]), gone: id => L.gone.push(id), rooms: r => L.rooms = r, emo: (id, k) => L.emo.push(k) } }); P.L = L; return P; };
+const mk = (ns, n, x) => { const L = { add: [], move: [], gone: [], rooms: null, emo: [], chat: [], warn: [] }; const P = AoxPlaza.connect({ ns, me: { n, sp: 'alpaca', c: '#ffffff', lv: 2 }, x, z: 0, d: 0, on: { add: (id, info) => L.add.push([id, info.n]), move: (id, x) => L.move.push([id, x]), gone: id => L.gone.push(id), rooms: r => L.rooms = r, emo: (id, k) => L.emo.push(k), chat: (id, t, n) => L.chat.push([n, t, false]), chatMine: t => L.chat.push(['', t, true]), chatWarn: w => L.warn.push(w) } }); P.L = L; return P; };
 (async () => {
   const A = mk('aox1p', '가', 0), B = mk('aox1p', '나', 5), C = mk('aox1', '다', 2), F = mk('aox1p', '멀리', 90);
   await sleep(800);
@@ -14,6 +14,16 @@ const mk = (ns, n, x) => { const L = { add: [], move: [], gone: [], rooms: null,
   B.move(7, 1, 0.5); await sleep(500);
   check(A.L.move.some(m => m[1] === 7), '움직이면 0.2초 묶음으로 전달');
   B.emo('👍'); await sleep(400); check(A.L.emo.includes('👍'), '이모지 전달');
+  B.chat('안녕 씨발 ㅋㅋ'); await sleep(400);
+  check(A.L.chat.some(c => c[0] === '나' && c[1] === '안녕 ♡♡ ㅋㅋ') && B.L.chat.some(c => c[2] && c[1] === '안녕 ♡♡ ㅋㅋ'), '채팅: 같은 광장에 이름과 글, 욕설은 ♡♡ (보낸 사람도 거른 글을 받음)');
+  check(!C.L.chat.length, '채팅: 시험판 글은 웹판 광장에 안 감');
+  B.chat('바로 또'); await sleep(300); check(B.L.warn.includes('fast') && !A.L.chat.some(c => c[1] === '바로 또'), '채팅: 1초 안에 또 보내면 막고 보낸 사람에게 알림');
+  await sleep(1100); B.chat('내 번호 010-1234-5678'); await sleep(400); check(A.L.chat.some(c => c[1] === '내 번호 ♡♡♡'), '채팅: 전화번호 가림');
+  await sleep(1100); B.chat('시발점에서 만나'); await sleep(400); check(A.L.chat.some(c => c[1] === '시발점에서 만나'), '채팅: 보통 말(시발점)은 그대로');
+  const nasty = mk('aox1p', '개새끼', 1); await sleep(600); check(A.L.add.some(a => a[1] === '♡♡♡') && !A.L.add.some(a => a[1] === '개새끼'), '광장 이름도 거름');
+  nasty.close();
+  A.announceRoom({ c: 'XYZ99', n: '섹스방', p: 1, mx: 12, lk: false, md: 'solo', st: 'wait' }); await sleep(500);
+  check(B.L.rooms && B.L.rooms.some(r => r.c === 'XYZ99' && r.n === '♡♡방'), '방 이름도 거름');
   A.announceRoom({ c: 'ABC12', n: '퀴즈 한판', p: 1, mx: 12, lk: false, md: 'solo', st: 'wait' }); await sleep(500);
   check(B.L.rooms && B.L.rooms.some(r => r.c === 'ABC12' && r.n === '퀴즈 한판'), '방장이 올린 방이 목록에 보임');
   check(!C.L.rooms || !C.L.rooms.length, '시험판 방은 웹판 목록에 안 보임');
