@@ -732,10 +732,10 @@ function makeModelAlpaca(color, sp = 'alpaca') { // 사용자가 만든 3D 캐�
   const out = { root, pose, legs, arms, mat, G, hat: null, bubble: null, hi, lo, model: true, half: M.half, bones, sp, arch: M.rig && mat.userData.arch }; addLids(out, sp); if (sp === 'snake' && M.rig) snakeSetup(out, M); return out;
 }
 // ---------- 뱀 기어가기: 움직이면 똬리를 풀고 머리가 지나간 길을 따라 구불구불, 멈추면 다시 똬리 ----------
-function headOnly(geo) { // 머리·목(뼈 1)만 남긴 같은 모양(똬리 부분만 숨김)
+function headOnly(geo, yCut = 0) { // 머리·목(뼈 1)만 남긴 같은 모양(똬리 부분만 숨김), 목은 yCut 높이에서 깔끔하게
   const si = geo.getAttribute('skinIndex'), sw = geo.getAttribute('skinWeight'), ix = geo.index; if (!si || !ix) return geo;
   const dom = i => { let b = 0, w = -1; for (let k = 0; k < 4; k++) { const v = sw.getComponent ? sw.getComponent(i, k) : sw.array[i * 4 + k]; if (v > w) { w = v; b = si.getComponent ? si.getComponent(i, k) : si.array[i * 4 + k]; } } return b; };
-  const keep = [], a = ix.array; for (let t = 0; t < a.length; t += 3) if (dom(a[t]) === 1 && dom(a[t + 1]) === 1 && dom(a[t + 2]) === 1) keep.push(a[t], a[t + 1], a[t + 2]);
+  const keep = [], a = ix.array, py = geo.getAttribute('position'); for (let t = 0; t < a.length; t += 3) if (dom(a[t]) === 1 && dom(a[t + 1]) === 1 && dom(a[t + 2]) === 1 && py.getY(a[t]) >= yCut && py.getY(a[t + 1]) >= yCut && py.getY(a[t + 2]) >= yCut) keep.push(a[t], a[t + 1], a[t + 2]);
   const g = new THREE.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(keep); g.boundingSphere = geo.boundingSphere; return g;
 }
 let snakeTex = null;
@@ -743,33 +743,34 @@ function snakeSkin() { // 똬리 모델에서 잰 색: 등 초록 비늘, 진한
   if (snakeTex) return snakeTex;
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext && c.getContext('2d');
   if (x) try {
-    x.fillStyle = '#86925f'; x.fillRect(0, 0, 128, 128);
-    for (let r = 0; r < 12; r++) for (let q = 0; q < 9; q++) { const cx = q * 16 + (r % 2) * 8, cy = r * 11 + 5; x.fillStyle = (q + r) % 3 ? '#93a46c' : '#8a9b66'; x.strokeStyle = '#5f6a46'; x.lineWidth = 1.6; x.beginPath(); x.ellipse(cx, cy, 8, 6.5, 0, 0, Math.PI * 2); x.fill(); x.stroke(); x.fillStyle = 'rgba(190,205,150,.35)'; x.beginPath(); x.ellipse(cx - 1, cy - 2, 4, 2.5, 0, 0, Math.PI * 2); x.fill(); }
-    x.fillStyle = 'rgba(70,82,52,.42)'; x.fillRect(0, 0, 128, 22); // 진한 띠(똬리의 줄무늬)
-    const gb = x.createLinearGradient(40, 0, 88, 0); gb.addColorStop(0, 'rgba(214,186,134,0)'); gb.addColorStop(0.22, '#d9bd88'); gb.addColorStop(0.78, '#d9bd88'); gb.addColorStop(1, 'rgba(214,186,134,0)'); x.fillStyle = gb; x.fillRect(40, 0, 48, 128); // 배
-    x.strokeStyle = 'rgba(150,120,80,.45)'; x.lineWidth = 1.2; for (let y = 4; y < 128; y += 9) { x.beginPath(); x.moveTo(50, y); x.lineTo(78, y); x.stroke(); } // 배 비늘 줄
+    x.fillStyle = '#8e9c68'; x.fillRect(0, 0, 128, 128);
+    for (let r = 0; r < 16; r++) for (let q = 0; q < 12; q++) { const cx = q * 11 + (r % 2) * 5.5, cy = r * 8 + 4; x.fillStyle = (q * 7 + r * 3) % 5 ? '#93a26c' : '#8a9864'; x.strokeStyle = 'rgba(70,80,50,.22)'; x.lineWidth = 1; x.beginPath(); x.ellipse(cx, cy, 5.6, 4.4, 0, 0, Math.PI * 2); x.fill(); x.stroke(); }
+    x.fillStyle = 'rgba(80,92,58,.16)'; x.fillRect(0, 0, 36, 26); x.fillRect(92, 0, 36, 26); // 옅은 띠(똬리의 줄무늬), 등쪽만
+    const gb = x.createLinearGradient(36, 0, 92, 0); gb.addColorStop(0, 'rgba(219,190,138,0)'); gb.addColorStop(0.25, '#dbbe8a'); gb.addColorStop(0.75, '#dbbe8a'); gb.addColorStop(1, 'rgba(219,190,138,0)'); x.fillStyle = gb; x.fillRect(36, 0, 56, 128); // 배·목 앞(머리 쪽 크림색과 같게)
+    x.strokeStyle = 'rgba(160,130,90,.25)'; x.lineWidth = 1; for (let y = 4; y < 128; y += 10) { x.beginPath(); x.moveTo(44, y); x.lineTo(84, y); x.stroke(); } // 배 비늘 줄
   } catch (e) {}
   snakeTex = new THREE.CanvasTexture(c); snakeTex.wrapS = snakeTex.wrapT = THREE.RepeatWrapping; return snakeTex;
 }
-const SNK = { N: 34, M: 12, NB: 14, L: 1.2, A: 0.16, lam: 1.0, r0: 0.142, neck: [-0.03, 0.58, 0.16] }; // 몸 마디 수·둘레·뼈 수, 몸길이(칸), 흔들림 폭·파장, 목 굵기·목 밑 자리
+const SNK = { N: 40, M: 14, NB: 18, L: 1.2, A: 0.16, lam: 1.0, r0: 0.138, cut: 0.48, UK: 0.28 }; // 몸 마디 수·둘레·뼈 수, 몸길이(칸), 흔들림 폭·파장, 목 굵기·목 밑 자리
 let snakeGeo = null;
 function snakeBodyGeo() { // 뼈 14개로 휘는 몸통 관(모양은 한 번만 만들고, 매 프레임 뼈만 옮겨요)
   if (snakeGeo) return snakeGeo;
   const { N, M: R, NB, r0 } = SNK, pos = [], nor = [], uv = [], si = [], sw = [], ix = [];
   let v = 0; const seg = 1 / (N - 1);
-  for (let i = 0; i < N; i++) { const u = i / (N - 1), rr = r0 * (u < 0.4 ? 1 + 0.3 * Math.max(0, 1 - u / 0.24) : 1 - 0.93 * Math.pow((u - 0.4) / 0.6, 1.3)), f = u * (NB - 1), b0 = Math.min(NB - 2, Math.floor(f)), w = f - b0;
+  for (let i = 0; i < N; i++) { const u = i / (N - 1), rr = r0 * (u < 0.4 ? 1 : 1 - 0.93 * Math.pow((u - 0.4) / 0.6, 1.3)), f = u * (NB - 1), b0 = Math.min(NB - 2, Math.floor(f)), w = f - b0;
     for (let j = 0; j <= R; j++) { const ph = j / R * Math.PI * 2, x = Math.sin(ph), y = Math.cos(ph); pos.push(x * rr, y * rr, u); nor.push(x, y, 0); uv.push(j / R, u * 2.6); si.push(b0, b0 + 1, 0, 0); sw.push(1 - w, w, 0, 0); } }
-  for (let i = 0; i < N - 1; i++) for (let j = 0; j < R; j++) { const a = i * (R + 1) + j, b = a + R + 1; ix.push(a, a + 1, b, a + 1, b + 1, b); }
+  for (let i = 0; i < N - 1; i++) for (let j = 0; j < R; j++) { const a = i * (R + 1) + j, b = a + R + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); g.setIndex(ix); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 3);
   return (snakeGeo = g);
 }
 function snakeSetup(ms, M) {
-  M.hiHead = M.hiHead || headOnly(M.hi); M.loHead = M.loHead || (M.lo === M.hi ? M.hiHead : headOnly(M.lo));
+  M.hiHead = M.hiHead || headOnly(M.hi, SNK.cut); M.loHead = M.loHead || (M.lo === M.hi ? M.hiHead : headOnly(M.lo, SNK.cut));
   const NB = SNK.NB, bones = [], inv = [];
   for (let b = 0; b < NB; b++) { const bn = new THREE.Bone(); ms.pose.add(bn); bones.push(bn); inv.push(new THREE.Matrix4().makeTranslation(0, 0, -b / (NB - 1))); }
   const tm = new THREE.MeshLambertMaterial({ map: snakeSkin(), color: ms.mat.color, skinning: true }); // 몸 색(색변경)도 같이
   const body = new THREE.SkinnedMesh(snakeBodyGeo(), tm); body.bind(new THREE.Skeleton(bones, inv), new THREE.Matrix4()); body.visible = false; body.frustumCulled = false; ms.pose.add(body);
+  const hb0 = ms.bones[1]; hb0.userData.x0 = hb0.position.x; hb0.userData.z0 = hb0.position.z;
   Object.assign(ms, { snk: { body, bones, M, c: 0, hold: 0, trail: [], dist: 0, last: null, sp: [], inv: new THREE.Matrix4(), bm: new THREE.Matrix4() } });
 }
 const _sv = new THREE.Vector3(), _sT = new THREE.Vector3(), _sS = new THREE.Vector3(), _sU = new THREE.Vector3(), _sUp = new THREE.Vector3(0, 1, 0);
@@ -781,33 +782,37 @@ function snakeCrawl(e, ms, dt) {
   const rp = ms.root.position;
   if (S.last) { const d = Math.hypot(rp.x - S.last.x, rp.z - S.last.z); if (d > 0.5 * ms.root.scale.x) S.trail.length = 0; S.dist += d; } S.last = { x: rp.x, z: rp.z }; // 순간 이동(밀려남 등)은 길을 새로
   const on = S.c > 0.001;
-  ms.hi.geometry = on ? S.M.hiHead : S.M.hi; ms.lo.geometry = on ? S.M.loHead : (MODEL_SPECS.snake.noLo ? S.M.hi : S.M.lo); S.body.visible = on && ms.pose.visible;
+  const headOnlyOn = S.c >= 0.6, kc = headOnlyOn || !on ? 1 : Math.max(0.02, 1 - S.c / 0.6); // 풀릴 때 똬리는 땅으로 줄어들고, 머리는 그대로
+  ms.hi.geometry = headOnlyOn ? S.M.hiHead : S.M.hi; ms.lo.geometry = headOnlyOn ? S.M.loHead : (MODEL_SPECS.snake.noLo ? S.M.hi : S.M.lo); S.body.visible = on && ms.pose.visible;
+  const rb = ms.bones[0], hb = ms.bones[1]; rb.scale.setScalar(kc); hb.scale.setScalar(1 / kc); hb.position.x = hb.userData.x0 / kc; hb.position.z = hb.userData.z0 / kc; S.kc = kc; // 높이는 머리 동작 뒤에(snakeHeadFix)
   if (!on) { S.trail.length = 0; S.key = null; return; }
   const key = rp.x * 7.1 + rp.z * 3.3 + ms.root.rotation.y * 11 + S.c * 13 + ms.root.scale.x + ms.pose.rotation.x + ms.pose.position.y; if (key === S.key) return; S.key = key; // 그대로면 다시 안 만들어요
   ms.root.updateMatrix(); ms.pose.updateMatrix(); const PW = S.PW || (S.PW = new THREE.Matrix4()); PW.multiplyMatrices(ms.root.matrix, ms.pose.matrix); S.inv.copy(PW).invert();
-  const ks = ms.root.scale.x || 1, L = SNK.L * ks, nk = SNK.neck;
-  _sv.set(nk[0], 0, nk[2] - 0.2).applyMatrix4(PW); // 목 뒤 땅 위 점(월드)
+  const ks = ms.root.scale.x || 1, L = SNK.L * ks;
+  _sv.set(0, 0, -0.14).applyMatrix4(PW); // 목 뒤 땅 위 점(월드)
   const T = S.trail; if (!T.length || Math.hypot(_sv.x - T[0].x, _sv.z - T[0].z) > 0.03 * ks) T.unshift({ x: _sv.x, z: _sv.z }); else { T[0].x = _sv.x; T[0].z = _sv.z; }
   let tot = 0; for (let i = 1; i < T.length; i++) { tot += Math.hypot(T[i].x - T[i - 1].x, T[i].z - T[i - 1].z); if (tot > L + 0.3 * ks) { T.length = i + 1; break; } }
   const back = _sU.set(0, 0, -1).transformDirection(ms.root.matrix); const bx = back.x, bz = back.z; // 길이 짧을 땐 몸 뒤로 곧게
   let ci = 1, cacc = 0; const at = s => { let acc = cacc; for (let i = ci; i < T.length; i++) { const a = T[i - 1], b = T[i], l = Math.hypot(b.x - a.x, b.z - a.z); if (acc + l >= s && l > 1e-6) { ci = i; cacc = acc; const u = (s - acc) / l; return [a.x + (b.x - a.x) * u, a.z + (b.z - a.z) * u, (b.x - a.x) / l, (b.z - a.z) / l]; } acc += l; }
     const e0 = T[T.length - 1], r = s - acc; let dx = bx, dz = bz; if (T.length > 1) { const p = T[T.length - 2], l = Math.hypot(e0.x - p.x, e0.z - p.z); if (l > 1e-6) { dx = (e0.x - p.x) / l; dz = (e0.z - p.z) / l; } } return [e0.x + dx * r, e0.z + dz * r, dx, dz]; };
-  const NB = SNK.NB, pts = S.sp, r0 = SNK.r0, UK = 0.2; // UK: 목 → 땅으로 내려오는 앞부분
+  const NB = SNK.NB, pts = S.sp, r0 = SNK.r0, UK = SNK.UK; // UK: 목 → 땅으로 내려오는 앞부분
   for (let b = 0; b < NB; b++) {
-    const u = b / (NB - 1), p = pts[b] || (pts[b] = new THREE.Vector3()), rr = r0 * (u < 0.4 ? 1 + 0.3 * Math.max(0, 1 - u / 0.24) : 1 - 0.93 * Math.pow((u - 0.4) / 0.6, 1.3));
+    const u = b / (NB - 1), p = pts[b] || (pts[b] = new THREE.Vector3()), rr = r0 * (u < 0.4 ? 1 : 1 - 0.93 * Math.pow((u - 0.4) / 0.6, 1.3));
     let cx, cy, cz; // 기는 모습(목 → 땅 → 지나온 길)
-    if (u < UK) { const t = u / UK, a = 1 - t; cx = nk[0]; cy = a * a * nk[1] + 2 * a * t * (r0 + 0.02) + t * t * r0; cz = a * a * nk[2] + 2 * a * t * (nk[2] - 0.02) + t * t * (nk[2] - 0.2); }
+    if (u < UK) { const t = u / UK, a = 1 - t, B0 = a * a * a, B1 = 3 * a * a * t, B2 = 3 * a * t * t, B3 = t * t * t; // 목 안(0.56) → 목 밑 자른 곳 → 땅
+      cx = B0 * -0.012 + B1 * -0.006 + B2 * 0 + B3 * 0; cy = B0 * 0.575 + B1 * 0.27 + B2 * r0 + B3 * r0; cz = B0 * 0.115 + B1 * 0.245 + B2 * 0.13 + B3 * -0.14; }
     else { const s = (u - UK) / (1 - UK) * L, q = at(s), amp = SNK.A * ks * Math.min(1, s / (0.35 * ks)) * (1 - 0.3 * s / L), w = Math.sin((S.dist - s) * Math.PI * 2 / (SNK.lam * ks)) * amp;
       _sv.set(q[0] - q[3] * w, 0, q[1] + q[2] * w).applyMatrix4(S.inv); cx = _sv.x; cy = Math.max(rr, r0 * 0.6); cz = _sv.z; }
-    const th = -u * Math.PI * 2 * 1.7, R = 0.34 - 0.14 * u, kx = Math.sin(th) * R, kz = Math.cos(th) * R, ky = Math.max(rr, 0.42 - 0.34 * u); // 똬리 모습(풀리기 전) 나선
+    const th = -u * Math.PI * 2 * 1.9, R = 0.33 - 0.1 * u, kx = Math.sin(th) * R, kz = Math.cos(th) * R, ky = Math.max(rr, 0.4 - 0.27 * u); // 똬리 모습(풀리기 전) 나선: 줄어드는 똬리 안에 숨어 있다가 풀려 나와요
     const bl = Math.max(0, Math.min(1, S.c * 1.6 - u * 0.6)), bb = bl * bl * (3 - 2 * bl);
     p.set(kx + (cx - kx) * bb, ky + (cy - ky) * bb, kz + (cz - kz) * bb);
   }
-  const side = _sS.set(1, 0, 0), BM = S.bm;
-  for (let b = 0; b < NB; b++) {
+  const side = _sS, BM = S.bm; let first = true; // 꼬리(땅 위)에서 머리 쪽으로 방향을 이어 가며 비틀림 없이
+  for (let b = NB - 1; b >= 0; b--) {
     _sT.subVectors(pts[Math.min(NB - 1, b + 1)], pts[Math.max(0, b - 1)]).normalize();
-    const sd = _sU.crossVectors(_sT, _sUp); if (sd.lengthSq() > 0.02) side.copy(sd.normalize()); else side.sub(_sv.copy(_sT).multiplyScalar(side.dot(_sT))).normalize();
-    const up = _sv.crossVectors(side, _sT).normalize(); BM.makeBasis(side, up, _sT);
+    if (first) { side.crossVectors(_sUp, _sT); if (side.lengthSq() < 1e-4) side.set(1, 0, 0); first = false; }
+    side.addScaledVector(_sT, -side.dot(_sT)); if (side.lengthSq() < 1e-6) side.set(1, 0, 0); side.normalize();
+    const up = _sv.crossVectors(_sT, side).normalize(); BM.makeBasis(side, up, _sT);
     const bn = S.bones[b]; bn.quaternion.setFromRotationMatrix(BM); bn.position.copy(pts[b]);
     if (b) { const sl = pts[b].distanceTo(pts[b - 1]) * (NB - 1); bn.scale.set(1, 1, Math.max(0.05, sl)); } else bn.scale.set(1, 1, Math.max(0.05, pts[1].distanceTo(pts[0]) * (NB - 1))); // 마디 사이 길이
   }
@@ -3287,6 +3292,7 @@ function render(dt, now) {
       ms.danceY = Math.sin(u * 2.2) * 0.7;
     } else { if (ms.danceY) { ms.danceY = 0; ms.pose.position.x = 0; } for (const a of ms.arms) { a.rotation.x *= 0.8; a.rotation.z *= 0.8; } }
     if (ms.bones) animRig(e, ms, dt, now, dancing);
+    if (ms.snk) { const hb = ms.bones[1], kc = ms.snk.kc || 1; hb.position.y = (ms.arch ? hb.position.y : hb.userData.y0) / kc; } // 똬리가 줄어도 머리는 제자리
     if (ms.lids) blink(e, ms, now);
     const gh = !!e.ghost && e.alive; if (ms.mat.transparent !== gh) { ms.mat.transparent = gh; ms.mat.opacity = gh ? 0.45 : 1; ms.mat.needsUpdate = true; }
     if (e.frozen && e.alive) { if (!ms.ice) { ms.ice = new THREE.Mesh(iceGeo, iceMat); ms.ice.position.y = 0.62; ms.root.add(ms.ice); } ms.ice.visible = true; } else if (ms.ice) ms.ice.visible = false;
@@ -3502,7 +3508,7 @@ const SB_URL = 'https://itcyydbdcxgegvsbcgmv.supabase.co', SB_KEY = 'eyJhbGciOiJ
 const CF_RELAY = ''; // Cloudflare 중계 주소(relay-cf 를 배포한 뒤 https://alpaca-ox-relay.<계정>.workers.dev 를 넣어요). 비어 있으면 안 써요
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY && { cf: CF_RELAY }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
-const RELAY_NS = 'aox1/', BUILD = '12-24 02:50', RELAY_TO = 25000;
+const RELAY_NS = 'aox1/', BUILD = '12-24 03:40', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
