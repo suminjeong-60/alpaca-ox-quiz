@@ -55,14 +55,14 @@ const GLASSES = [
   { id: 'gm6', name: '호피 동그란 선글라스', price: 530, d: { sh: 'round', tort: 1, ft: 0.16, lc: '#3b2416', lo: 0.85 } },
   { id: 'gm7', name: '까만 반테 안경', price: 470, d: { sh: 'rect', fc: '#9a9a9a', ft: 0.045, top: '#111111' } },
   { id: 'gm8', name: '가는 네모 선글라스', price: 490, d: { sh: 'rect', fc: '#2b2b2b', ft: 0.05, lc: '#2a1f1a', lo: 0.9 } },
-  { id: 'gm9', name: '파란 거울 보잉 선글라스', price: 560, d: { sh: 'aviator', fc: '#b9bec4', ft: 0.05, lc: '#1e6fd9', lo: 0.95, mir: 1, dbl: 1 } },
-  { id: 'gm10', name: '투명 뿔테 안경', price: 460, d: { sh: 'pantos', fc: '#9fb1c4', fo: 0.85, ft: 0.15 } },
+  { id: 'gm9', name: '파란 거울 보잉 선글라스', price: 560, d: { sh: 'aviator', fc: '#b9bec4', ft: 0.05, grad: ['#8ee8ff', '#0d4fc0'], lo: 0.95, mir: 1, dbl: 1 } },
+  { id: 'gm10', name: '투명 뿔테 안경', price: 460, d: { sh: 'pantos', fc: '#c3cfd9', fo: 0.62, ft: 0.15, clear: 1 } },
   { id: 'gm11', name: '빛나는 미래 고글', price: 580, d: { sh: 'shield', fc: '#111111', ft: 0.08, lc: '#121418', lo: 0.95, edge: '#34e1ff' } },
   { id: 'gm12', name: '테 없는 안경', price: 430, d: { sh: 'rect', fc: '#9aa1aa', ft: 0.03, rimless: 1 } },
   { id: 'gm13', name: '주황 스포츠 고글', price: 570, d: { sh: 'wrap', fc: '#111111', ft: 0.07, grad: ['#ffcf2e', '#e4321b'], lo: 0.95, mir: 1 } },
   { id: 'gm14', name: '가는 은테 안경', price: 440, d: { sh: 'oval', fc: '#8f959d', ft: 0.05 } },
   { id: 'gm15', name: '줄 달린 코안경', price: 550, d: { sh: 'round', fc: '#222222', ft: 0.05, chain: 1 } },
-  { id: 'gw1', name: '투명 둥근 뿔테 안경', price: 460, d: { sh: 'pantos', fc: '#c9b9a9', fo: 0.85, ft: 0.15 } },
+  { id: 'gw1', name: '투명 둥근 뿔테 안경', price: 460, d: { sh: 'pantos', fc: '#dccdbd', fo: 0.62, ft: 0.15, clear: 1 } },
   { id: 'gw2', name: '금빛 동그란 안경', price: 450, d: { sh: 'round', fc: '#c9a04f', ft: 0.055 } },
   { id: 'gw3', name: '까만 두꺼운 네모 안경', price: 470, d: { sh: 'rect', fc: '#0d0d0d', ft: 0.2, studs: '#c8c8c8' } },
   { id: 'gw4', name: '빨간 고양이눈 선글라스', price: 550, d: { sh: 'cateye', fc: '#d81f26', ft: 0.17, lc: '#151515', lo: 0.92 } },
@@ -70,15 +70,15 @@ const GLASSES = [
   { id: 'gw6', name: '금테 갈색 보잉 선글라스', price: 530, d: { sh: 'aviator', fc: '#c9a24a', ft: 0.05, grad: ['#3a2a20', '#b08a6a'], lo: 0.9, dbl: 1 } },
   { id: 'gw7', name: '금테 회색 보잉 선글라스', price: 530, d: { sh: 'aviator', fc: '#b0954f', ft: 0.05, grad: ['#252838', '#6e6f86'], lo: 0.9, dbl: 1 } },
   { id: 'gw8', name: '까만 두꺼운 뿔테 선글라스', price: 490, d: { sh: 'wayfarer', fc: '#0b0b0b', ft: 0.2, lc: '#0f0f0f', lo: 0.94, studs: '#aaaaaa' } },
-  { id: 'gw9', name: '은테 반무테 안경', price: 440, d: { sh: 'rect', fc: '#7f848b', ft: 0.045 } },
+  { id: 'gw9', name: '은테 반무테 안경', price: 440, d: { sh: 'rect', fc: '#7f848b', ft: 0.045, rimless: 1 } },
   { id: 'gw10', name: '까만 반테 선글라스', price: 500, d: { sh: 'rect', fc: '#c7a35a', ft: 0.04, top: '#111111', lc: '#1d1d1d', lo: 0.92, studs: '#c7a35a' } },
   { id: 'gw11', name: '둥근 반테 선글라스', price: 510, d: { sh: 'pantos', fc: '#c7a35a', ft: 0.04, top: '#1a1a1a', lc: '#2a2a2a', lo: 0.9, studs: '#d9c08a' } },
   { id: 'gw12', name: '장밋빛 동그란 안경', price: 450, d: { sh: 'round', fc: '#c98b88', ft: 0.05 } },
-  { id: 'gw13', name: '은테 파란 거울 보잉', price: 560, d: { sh: 'aviator', fc: '#c5c9ce', ft: 0.05, lc: '#1b8ae0', lo: 0.95, mir: 1, dbl: 1 } },
+  { id: 'gw13', name: '은테 파란 거울 보잉', price: 560, d: { sh: 'aviator', fc: '#c5c9ce', ft: 0.05, grad: ['#9cecff', '#1166cc'], lo: 0.95, mir: 1, dbl: 1 } },
   { id: 'gw14', name: '은빛 반테 안경', price: 470, d: { sh: 'rect', fc: '#b0b0b0', ft: 0.04, top: '#121212' } },
   { id: 'gw15', name: '노란 렌즈 안경', price: 520, d: { sh: 'pantos', fc: '#c9a24a', ft: 0.05, lc: '#e8b800', lo: 0.72, dbl: 1 } },
   { id: 'gw16', name: '연보라 네모 안경', price: 460, d: { sh: 'rect', fc: '#b7a0e0', fo: 0.9, ft: 0.14 } },
-  { id: 'gw17', name: '연보라 육각 안경', price: 480, d: { sh: 'hex', fc: '#b59ce6', fo: 0.9, ft: 0.15 } },
+  { id: 'gw17', name: '연보라 팔각 안경', price: 480, d: { sh: 'oct', fc: '#b59ce6', fo: 0.9, ft: 0.15 } },
   { id: 'gw18', name: '회색 고글 선글라스', price: 560, d: { sh: 'shield', fc: '#3a3a3a', ft: 0.08, grad: ['#1e2024', '#5a5e66'], lo: 0.88 } },
 ];
 const HATS = [
@@ -1242,8 +1242,9 @@ function glShape(sh) { // 오른쪽 렌즈 윤곽(가로 반지름 1, 안쪽이 
     else if (sh === 'rect') [x, y] = se(5, 1, 0.74, t);
     else if (sh === 'pantos') [x, y] = se(3, 1, 0.9, t);
     else if (sh === 'wayfarer') { [x, y] = se(5, 1, 0.76, t); x *= 1 + 0.1 * y; y += y > 0 ? 0.04 * x : 0; }
-    else if (sh === 'aviator') { [x, y] = se(2.6, 1, 0.62, t); if (y < 0) { const u = -Math.sin(t); y = y * 1.3 - 0.25 * u * (1 + x) / 2; x += 0.06 * u; } } // 눈물방울: 위는 평평, 아래는 바깥쪽이 깊게 처져요
-    else if (sh === 'cateye' || sh === 'catsoft') { const k = sh === 'cateye' ? 0.75 : 0.16; [x, y] = se(sh === 'cateye' ? 2.4 : 3, 1, sh === 'cateye' ? 0.55 : 0.78, t); if (y > -0.2) y += k * Math.max(0, x) ** 3 * Math.max(0, (y + 0.2) / 0.75); } // 바깥 위 끝이 올라가요
+    else if (sh === 'aviator') { [x, y] = se(2.3, 1, 0.58, t); if (y < 0) { const u = -Math.sin(t); y = y * (1.5 - 0.3 * x * x - 0.12 * x); x -= 0.1 * u * u; } else y *= 0.9 + 0.1 * (1 - x) / 2; } // 눈물방울: 위는 평평, 아래는 바깥쪽이 깊게 처져요
+    else if (sh === 'cateye' || sh === 'catsoft') { const soft = sh === 'catsoft', k = soft ? 0.8 : 1.5; [x, y] = se(soft ? 2.6 : 2.2, 1, soft ? 0.62 : 0.55, t); if (y < 0) y *= 1 - 0.35 * Math.max(0, x); if (y > -0.15) { const w = Math.max(0, (x - 0.3) / 0.7) ** 3 * Math.min(1, (y + 0.15) / 0.6); y += k * w * 0.6; x += k * w * 0.22; } } // 바깥 위 끝이 비스듬히 올라가요
+    else if (sh === 'oct') { const a = Math.round((t - Math.PI / 8) / (Math.PI / 4)) * Math.PI / 4 + Math.PI / 8, r = Math.cos(Math.PI / 8) / Math.cos(t - a); x = r * Math.cos(t) * 1.05; y = r * Math.sin(t) * 0.92; }
     else if (sh === 'hex') { const a = Math.round(t / (Math.PI / 3)) * Math.PI / 3, b = t - a; const r = Math.cos(Math.PI / 6) / Math.cos(b); x = r * Math.cos(t) * 1.05; y = r * Math.sin(t) * 0.95; }
     else [x, y] = [Math.cos(t), Math.sin(t)];
     P.push([x, y]); }
@@ -1259,14 +1260,14 @@ function ringGeo(pts, R, t, ymin) { // 테: 바깥 윤곽(R+t)과 렌즈 윤곽(
 function uvFit(g) { g.computeBoundingBox(); const b = g.boundingBox, p = g.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = (p.getX(i) - b.min.x) / (b.max.x - b.min.x || 1); uv[i * 2 + 1] = (p.getY(i) - b.min.y) / (b.max.y - b.min.y || 1); } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g; }
 function lensMat(d) {
   const o = { side: THREE.DoubleSide, transparent: true, depthWrite: false };
-  if (d.grad) return new THREE.MeshPhongMaterial(Object.assign(o, { map: pat('grad', d.grad[0], d.grad[1]), opacity: d.lo || 0.9, shininess: d.mir ? 90 : 40, specular: d.mir ? '#ffffff' : '#333333' }));
+  if (d.grad) return new THREE.MeshPhongMaterial(Object.assign(o, { map: pat('grad', d.grad[0], d.grad[1]), opacity: d.lo || 0.9, shininess: d.mir ? 70 : 40, specular: d.sh === 'wrap' || d.sh === 'shield' ? '#1a1a1a' : d.mir ? '#aaaaaa' : '#333333' }));
   if (!d.lc) return new THREE.MeshPhongMaterial(Object.assign(o, { color: CLR, opacity: 0.18, shininess: 80, specular: '#ffffff' })); // 맑은 렌즈: 눈이 보여요
-  return new THREE.MeshPhongMaterial(Object.assign(o, { color: d.lc, opacity: d.lo || 0.9, shininess: d.mir ? 100 : 50, specular: d.mir ? '#ffffff' : '#444444' }));
+  return new THREE.MeshPhongMaterial(Object.assign(o, { color: d.lc, opacity: d.lo || 0.9, shininess: d.mir ? 100 : 50, specular: d.sh === 'wrap' || d.sh === 'shield' ? '#2a2a2a' : d.mir ? '#ffffff' : '#444444' }));
 }
 function frameMat(d) {
   if (d.tort) return new THREE.MeshPhongMaterial({ map: pat('tort'), shininess: 60, side: THREE.DoubleSide });
   const o = { color: d.fc || '#222', shininess: 70, specular: '#999999', side: THREE.DoubleSide };
-  if (d.fo) Object.assign(o, { transparent: true, opacity: d.fo }); return new THREE.MeshPhongMaterial(o);
+  if (d.fo) Object.assign(o, { transparent: true, opacity: d.fo }); if (d.clear) Object.assign(o, { shininess: 110, specular: '#ffffff', depthWrite: false }); return new THREE.MeshPhongMaterial(o);
 }
 const _glC = {};
 function glassesMesh2(id, F) { // 디자인은 그림대로, 구조(렌즈·테·코다리·코받침·안경다리)와 비율은 같고 크기(k)만 캐릭터 눈에 맞춰요
@@ -1281,7 +1282,7 @@ function glassesMesh2(id, F) { // 디자인은 그림대로, 구조(렌즈·테�
     const top = new THREE.Shape(); const tp = P.filter(([, y]) => y > Hh * 0.55).sort((a, b) => a[0] - b[0]); tp.forEach(([x, y], i) => i ? top.lineTo(x, y + t) : top.moveTo(x, y + t)); [...tp].reverse().forEach(([x, y]) => top.lineTo(x, y - t * 0.3));
     const fr = new THREE.Mesh(bend(new THREE.ShapeGeometry(top, 2)), fm); fr.position.set(0, F.y, fz + 0.003); g.add(fr);
     if (d.edge) { const e = new THREE.Mesh(bend(new THREE.ShapeGeometry((() => { const s = new THREE.Shape(); tp.forEach(([x, y], i) => i ? s.lineTo(x, y + t * 1.5) : s.moveTo(x, y + t * 1.5)); [...tp].reverse().forEach(([x, y]) => s.lineTo(x, y + t * 0.9)); return s; })(), 2)), new THREE.MeshBasicMaterial({ color: d.edge })); e.position.set(0, F.y, fz + 0.005); g.add(e); }
-    for (const sd of [-1, 1]) { const pad = new THREE.Mesh(new THREE.SphereGeometry(t * 1.3, 8, 6), padM); pad.scale.set(0.7, 1.3, 0.6); pad.position.set(sd * R * 0.28, F.y - Hh * 0.35, fz - t * 2); g.add(pad);
+    for (const sd of [-1, 1]) { const pad = new THREE.Mesh(new THREE.SphereGeometry(t * 1.3, 8, 6), new THREE.MeshPhongMaterial({ color: '#2a2a2a', shininess: 20 })); pad.scale.set(0.7, 1.3, 0.6); pad.position.set(sd * R * 0.28, F.y - Hh * 0.35, fz - t * 2); g.add(pad);
       const arm = new THREE.Mesh(new THREE.BoxGeometry(t * 1.1, t * 1.1, k * 1.1), fm); arm.position.set(sd * Wd * 0.98, F.y + Hh * 0.45, fz - k * 0.55 - Wd / 3); g.add(arm); }
     dimMats(g, 0.92); _glC[key] = g; return g.clone();
   }
@@ -1289,7 +1290,7 @@ function glassesMesh2(id, F) { // 디자인은 그림대로, 구조(렌즈·테�
   for (const sd of [-1, 1]) {
     const side = new THREE.Group(), P = sd > 0 ? pts : pts.map(([x, y]) => [-x, y]);
     const lens = new THREE.Mesh(uvFit(new THREE.ShapeGeometry(shapeFrom(P, R, R), 2)), lm); side.add(lens);
-    { const rg = ringGeo(P, R, d.rimless ? Math.max(0.003, t * 0.45) : d.top ? Math.max(0.005, t * 0.7) : t); const rim = new THREE.Mesh(d.tort ? uvFit(rg) : rg, fm); rim.position.z = 0.003; side.add(rim); }
+    { const rg = ringGeo(P, R, d.rimless ? Math.max(0.003, t * 0.45) : d.top ? Math.max(0.005, t * 0.7) : t); const rim = new THREE.Mesh(d.tort ? uvFit(rg) : rg, d.rimless ? new THREE.MeshPhongMaterial({ color: '#d5dde3', transparent: true, opacity: 0.75, shininess: 90, specular: '#ffffff', side: THREE.DoubleSide, depthWrite: false }) : fm); rim.position.z = 0.003; side.add(rim); }
     if (d.top) { const tg = ringGeo(P, R, Math.max(t * 2.8, R * 0.2), R * 0.15); if (tg) { const tb = new THREE.Mesh(tg, new THREE.MeshPhongMaterial({ color: d.top, shininess: 60, side: THREE.DoubleSide })); tb.position.z = 0.005; side.add(tb); } }
     if (d.studs) { const st = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.004, t * 0.45), 6, 4), new THREE.MeshPhongMaterial({ color: d.studs, shininess: 90 })); const mx = P.reduce((a, p) => (p[0] * sd > a[0] * sd && p[1] > 0 ? p : a), [0, 0]); st.position.set(mx[0] * R, mx[1] * R * 0.9, 0.012); side.add(st); }
     const pad = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.006, t * 0.9), 8, 6), padM); pad.scale.set(0.7, 1.3, 0.6); pad.position.set(-sd * R * 0.8, -R * 0.42, -Math.max(0.01, t * 1.6)); side.add(pad); // 코받침
@@ -1299,7 +1300,7 @@ function glassesMesh2(id, F) { // 디자인은 그림대로, 구조(렌즈·테�
   const ix = k - R * Math.cos(F.yaw) * 0.95, bt = Math.max(0.005, t * (d.rimless ? 0.8 : 0.6));
   const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(-ix, F.y + R * 0.3, F.z), new THREE.Vector3(0, F.y + R * 0.5, F.bz + bt), new THREE.Vector3(ix, F.y + R * 0.3, F.z));
   g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, bt, 6, false), d.top ? new THREE.MeshPhongMaterial({ color: d.fc, shininess: 70 }) : fm)); // 코다리
-  if (d.dbl) { const c2 = new THREE.QuadraticBezierCurve3(new THREE.Vector3(-ix - R * 0.25, F.y + R * 0.72, F.z), new THREE.Vector3(0, F.y + R * 0.78, F.bz + bt), new THREE.Vector3(ix + R * 0.25, F.y + R * 0.72, F.z)); g.add(new THREE.Mesh(new THREE.TubeGeometry(c2, 10, bt * 0.8, 6, false), fm)); } // 보잉 위 막대
+  if (d.dbl) { const ty = Math.max(...pts.filter(([x]) => x < -0.3 && x > -0.6).map(([, y]) => y)) * R + t * 0.5, tx = k - R * 0.45 * Math.cos(F.yaw); const c2 = new THREE.QuadraticBezierCurve3(new THREE.Vector3(-tx, F.y + ty, F.z + 0.004), new THREE.Vector3(0, F.y + ty + R * 0.04, F.bz + bt), new THREE.Vector3(tx, F.y + ty, F.z + 0.004)); g.add(new THREE.Mesh(new THREE.TubeGeometry(c2, 10, bt * 0.8, 6, false), fm)); } // 보잉 위 막대
   if (d.chain) { const c3 = new THREE.CatmullRomCurve3([new THREE.Vector3(k + R, F.y, F.z), new THREE.Vector3(k + R * 1.2, F.y - k * 1.2, F.z + 0.01), new THREE.Vector3(k * 1.1, F.y - k * 2.6, F.z - 0.02)]); g.add(new THREE.Mesh(new THREE.TubeGeometry(c3, 16, Math.max(0.003, t * 0.35), 4, false), new THREE.MeshPhongMaterial({ color: '#c9a24a', shininess: 80 }))); }
   dimMats(g, 0.92); _glC[key] = g; return g.clone();
 }
@@ -3788,7 +3789,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 14:40', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 14:55', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
