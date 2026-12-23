@@ -4,6 +4,7 @@
 // - /plaza : 광장. 접속한 사람들이 한 맵에서 같이 돌아다니고, 열린 방 목록을 봐요.
 // 무료 플랜 실행 시간 한도(하루 13,000 GB-s) 안에 들도록 중계와 광장을 객체(Hub) 하나에서 같이 돌려요.
 import { DurableObject } from 'cloudflare:workers';
+export { Acct } from './accounts.js';
 
 const MAX_MSG = 16384, MAX_TOPICS = 4, MAX_RATE = 200;
 const ROOM_RE = /^[a-z0-9]{3,12}$/, ID_RE = /^[a-z0-9]{1,24}$/, NS_RE = /^aox[0-9a-z]{1,4}$/;
@@ -33,9 +34,27 @@ function originOk(req, env) {
   return !allow.length || allow.includes(origin);
 }
 
+// ── 계정 API(/api/…): 계정 객체(Acct) 하나로 보내요. 다른 주소(깃허브판·PC판)에서 부를 때를 위해 CORS를 붙여요
+function cors(req, env) {
+  const origin = req.headers.get('Origin') || '';
+  let ok = false; try { ok = !!origin && new URL(origin).host === new URL(req.url).host; } catch (e) {}
+  if (!ok) ok = (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).includes(origin);
+  return ok ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Max-Age': '86400', Vary: 'Origin' } : {};
+}
+async function api(req, env, url) {
+  const h = cors(req, env);
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
+  if (req.method !== 'GET' && req.method !== 'POST') return new Response('method\n', { status: 405, headers: h });
+  if (+(req.headers.get('Content-Length') || 0) > 8192) return Response.json({ error: 'big' }, { status: 413, headers: h });
+  const res = await env.ACCT.get(env.ACCT.idFromName('acct-0')).fetch(req);
+  const out = new Response(res.body, res); for (const k in h) out.headers.set(k, h[k]); out.headers.set('Cache-Control', 'no-store');
+  return out;
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname.startsWith('/api/')) return api(req, env, url);
     if (url.pathname === '/ws' || url.pathname === '/plaza' || url.pathname === '/plaza-stats') {
       if (url.pathname !== '/plaza-stats') {
         if ((req.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return new Response('websocket only\n', { status: 426 });

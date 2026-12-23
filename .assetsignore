@@ -11,3 +11,6 @@ package.json
 package-lock.json
 .assetsignore
 *.md
+.wrangler
+handoffs
+.dev.vars

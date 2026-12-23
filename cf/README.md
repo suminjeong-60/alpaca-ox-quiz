@@ -38,7 +38,9 @@ GitHub Pages 주소는 새 주소가 잘 되는 걸 확인할 때까지 그대�
 
 ## 파일
 - `wrangler.jsonc`, `.assetsignore`: 배포 설정(서버 코드·PC판·도구는 게임 파일로 안 올라가요)
-- `cf/worker.js`: 서버. `/ws` 친구 방 중계, `/plaza` 광장, `/plaza-stats` 상태
+- `cf/worker.js`: 서버. `/ws` 친구 방 중계, `/plaza` 광장, `/plaza-stats` 상태, `/api/…` 계정
+- `cf/accounts.js`: 계정·저장 서버, `cf/catalog.js`: 펫·아이템 값, 레벨표, 판 보상(게임 값과 맞춰 두기)
+- `square/selftest.html`: 진짜 서버 자체 점검 화면(광장 두 연결·방 목록·중계·계정)
 - `square/plaza.js`: 광장 연결(화면 없음). `square/index.html`: 광장 시험 화면
 - `cf/test/`: 시험(plaza-test.js 기능, plaza-load.js 부하)
 
@@ -56,3 +58,56 @@ GitHub Pages 주소는 새 주소가 잘 되는 걸 확인할 때까지 그대�
 4. **방 찾기 목록**: 방장이 방을 열면 `PZ.announceRoom({ c: roomCode, n: 방이름, p: 인원, mx: 12, lk: 비공개, md: 'solo'|'team', st: 'wait'|'play' })`, 인원·상태가 바뀌면 다시 부르고, 나가면 `PZ.removeRoom()`.
    `on.rooms(list)` 로 오는 목록을 지금의 boardRooms 대신(또는 같이) 쓰면, 몇 초마다 모든 중계에 방송하지 않아도 돼요. 방장 연결이 끊기면 목록에서 저절로 빠져요.
 5. 친구 접속 표시·초대는 지금처럼 산백 Supabase 를 써요(바꾸지 않음).
+
+
+## 계정·저장 서버 (`/api/…`, 2026-12-23 추가)
+이메일 가입 → 닉네임 → 대표펫 한 마리. 고른 펫 말고는 잠겨 있고 1,000코인에 사요. 레벨·경험치·코인·가진 펫·아이템·착용·친구목록은 서버에 저장돼서 다른 기기에서 로그인해도 이어져요.
+산백 앱 회원·데이터와는 완전히 따로예요(이 Cloudflare 안의 계정 객체 `Acct` 에 SQLite로 저장).
+
+- **올리는 순서는 그대로예요.** 새 저장소(D1 등)를 따로 켤 필요가 없어요. main 에 올라가면 자동 배포 때 `Acct` 가 저절로 생겨요(wrangler.jsonc 의 migrations v2).
+- **무료 한도(공식 문서):** Durable Objects SQLite 하루 읽기 500만 행, 쓰기 10만 행, 저장 5GB. 한 판 결과 저장은 쓰기 몇 행이라 넉넉해요. API 한 번 = Worker 요청 1건(하루 10만 건 안에서 광장 접속과 나눠 써요).
+- **비밀번호:** PBKDF2-SHA256 10만 번(Workers 최대)·솔트 16바이트 해시로만 저장. Worker 무료 CPU(10ms)를 넘을 수 있어서 계산은 `Acct` 객체 안에서 해요(객체는 요청마다 CPU 30초). 내 컴퓨터에서 가입·로그인 한 번 20~26ms.
+- **로그인 유지:** 토큰(무작위 32바이트, 서버엔 해시만) 90일, 쓰면 늘어나요. 비밀번호 5번 틀리면 15분 잠금, 같은 IP 가입 1시간 5번.
+- **이메일 숨김:** 이메일은 `/api/me` 로 본인에게만. 친구·검색은 닉네임·대표펫·레벨·색만.
+- **코인:** 펫 사기는 서버가 코인 확인·차감·잠금 해제를 한 번에(트랜잭션) 해요. 모자·안경·넥타이는 지금 무료(가진 것·착용만 저장). `ITEM_PRICES` 를 "1"로 바꾸면 catalog.js 값대로 받아요.
+- **판 보상:** 개인전 1·2·3등 50·40·30, 생존 20, 탈락 10 / 팀전 승 40·패 10 / 상자(하트 10, 금 5·은 3·동 1) 한 판 최대 100 / 레벨 업 100. 경험치는 한 판 최대 1등 몫(1,353)까지. 같은 판 번호는 한 번만, 판 결과는 60초에 한 번까지.
+  - 판정은 방장 브라우저가 해서, 마음먹고 고친 브라우저는 한도 안에서 결과를 부풀릴 수 있어요. 한 판 최대치와 60초 간격으로 막아 두었고, 완전히 막으려면 판정을 서버로 옮겨야 해요.
+
+### 메일 보내기(가입 확인·비밀번호 찾기)
+- 무료로 다른 사람에게 메일을 보내려면 자기 도메인이 있어야 해요(예: Resend 무료 월 3,000통·하루 100통, 자기 도메인 인증 필요). workers.dev 주소로는 인증할 수 없어요.
+- 그래서 지금은 **메일 없이** 가요: 가입할 때 **복구 코드**(예: `ABCD-EFGH-JKLM`)를 한 번 보여 주고, 비밀번호를 잊으면 이메일 + 복구 코드로 새 비밀번호를 정해요(`/api/recover`). 복구 코드는 쓸 때마다 새로 바뀌어요.
+- 추천: 나중에 도메인을 사면(연 1~2만 원쯤, 사는 건 jeong 몫) Resend 무료로 가입 확인·비밀번호 찾기 메일을 붙여요.
+
+### 만 14세 미만
+- 개인정보 보호법 제22조의2: 만 14세 미만은 법정대리인(부모님) 동의를 받고, 동의했는지 확인해야 해요(문자·휴대폰 인증·서면 등).
+- 지금은 그 확인 절차를 만들 수 없어서 **만 14세 미만은 가입을 받지 않아요**(`age14: true` 없으면 거절). 14세 미만은 가입 없이 그 기기에서 지금처럼 놀 수 있어요(기기 저장).
+- 가입 화면의 "만 14세 이상입니다" 칸은 가입하는 사람이 직접 체크해요.
+
+### 폰에 있던 레벨·코인 옮기기
+- 가입할 때 한 번만 `import: { xp, coins, items }` 로 보내요. 기기 값은 누구나 고칠 수 있어서 한도까지만 받아요: **레벨 10까지의 경험치, 코인 3,000개, 아이템 10개**(catalog.js 의 IMPORT_* 로 조절). 펫은 옮기지 않아요(처음 고른 한 마리만).
+- 옮긴 뒤에는 서버 값이 기준이에요. 이미 가입한 계정은 다시 옮길 수 없어요.
+
+### API (게임 화면에서 부르는 법)
+같은 주소면 `fetch('/api/…')`, 깃허브판·PC판에서는 `https://alpaca-ox-quiz.mdr5234.workers.dev/api/…`(CORS 허용). 로그인 뒤에는 `Authorization: Bearer <token>`, token 은 localStorage 에 두기. 오류는 `{ error, msg }`(msg 는 그대로 보여 줄 한국어).
+
+| 요청 | 보내는 것 | 받는 것 |
+|---|---|---|
+| `GET /api/nick-ok?n=닉` | | `{ ok, msg }` 닉네임 써도 되는지 |
+| `POST /api/signup` | `{ email, password(8자+), nick(2~10자), pet, age14: true, agree: true, import? }` | `{ token, recovery, me }` — **recovery 는 이때 한 번만 보여 주기** |
+| `POST /api/login` | `{ email, password }` | `{ token, me }` |
+| `POST /api/recover` | `{ email, code, password }` | `{ token, recovery(새 코드), me }` |
+| `GET /api/me` | | `{ me }` |
+| `POST /api/logout` | | |
+| `POST /api/nick` | `{ nick }` | `{ me }` |
+| `POST /api/pet` | `{ sp }` 대표펫 바꾸기(가진 펫만) | `{ me }` |
+| `POST /api/buy` | `{ kind: 'pet'|'item', id }` | `{ me, paid }` / 402 코인 부족 / 409 이미 있음 |
+| `POST /api/equip` | `{ equip: { h, g, t, c } }`(가진 것만, 'none' 가능) | `{ me }` |
+| `POST /api/result` | `{ gid, mode: 'solo'|'team', place, alive, win, box: { h, g, s, b }, xp }` | `{ me, got: { xp, coins, lvUp, lvCoins } }` |
+| `GET /api/friends` | | `{ friends, incoming, outgoing }`(닉네임·대표펫·레벨·색) |
+| `POST /api/friends` | `{ act: 'add'|'accept'|'decline'|'remove', nick }` | `{ st }` |
+| `POST /api/password` | `{ old, password }` | 다른 기기 로그아웃 |
+| `POST /api/delete` | `{ password }` | 탈퇴, 모든 기록 지움 |
+
+`me = { email, nick, pet, pets[], items[], equip: { h, g, t, c }, xp, lv, coins, games, wins, created }`
+
+게임 화면에 넣을 것(게임 작업): 첫 화면에 가입·로그인(이메일·비밀번호 → 닉네임 → 대표펫 7×4 칸에서 하나, 나머지 자물쇠), "만 14세 이상" 칸, 개인정보 동의 칸(cf/PRIVACY-draft.md 를 보여 주기), 가입 직후 복구 코드 보여 주기. 로그인돼 있으면 P.xp·P.coins·가진 것을 `me` 로 채우고, 판이 끝나면 `/api/result`, 상점은 `/api/buy`·`/api/equip`, 친구 화면은 `/api/friends`. 로그인 안 한 사람(14세 미만 포함)은 지금처럼 기기 저장으로 놀기.

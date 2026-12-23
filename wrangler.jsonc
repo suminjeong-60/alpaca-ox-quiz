@@ -8,15 +8,17 @@
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
-    "run_worker_first": ["/ws", "/plaza", "/plaza-stats"]
+    "run_worker_first": ["/ws", "/plaza", "/plaza-stats", "/api/*"]
   },
   "durable_objects": {
-    "bindings": [{ "name": "HUB", "class_name": "Hub" }]
+    "bindings": [{ "name": "HUB", "class_name": "Hub" }, { "name": "ACCT", "class_name": "Acct" }]
   },
   // 무료 플랜은 SQLite 방식 Durable Object만 돼요
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }, { "tag": "v2", "new_sqlite_classes": ["Acct"] }],
   "vars": {
     // 다른 주소에서 연 게임이 접속해도 되는 곳(같은 주소는 늘 돼요)
-    "ALLOWED_ORIGINS": "https://suminjeong-60.github.io,app://game"
+    "ALLOWED_ORIGINS": "https://suminjeong-60.github.io,app://game",
+    // 모자·안경·넥타이 값 받기: "0"이면 무료(가진 것·착용한 것만 저장), "1"이면 값만큼 코인이 줄어요. 펫은 늘 1,000코인
+    "ITEM_PRICES": "0"
   }
 }

@@ -1,0 +1,251 @@
+// 계정·저장 서버(Durable Object, SQLite). 이메일 가입·로그인, 닉네임, 대표펫, 가진 펫·아이템, 레벨·경험치·코인, 친구목록.
+// - 비밀번호는 PBKDF2-SHA256(10만 번, 솔트 16바이트) 해시로만 저장해요. 원래 비밀번호는 어디에도 남지 않아요.
+// - 이메일은 본인에게만 보여요. 다른 사람에게는 닉네임·대표펫·레벨만 보여요.
+// - 코인 차감과 잠금 해제는 여기서 한 번에(트랜잭션) 처리해서, 화면만 고쳐서는 열 수 없어요.
+// - 비밀번호 해시는 계산이 무거워서(Worker 무료 CPU 10ms를 넘어요) Worker가 아니라 이 객체 안에서 해요(요청마다 30초까지).
+import { DurableObject } from 'cloudflare:workers';
+import * as C from './catalog.js';
+
+const PBKDF2_ITER = 100000;            // Cloudflare Workers 가 허용하는 최대
+const SESSION_DAYS = 90;
+const FAIL_MAX = 5, FAIL_LOCK_MIN = 15; // 비밀번호 5번 틀리면 15분 잠금
+const SIGNUP_PER_IP_HOUR = 5;
+const FRIENDS_MAX = 100;
+const NICK_RE = /^[0-9A-Za-z가-힣_]{2,10}$/;
+const RESERVED = ['관리자', '운영자', 'admin', 'administrator', 'gm', '알파카운영'];
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[A-Za-z]{2,24}$/;
+
+const enc = new TextEncoder();
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const rand = n => crypto.getRandomValues(new Uint8Array(n));
+const sha = async s => b64u(await crypto.subtle.digest('SHA-256', enc.encode(s)));
+async function pbkdf2(pw, salt, iter) {
+  const k = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, k, 256));
+}
+async function hashPw(pw) { const salt = rand(16); return `pbkdf2$${PBKDF2_ITER}$${b64u(salt)}$${b64u(await pbkdf2(pw, salt, PBKDF2_ITER))}`; }
+async function checkPw(pw, stored) {
+  const [alg, it, s, h] = String(stored).split('$'); if (alg !== 'pbkdf2') return false;
+  const a = await pbkdf2(pw, unb64u(s), +it), b = unb64u(h); if (a.length !== b.length) return false;
+  let d = 0; for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i]; return d === 0;
+}
+const recoveryCode = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = rand(12); let s = ''; for (let i = 0; i < 12; i++) { s += A[r[i] % A.length]; if (i % 4 === 3 && i < 11) s += '-'; } return s; };
+const now = () => Math.floor(Date.now() / 1000);
+const cleanEmail = e => String(e || '').trim().toLowerCase();
+const okPw = p => typeof p === 'string' && p.length >= 8 && p.length <= 128;
+
+class HttpErr extends Error { constructor(status, code, msg) { super(msg); this.status = status; this.code = code; } }
+const bad = (code, msg, status = 400) => { throw new HttpErr(status, code, msg); };
+
+export class Acct extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env); this.sql = ctx.storage.sql; this.env = env;
+    ctx.blockConcurrencyWhile(async () => this.migrate());
+  }
+  migrate() {
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS users(
+      id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, pw TEXT NOT NULL, nick TEXT NOT NULL, nick_key TEXT UNIQUE NOT NULL,
+      pet TEXT NOT NULL, xp INTEGER NOT NULL DEFAULT 0, coins INTEGER NOT NULL DEFAULT 0, games INTEGER NOT NULL DEFAULT 0, wins INTEGER NOT NULL DEFAULT 0,
+      eh TEXT NOT NULL DEFAULT 'none', eg TEXT NOT NULL DEFAULT 'none', et TEXT NOT NULL DEFAULT 'none', ec TEXT NOT NULL DEFAULT '',
+      rec TEXT, fails INTEGER NOT NULL DEFAULT 0, lock_until INTEGER NOT NULL DEFAULT 0, imported INTEGER NOT NULL DEFAULT 0,
+      last_result INTEGER NOT NULL DEFAULT 0, last_gid TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, seen INTEGER NOT NULL)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS owned(uid INTEGER NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(uid, kind, id))`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS sessions(tok TEXT PRIMARY KEY, uid INTEGER NOT NULL, exp INTEGER NOT NULL)`);
+    this.sql.exec(`CREATE INDEX IF NOT EXISTS sessions_uid ON sessions(uid)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS friends(a INTEGER NOT NULL, b INTEGER NOT NULL, st TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(a, b))`); // st: 'req'(a가 b에게 신청) | 'ok'
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS rl(k TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL)`);
+  }
+  one(q, ...a) { const r = this.sql.exec(q, ...a).toArray(); return r[0] || null; }
+  all(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
+
+  async fetch(req) {
+    const url = new URL(req.url), path = url.pathname.replace(/^\/api\//, '');
+    try {
+      const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
+      const ip = req.headers.get('CF-Connecting-IP') || '';
+      const tok = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+      const out = await this.route(req.method, path, body, tok, ip, url);
+      return Response.json(out);
+    } catch (e) {
+      if (e instanceof HttpErr) return Response.json({ error: e.code, msg: e.message }, { status: e.status });
+      console.error(e); return Response.json({ error: 'server', msg: '서버 오류가 났어요' }, { status: 500 });
+    }
+  }
+
+  async auth(tok) {
+    if (!tok || tok.length > 100) bad('login', '로그인이 필요해요', 401);
+    const s = this.one('SELECT uid, exp FROM sessions WHERE tok = ?', await sha(tok));
+    if (!s || s.exp < now()) bad('login', '로그인이 끝났어요. 다시 로그인해 주세요', 401);
+    if (s.exp - now() < (SESSION_DAYS - 1) * 86400) this.sql.exec('UPDATE sessions SET exp = ? WHERE tok = ?', now() + SESSION_DAYS * 86400, await sha(tok));
+    const u = this.one('SELECT * FROM users WHERE id = ?', s.uid); if (!u) bad('login', '계정이 없어요', 401);
+    this.sql.exec('UPDATE users SET seen = ? WHERE id = ?', now(), u.id);
+    return u;
+  }
+  async newSession(uid) { const t = b64u(rand(32)); this.sql.exec('INSERT INTO sessions(tok, uid, exp) VALUES(?, ?, ?)', await sha(t), uid, now() + SESSION_DAYS * 86400); return t; }
+  me(u) {
+    u = this.one('SELECT * FROM users WHERE id = ?', u.id);
+    const own = this.all('SELECT kind, id FROM owned WHERE uid = ?', u.id);
+    return { email: u.email, nick: u.nick, pet: u.pet, pets: own.filter(o => o.kind === 'pet').map(o => o.id), items: own.filter(o => o.kind === 'item').map(o => o.id),
+      equip: { h: u.eh, g: u.eg, t: u.et, c: u.ec }, xp: u.xp, lv: C.lvOf(u.xp), coins: u.coins, games: u.games, wins: u.wins, created: u.created };
+  }
+  pub(u) { return { nick: u.nick, pet: u.pet, lv: C.lvOf(u.xp), c: u.ec }; } // 다른 사람에게 보이는 것(이메일 없음)
+  limit(k, max, sec) {
+    if (Math.random() < 0.05) this.sql.exec('DELETE FROM rl WHERE until < ?', now()); // 지난 접속 기록은 지워요(IP는 1시간 넘게 남지 않아요)
+    const r = this.one('SELECT n, until FROM rl WHERE k = ?', k), t = now();
+    if (!r || r.until < t) { this.sql.exec('INSERT OR REPLACE INTO rl(k, n, until) VALUES(?, 1, ?)', k, t + sec); return; }
+    if (r.n >= max) bad('slow', '잠시 뒤에 다시 해 주세요', 429);
+    this.sql.exec('UPDATE rl SET n = n + 1 WHERE k = ?', k);
+  }
+  nickCheck(nick, selfId = 0) {
+    nick = String(nick || '').trim();
+    if (!NICK_RE.test(nick)) bad('nick', '닉네임은 2~10자, 한글·영문·숫자·_ 만 돼요');
+    const key = nick.toLowerCase(); if (RESERVED.includes(key)) bad('nick', '쓸 수 없는 닉네임이에요');
+    const o = this.one('SELECT id FROM users WHERE nick_key = ?', key); if (o && o.id !== selfId) bad('nick_taken', '이미 쓰는 닉네임이에요', 409);
+    return [nick, key];
+  }
+
+  async route(m, p, b, tok, ip, url) {
+    // ── 가입: 이메일·비밀번호 → 닉네임 → 대표펫 (한 번에 보내요)
+    if (m === 'POST' && p === 'signup') {
+      if (b.age14 !== true) bad('age', '만 14세 이상만 가입할 수 있어요. 14세 미만은 가입 없이 이 기기에서 놀 수 있어요');
+      if (b.agree !== true) bad('agree', '개인정보 수집·이용에 동의해야 가입할 수 있어요');
+      const email = cleanEmail(b.email); if (!EMAIL_RE.test(email)) bad('email', '이메일 주소를 확인해 주세요');
+      if (!okPw(b.password)) bad('pw', '비밀번호는 8자 이상이에요');
+      const [nick, key] = this.nickCheck(b.nick);
+      if (!C.FIRST_PETS.includes(b.pet)) bad('pet', '대표펫을 골라 주세요');
+      if (this.one('SELECT id FROM users WHERE email = ?', email)) bad('email_taken', '이미 가입된 이메일이에요', 409);
+      if (ip) this.limit('su:' + ip, SIGNUP_PER_IP_HOUR, 3600);
+      const pw = await hashPw(b.password), rec = recoveryCode(), t = now();
+      // 폰에 있던 기록 옮기기(한 번만, 한도 안에서)
+      let xp = 0, coins = 0, items = [];
+      if (b.import && typeof b.import === 'object') {
+        xp = Math.max(0, Math.min(C.LV_NEED[C.IMPORT_MAX_LV] || 0, Math.floor(+b.import.xp || 0)));
+        coins = Math.max(0, Math.min(C.IMPORT_MAX_COINS, Math.floor(+b.import.coins || 0)));
+        items = [...new Set(Array.isArray(b.import.items) ? b.import.items : [])].filter(i => C.ITEMS[i]).slice(0, C.IMPORT_MAX_ITEMS);
+      }
+      let uid;
+      this.ctx.storage.transactionSync(() => {
+        this.sql.exec(`INSERT INTO users(email, pw, nick, nick_key, pet, xp, coins, rec, imported, created, seen) VALUES(?,?,?,?,?,?,?,?,?,?,?)`, email, pw, nick, key, b.pet, xp, coins, null, b.import ? 1 : 0, t, t);
+        uid = this.one('SELECT id FROM users WHERE email = ?', email).id;
+        this.sql.exec('INSERT INTO owned(uid, kind, id, at) VALUES(?, ?, ?, ?)', uid, 'pet', b.pet, t);
+        for (const i of items) this.sql.exec('INSERT INTO owned(uid, kind, id, at) VALUES(?, ?, ?, ?)', uid, 'item', i, t);
+      });
+      this.sql.exec('UPDATE users SET rec = ? WHERE id = ?', await sha(rec.replace(/-/g, '')), uid);
+      return { token: await this.newSession(uid), recovery: rec, me: this.me({ id: uid }) };
+    }
+    if (m === 'GET' && p === 'nick-ok') { try { this.nickCheck(url.searchParams.get('n')); return { ok: true }; } catch (e) { return { ok: false, msg: e.message }; } }
+    if (m === 'POST' && p === 'login') {
+      const email = cleanEmail(b.email), u = this.one('SELECT * FROM users WHERE email = ?', email);
+      if (ip) this.limit('li:' + ip, 30, 600);
+      if (!u) { await hashPw('dummy-' + email); bad('cred', '이메일이나 비밀번호가 맞지 않아요', 401); } // 있는 이메일인지 알 수 없게 같은 시간 쓰기
+      if (u.lock_until > now()) bad('locked', `비밀번호를 여러 번 틀려서 ${Math.ceil((u.lock_until - now()) / 60)}분 뒤에 다시 할 수 있어요`, 429);
+      if (!(await checkPw(String(b.password || ''), u.pw))) {
+        const f = u.fails + 1; this.sql.exec('UPDATE users SET fails = ?, lock_until = ? WHERE id = ?', f >= FAIL_MAX ? 0 : f, f >= FAIL_MAX ? now() + FAIL_LOCK_MIN * 60 : 0, u.id);
+        bad('cred', '이메일이나 비밀번호가 맞지 않아요', 401);
+      }
+      this.sql.exec('UPDATE users SET fails = 0, lock_until = 0, seen = ? WHERE id = ?', now(), u.id);
+      this.sql.exec('DELETE FROM sessions WHERE exp < ?', now());
+      return { token: await this.newSession(u.id), me: this.me(u) };
+    }
+    if (m === 'POST' && p === 'recover') { // 비밀번호 잊음: 가입 때 받은 복구 코드로 새 비밀번호
+      const email = cleanEmail(b.email), u = this.one('SELECT * FROM users WHERE email = ?', email);
+      if (ip) this.limit('rc:' + ip, 10, 3600);
+      if (!u || !u.rec || u.rec !== await sha(String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''))) bad('code', '이메일이나 복구 코드가 맞지 않아요', 401);
+      if (!okPw(b.password)) bad('pw', '비밀번호는 8자 이상이에요');
+      const rec = recoveryCode();
+      this.sql.exec('UPDATE users SET pw = ?, rec = ?, fails = 0, lock_until = 0 WHERE id = ?', await hashPw(b.password), await sha(rec.replace(/-/g, '')), u.id);
+      this.sql.exec('DELETE FROM sessions WHERE uid = ?', u.id);
+      return { token: await this.newSession(u.id), recovery: rec, me: this.me(u) };
+    }
+
+    const u = await this.auth(tok);
+    if (m === 'GET' && p === 'me') return { me: this.me(u) };
+    if (m === 'POST' && p === 'logout') { this.sql.exec('DELETE FROM sessions WHERE tok = ?', await sha(tok)); return { ok: true }; }
+    if (m === 'POST' && p === 'nick') { const [nick, key] = this.nickCheck(b.nick, u.id); this.sql.exec('UPDATE users SET nick = ?, nick_key = ? WHERE id = ?', nick, key, u.id); return { me: this.me(u) }; }
+    if (m === 'POST' && p === 'pet') { // 대표펫 바꾸기(가진 펫만)
+      if (!this.one('SELECT 1 AS x FROM owned WHERE uid = ? AND kind = ? AND id = ?', u.id, 'pet', String(b.sp))) bad('locked', '아직 없는 펫이에요');
+      this.sql.exec('UPDATE users SET pet = ? WHERE id = ?', String(b.sp), u.id); return { me: this.me(u) };
+    }
+    if (m === 'POST' && p === 'buy') { // 펫·아이템 사기: 코인 차감과 잠금 해제를 한 번에
+      const kind = b.kind === 'pet' ? 'pet' : b.kind === 'item' ? 'item' : bad('kind', '살 수 없는 물건이에요');
+      const id = String(b.id || ''), price = kind === 'pet' ? (C.PETS.includes(id) ? C.PET_PRICE : null) : C.ITEMS[id];
+      if (price == null) bad('id', '없는 물건이에요');
+      const cost = kind === 'item' && !(this.env && this.env.ITEM_PRICES === '1') ? 0 : price; // 모자·안경·넥타이는 지금 무료(ITEM_PRICES="1"로 켜면 값을 받아요). 펫은 늘 1,000코인
+      this.ctx.storage.transactionSync(() => {
+        if (this.one('SELECT 1 AS x FROM owned WHERE uid = ? AND kind = ? AND id = ?', u.id, kind, id)) bad('owned', '이미 가지고 있어요', 409);
+        const left = this.one('SELECT coins FROM users WHERE id = ?', u.id).coins;
+        if (left < cost) bad('coins', `코인이 ${cost - left}개 모자라요`, 402);
+        this.sql.exec('UPDATE users SET coins = coins - ? WHERE id = ?', cost, u.id);
+        this.sql.exec('INSERT INTO owned(uid, kind, id, at) VALUES(?, ?, ?, ?)', u.id, kind, id, now());
+      });
+      return { me: this.me(u), paid: cost };
+    }
+    if (m === 'POST' && p === 'equip') { // 착용: 가진 것만
+      const e = b.equip || {}, set = {};
+      for (const k of ['h', 'g', 't']) if (e[k] !== undefined) { const v = String(e[k]); if (v !== 'none' && !this.one('SELECT 1 AS x FROM owned WHERE uid = ? AND kind = ? AND id = ?', u.id, 'item', v)) bad('locked', '아직 없는 아이템이에요'); set[k] = v; }
+      if (e.c !== undefined) { if (!/^(#[0-9a-fA-F]{6})?$/.test(String(e.c))) bad('color', '색 값이 이상해요'); set.c = String(e.c); }
+      for (const k in set) this.sql.exec(`UPDATE users SET e${k} = ? WHERE id = ?`, set[k], u.id);
+      return { me: this.me(u) };
+    }
+    if (m === 'POST' && p === 'result') { // 한 판 끝: 경험치·코인 받기(서버가 한도 안에서 계산)
+      const t = now(), gid = String(b.gid || '').slice(0, 40);
+      if (!gid) bad('gid', '판 번호가 없어요');
+      if (gid === u.last_gid) return { me: this.me(u), dup: true };
+      if (t - u.last_result < C.RESULT_GAP_SEC) bad('slow', '판 결과를 너무 자주 보냈어요', 429);
+      let coins = 0, win = 0;
+      if (b.mode === 'team') { win = b.win ? 1 : 0; coins = win ? C.COIN_TEAM_WIN : C.COIN_TEAM_LOSE; }
+      else { const pl = Math.floor(+b.place || 99); coins = pl >= 1 && pl <= 3 ? C.COIN_SOLO[pl - 1] : b.alive ? C.COIN_SURVIVE : C.COIN_OUT; win = pl === 1 ? 1 : 0; }
+      const bx = b.box || {}; let box = 0; for (const k in C.COIN_BOX) box += Math.max(0, Math.min(50, Math.floor(+bx[k] || 0))) * C.COIN_BOX[k];
+      coins += Math.min(C.COIN_BOX_MAX, box);
+      const xpGain = Math.max(0, Math.min(C.XP_MAX_GAME, Math.floor(+b.xp || 0)));
+      const lv0 = C.lvOf(u.xp), lv1 = C.lvOf(u.xp + xpGain), lvCoins = Math.max(0, lv1 - lv0) * C.COIN_PER_LV;
+      this.sql.exec('UPDATE users SET xp = xp + ?, coins = coins + ?, games = games + 1, wins = wins + ?, last_result = ?, last_gid = ? WHERE id = ?', xpGain, coins + lvCoins, win, t, gid, u.id);
+      return { me: this.me(u), got: { xp: xpGain, coins, lvUp: lv1 - lv0, lvCoins } };
+    }
+    if (m === 'GET' && p === 'friends') {
+      const ok = this.all(`SELECT u.* FROM friends f JOIN users u ON u.id = f.b WHERE f.a = ? AND f.st = 'ok' ORDER BY u.nick`, u.id).map(x => this.pub(x));
+      const inc = this.all(`SELECT u.* FROM friends f JOIN users u ON u.id = f.a WHERE f.b = ? AND f.st = 'req'`, u.id).map(x => this.pub(x));
+      const out = this.all(`SELECT u.* FROM friends f JOIN users u ON u.id = f.b WHERE f.a = ? AND f.st = 'req'`, u.id).map(x => this.pub(x));
+      return { friends: ok, incoming: inc, outgoing: out };
+    }
+    if (m === 'POST' && p === 'friends') {
+      const o = this.one('SELECT * FROM users WHERE nick_key = ?', String(b.nick || '').trim().toLowerCase());
+      if (!o) bad('nobody', '그런 닉네임이 없어요', 404); if (o.id === u.id) bad('self', '나는 친구로 추가할 수 없어요');
+      const ab = this.one('SELECT st FROM friends WHERE a = ? AND b = ?', u.id, o.id), ba = this.one('SELECT st FROM friends WHERE a = ? AND b = ?', o.id, u.id);
+      if (b.act === 'add') {
+        if (ab && ab.st === 'ok') return { ok: true, st: 'ok' };
+        const n = this.one(`SELECT COUNT(*) AS n FROM friends WHERE a = ?`, u.id).n; if (n >= FRIENDS_MAX) bad('full', `친구는 ${FRIENDS_MAX}명까지예요`);
+        if (ba && ba.st === 'req') { // 상대가 먼저 신청했으면 바로 친구
+          this.ctx.storage.transactionSync(() => { this.sql.exec(`INSERT OR REPLACE INTO friends(a, b, st, at) VALUES(?, ?, 'ok', ?)`, u.id, o.id, now()); this.sql.exec(`UPDATE friends SET st = 'ok' WHERE a = ? AND b = ?`, o.id, u.id); });
+          return { ok: true, st: 'ok' };
+        }
+        this.limit('fr:' + u.id, 30, 3600);
+        this.sql.exec(`INSERT OR REPLACE INTO friends(a, b, st, at) VALUES(?, ?, 'req', ?)`, u.id, o.id, now()); return { ok: true, st: 'req' };
+      }
+      if (b.act === 'accept') {
+        if (!ba || ba.st !== 'req') bad('noreq', '받은 친구 신청이 없어요');
+        this.ctx.storage.transactionSync(() => { this.sql.exec(`INSERT OR REPLACE INTO friends(a, b, st, at) VALUES(?, ?, 'ok', ?)`, u.id, o.id, now()); this.sql.exec(`UPDATE friends SET st = 'ok' WHERE a = ? AND b = ?`, o.id, u.id); });
+        return { ok: true, st: 'ok' };
+      }
+      if (b.act === 'remove' || b.act === 'decline') { this.sql.exec('DELETE FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)', u.id, o.id, o.id, u.id); return { ok: true, st: 'none' }; }
+      bad('act', '알 수 없는 요청이에요');
+    }
+    if (m === 'POST' && p === 'password') {
+      if (!(await checkPw(String(b.old || ''), u.pw))) bad('cred', '지금 비밀번호가 맞지 않아요', 401);
+      if (!okPw(b.password)) bad('pw', '비밀번호는 8자 이상이에요');
+      this.sql.exec('UPDATE users SET pw = ? WHERE id = ?', await hashPw(b.password), u.id);
+      const keep = await sha(tok); this.sql.exec('DELETE FROM sessions WHERE uid = ? AND tok != ?', u.id, keep); // 다른 기기는 로그아웃
+      return { ok: true };
+    }
+    if (m === 'POST' && p === 'delete') { // 탈퇴: 모든 기록 지우기
+      if (!(await checkPw(String(b.password || ''), u.pw))) bad('cred', '비밀번호가 맞지 않아요', 401);
+      this.ctx.storage.transactionSync(() => {
+        this.sql.exec('DELETE FROM owned WHERE uid = ?', u.id); this.sql.exec('DELETE FROM sessions WHERE uid = ?', u.id);
+        this.sql.exec('DELETE FROM friends WHERE a = ? OR b = ?', u.id, u.id); this.sql.exec('DELETE FROM users WHERE id = ?', u.id);
+      });
+      return { ok: true };
+    }
+    bad('notfound', '없는 요청이에요', 404);
+  }
+}

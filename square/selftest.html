@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>서버 자체 점검</title>
+<style>body{font:14px/1.5 system-ui,sans-serif;margin:12px;background:#fffdf8}pre{white-space:pre-wrap}button{font:inherit;padding:8px 14px;border-radius:10px;border:0;background:#7fc8ff;font-weight:700}</style>
+</head><body>
+<h3>알파카 서버 자체 점검</h3>
+<p>광장 두 연결, 방 목록, 친구 방 중계, 계정 서버를 이 주소의 진짜 서버로 확인해요. 계정 점검은 시험 계정 2개를 만들고 끝나면 지워요.</p>
+<button id="go">점검 시작</button> <label><input type="checkbox" id="acct" checked> 계정 서버도</label>
+<pre id="out"></pre>
+<script src="plaza.js?v=2"></script>
+<script>
+const out = document.getElementById('out'); let fail = 0;
+const log = t => { out.textContent += t + '\n'; };
+const check = (ok, what, extra) => { log((ok ? 'ok   ' : 'FAIL ') + what + (extra ? '  ' + extra : '')); if (!ok) fail++; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const until = async (f, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (f()) return true; await sleep(100); } return f(); };
+async function plaza() {
+  const NS = 'aoxt'; // 시험 전용(시험판·웹판 광장과 안 섞임)
+  const mk = (n, x) => { const L = { add: [], move: [], gone: [], rooms: null, emo: [] }; const P = AoxPlaza.connect({ ns: NS, me: { n, sp: 'alpaca', c: '#ffffff', lv: 1 }, x, z: 0, d: 0, on: { add: (id, i) => L.add.push(i.n), move: (id, x) => L.move.push(x), gone: id => L.gone.push(id), rooms: r => L.rooms = r, emo: (id, k) => L.emo.push(k) } }); P.L = L; return P; };
+  const n1 = '점검A' + Math.floor(Math.random() * 900 + 100), n2 = '점검B' + Math.floor(Math.random() * 900 + 100);
+  const A = mk(n1, 0), B = mk(n2, 4); let t0 = Date.now();
+  check(await until(() => A.L.add.includes(n2) && B.L.add.includes(n1), 8000), '광장: 두 연결이 서로 보임', (Date.now() - t0) + 'ms');
+  t0 = Date.now(); B.move(6.5, 1, 0.3); check(await until(() => A.L.move.includes(6.5), 4000), '광장: 움직임이 전달됨', (Date.now() - t0) + 'ms');
+  B.emo('👍'); check(await until(() => A.L.emo.includes('👍'), 3000), '광장: 이모지 전달');
+  const code = 'T' + Math.random().toString(36).slice(2, 6).toUpperCase();
+  A.announceRoom({ c: code, n: '점검 방', p: 1, mx: 12, lk: false, md: 'solo', st: 'wait' });
+  check(await until(() => B.L.rooms && B.L.rooms.some(r => r.c === code), 4000), '방 목록: 방장이 올린 방이 보임');
+  A.close(); check(await until(() => B.L.gone.length > 0 && B.L.rooms && !B.L.rooms.some(r => r.c === code), 5000), '광장: 나가면 사라지고 방도 목록에서 빠짐');
+  B.close();
+}
+async function relay() {
+  const base = location.origin.replace(/^http/, 'ws'), room = 'zt' + Math.random().toString(36).slice(2, 6);
+  const open = () => new Promise((res, rej) => { const w = new WebSocket(base + '/ws?room=' + room); w.got = []; w.onmessage = e => w.got.push(e.data); w.onopen = () => res(w); w.onerror = () => rej(new Error('ws')); });
+  const h = await open(), g = await open(), hp = await open();
+  h.send(JSON.stringify({ s: 'aox1/' + room + '/h' })); g.send(JSON.stringify({ s: 'aox1/' + room + '/c/g1' })); hp.send(JSON.stringify({ s: 'aox1p/' + room + '/h' })); await sleep(400);
+  let t0 = Date.now(); g.send(JSON.stringify({ p: 'aox1/' + room + '/h', d: '{"hi":1}' }));
+  check(await until(() => h.got.some(m => m.includes('hi')), 4000), '친구 방 중계: 손님 → 방장', (Date.now() - t0) + 'ms');
+  t0 = Date.now(); h.send(JSON.stringify({ p: 'aox1/' + room + '/c/g1', d: '{"t":"_ok"}' }));
+  check(await until(() => g.got.some(m => m.includes('_ok')), 4000), '친구 방 중계: 방장 → 손님', (Date.now() - t0) + 'ms');
+  check(!hp.got.length, '친구 방 중계: 시험판(aox1p)과 웹판(aox1)은 같은 방 코드여도 안 섞임');
+  h.send('ping'); check(await until(() => h.got.includes('pong'), 3000), '친구 방 중계: 연결 확인(ping→pong)');
+  for (const w of [h, g, hp]) w.close();
+}
+async function accounts() {
+  const call = async (path, body, tok) => { const t = Date.now(); const r = await fetch('/api/' + path, { method: body ? 'POST' : 'GET', headers: Object.assign({ 'Content-Type': 'application/json' }, tok ? { Authorization: 'Bearer ' + tok } : {}), body: body ? JSON.stringify(body) : undefined }); const j = await r.json().catch(() => ({})); j._s = r.status; j._ms = Date.now() - t; return j; };
+  const R = Math.random().toString(36).slice(2, 7), pw = 'Zt' + R + '!9x';
+  let r = await call('signup', { email: `selftest-a-${R}@example.com`, password: pw, nick: '점검' + R.slice(0, 4), pet: 'fox', age14: true, agree: true });
+  check(r._s === 200 && r.token && r.me.pets.join() === 'fox', '계정: 가입(이메일→닉네임→대표펫), 고른 펫만 가짐', r._ms + 'ms ' + (r.msg || ''));
+  if (r._s !== 200) return; const A = r.token, nA = r.me.nick;
+  r = await call('signup', { email: `selftest-b-${R}@example.com`, password: pw, nick: '점검' + R.slice(1, 5) + 'b', pet: 'cat', age14: true, agree: true }); const B = r.token, nB = r.me && r.me.nick;
+  r = await call('login', { email: `selftest-a-${R}@example.com`, password: pw }); check(r._s === 200 && r.me.nick === nA, '계정: 로그인(다른 기기처럼 새 토큰)', r._ms + 'ms');
+  const A2 = r.token;
+  r = await call('buy', { kind: 'pet', id: 'wolf' }, A2); check(r._s === 402, '계정: 코인이 없으면 펫 못 삼(서버가 막음)');
+  r = await call('buy', { kind: 'item', id: 'hm1' }, A2); check(r._s === 200 && r.paid === 0 && r.me.items.includes('hm1'), '계정: 모자는 무료로 받아 저장');
+  r = await call('equip', { equip: { h: 'hm1' } }, A); check(r._s === 200 && r.me.equip.h === 'hm1', '계정: 착용 저장(처음 기기에서도 보임)');
+  r = await call('friends', { act: 'add', nick: nB }, A); r = await call('friends', { act: 'accept', nick: nA }, B);
+  r = await call('friends', null, A2); check(r.friends && r.friends.length === 1 && r.friends[0].nick === nB && !JSON.stringify(r).includes('@'), '계정: 친구목록 저장, 이메일은 안 보임');
+  r = await call('delete', { password: pw }, A); const d2 = await call('delete', { password: pw }, B);
+  check(r._s === 200 && d2._s === 200, '계정: 시험 계정 2개 지움');
+}
+document.getElementById('go').onclick = async () => {
+  out.textContent = ''; fail = 0; log('주소: ' + location.origin + '  ' + new Date().toISOString());
+  for (const [name, f] of [['광장', plaza], ['중계', relay], ['계정', accounts]]) {
+    if (name === '계정' && !document.getElementById('acct').checked) continue;
+    try { await f(); } catch (e) { check(false, name + ' 점검 중 오류', String(e)); }
+  }
+  log(fail ? `\n${fail}개 실패` : '\n모두 통과');
+};
+</script>
+</body></html>
