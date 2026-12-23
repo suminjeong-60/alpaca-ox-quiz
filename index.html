@@ -415,7 +415,7 @@ body.cover #lobby>*{visibility:hidden}
 #rRoom #roster li.me{box-shadow:inset 0 0 0 2px var(--o)}#rRoom #roster li.ai{background:#f3f1f7}
 #rRoom #roster li.tB .ic{box-shadow:inset 0 0 0 3px #3a3840}#rRoom #roster li.tW .ic{box-shadow:inset 0 0 0 3px #cfc7dd}
 #rRoom #roster li .addFr{font:10px Jua,sans-serif;padding:0 4px;min-height:0;border-radius:6px;margin-top:1px}#rRoom #roster li .frd{font:10px Jua,sans-serif;color:#fff;background:#ff8fa3;border-radius:5px;padding:0 4px}
-#rRoom .rSide{display:flex;flex-direction:column;gap:6px;min-height:0;overflow:hidden}
+#rRoom .rSide{display:flex;flex-direction:column;gap:6px;min-height:0}#lobby.underRoom,#lbPop.underRoom{visibility:hidden}
 #rRoom .rTop{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 #rRoom .rTop{flex-wrap:nowrap}#rRoom .rTop>button{min-height:36px;padding:4px 12px;font-size:14px;flex:0 1 auto;width:auto;margin:0}#rRoom .rTop #start.main,#rRoom .rTop #readyBtn.main{font-size:14px}
 #rRoom .rTop #teamBox{display:flex;align-items:center;gap:4px}#rRoom .rTop #teamBox.hide{display:none}#rRoom .rTop .ctlL{font-size:12px;white-space:nowrap}#rRoom .rTop .seg button{min-height:32px;padding:2px 8px;font-size:13px}
@@ -547,29 +547,23 @@ body.cover #lobby>*{visibility:hidden}
   <div id="rank"></div>
   <h3>규칙</h3>
   <ul class="rules">
-    <li>문제를 4초 읽고, 10초 안에 O 땅(왼쪽)이나 X 땅(오른쪽)으로 가요.</li>
-    <li>틀린 쪽과 가운데 길에 있으면 떨어져요.</li>
-    <li>정답 칸에 가장 먼저 들어가 계속 버틴 알파카가 그 판 1등이고, 카드 3장 중 하나를 뽑아요. 카드는 다음 판 시작에 저절로 써져요.</li>
-    <li>카드: 1회 무적, 전체 생존, 반대로 보내기, 1등 날리기, 목줄, 덩치 커지기, 속도 2배, 관통, 종목 고르기, 얼음, 보물상자 5개, 공포, 맵 선택(다음 문제부터 경기장을 골라요), 컨닝페이퍼(다음 문제 정답을 나만 미리 봐요), 부활(탈락한 캐릭터 한 명 살리기), 꽝.</li>
-    <li>히든 스테이지: 4번과 5번 문제 사이엔 올라타자(흰 바닥에 직사각형 얼음 덩이가 생기고, 얼음엔 점프로만 올라가요. 누가 있는 자리로 점프하면 그 캐릭터는 부딪힌 방향으로 1칸 날아가고, 점프한 캐릭터는 원래 칸으로 떨어지며 둘 다 2초 마비돼요. 얼음 칸은 살아남은 수에서 10분의 1(반올림)을 뺀 만큼이라 못 올라간 캐릭터는 모두 떨어져요), 9번과 10번 문제 사이엔 거대 보물상자(20번 공격하면 금·은·동 코인이 쏟아져요. 금 5, 은 3, 동 1 경험치를 게임이 끝나면 더해 줘요. 탈락해도 받아요). 히든 스테이지엔 퀴즈가 없어요.</li>
-    <li>AI는 모두 알파카예요.</li>
-    <li>팀전: 흑·백 두 팀으로 나뉘어요. 누구든 한 판 1등을 하면 그 팀 전원이 1등 점수를 받아요. 팀원 점수를 합해 이긴 팀 전원은 개인전 2등과 같은 150P를 받아요. 팀은 이름표 색으로 구분해요.</li>
-    <li>문제마다 보물상자가 나와요. 밀기나 마비 공격을 합쳐 3번 맞으면 열려 하트가 나오고, 하트를 먼저 얻으면 그 문제는 무조건 살아남고 카드도 한 장 받아요(꽝이 나올 확률은 두 배, 1회 무적은 안 나와요). 그 카드는 다음 문제에 발동해요.</li>
-    <li>Q(폰은 점프 버튼)로 바라보는 앞 칸에 점프해요. 앞에 알파카가 있으면 밟고 빈 칸까지 넘어가요. 그 끝이 벽 밖이면 떨어져 탈락이에요(1초마다). 뱁새는 점프 중에 한 번 더 점프할 수 있어요.</li>
-    <li>얼음 카드는 다음 문제가 끝나기 전에 '얼음 카드 쓰기'를 눌러 한 명을 얼려요. 언 알파카는 움직이지도, 밀리지도 않아요. 안 쓰면 사라져요.</li>
-    <li>경기장 7곳 중 하나가 무작위로 나와요. 정글은 먹구름 번개(3초 못 움직임), 심해는 옆에서 쓸고 가는 물기둥(3초 마비, 1칸 밀림), 사막은 오아시스(밟으면 3초 마비), 동굴은 블랙홀(다른 블랙홀로 나오고 3초 느려짐), 바닷가는 따가운 햇빛(5초 느려짐), 광화문은 독수리, 사이버펑크는 인형뽑기 집게(한 명을 9×9칸 안 아무 데나 옮겨요).</li>
-    <li>친구와 함께: 방을 만들고 방 코드나 링크를 보내면 친구가 들어와요. 방장 기기가 게임을 진행해요.</li>
-    <li>방향키로 움직이고 E(또는 스페이스)로 뒷발차기를 해요. 뒤에 있는 알파카가 2칸 밀려나요(뒤가 막히면 1칸, 1초마다). 덩치가 커진 알파카는 뒤쪽 위·가운데·아래 3칸의 알파카를 한 번에 차요.</li>
-    <li>캐릭터 6종: 알파카(뒷발차기·침뱉기), 고양이(냥냥펀치·하악질), 비숑(오줌싸기·짖기), 뱁새(날개치기·부리쪼기), 도마뱀(올라타기·낼름), 두더지(땅속으로·나오기). E·W 또는 오른쪽 아래 두 버튼으로 써요.</li>
-    <li>R키나 조이스틱 위 "뒤로 돌기" 버튼을 누르면 그 자리에서 바로 뒤로 돌아요. 뒷발차기할 방향을 맞출 때 편해요.</li>
-    <li>탈락하면 관전해요. 살아 있는 알파카를 누르거나 ◀ ▶로 골라 그 알파카를 따라 볼 수 있어요.</li>
-    <li>정답을 맞힌 알파카는 다음 문제가 시작될 때까지 두 발로 서서 알파카 댄스를 춰요.</li>
-    <li>W로 침을 뱉어요. 앞쪽 3칸 안에서 처음 맞은 알파카는 5초 동안 땀을 흘리며 모든 기술과 점프를 못 해요(침은 2초마다).</li>
-    <li>폰에서는 조이스틱을 살짝 밀면 방향만 바뀌고, 끝까지 밀면 움직여요.</li>
-    <li>답을 고르는 동안 정답 칸에 가장 먼저 들어가 버티는 알파카가 금색으로 반짝여요. 1등이 바뀌면 금색도 옮겨 가요.</li>
-    <li>끝까지 살아남으면 100포인트, 점수 1·2·3등은 100·50·20포인트를 더 받아요. 모두 탈락하면 그 자리에서 게임이 끝나고, 가장 늦게 탈락한 순서(같으면 점수 순)로 1·2·3등이 100·50·20포인트를 받아요.</li>
+    <li>문제를 4초 읽고, 10초 안에 O 땅(왼쪽)이나 X 땅(오른쪽)으로 가요. 틀린 쪽이나 가운데 길에 있으면 떨어져요.</li>
+    <li>한 방은 100명이에요. 사람이 모자라면 AI가 채우고, AI는 15마리 중 무작위로 나와요. 이름표에는 레벨 대신 "AI"가 떠요.</li>
+    <li>캐릭터 15마리: 알파카·고양이·비숑·뱁새·도마뱀·두더지·펭귄·여우·늑대·토끼·캥거루·낙타·뱀·거북이·다람쥐. 마리마다 기술 두 개를 써요(E·W 또는 오른쪽 아래 두 버튼). 설명은 캐릭터를 고르면 보여요.</li>
+    <li>마비·침묵은 모두 2초예요. 다시 맞아도 2초를 넘지 않아요. 마비·침묵 기술은 3초마다 쓸 수 있어요. 밀기 기술은 1초마다예요.</li>
+    <li>Q(폰은 점프 버튼)로 바라보는 앞 칸에 점프해요. 앞에 캐릭터가 있으면 밟고 빈 칸까지 넘어가요. 그 끝이 벽 밖이면 떨어져 탈락이에요. 뱁새는 점프 중에 한 번 더 뛰어요.</li>
+    <li>펭귄의 눈사람은 그 문제 동안만 길을 막아요. 밀기로 부수면 부순 캐릭터가 3초 동안 얼어요.</li>
+    <li>정답 칸에 가장 먼저 들어가 끝까지 버틴 캐릭터가 그 판 1등이고, 카드 3장 중 하나를 뽑아 다음 판 시작에 써요.</li>
+    <li>카드: 1회 무적, 전체 생존, 반대로 보내기, 1등 날리기, 목줄, 덩치 커지기, 속도 2배, 관통, 종목 고르기, 얼음, 보물상자 5개, 공포, 맵 선택, 컨닝페이퍼, 부활, 히든 스테이지, 꽝.</li>
+    <li>히든 스테이지는 카드로 나와요. 그 카드가 나오면 다음 판이 올라타자(얼음 덩이에 점프로 올라가기)·거대 보물상자(20번 공격하면 금·은·동 코인)·축구 중 하나가 돼요.</li>
+    <li>문제마다 보물상자가 나와요. 공격을 합쳐 3번 맞으면 열려 하트가 나오고, 하트를 먼저 얻으면 그 문제는 살아남고 카드도 한 장 받아요.</li>
+    <li>경기장 7곳 중 하나가 무작위로 나와요: 정글(번개), 심해(물기둥), 사막(오아시스), 동굴(블랙홀), 바닷가(따가운 햇빛), 광화문(독수리), 사이버펑크(인형뽑기 집게).</li>
+    <li>코인: 한 판이 끝나면 개인전 1·2·3등 50·40·30, 끝까지 생존 20, 탈락 10이에요. 팀전은 이긴 팀 40, 진 팀 10이에요. 상자 하트 10, 거대 상자 금 5·은 3·동 1, 레벨이 오르면 100을 더 받아요. 베타 동안 상점은 무료예요.</li>
+    <li>팀전: 흑·백 두 팀이에요. 누구든 한 판 1등을 하면 그 팀 전원이 1등 점수를 받고, 점수를 합해 이긴 팀이 이겨요. 팀은 이름표 색으로 구분해요.</li>
+    <li>친구와 함께: 방을 만들고 방 코드나 링크를 보내면 친구가 들어와요. 공개 방은 방 찾기에서 바로, 비공개 방은 암호를 알아야 들어와요.</li>
+    <li>폰에서는 조이스틱을 살짝 밀면 방향만 바뀌고, 끝까지 밀면 움직여요. 탈락하면 살아 있는 캐릭터를 골라 따라 볼 수 있어요.</li>
   </ul>
-  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 12:10</p>
+  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 12:20</p>
   </div>
 </div>
 
@@ -605,11 +599,11 @@ body.cover #lobby>*{visibility:hidden}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="desk.js?v=12-24-1210"></script>
+<script src="desk.js?v=12-24-1220"></script>
 <script src="props/props.js?v=1"></script>
 <script src="square/plaza.js?v=2"></script>
 <script src="square/room.js?v=1"></script>
-<script src="walk.js?v=12-24-1210"></script>
-<script src="game.js?v=12-24-1210"></script>
+<script src="walk.js?v=12-24-1220"></script>
+<script src="game.js?v=12-24-1220"></script>
 </body>
 </html>
