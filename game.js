@@ -31,7 +31,7 @@ P.team = P.team === 'W' ? 'W' : 'B';
 store.friends = store.friends || {};
 const TEAMS = { B: { n: '흑', c: '#3a3840' }, W: { n: '백', c: '#f7f5f0' } };
 let view = 'main', gameMode = 'solo'; // 로비/대기방, 개인전/팀전
-const myColor = () => '#ffffff'; // 모든 캐릭터는 원래 그림의 털색 그대로(팀은 이름표 색으로 구분)
+const myColor = () => gameMode === 'team' || !P.dye ? '#ffffff' : P.dye; // 처음엔 원래 그림의 털색, 색변경에서 직접 고를 때만 입혀요(팀은 이름표 색으로 구분)
 const myRep = () => P.rep && P.rep.sp ? P.rep : { sp: P.sp || 'alpaca', color: '#ffffff', hat: P.hat, gl: P.gl, ti: P.ti };
 
 const A1 = ['말랑', '폭신', '보송', '몽실', '뽀짝', '새침', '느긋', '씩씩', '졸린', '반짝'];
@@ -244,8 +244,8 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color('#9fdcff');
 scene.fog = new THREE.Fog('#9fdcff', 45, 120);
 const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 300);
-scene.add(new THREE.HemisphereLight('#ffffff', '#5f9e45', 0.9));
-const sun = new THREE.DirectionalLight('#fff3d6', 0.7); sun.position.set(-20, 40, 25); scene.add(sun);
+scene.add(new THREE.HemisphereLight('#ffffff', '#bdb6aa', 0.85)); // 땅 색이 캐릭터 털에 묻지 않게 무채색
+const sun = new THREE.DirectionalLight('#ffffff', 0.32); sun.position.set(-20, 40, 25); scene.add(sun);
 const lam = c => new THREE.MeshLambertMaterial({ color: c });
 
 function tex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; }
@@ -584,7 +584,7 @@ SPECIES_GEO.turtle3d = { tagY: 1.22, hat: [0.76, 0.42], head: [0.52, 0.5], mouth
 SPECIES_GEO.squirrel3d = { tagY: 1.4, hat: [1.03, 0.18], head: [0.76, 0.32], mouth: 0.68, top: 1.0, sweatW: 1.6, kickTilt: 0.35 };
 SPECIES_GEO.alpaca3d = { tagY: 1.72, hat: [1.21, 0.08], head: [1.05, 0.21], mouth: 0.77, top: 1.24, sweatW: 2, kickTilt: 0.5 };
 // 불러오기 게이지용: 파일 크기(바이트). 웹사이트는 .glb, Claude 페이지는 .b64.txt
-const MODEL_BYTES = { 'alpaca-game.glb': 917680, 'alpaca-game.b64.txt': 1223576, 'cat-game.glb': 1689208, 'cat-game.b64.txt': 2252280, 'bichon-game.glb': 1592160, 'bichon-game.b64.txt': 2122880, 'bird-game.glb': 2135668, 'bird-game.b64.txt': 2847560, 'lizard-game.glb': 2080952, 'lizard-game.b64.txt': 2774604, 'mole-game.glb': 1964420, 'mole-game.b64.txt': 2619228, 'penguin-game.glb': 1520240, 'penguin-game.b64.txt': 2026988, 'fox-game.glb': 1527984, 'fox-game.b64.txt': 2037312, 'wolf-game.glb': 1589164, 'wolf-game.b64.txt': 2118888, 'rabbit-game.glb': 1472856, 'rabbit-game.b64.txt': 1963808, 'kangaroo-game.glb': 1553560, 'kangaroo-game.b64.txt': 2071416, 'camel-game.glb': 1617524, 'camel-game.b64.txt': 2156700, 'snake-game.glb': 1623636, 'snake-game.b64.txt': 2164848 , 'turtle-game.glb': 1505400, 'turtle-game.b64.txt': 2007200, 'squirrel-game.glb': 1712564, 'squirrel-game.b64.txt': 2283420 };
+const MODEL_BYTES = { 'alpaca-game.glb': 917680, 'alpaca-game.b64.txt': 1223576, 'cat-game.glb': 1689208, 'cat-game.b64.txt': 2252280, 'bichon-game.glb': 1592160, 'bichon-game.b64.txt': 2122880, 'bird-game.glb': 2135668, 'bird-game.b64.txt': 2847560, 'lizard-game.glb': 2080952, 'lizard-game.b64.txt': 2774604, 'mole-game.glb': 1964420, 'mole-game.b64.txt': 2619228, 'penguin-game.glb': 1520240, 'penguin-game.b64.txt': 2026988, 'fox-game.glb': 1527984, 'fox-game.b64.txt': 2037312, 'wolf-game.glb': 1589164, 'wolf-game.b64.txt': 2118888, 'rabbit-game.glb': 1472856, 'rabbit-game.b64.txt': 1963808, 'kangaroo-game.glb': 1553560, 'kangaroo-game.b64.txt': 2071416, 'camel-game.glb': 1617524, 'camel-game.b64.txt': 2156700, 'snake-game.glb': 1623636, 'snake-game.b64.txt': 2164848 , 'turtle-game.glb': 1505400, 'turtle-game.b64.txt': 2007200, 'squirrel-game.glb': 1668668, 'squirrel-game.b64.txt': 2224892 };
 async function readProg(res, name, onProg) { // 받는 만큼 onProg(0~1) 알려 주며 끝까지 읽기
   const total = MODEL_BYTES[name] || (res.headers && +res.headers.get('content-length')) || 0;
   if (!res.body || !res.body.getReader || !onProg) { const b = res.arrayBuffer ? new Uint8Array(await res.arrayBuffer()) : new TextEncoder().encode(await res.text()); onProg && onProg(1); return b; }
@@ -1180,7 +1180,7 @@ function newGame() {
   for (let i = 0; i < total; i++) {
     const isP = i === 0, rm = i > 0 && i < nH ? seatsH[i - 1] : null, sp = isP ? cleanSp(P.sp) : rm ? cleanSp(rm.sp) : botSp();
     const tm = gameMode === 'team' ? (isP ? P.team : rm ? (rm.team === 'W' ? 'W' : 'B') : (nB <= nW ? 'B' : 'W')) : null; if (tm === 'B') nB++; else if (tm === 'W') nW++; // 팀전: 흑·백만, AI는 인원 맞춰 나눠요
-    const color = '#ffffff'; // 원래 털색
+    const color = tm ? '#ffffff' : isP ? myColor() : rm ? cleanColor(rm.color) : '#ffffff'; // AI는 원래 털색, 사람은 직접 고른 색만
     const e = { id: i, isPlayer: isP, human: isP || !!rm, remote: rm ? rm.pid : null, hat: isP ? P.hat : rm ? rm.hat : 'none', gl: isP ? P.gl : rm ? rm.gl : 'none', ti: isP ? P.ti : rm ? rm.ti : 'none', inp: null, kc: 0, sc: 0, flc: 0, name: isP ? myName() : rm ? rm.name : BOTS[i - nH], gx: 0, gy: 0, size: 1, fx: 0, fy: -1, alive: true, score: 0, firsts: 0, moveCd: 0, kickCd: 0, kickT: 0, spitCd: 0, spitT: 0, spitBan: 0, region: 'N', enter: Infinity, shield: false, leashBy: -1, leashOn: -1, fly: null, fall: null, out: 0, bot: {}, rx: 0, rz: 0, hop: 0, knock: 0, sp, ride: -1, rider: -1, under: 0, mesh: makeAlpacaMesh(color, sp), outRound: 0, lv: isP ? myLv() : rm ? cleanLv(rm.lv) : 0, team: tm };
     ents.push(e);
   }
@@ -2489,9 +2489,9 @@ function renderLobby() {
   renderSpInfo(); renderLevel();
   [...$('spk').children].forEach(b => b.onclick = () => { if (P.sp === b.dataset.k) return; P.sp = b.dataset.k; save(); newPreview(); renderLobby(); roomProfile(); });
   $('bots').value = P.bots; $('botsLbl').textContent = `· ${P.bots}마리 (나까지 ${P.bots + 1}마리)`; $('start').textContent = `게임 시작 (${P.bots + 1}마리)`;
-  $('sw').innerHTML = PALETTE.map(c => `<button data-c="${c}" style="background:${c}" class="${c === P.color ? 'on' : ''}" aria-label="색 ${c}"></button>`).join('') + `<label>직접 <input type="color" id="cc" value="${P.color}" aria-label="직접 고른 색"></label>`;
-  [...$('sw').querySelectorAll('button')].forEach(b => b.onclick = () => { P.color = b.dataset.c; save(); renderLobby(); roomProfile(); });
-  $('cc').oninput = ev => { P.color = ev.target.value; save(); if (me) me.mesh.mat.color.set(P.color); };
+  $('sw').innerHTML = `<button data-c="" class="orig ${!P.dye ? 'on' : ''}" aria-label="원래 털색">원래</button>` + PALETTE.filter(c => c !== '#ffffff').map(c => `<button data-c="${c}" style="background:${c}" class="${c === P.dye ? 'on' : ''}" aria-label="색 ${c}"></button>`).join('') + `<label>직접 <input type="color" id="cc" value="${P.dye || '#ffffff'}" aria-label="직접 고른 색"></label>`;
+  [...$('sw').querySelectorAll('button')].forEach(b => b.onclick = () => { P.dye = b.dataset.c || null; save(); renderLobby(); roomProfile(); });
+  $('cc').oninput = ev => { P.dye = ev.target.value; save(); if (me) me.mesh.mat.color.set(myColor()); };
   $('cc').onchange = () => { renderLobby(); roomProfile(); };
   if (me) { me.mesh.mat.color.set(myColor()); setHat(me, P.hat); }
   { const r = myRep(), S = SPECIES[r.sp] || SPECIES.alpaca; $('repNote').textContent = `대표 캐릭터: ${S.i} ${S.n}${P.rep ? '' : ' (아직 안 정했어요)'}`; }
@@ -2517,7 +2517,7 @@ function newPreview() { // 대기실에서 보여줄 알파카들
   occ.fill(-1); ents = [];
   for (let i = 0; i < 30; i++) {
     const e = { id: i, isPlayer: i === 0, name: i ? BOTS[i - 1] : myName(), gx: 0, gy: 0, size: 1, fx: 0, fy: 1, alive: true, region: 'N', enter: Infinity, sp: i ? (i % 3 ? 'alpaca' : SP_KEYS[i % SP_KEYS.length]) : cleanSp(P.sp), ride: -1, rider: -1, under: 0, mesh: null, rx: 0, rz: 0, hop: 0, knock: 0, kickT: 0, leashBy: -1, leashOn: -1 };
-    e.mesh = makeAlpacaMesh('#ffffff', e.sp);
+    e.mesh = makeAlpacaMesh(i ? '#ffffff' : myColor(), e.sp);
     ents.push(e);
     const s = i === 0 ? [11, 6] : freeCellNear(e, Math.floor(Math.random() * W), Math.floor(Math.random() * H), null);
     place(e, s[0], s[1]); e.rx = wx(e.gx); e.rz = wz(e.gy); e.fx = pick([-1, 0, 1]); e.fy = e.fx ? 0 : pick([-1, 1]);

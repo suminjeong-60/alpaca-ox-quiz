@@ -23,6 +23,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 button.main{background:var(--acc);font-size:21px}
 button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.18)}
 .hide{display:none!important}
+.sw button.orig{background:linear-gradient(135deg,#fff 50%,#f3e6d0 50%);font-size:11px;width:auto;padding:0 8px}
 #loading{position:fixed;inset:0;display:grid;place-items:end center;padding-bottom:9vh;font:28px Jua,sans-serif;background:var(--sky) center/cover no-repeat;z-index:50}
 .lbox{width:min(440px,84vw);text-align:center;background:rgba(255,255,255,.86);border-radius:20px;padding:12px 18px 10px;box-shadow:0 6px 24px rgba(60,40,20,.25)}.lbox p{margin:8px 0}#ltxt{font-size:24px;line-height:1.35}.lbar{height:22px;border-radius:12px;background:#fff;border:3px solid #3b3a36;overflow:hidden}#lfill{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd257,#ff9f43);transition:width .25s}.lrow{font-size:20px}#lnet{font-size:15px;color:#4b4560;margin:4px 0 0;line-height:1.35}#lnet:empty{display:none}#lnet.warn{color:#c0392b}#lcnt{color:#555;font-size:17px}
 /* 대기실 */
@@ -206,8 +207,8 @@ i.tieI{display:inline-block;width:34px;height:20px;background:var(--c);clip-path
   <div id="spDesc"></div>
   <div class="rrow"><button id="setRep">이 캐릭터를 대표 캐릭터로 정하기</button></div>
   <p class="cash" id="repNote"></p>
-  <h3 class="hide">색깔</h3>
-  <div class="sw hide" id="sw"></div>
+  <h3>색깔</h3>
+  <div class="sw" id="sw"></div>
   <div id="vMain">
     <h3>게임하기</h3>
     <button id="mkRoom" class="main">방 만들기</button>
