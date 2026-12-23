@@ -9,7 +9,7 @@ const ROUNDS = 20, READ = 4, ANSWER = 10, PLAYERS = 100;
 const B_DUR = { alpaca: 0.4, cat: 0.8, bichon: 0.6, bird: 0.7, lizard: 0.65, mole: 0.4, fox: 0.8, wolf: 1.0, penguin: 0.5, turtle: 0.4, squirrel: 1.2, kangaroo: 0.6, snake: 0.55, rabbit: 0.45 }; // 기술 B 동작 길이(초)
 const cdMul = e => (e.fast ? 0.5 : 1) * (e.slow > 0 ? 2 : 1) * (e.rider >= 0 && typeof ents !== 'undefined' && ents[e.rider] && ents[e.rider].mount ? (e.sp === 'turtle' ? 0.5 : e.sp === 'camel' ? 2 : 1) : 1); // 이동 간격 배수: 속도 2배면 절반, 낼름에 핥이면 두 배
 const JUMP_CD = 1, KICK_CD = 1, MOVE_CD = 0.12, SPIT_CD = 2, SPIT_BAN = 5, SPIT_RANGE = 3;
-const LURE_T = 3, FEAR_T = 3, SNOW_T = 3, SHELL_T = 3, SHELL_CD = 1.5, SQ_BAN = 2, DANCE_T = 3, PUNCH_STUN = 2, POISON_T = 5;
+const LURE_T = 3, FEAR_T = 3, SNOW_ICE = 3, SHELL_T = 3, SHELL_CD = 1.5, SQ_BAN = 2, DANCE_T = 3, PUNCH_STUN = 2, POISON_T = 5;
 const OWN_A = new Set(['turtle', 'squirrel', 'kangaroo', 'rabbit']), OWN_B = new Set(['turtle', 'squirrel', 'kangaroo', 'snake', 'rabbit']); // 자기만의 동작이 있는 기술 // 여우 유혹하기, 늑대 공포, 펭귄 눈사람(초)
 const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -75,7 +75,7 @@ const SPECIES = {
   bird: { n: '뱁새', i: '🐦', A: '날개치기', B: '부리쪼기', Al: '날개<br>치기', Bl: '부리<br>쪼기', Bs: '콕!', d: '점프 중에 한 번 더 점프할 수 있어요(2단 점프). 양 날개 옆 캐릭터를 1칸씩 밀고, 몸을 숙여 바로 앞 캐릭터를 부리로 두 번 쪼아 5초 묶어요.' },
   lizard: { n: '도마뱀', i: '🦎', A: '올라타기', B: '낼름', Al: '올라<br>타기', Bl: '낼름', Bs: '낼름!', d: '앞 캐릭터 위에 3초 올라타 같이 움직여요(5초 대기). 혀로 앞 캐릭터를 아래서 위로 핥으면 5초 동안 묶이고 절반 속도로 느려져요.' },
   mole: { n: '두더지', i: '🐹', A: '땅속으로', B: '나오기', Al: '땅속<br>으로', Bl: '나오기', Bs: '', d: '3초 동안 땅속에서 다른 캐릭터를 뚫고 다니고, 나오기로 일찍 나와요. 위에 누가 있으면 튀어 올라 옆으로 날아가요. 침에 맞으면 5초 동안 땅속 시간이 절반이에요.' },
-  penguin: { n: '펭귄', i: '🐧', b: 'bird', A: '박치기', B: '눈사람', Al: '박치기', Bl: '눈사람', Bs: '눈사람!', d: '머리로 바로 앞 캐릭터를 받아 1칸 밀고, 앞 칸에 3초 동안 서 있는 눈사람을 세워 길을 막아요.' },
+  penguin: { n: '펭귄', i: '🐧', b: 'bird', A: '박치기', B: '눈사람', Al: '박치기', Bl: '눈사람', Bs: '눈사람!', d: '머리로 바로 앞 캐릭터를 받아 1칸 밀고, 앞 칸에 눈사람을 세워 그 문제가 끝날 때까지 길을 막아요.' },
   fox: { n: '여우', i: '🦊', b: 'cat', A: '꼬리치기', B: '유혹하기', Al: '꼬리<br>치기', Bl: '유혹<br>하기', Bs: '살랑~', d: '한 바퀴 돌며 꼬리로 바로 앞 캐릭터를 1칸 밀고, 꼬리를 살랑 흔들어 정면 캐릭터를 3초 동안 마비시킨 채 끌고 다녀요.' },
   wolf: { n: '늑대', i: '🐺', b: 'bichon', A: '물어뜯기', B: '공포', Al: '물어<br>뜯기', Bl: '공포', Bs: '아우~', d: '바로 앞 캐릭터를 물어 1칸 밀고, 하늘을 보고 울부짖어 앞 3칸 안의 캐릭터를 3초 동안 공포에 얼려요.' },
   rabbit: { n: '토끼', i: '🐰', b: 'alpaca', A: '앞발차기', B: '박치기', Al: '앞발<br>차기', Bl: '박치기', Bs: '콩!', d: '앞발로 바로 앞 캐릭터를 1칸 밀고, 박치기로 바로 앞 캐릭터를 5초 침묵시켜요(기술·점프 금지). 거북이에게 점프하면 올라타요.' },
@@ -103,7 +103,7 @@ const SP_INFO = {
   mole: { f: '땅속으로 숨어 다른 캐릭터 밑을 뚫고 지나가요. 땅속에 있는 동안은 다른 캐릭터의 기술에 맞지 않아요.', a: '3초 동안 땅속으로 들어가 다른 캐릭터 밑을 뚫고 다녀요. 나온 뒤 3초가 지나면 다시 들어갈 수 있어요. 마비 중에는 땅속에 1.5초만 있어요.', b: '땅속에서 일찍 나와요. 나올 자리에 누가 있으면 튀어 올라 빈 칸까지 날아가고, 그곳이 벽 밖이면 탈락해요.' },
 };
 { const T = (k, f, r) => { const s = SP_INFO[SPECIES[k].b]; SP_INFO[k] = { f, a: r(s.a), b: r(s.b) }; };
-  SP_INFO.penguin = { f: '앞을 머리로 받아 밀고, 눈사람으로 길을 막아요.', a: `머리로 바로 앞 캐릭터를 받아 1칸 밀고 1초 굳혀요. 눈사람도 밀려요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `바로 앞 칸에 눈사람을 세워요. 눈사람은 ${SNOW_T}초 뒤 녹아 없어지고, 그동안 아무도 그 칸에 못 들어가요. 밀기 기술로 밀 수 있어요. 앞 칸이 막혀 있으면 못 세워요. ${SPIT_CD}초마다 쓸 수 있어요.` };
+  SP_INFO.penguin = { f: '앞을 머리로 받아 밀고, 눈사람으로 길을 막아요.', a: `머리로 바로 앞 캐릭터를 받아 1칸 밀고 1초 굳혀요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `바로 앞 칸에 눈사람을 세워요. 눈사람은 그 문제가 끝날 때까지 남아 아무도 그 칸에 못 들어가요. 밀기 기술을 한 번 맞으면 부서지고, 부순 캐릭터는 ${SNOW_ICE}초 동안 몸이 얼어요. 앞 칸이 막혀 있으면 못 세워요. ${SPIT_CD}초마다 쓸 수 있어요.` };
   SP_INFO.fox = { f: '꼬리로 앞을 밀어내고, 유혹해서 상대를 끌고 다녀요.', a: `한 바퀴 돌며 꼬리로 바로 앞 캐릭터를 1칸 밀고 1초 굳혀요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `꼬리를 살랑 흔들어 앞 ${SPIT_RANGE}칸 안에서 처음 만나는 캐릭터를 ${LURE_T}초 동안 마비시키고, 목줄처럼 여우가 움직이는 쪽으로 끌고 다녀요. ${SPIT_CD}초마다 쓸 수 있어요.` };
   SP_INFO.wolf = { f: '앞을 물어 밀어내고, 울부짖어 앞줄을 공포에 얼려요.', a: `바로 앞 캐릭터를 물어 1칸 밀고 1초 굳혀요. ${KICK_CD}초마다 쓸 수 있어요.`, b: `하늘을 보고 울부짖어 앞 ${SPIT_RANGE}칸 안의 캐릭터를 모두 ${FEAR_T}초 동안 얼려요. 얼어 있는 동안은 못 움직이고 기술과 점프도 못 해요. ${SPIT_CD}초마다 쓸 수 있어요.` };
   T('rabbit', '뒤는 뒷발로, 앞은 콧김으로 견제해요.', s => s);
@@ -192,7 +192,7 @@ const CARDS = {
   ghost: { n: '관통', d: '다음 판 동안 다른 알파카를 뚫고 지나가요.', w: 10 },
   ice: { n: '얼음', d: '다음 문제 동안 알파카 한 마리를 눌러서 그 자리에 얼려요. 안 쓰면 사라져요.', w: 12, t: true, v: '얼릴' },
   cat: { n: '종목 고르기', d: '다음 문제의 종목을 직접 골라요.', w: 12, cat: true },
-  chest5: { n: '보물상자 5개', d: '다음 판에 보물상자 5개가 하늘에서 떨어져요. 마비 효과 3번에 열려 하트가 나와요.', w: 12 },
+  chest5: { n: '보물상자 5개', d: '다음 판에 보물상자 5개가 하늘에서 떨어져요. 밀기나 마비 공격을 합쳐 3번 맞으면 열려 하트가 나와요.', w: 12 },
   fear: { n: '공포', d: '다음 판 동안 내 정면 바로 앞 캐릭터가 뒷걸음질로 밀려나요. 뒤에 붙은 캐릭터도 같이 밀려요.', w: 12 },
   map: { n: '맵 선택', d: '다음 문제부터 경기장을 직접 골라요. 게임이 끝날 때까지 그 경기장이에요.', w: 12, map: true },
   cheat: { n: '컨닝페이퍼', d: '다음 문제가 나올 때 정답을 나만 미리 봐요.', w: 10 },
@@ -1218,7 +1218,16 @@ function chestObj(i) {
   const heart = new THREE.Mesh(heartGeo, heartMat); scene.add(heart);
   return (chestObjs[i] = { g, lidG, heart });
 }
+const snowSeen = new Map(), snowBits = [], snowBitG = new THREE.SphereGeometry(0.09, 7, 5);
+function snowBurst(x, z) { // 눈사람이 부서지는 모습: 눈덩이 조각이 사방으로 튀어요
+  for (let k = 0; k < 16; k++) { const m = new THREE.Mesh(snowBitG, k === 0 ? snowO : k === 1 ? snowR : snowW), a = k / 16 * Math.PI * 2 + Math.random() * 0.4, v = 1.6 + Math.random() * 1.6;
+    m.position.set(x, 0.35 + Math.random() * 0.8, z); m.scale.setScalar(0.6 + Math.random() * 1.2); scene.add(m); snowBits.push({ m, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 2.5 + Math.random() * 2, t: 0 }); }
+}
 function chestDraw(dt, now) {
+  { const live = new Set(); for (const c of chests) if (c.snow) { live.add(c.id); snowSeen.set(c.id, [c.rx != null ? c.rx : wx(c.x), c.rz != null ? c.rz : wz(c.y)]); }
+    for (const [id, p] of snowSeen) if (!live.has(id)) { snowSeen.delete(id); if (phase === 'answer') snowBurst(p[0], p[1]); }
+    for (let i = snowBits.length - 1; i >= 0; i--) { const b = snowBits[i]; b.t += dt; b.vy -= 9 * dt; b.m.position.x += b.vx * dt; b.m.position.z += b.vz * dt; b.m.position.y = Math.max(0.05, b.m.position.y + b.vy * dt); if (b.m.position.y <= 0.05) { b.vx *= 0.8; b.vz *= 0.8; }
+      b.m.scale.multiplyScalar(b.t > 0.6 ? Math.max(0, 1 - dt * 5) : 1); if (b.t > 1.1) { scene.remove(b.m); snowBits.splice(i, 1); } } }
   const show = phase !== 'lobby' && phase !== 'result' && phase !== 'loading', n = show ? chests.length : 0;
   for (let i = 0; i < Math.max(n, chestObjs.length); i++) {
     const c = i < n ? chests[i] : null; if (!c) { if (chestObjs[i]) { chestObjs[i].g.visible = chestObjs[i].heart.visible = false; if (chestObjs[i].snow) chestObjs[i].snow.visible = false; } continue; }
@@ -1320,7 +1329,7 @@ function setShrink(n) { // 땅 크기: n줄씩 안쪽으로
   for (const e of ents) updateRegion(e); return true;
 }
 let storms = [];
-const CHEST_HITS = 3; let chests = [], chestSeq = 0; const silvers = new Set(); // 퀴즈마다 보물상자(카드로 5개 더): 마비 효과 3번 맞으면 열려 하트, 하트를 얻으면 그 퀴즈는 무조건 살아남아요
+const CHEST_HITS = 3; let chests = [], chestSeq = 0; const silvers = new Set(); // 퀴즈마다 보물상자(카드로 5개 더): 밀기·마비 공격 3번 맞으면 열려 하트, 하트를 얻으면 그 퀴즈는 무조건 살아남아요
 const chestAtC = (x, y) => chests.find(c => !c.open && c.x === x && c.y === y) || null, chestAt = (x, y) => !!chestAtC(x, y);
 function chestNew(drop) {
   let x, y, g = 0;
@@ -1330,9 +1339,15 @@ function chestNew(drop) {
 }
 function chestFree(x, y, self) { return x >= 0 && y >= 0 && x < W && y < H && occ[y * W + x] < 0 && !ballAt(x, y) && !chests.some(c => c !== self && !c.taken && c.x === x && c.y === y) && !ents.some(e => e.alive && (e.ghost || e.under) && e.gx === x && e.gy === y && e.size === 1); }
 function chestsIn(cells) { return chests.filter(c => !c.open && cells.some(([x, y]) => x === c.x && y === c.y)); }
-function chestMove(c, dx, dy, n) { // 캐릭터처럼 밀려요: n칸, 막히면 거기까지
+function chestMove(c, dx, dy, n, from) { // 캐릭터처럼 밀려요: n칸, 막히면 거기까지. 밀기도 공격이라 한 번 밀 때 타격 1번(못 밀려도)
   let k = 0; while (k < n && chestFree(c.x + dx * (k + 1), c.y + dy * (k + 1), c)) k++;
-  if (!k) { c.shake = 0.3; return false; } c.x += dx * k; c.y += dy * k; c.shake = 0.3; return true;
+  if (c.snow) { snowBreak(c, from); return false; } // 눈사람은 밀기 한 번에 부서지고, 부순 캐릭터는 3초 얼어요
+  if (k) { c.x += dx * k; c.y += dy * k; } c.shake = 0.3; if (from) chestHit(from, c); return k > 0;
+}
+function snowBreak(c, from) {
+  const i = chests.indexOf(c); if (i < 0) return; chests.splice(i, 1);
+  if (from && from.alive) { from.snowIce = SNOW_ICE; from.frozen = true; from.knock = 0.3; if (from.human) say(from, `눈사람을 부쉈어요!<br>${SNOW_ICE}초 동안 몸이 얼었어요`, 1.4); }
+  beep(900, 0.18, 'triangle', 0.05, 300);
 }
 function chestFling(c) { // 두더지가 밑에서 튀어나오면 무작위 방향으로 1칸(막히면 그다음 빈 칸)
   for (const [dx, dy] of shuffle([[1, 0], [-1, 0], [0, 1], [0, -1]])) for (let k = 1; k < W + H; k++) {
@@ -1923,8 +1938,8 @@ function pushFar(e, hit, dx, dy, how, n) { // 캥거루 꼬리 발차기: 최대
     if (t.human) say(t, `${esc(e.name)}의 ${how}에 차여 ${k || 1}칸 밀렸어요!<br>1초 동안 굳었어요`, 1.2); }
   if (e.isPlayer || hit.has(0)) beep(170, 0.14, 'square', 0.06);
 }
-function frontPush(e, how) { // 바로 앞 캐릭터와 보물상자·눈사람을 1칸 밀어요
-  pushHits(e, edgeHits(e, e.fx, e.fy), e.fx, e.fy, how); for (const c of chestsIn(edgeCells(e, e.fx, e.fy))) chestMove(c, e.fx, e.fy, 1); ballHit(e, edgeCells(e, e.fx, e.fy), e.fx, e.fy, 2);
+function frontPush(e, how) { // 바로 앞 캐릭터와 보물상자를 1칸 밀고, 눈사람은 부숴요
+  pushHits(e, edgeHits(e, e.fx, e.fy), e.fx, e.fy, how); for (const c of chestsIn(edgeCells(e, e.fx, e.fy))) chestMove(c, e.fx, e.fy, 1, e); ballHit(e, edgeCells(e, e.fx, e.fy), e.fx, e.fy, 2);
 }
 function ownBFx(e, real) { // 여우 유혹하기, 늑대 공포, 펭귄 눈사람 (real: 방장 화면)
   if (e.sp === 'turtle') { beep(300, 0.2, 'sine', 0.04, 160); return; }
@@ -1953,7 +1968,7 @@ function ownBFx(e, real) { // 여우 유혹하기, 늑대 공포, 펭귄 눈사�
   } else if (e.sp === 'penguin') { beep(1200, 0.15, 'triangle', 0.04, 900);
     if (!real) return; const cells = edgeCells(e, e.fx, e.fy), c0 = cells[Math.floor(cells.length / 2)];
     if (!c0 || !chestFree(c0[0], c0[1], null) || (hidden === 3 && ballAt(c0[0], c0[1]))) { if (e.human) say(e, '앞이 막혀서 눈사람을 못 세워요', 1); return; }
-    chests.push({ x: c0[0], y: c0[1], hits: 0, open: false, taken: false, shake: 0, drop: 0, id: ++chestSeq, rider: -1, snow: SNOW_T });
+    chests.push({ x: c0[0], y: c0[1], hits: 0, open: false, taken: false, shake: 0, drop: 0, id: ++chestSeq, rider: -1, snow: 1 });
   }
 }
 function skillA(e) { // 기술1: 캐릭터마다 달라요
@@ -1968,7 +1983,7 @@ function skillA(e) { // 기술1: 캐릭터마다 달라요
   if (e.sp === 'squirrel') { e.kickCd = KICK_CD; e.kickT = 0.45; e.kc = (e.kc || 0) + 1; e.jc = (e.jc || 0) + 1; if (!e.jump) e.jump = { fx: e.rx, fz: e.rz, t: 0, d: 0.4, h: 0.7 };
     for (const id of edgeHits(e, e.fx, e.fy)) { const t = ents[id]; if (!guarded(t)) { t.spitBan = Math.max(t.spitBan || 0, SQ_BAN); t.banBy = '점프 박치기'; } }
     frontPush(e, '점프 박치기'); return; }
-  if (e.sp === 'kangaroo') { e.kickCd = KICK_CD; e.kickT = 0.45; e.kc = (e.kc || 0) + 1; pushFar(e, edgeHits(e, e.fx, e.fy), e.fx, e.fy, '꼬리 발차기', 2); for (const c of chestsIn(edgeCells(e, e.fx, e.fy))) chestMove(c, e.fx, e.fy, 2); ballHit(e, edgeCells(e, e.fx, e.fy), e.fx, e.fy, 3); return; }
+  if (e.sp === 'kangaroo') { e.kickCd = KICK_CD; e.kickT = 0.45; e.kc = (e.kc || 0) + 1; pushFar(e, edgeHits(e, e.fx, e.fy), e.fx, e.fy, '꼬리 발차기', 2); for (const c of chestsIn(edgeCells(e, e.fx, e.fy))) chestMove(c, e.fx, e.fy, 2, e); ballHit(e, edgeCells(e, e.fx, e.fy), e.fx, e.fy, 3); return; }
   if (e.sp === 'fox' || e.sp === 'wolf' || e.sp === 'penguin') { e.kickCd = KICK_CD; e.kickT = e.sp === 'fox' ? 0.5 : 0.35; e.kc = (e.kc || 0) + 1; frontPush(e, e.sp === 'fox' ? '꼬리치기' : e.sp === 'wolf' ? '물어뜯기' : '박치기'); return; }
   if (sp === 'alpaca') { kick(e); return; }
   if (sp === 'bichon') { pee(e); return; }
@@ -1978,8 +1993,8 @@ function skillA(e) { // 기술1: 캐릭터마다 달라요
   if (e.sp === 'fox') { e.kickT = 0.5; frontPush(e, '꼬리치기'); return; }
   if (e.sp === 'wolf') { frontPush(e, '물어뜯기'); return; }
   if (e.sp === 'penguin') { frontPush(e, '박치기'); return; }
-  if (sp === 'cat') { pushHits(e, edgeHits(e, e.fx, e.fy), e.fx, e.fy, '냥냥펀치'); for (const c of chestsIn(edgeCells(e, e.fx, e.fy))) chestMove(c, e.fx, e.fy, 1); ballHit(e, edgeCells(e, e.fx, e.fy), e.fx, e.fy, 2); }
-  else if (sp === 'bird') { pushHits(e, edgeHits(e, e.fy, -e.fx), e.fy, -e.fx, '날개치기'); pushHits(e, edgeHits(e, -e.fy, e.fx), -e.fy, e.fx, '날개치기'); for (const c of chestsIn(edgeCells(e, e.fy, -e.fx))) chestMove(c, e.fy, -e.fx, 1); for (const c of chestsIn(edgeCells(e, -e.fy, e.fx))) chestMove(c, -e.fy, e.fx, 1); }
+  if (sp === 'cat') { pushHits(e, edgeHits(e, e.fx, e.fy), e.fx, e.fy, '냥냥펀치'); for (const c of chestsIn(edgeCells(e, e.fx, e.fy))) chestMove(c, e.fx, e.fy, 1, e); ballHit(e, edgeCells(e, e.fx, e.fy), e.fx, e.fy, 2); }
+  else if (sp === 'bird') { pushHits(e, edgeHits(e, e.fy, -e.fx), e.fy, -e.fx, '날개치기'); pushHits(e, edgeHits(e, -e.fy, e.fx), -e.fy, e.fx, '날개치기'); for (const c of chestsIn(edgeCells(e, e.fy, -e.fx))) chestMove(c, e.fy, -e.fx, 1, e); for (const c of chestsIn(edgeCells(e, -e.fy, e.fx))) chestMove(c, -e.fy, e.fx, 1, e); }
 }
 function skillB(e) { // 기술2: 맞은 캐릭터를 5초 마비(두더지는 나오기)
   if (phase !== 'answer' || !e.alive || e.fly) return;
@@ -2103,7 +2118,7 @@ function kick(e) {
     if (canPlace(t, t.gx + bx, t.gy + by)) { const two = canPlace(t, t.gx + 2 * bx, t.gy + 2 * by) ? 2 : 1; place(t, t.gx + bx * two, t.gy + by * two); t.knock = 0.3; pushed = true; } // 2칸, 뒤가 막히면 1칸
     if (t.human) say(t, `${esc(e.name)}에게 뒷발로 차여 밀려났어요!<br>1초 동안 굳었어요`, 1.2);
   }
-  for (const c of chestsIn(edgeCells(e, bx, by))) if (chestMove(c, bx, by, 2)) pushed = true; // 보물상자도 2칸
+  for (const c of chestsIn(edgeCells(e, bx, by))) if (chestMove(c, bx, by, 2, e)) pushed = true; // 보물상자도 2칸
   ballHit(e, edgeCells(e, bx, by), bx, by, 3); // 축구공은 3칸
   if (e.size > 1 && hit.size > 1 && e.human) say(e, `뒷발차기로 ${hit.size}마리를 한 번에 찼어요!`, 1);
   if (e.isPlayer || hit.has(0)) beep(pushed ? 180 : 120, 0.12, 'square', 0.06);
@@ -2176,6 +2191,8 @@ function botTick(e, dt) {
         const dirs = Math.abs(tx - e.gx) >= Math.abs(ty - e.gy) ? [[dx, 0], [0, dy]] : [[0, dy], [dx, 0]];
         for (const [mx, my] of dirs) { if (!(mx || my)) continue; if (tryMove(e, mx, my)) { moved = true; break; } if (b.stuck > 0.35 && squeeze(e, mx, my)) { moved = true; break; } }
       }
+      if (!moved && b.stuck > 0.6 && e.kickCd <= 0 && !e.frozen && phase === 'answer') { const bk = bsp(e.sp) === 'alpaca' && e.sp !== 'rabbit', sx = bk ? -e.fx : e.fx, sy = bk ? -e.fy : e.fy; // 눈사람에 막히면 밀기로 부숴요
+        if (bsp(e.sp) !== 'bird' && bsp(e.sp) !== 'bichon' && bsp(e.sp) !== 'lizard' && bsp(e.sp) !== 'mole' && chestsIn(edgeCells(e, sx, sy)).some(c => c.snow)) { skillA(e); moved = true; } }
       if (!moved && b.stuck > 0.5 && e.jumpCd <= 0 && phase === 'answer') { const L = jumpLanding(e); if (L && !L.fall && L.k > 1) { jump(e); moved = true; } }
       if (moved) b.stuck = 0;
     }
@@ -2312,7 +2329,7 @@ function useIce(h, t) {
   if (t.under) return fail(`${esc(t.name)}은(는) 땅속에 있어서 고를 수 없어요`);
   if (t.ride >= 0 && k !== 'ice') dismount(t);
   if (k === 'ice') {
-    t.frozen = true; t.knock = 0.3;
+    t.frozen = true; t.cardIce = true; t.knock = 0.3;
     sayAll(`${esc(h.name)}이(가) ${esc(t.name)}을(를) 얼렸어요!<br>이번 문제 동안 꼼짝 못 해요`, 2);
     beep(1300, 0.3, 'triangle', 0.05, 600);
   } else if (k === 'send') {
@@ -2430,7 +2447,7 @@ function endRound() {
     if (e.shield) { e.shield = false; setBubble(e, false); }
     e.leashBy = -1; e.leashOn = -1;
     if (e.ice) { e.ice = false; iceNotify(e, false); }
-    e.frozen = false; e.fast = false; e.fear = false; e.shell = 0; e.poison = 0; e.stars = 0; e.charm = 0;
+    e.frozen = false; e.cardIce = false; e.snowIce = 0; e.fast = false; e.fear = false; e.shell = 0; e.poison = 0; e.stars = 0; e.charm = 0;
     if (e.ride >= 0) dismount(e); if (e.rideC) dismountC(e); if (e.under) emerge(e);
     if (e.ghost) unghost(e);
   }
@@ -2626,6 +2643,16 @@ function renderBag() { // 가방: 고른 캐릭터·색 변경·보유 캐릭터
 }
 $('bagPrev').onclick = () => { bagPg = Math.max(0, bagPg - 1); renderBag(); }; $('bagNext').onclick = () => { bagPg++; renderBag(); };
 function openBag() { lobbyAng = 0; $('swSlot').append($('sw')); renderLobby(); renderBag(); $('mBag').classList.remove('hide'); }
+let roomTab = 'sp', rBagCat = 'hat';
+function roomTabTo(t) { roomTab = roomTab === t ? 'sp' : t; renderRoom(); }
+const itemIc = id => TIE_C[id] ? `<i class="tieI" style="--c:${TIE_C[id]}"></i>` : SHOP_IC[id] || '✨';
+function renderRoomBag() { // 대기창 가방: 가진 물건을 누르면 왼쪽 캐릭터에 바로 씌워요
+  [...$('rBagSeg').children].forEach(b => { b.classList.toggle('on', b.dataset.c === rBagCat); b.onclick = () => { rBagCat = b.dataset.c; renderRoomBag(); }; });
+  const S = SHOP[rBagCat], own = S.list.filter(it => it.id === 'none' || P.owned.includes(it.id));
+  $('rBagL').innerHTML = own.map(it => { const on = P[S.key] === it.id, nm = it.id === 'none' ? '안 쓰기' : it.name; return `<button data-i="${it.id}" class="${on ? 'on' : ''}" title="${nm}" aria-label="${nm}${on ? ' (착용 중)' : ''}">${itemIc(it.id)}<small>${nm}</small></button>`; }).join('');
+  $('rBagNote').textContent = own.length > 1 ? '' : `아직 가진 ${S.n}이(가) 없어요. 로비의 상점에서 받을 수 있어요.`;
+  [...$('rBagL').querySelectorAll('button[data-i]')].forEach(b => b.onclick = () => { if (b.dataset.i !== 'none' && !P.owned.includes(b.dataset.i)) return; P[S.key] = b.dataset.i; if (P.rep) Object.assign(P.rep, { hat: P.hat, gl: P.gl, ti: P.ti }); save(); if (me && phase === 'lobby') setHat(me, P.hat); roomProfile(); renderRoomBag(); renderFriends(); });
+}
 function openDye() { $('mDye').querySelector('.panel').insertBefore($('sw'), $('mDye').querySelector('.panel p')); $('mDye').classList.remove('hide'); }
 function renderSpInfo() { // 고른 캐릭터 설명
   const vs = viewSp(), S = SPECIES[vs], I = SP_INFO[vs] || SP_INFO.alpaca;
@@ -2819,7 +2846,7 @@ function update(dt) {
     for (const e of ents) if (e.alive && e.leashBy >= 0) { e.pullT = (e.pullT || 0) - dt; if (e.pullT <= 0) { e.pullT = 0.15; pull(e); } }
     for (const e of ents) if (e.lureT > 0) { e.lureT -= dt; if (e.lureT <= 0 || !e.alive) { e.lureT = 0; const h = ents[e.leashBy]; if (h && h.leashOn === e.id) h.leashOn = -1; e.leashBy = -1; } } // 여우 유혹하기 끝
     for (const e of ents) if (e.feared > 0) e.feared -= dt;
-    for (let i = chests.length - 1; i >= 0; i--) { const c = chests[i]; if (c.snow) { c.snow -= dt; if (c.snow <= 0) chests.splice(i, 1); } } // 눈사람은 녹아요
+    for (const e of ents) if (e.snowIce > 0) { e.snowIce -= dt; if (e.snowIce <= 0) { e.snowIce = 0; if (!e.cardIce) e.frozen = false; } } // 눈사람을 부숴 언 몸: 3초 뒤 녹아요(눈사람은 그 문제가 끝날 때까지 남아요)
     if (hidden) hidTick(dt);
     if (pt < LIM && !ents.some(e => e.alive)) pt = LIM; // 문제 중에 모두 떨어지면 바로 판정
     if (pt >= LIM) for (const e of ents) if (e.under && e.alive) emerge(e); // 판정 전에 땅속 두더지는 나와요
@@ -3147,7 +3174,7 @@ const SB_URL = 'https://itcyydbdcxgegvsbcgmv.supabase.co', SB_KEY = 'eyJhbGciOiJ
 const CF_RELAY = ''; // Cloudflare 중계 주소(relay-cf 를 배포한 뒤 https://alpaca-ox-relay.<계정>.workers.dev 를 넣어요). 비어 있으면 안 써요
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY && { cf: CF_RELAY }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
-const RELAY_NS = 'aox1/', BUILD = '12-23 23:40', RELAY_TO = 25000;
+const RELAY_NS = 'aox1/', BUILD = '12-24 00:20', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
@@ -3406,6 +3433,11 @@ function renderRoom() {
   $('mRoom').classList.toggle('hide', !win); $('mRoom').classList.toggle('step2', inRoom);
   $('vMain').classList.toggle('hide', inRoom); $('rRoom').classList.toggle('hide', !inRoom); $('vRoom').classList.toggle('hide', !inRoom);
   { const box = inRoom && win ? $('rSelSlot') : $('lbSel'); if ($('spk').parentNode !== box) box.append($('spk'), $('spDesc')); } // 방 안에서도 같은 선택 창
+  { if (!(inRoom && win)) roomTab = 'sp'; const rt = roomTab; // 대기창: 색변경·가방은 새 창 없이 오른쪽 캐릭터 칸 자리에서
+    $('rSelSlot').classList.toggle('hide', rt !== 'sp'); $('rDyeP').classList.toggle('hide', rt !== 'dye'); $('rBagP').classList.toggle('hide', rt !== 'bag');
+    for (const [id, t] of [['dyeBtn2', 'dye'], ['bagBtn2', 'bag']]) { $(id).classList.toggle('on', rt === t); $(id).setAttribute('aria-pressed', rt === t ? 'true' : 'false'); }
+    if (rt === 'dye' && $('sw').parentNode !== $('rSwSlot')) $('rSwSlot').append($('sw'));
+    if (rt === 'bag') renderRoomBag(); }
   renderRoomList();
   $('roomBox').classList.toggle('hide', !netOn);
   $('botsBox').classList.toggle('hide', mode === 'client');
@@ -3696,7 +3728,7 @@ function applySnap(m) {
   });
   for (const e of ents) e.leashBy = -1; for (const e of ents) if (e.leashOn >= 0 && ents[e.leashOn]) ents[e.leashOn].leashBy = e.id;
   for (const e of ents) e.rider = -1; for (const e of ents) if (e.ride >= 0 && ents[e.ride]) ents[e.ride].rider = e.id;
-  if (Array.isArray(m.ch)) { const nc = []; for (const a of m.ch.slice(0, 12)) { if (!Array.isArray(a)) continue; const [cx, cy, st, cid] = a.map(v => v | 0); let c = chests.find(k => k.id === cid); if (!c) c = { x: cx, y: cy, hits: 0, open: false, taken: false, shake: 0, drop: chests.length || nc.length ? 1 : 0, id: cid, rider: -1 }; c.x = cx; c.y = cy; if (st === 4) { c.snow = 1; nc.push(c); continue; } if (st < 2 && st > c.hits) c.shake = 0.4; c.hits = Math.min(2, st); c.open = st >= 2; c.taken = st === 3; nc.push(c); } chests = nc; } else chests = [];
+  if (Array.isArray(m.ch)) { const nc = []; for (const a of m.ch.slice(0, 300)) { if (!Array.isArray(a)) continue; const [cx, cy, st, cid] = a.map(v => v | 0); let c = chests.find(k => k.id === cid); if (!c) c = { x: cx, y: cy, hits: 0, open: false, taken: false, shake: 0, drop: chests.length || nc.length ? 1 : 0, id: cid, rider: -1 }; c.x = cx; c.y = cy; if (st === 4) { c.snow = 1; nc.push(c); continue; } if (st < 2 && st > c.hits) c.shake = 0.4; c.hits = Math.min(2, st); c.open = st >= 2; c.taken = st === 3; nc.push(c); } chests = nc; } else chests = [];
   for (const e of ents) { if (e.heart && e.alive) addSilver(e); else if (silvers.has(e)) dropSilver(e); }
   if (Array.isArray(m.pd)) { puddles.clear(); for (const k of m.pd.slice(0, 400)) if (Number.isInteger(k) && k >= 0 && k < W * H) puddles.set(k, { o: -1, x: k % W, y: Math.floor(k / W) }); }
   setGold(m.g >= 0 ? ents[m.g] : null);
@@ -3741,7 +3773,7 @@ $('rClose').onclick = () => { // ✕: 고르는 단계면 창만 닫고, 방 안
   closeArm = 0; leaveRoom(mode === 'client' ? '방에서 나왔어요' : '');
 };
 $('backLobby').onclick = () => $('rClose').onclick();
-$('dyeBtn').onclick = $('dyeBtn2').onclick = openDye; $('bagBtn').onclick = $('bagBtn2').onclick = openBag;
+$('dyeBtn').onclick = openDye; $('bagBtn').onclick = openBag; $('dyeBtn2').onclick = () => roomTabTo('dye'); $('bagBtn2').onclick = () => roomTabTo('bag');
 { const cov = () => document.body.classList.toggle('cover', !$('mShop').classList.contains('hide') || !$('mBag').classList.contains('hide') || (!$('mRoom').classList.contains('hide') && $('mRoom').classList.contains('step2'))); const mo = new MutationObserver(cov); for (const id of ['mShop', 'mBag', 'mRoom']) mo.observe($(id), { attributes: true, attributeFilter: ['class'] }); } // 창이 열리면 로비 단추는 가려요(3D 캐릭터는 보이게)
 $('dyeClose').onclick = () => $('mDye').classList.add('hide'); $('bagClose').onclick = () => { $('mBag').classList.add('hide'); if (peekSp) { peekSp = null; newPreview(); renderLobby(); } };
 for (const id of ['mDye', 'mBag']) $(id).addEventListener('click', ev => { if (ev.target.id === id) $(id).classList.add('hide'); });
