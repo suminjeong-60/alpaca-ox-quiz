@@ -202,7 +202,7 @@ i.tieI{display:inline-block;width:34px;height:20px;background:var(--c);clip-path
 #lbMid{grid-area:mid;display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.35fr);gap:8px;min-height:0;pointer-events:none}
 #lbSel,.rSel{pointer-events:auto;display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;background:var(--card);border-radius:18px;padding:8px;box-shadow:0 3px 12px rgba(0,0,0,.12)}
 .bv{pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;align-items:center;min-height:0;min-width:0}
-#bigView{position:relative}#pzJoy{position:absolute;left:6px;bottom:42px;width:104px;height:104px;border-radius:50%;background:rgba(255,255,255,.35);border:3px solid rgba(255,255,255,.85);pointer-events:auto;touch-action:none;z-index:3}#pzJoy .knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.95);box-shadow:0 3px 0 rgba(0,0,0,.18)}#pzJoy.hide{display:none}
+#bigView{position:relative}#bigView>.bvTag{display:none}#pzJoy{position:absolute;left:6px;bottom:42px;width:104px;height:104px;border-radius:50%;background:rgba(255,255,255,.35);border:3px solid rgba(255,255,255,.85);pointer-events:auto;touch-action:none;z-index:3}#pzJoy .knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.95);box-shadow:0 3px 0 rgba(0,0,0,.18)}#pzJoy.hide{display:none}
 .bvName{font:22px Jua,sans-serif;background:var(--card);color:var(--ink);padding:3px 16px;border-radius:999px;box-shadow:0 3px 10px rgba(0,0,0,.12)}
 .bvTag{display:flex;align-items:center;gap:6px;max-width:100%;background:var(--card);padding:4px 14px;border-radius:999px;font:17px Jua,sans-serif;color:var(--ink);box-shadow:0 3px 10px rgba(0,0,0,.12)}
 .bvTag .lvN{color:#b2730f;white-space:nowrap}.bvTag img.clv{width:24px;height:24px;flex:0 0 auto}.bvTag .nk{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
@@ -544,7 +544,7 @@ body.cover #lobby>*{visibility:hidden}
     <li>답을 고르는 동안 정답 칸에 가장 먼저 들어가 버티는 알파카가 금색으로 반짝여요. 1등이 바뀌면 금색도 옮겨 가요.</li>
     <li>끝까지 살아남으면 100포인트, 점수 1·2·3등은 100·50·20포인트를 더 받아요. 모두 탈락하면 그 자리에서 게임이 끝나고, 가장 늦게 탈락한 순서(같으면 점수 순)로 1·2·3등이 100·50·20포인트를 받아요.</li>
   </ul>
-  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 09:40</p>
+  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 10:10</p>
   </div>
 </div>
 
@@ -580,8 +580,9 @@ body.cover #lobby>*{visibility:hidden}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="desk.js?v=12-24-0940"></script>
-<script src="square/plaza.js?v=1"></script>
-<script src="game.js?v=12-24-0940"></script>
+<script src="desk.js?v=12-24-1010"></script>
+<script src="props/props.js?v=1"></script>
+<script src="square/plaza.js?v=2"></script>
+<script src="game.js?v=12-24-1010"></script>
 </body>
 </html>
