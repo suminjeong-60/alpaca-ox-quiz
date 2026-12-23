@@ -44,8 +44,11 @@ const sleep = s => new Promise(r => setTimeout(r, s * 1000));
   await click('mkRoom'); await sleep(1); await pg.screenshot({ path: path.join(OUT, NAME + '-2-room.png') });
   await pg.evaluate(() => { const b = document.querySelector('#rMode button,#rMode [data-m]'); if (b) b.click(); }); await sleep(2);
   await pg.screenshot({ path: path.join(OUT, NAME + '-3-wait.png') });
-  await click('start'); await sleep(9); await pg.screenshot({ path: path.join(OUT, NAME + '-4-question.png') });
+  await click('start');
   const st = () => pg.evaluate(() => ['qno', 'qtext', 'timer'].map(i => (document.getElementById(i) || {}).textContent || '').join(' | '));
+  // 그래픽 카드 없는 컴퓨터는 100마리를 그리느라 느려서, 첫 문제가 나올 때까지 기다려요
+  for (let i = 0; i < 80 && !/\d/.test((await st()).split('|')[0]); i++) await sleep(1);
+  await pg.screenshot({ path: path.join(OUT, NAME + '-4-question.png') });
   const s1 = await st(); console.log('첫 문제:', s1); await sleep(WAIT);
   const s2 = await st(); console.log(WAIT + '초 뒤:', s2); await pg.screenshot({ path: path.join(OUT, NAME + '-5-later.png') });
   const ok2 = /\d/.test(s1) && s1.split('|')[1].trim().length > 3; console.log(ok2 ? 'ok   ' : 'FAIL ', '문제가 나옴'); 
