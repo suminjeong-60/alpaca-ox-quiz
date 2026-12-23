@@ -35,6 +35,7 @@
         if (m.hw) { cb.status && cb.status(-3); return; } // 방장 연결이 잠깐 끊김
         if (m.hl) { // 방장이 안 돌아옴
           if (m.nh === T.id && typeof cb.promote === 'function') { cb.promote(m.members || []); return; } // 게임이 이어받을 수 있으면
+          if (m.nh && m.nh !== T.id) { cb.status && cb.status(-3); return; } // 다른 손님이 새 방장이 돼요: 기다리면 새 방장 글이 와요
           end(); return;
         }
         if (m.kicked) { end(); return; }

@@ -200,7 +200,7 @@ export class Hub extends DurableObject {
     if (o.ra && typeof o.ra === 'object') { // 방장: 방 알리기·바꾸기
       const c = cleanStr(o.ra.c, 8).toUpperCase(); if (!/^[A-Z0-9]{3,8}$/.test(c)) return;
       if (p.room && p.room.c !== c) P.rooms.delete(p.room.c);
-      const room = { c, n: clean(cleanStr(o.ra.n, 20), 20).text || c, p: clampN(o.ra.p, 0, 12) | 0, mx: clampN(o.ra.mx, 1, 12) | 0, lk: !!o.ra.lk, md: cleanStr(o.ra.md, 8), st: cleanStr(o.ra.st, 8), by: p.info ? p.info.n : '', x: p.x, z: p.z };
+      const room = { c, n: clean(cleanStr(o.ra.n, 20), 20).text || c, p: clampN(o.ra.p, 0, ROOM_MAX) | 0, mx: clampN(o.ra.mx, 1, ROOM_MAX) | 0, lk: !!o.ra.lk, md: cleanStr(o.ra.md, 8), st: cleanStr(o.ra.st, 8), by: p.info ? p.info.n : '', x: p.x, z: p.z };
       p.room = room; P.rooms.set(c, room); P.roomsDirty = true; a.room = room; ws.serializeAttachment(a);
       return;
     }
