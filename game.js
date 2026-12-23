@@ -573,7 +573,7 @@ SPECIES_GEO.camel3d = { tagY: 1.62, hat: [1.3, 0.3], head: [1.1, 0.36], mouth: 1
 SPECIES_GEO.snake3d = { tagY: 1.44, hat: [1.18, 0.1], head: [0.96, 0.18], mouth: 0.88, top: 1.18, sweatW: 1.7, kickTilt: 0.35 };
 SPECIES_GEO.alpaca3d = { tagY: 1.72, hat: [1.21, 0.08], head: [1.05, 0.21], mouth: 0.77, top: 1.24, sweatW: 2, kickTilt: 0.5 };
 // 불러오기 게이지용: 파일 크기(바이트). 웹사이트는 .glb, Claude 페이지는 .b64.txt
-const MODEL_BYTES = { 'alpaca-game.glb': 917680, 'alpaca-game.b64.txt': 1223576, 'cat-game.glb': 1689208, 'cat-game.b64.txt': 2252280, 'bichon-game.glb': 1592160, 'bichon-game.b64.txt': 2122880, 'bird-game.glb': 2135668, 'bird-game.b64.txt': 2847560, 'lizard-game.glb': 2080952, 'lizard-game.b64.txt': 2774604, 'mole-game.glb': 1964420, 'mole-game.b64.txt': 2619228, 'penguin-game.glb': 1520240, 'penguin-game.b64.txt': 2026988, 'fox-game.glb': 1522240, 'fox-game.b64.txt': 2029656, 'wolf-game.glb': 1611544, 'wolf-game.b64.txt': 2148728, 'rabbit-game.glb': 1472856, 'rabbit-game.b64.txt': 1963808, 'kangaroo-game.glb': 1570476, 'kangaroo-game.b64.txt': 2093968, 'camel-game.glb': 1617524, 'camel-game.b64.txt': 2156700, 'snake-game.glb': 1512108, 'snake-game.b64.txt': 2016144 };
+const MODEL_BYTES = { 'alpaca-game.glb': 917680, 'alpaca-game.b64.txt': 1223576, 'cat-game.glb': 1689208, 'cat-game.b64.txt': 2252280, 'bichon-game.glb': 1592160, 'bichon-game.b64.txt': 2122880, 'bird-game.glb': 2135668, 'bird-game.b64.txt': 2847560, 'lizard-game.glb': 2080952, 'lizard-game.b64.txt': 2774604, 'mole-game.glb': 1964420, 'mole-game.b64.txt': 2619228, 'penguin-game.glb': 1520240, 'penguin-game.b64.txt': 2026988, 'fox-game.glb': 1527984, 'fox-game.b64.txt': 2037312, 'wolf-game.glb': 1605840, 'wolf-game.b64.txt': 2141120, 'rabbit-game.glb': 1472856, 'rabbit-game.b64.txt': 1963808, 'kangaroo-game.glb': 1551708, 'kangaroo-game.b64.txt': 2068944, 'camel-game.glb': 1617524, 'camel-game.b64.txt': 2156700, 'snake-game.glb': 1623636, 'snake-game.b64.txt': 2164848 };
 async function readProg(res, name, onProg) { // 받는 만큼 onProg(0~1) 알려 주며 끝까지 읽기
   const total = MODEL_BYTES[name] || (res.headers && +res.headers.get('content-length')) || 0;
   if (!res.body || !res.body.getReader || !onProg) { const b = res.arrayBuffer ? new Uint8Array(await res.arrayBuffer()) : new TextEncoder().encode(await res.text()); onProg && onProg(1); return b; }
@@ -881,6 +881,9 @@ function emote(e, k) {
 const lblMe = label('나', '#2b2340'), lblFirst = label('1등', '#f59f00'), lblCard = label('카드', '#7048e8');
 lblFirst.visible = lblCard.visible = false;
 const ropes = [], lureMat = new THREE.LineBasicMaterial({ color: '#ff6fae' }); // 여우 유혹하기는 분홍 줄
+const lureBeadGeo = new THREE.SphereGeometry(0.055, 8, 6), lureBeadMat = new THREE.MeshBasicMaterial({ color: '#ff5fa8' }), lureFx = []; // 유혹 줄은 분홍 구슬로 굵게, 끌려가는 쪽 머리 위엔 하트
+const lureHeartMat = new THREE.SpriteMaterial({ map: tex(64, 64, (g2, w2, h2) => { g2.fillStyle = '#ff4f9a'; g2.beginPath(); g2.moveTo(32, 56); g2.bezierCurveTo(4, 36, 6, 10, 22, 10); g2.bezierCurveTo(28, 10, 32, 15, 32, 20); g2.bezierCurveTo(32, 15, 36, 10, 42, 10); g2.bezierCurveTo(58, 10, 60, 36, 32, 56); g2.fill(); g2.fillStyle = 'rgba(255,255,255,0.7)'; g2.beginPath(); g2.arc(20, 20, 5, 0, 7); g2.fill(); }), depthWrite: false, transparent: true });
+function lureFxAt(i) { if (!lureFx[i]) { const gr = new THREE.Group(); for (let k = 0; k < 10; k++) gr.add(new THREE.Mesh(lureBeadGeo, lureBeadMat)); const h = new THREE.Sprite(lureHeartMat); h.scale.set(0.38, 0.38, 1); h.renderOrder = 6; scene.add(gr); scene.add(h); lureFx[i] = { gr, h }; } return lureFx[i]; }
 const rope = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 12 }, () => new THREE.Vector3())), new THREE.LineBasicMaterial({ color: '#7a4a24' }));
 rope.visible = false; rope.frustumCulled = false; scene.add(rope);
 
@@ -1586,6 +1589,9 @@ function hidDraw(now, dt) {
       for (let i = 0; i < w; i += 2) { const s = new THREE.Mesh(new THREE.PlaneGeometry(1, h).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#4fa953' })); s.position.set(wx(FB.x0 + i), 0.024, turf.position.z); G.add(s); }
       const lineM = new THREE.MeshBasicMaterial({ color: '#ffffff' }), mid = new THREE.Mesh(new THREE.PlaneGeometry(0.12, h).rotateX(-Math.PI / 2), lineM); mid.position.set(wx(FB.mid), 0.03, turf.position.z); G.add(mid);
       const ring = new THREE.Mesh(new THREE.RingGeometry(1.8, 1.95, 40).rotateX(-Math.PI / 2), lineM); ring.position.set(wx(FB.mid), 0.03, turf.position.z); G.add(ring);
+      { const mk = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false }), lx = (wx(FB.x0) + wx(FB.mid)) / 2 - 0.5, rx = (wx(FB.mid) + wx(FB.x1)) / 2 + 0.5, R = Math.min(h * 0.3, (FB.mid - FB.x0) * 0.3); // 어느 쪽이 O·X인지 잔디 위에 크게
+        const o = new THREE.Mesh(new THREE.RingGeometry(R * 0.72, R, 40).rotateX(-Math.PI / 2), mk); o.position.set(lx, 0.028, turf.position.z); G.add(o);
+        for (const a of [Math.PI / 4, -Math.PI / 4]) { const x = new THREE.Mesh(new THREE.PlaneGeometry(R * 2.3, R * 0.28).rotateX(-Math.PI / 2).rotateY(a), mk); x.position.set(rx, 0.028, turf.position.z); G.add(x); } }
       const ballG = new THREE.Group(), bm = new THREE.Mesh(new THREE.SphereGeometry(0.34, 20, 14), new THREE.MeshLambertMaterial({ color: '#ffffff' })); ballG.add(bm);
       const pm = new THREE.MeshLambertMaterial({ color: '#222222' }); for (let i = 0; i < 12; i++) { const ph = Math.acos(1 - 2 * (i + 0.5) / 12), th = i * 2.4, p = new THREE.Mesh(new THREE.CircleGeometry(0.1, 5), pm); p.position.setFromSphericalCoords(0.342, ph, th); p.lookAt(0, 0, 0); p.rotateY(Math.PI); ballG.add(p); }
       scene.add(G); scene.add(ballG); fbObj = { G, ballG }; }
@@ -2683,11 +2689,13 @@ function render(dt, now) {
   if (lblFirst.visible) put(lblFirst, lblFirst.userData.e, 2.15);
   if (lblCard.visible) put(lblCard, lblCard.userData.e, lblCard.userData.e === lblFirst.userData.e && lblFirst.visible ? 2.5 : 2.15);
   // 목줄
-  { let ri = 0; if (phase !== 'lobby') for (const holder of ents) { if (!holder.alive || !(holder.leashOn >= 0) || !ents[holder.leashOn]) continue;
+  { let ri = 0, li = 0; if (phase !== 'lobby') for (const holder of ents) { if (!holder.alive || !(holder.leashOn >= 0) || !ents[holder.leashOn]) continue;
     const rp = ri === 0 ? rope : (ropes[ri] || (ropes[ri] = (() => { const r = rope.clone(); r.geometry = rope.geometry.clone(); scene.add(r); return r; })())); ri++;
     rp.material = holder.sp === 'fox' ? lureMat : rope.userData.mat0 || (rope.userData.mat0 = rope.material);
     const t = ents[holder.leashOn]; const a = new THREE.Vector3(holder.rx, 0.75 * (holder.size > 1 ? 2.7 : 1), holder.rz), b = new THREE.Vector3(t.rx, 0.95, t.rz);
-    const pos = rp.geometry.attributes.position; for (let i = 0; i < 12; i++) { const u = i / 11; pos.setXYZ(i, a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u - Math.sin(u * Math.PI) * 0.3, a.z + (b.z - a.z) * u); } pos.needsUpdate = true; rp.visible = true; }
+    const pos = rp.geometry.attributes.position; for (let i = 0; i < 12; i++) { const u = i / 11; pos.setXYZ(i, a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u - Math.sin(u * Math.PI) * 0.3, a.z + (b.z - a.z) * u); } pos.needsUpdate = true; rp.visible = true;
+    if (holder.sp === 'fox') { const L = lureFxAt(li++); L.gr.visible = L.h.visible = true; L.gr.children.forEach((m, k) => { const u = (k + 0.5) / 10; m.position.set(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u - Math.sin(u * Math.PI) * 0.3, a.z + (b.z - a.z) * u); }); L.h.position.set(t.rx, (t.mesh ? t.mesh.root.position.y : 0) + 1.55 + Math.sin(now / 160) * 0.08, t.rz); } }
+    for (let k = li; k < lureFx.length; k++) lureFx[k].gr.visible = lureFx[k].h.visible = false;
     if (ri === 0) rope.visible = false; for (let k = Math.max(1, ri); k < ropes.length; k++) if (ropes[k]) ropes[k].visible = false; }
   // 오줌 자국
   let pi = 0; for (const p of puddles.values()) { let m = puddleMeshes[pi]; if (!m) { m = new THREE.Mesh(puddleGeo, puddleMat); m.rotation.x = -Math.PI / 2; m.position.y = 0.035; scene.add(m); puddleMeshes.push(m); } m.visible = phase !== 'lobby'; m.position.x = wx(p.x); m.position.z = wz(p.y); pi++; }
@@ -2865,7 +2873,7 @@ const SB_URL = 'https://itcyydbdcxgegvsbcgmv.supabase.co', SB_KEY = 'eyJhbGciOiJ
 const CF_RELAY = ''; // Cloudflare 중계 주소(relay-cf 를 배포한 뒤 https://alpaca-ox-relay.<계정>.workers.dev 를 넣어요). 비어 있으면 안 써요
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY && { cf: CF_RELAY }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
-const RELAY_NS = 'aox1/', BUILD = '12-23 11:30', RELAY_TO = 25000;
+const RELAY_NS = 'aox1/', BUILD = '12-23 12:00', RELAY_TO = 25000;
 function peerTransport() {
   const T = { conns: {}, peer: null, relays: [], sn: 0 };
   T.host = (code, cb) => {
