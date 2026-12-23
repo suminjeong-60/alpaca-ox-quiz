@@ -588,7 +588,7 @@ SPECIES_GEO.rabbit3d = { tagY: 1.52, hat: [0.92, 0.16], head: [0.66, 0.2], mouth
 SPECIES_GEO.kangaroo3d = { tagY: 1.66, hat: [1.12, 0.17], head: [0.98, 0.2], mouth: 0.9, top: 1.1, sweatW: 1.4, kickTilt: 0.35 };
 SPECIES_GEO.camel3d = { tagY: 1.62, hat: [1.3, 0.3], head: [1.1, 0.36], mouth: 1.0, top: 1.1, sweatW: 1.6, kickTilt: 0.35 };
 SPECIES_GEO.snake3d = { tagY: 1.44, hat: [1.18, 0.1], head: [0.96, 0.18], mouth: 0.88, top: 1.18, sweatW: 1.7, kickTilt: 0.35 };
-SPECIES_GEO.turtle3d = { tagY: 1.22, hat: [0.76, 0.42], head: [0.52, 0.5], mouth: 0.46, top: 0.9, sweatW: 1.9, kickTilt: 0.3 };
+SPECIES_GEO.turtle3d = { noEars: 1, tagY: 1.22, hat: [0.76, 0.42], head: [0.52, 0.5], mouth: 0.46, top: 0.9, sweatW: 1.9, kickTilt: 0.3 };
 SPECIES_GEO.squirrel3d = { tagY: 1.4, hat: [1.03, 0.18], head: [0.76, 0.32], mouth: 0.68, top: 1.0, sweatW: 1.6, kickTilt: 0.35 };
 SPECIES_GEO.alpaca3d = { tagY: 1.72, hat: [1.21, 0.08], head: [1.05, 0.21], mouth: 0.77, top: 1.24, sweatW: 2, kickTilt: 0.5 };
 // 불러오기 게이지용: 파일 크기(바이트). 웹사이트는 .glb, Claude 페이지는 .b64.txt
@@ -807,9 +807,46 @@ function hatMesh(id) {
   else if (id === 'party') { const c = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.3, 12), m('#9b5de5')); c.position.y = 0.15; const p = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), m('#fee440')); p.position.y = 0.31; g.add(c, p); }
   return g;
 }
+const HAT_R = { straw: 0.26, beanie: 0.175, party: 0.11, crown: 0.15, ribbon: 0.14 }, HAT_H = { straw: 0.16, beanie: 0.22, party: 0.36, crown: 0.16, ribbon: 0.1 }; // 모자마다 가장 넓은 반지름(크기 1일 때)
+const _accV = new Map();
+function accVerts(ms, key) { // 몸 표면 점(포즈 좌표, 거칠게 추림). 캐릭터마다 한 번만 재요
+  if (_accV.has(key)) return _accV.get(key);
+  const P = []; const v = new THREE.Vector3();
+  try {
+    ms.root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(ms.pose.matrixWorld).invert();
+    (ms.hi || ms.root).traverseVisible(o => {
+      if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+      const pos = o.geometry.attributes.position, sk = o.isSkinnedMesh && o.boneTransform, step = pos.count > 40000 ? 3 : 2;
+      for (let i = 0; i < pos.count; i += step) { v.fromBufferAttribute(pos, i); if (sk) o.boneTransform(i, v); v.applyMatrix4(o.matrixWorld).applyMatrix4(inv); P.push(v.x, v.y, v.z); }
+    });
+  } catch (e) {}
+  const A = new Float32Array(P); _accV.set(key, A); return A;
+}
+function hatFit(ms) { // 머리 너비에 맞춘 크기, 머리 위 자리, 귀가 있으면 귀 앞으로
+  const key = Object.keys(SPECIES_GEO).find(x => SPECIES_GEO[x] === ms.G) || 'x';
+  if (ms.G._hatFit) return ms.G._hatFit;
+  const A = accVerts(ms, key), hz = ms.G.hat[1], n = A.length / 3;
+  if (!n) return (ms.G._hatFit = { y: ms.G.hat[0], z: hz, s: 1, tilt: 0, earZ: null, earIn: 9 });
+  const topAt = (z, dz = 0.05) => { let t = -9; for (let i = 0; i < n; i++) if (Math.abs(A[i * 3]) < 0.045 && Math.abs(A[i * 3 + 2] - z) < dz) t = Math.max(t, A[i * 3 + 1]); return t; };
+  const top = topAt(hz, 0.06); let hw = 0; for (let i = 0; i < n; i++) if (Math.abs(A[i * 3 + 1] - (top - 0.12)) < 0.02 && Math.abs(A[i * 3 + 2] - hz) < 0.25) hw = Math.max(hw, Math.abs(A[i * 3]));
+  let earIn = 9, ez1 = -9, et = -9; if (!ms.G.noEars) for (let i = 0; i < n; i++) if (A[i * 3 + 1] > top + 0.04 && Math.abs(A[i * 3 + 2] - hz) < 0.3) { earIn = Math.min(earIn, Math.abs(A[i * 3])); ez1 = Math.max(ez1, A[i * 3 + 2]); et = Math.max(et, A[i * 3 + 1]); }
+  let zf = -9; for (let i = 0; i < n; i++) if (Math.abs(A[i * 3]) < 0.05 && A[i * 3 + 1] > top - 0.2) zf = Math.max(zf, A[i * 3 + 2]); // 이마 앞 끝
+  return (ms.G._hatFit = { y: top, z: hz, s: Math.max(0.9, Math.min(2.2, hw * 4.7)), tilt: 0, earZ: ez1 > -9 ? ez1 : null, earIn, earTop: et, zf, topAt });
+}
 function setHat(e, id) {
-  const ms = e.mesh; if (ms.hat) { ms.pose.remove(ms.hat); ms.hat = null; }
-  if (id && id !== 'none') { ms.hat = hatMesh(id); ms.hat.position.set(0, ms.G.hat[0], ms.G.hat[1]); ms.pose.add(ms.hat); }
+  const ms = e.mesh, head = ms.bones && ms.bones[1];
+  if (ms.hat) { ms.hat.parent && ms.hat.parent.remove(ms.hat); ms.hat = null; } ms.hatTop = 0;
+  if (id && id !== 'none') {
+    const F = hatFit(ms), h = hatMesh(id), r = (HAT_R[id] || 0.17) * F.s; let z = F.z, y = F.y, tilt = 0, s = F.s;
+    if (F.earZ != null && F.earIn < r * (id === 'straw' ? 0.62 : 0.85) + 0.01 && F.earTop - F.y < 0.2) { y = F.earTop - 0.05 * s; } // 귀가 짧으면 귀 끝에 얹어 귀를 모자 속에
+    else if (F.earZ != null && F.earIn < r * (id === 'straw' ? 0.62 : 0.85) + 0.01 && F.topAt) { // 귀와 겹치면 귀 앞(이마 쪽)으로, 이마 기울기만큼 앞으로 숙여요
+      z = Math.min(F.earZ + r * 0.8 + 0.01, F.zf - 0.06); if (z - F.earZ < r * 0.8) { s = Math.max(F.s * 0.85, (z - F.earZ - 0.01) / (0.8 * (HAT_R[id] || 0.17))); }
+      y = F.topAt(z, 0.04); const y2 = F.topAt(z + 0.06, 0.03); tilt = Math.max(0, Math.min(0.3, Math.atan2(y - y2, 0.06)));
+    }
+    h.scale.setScalar(s); h.rotation.x = tilt; h.position.set(0, y - 0.012 * s, z);
+    ms.hatTop = y + (HAT_H[id] || 0.2) * s + 0.12; // 이름표 높이
+    if (head) { h.position.sub(head.position).y -= 0.015; head.add(h); } else ms.pose.add(h); ms.hat = h;
+  }
   setAcc(e);
 }
 // 선글라스·나비넥타이: 눈 높이(face y)와 목 높이(neck y)는 캐릭터마다 정하고, 앞쪽 거리는 모델 표면을 재서 맞춰요
@@ -870,13 +907,47 @@ function tieMesh(id) {
   const k = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 8), mat); g.add(k); g.scale.z = 0.55;
   return g;
 }
+const GL_R = 1.1 * Math.max(...Object.values(EYES).flatMap(E => E.e.map(x => Math.max(x[3], x[4])))); // 렌즈 크기: 눈이 제일 큰 캐릭터의 눈을 다 덮는 크기, 모든 캐릭터에 같게
+function frontIn(A, f) { let z = -9; for (let i = 0, n = A.length / 3; i < n; i++) if (f(A[i * 3], A[i * 3 + 1])) z = Math.max(z, A[i * 3 + 2]); return z; }
+function glassesFit(ms, sp) { // 렌즈 가운데는 그 캐릭터의 눈 위치, 렌즈 면은 렌즈가 덮는 얼굴(주둥이·부리 포함)보다 앞으로
+  if (ms.G._glFit) return ms.G._glFit; const E = EYES[sp]; if (!E) return null;
+  const key = Object.keys(SPECIES_GEO).find(x => SPECIES_GEO[x] === ms.G) || 'x', A = accVerts(ms, key), R = GL_R;
+  const L = E.e.map(([x, y, z, rx, ry, dp, nx, ny, nz]) => ({ x, y: y + 0.015, z: Math.max(z + Math.max(rx, ry) * 0.6, frontIn(A, (px, py) => (px - x) ** 2 + (py - y - 0.015) ** 2 < R * R)) + 0.015, yaw: Math.max(-0.5, Math.min(0.5, Math.atan2(nx, nz) * 0.5)) }));
+  const zc = Math.max(L[0].z, L[1].z, frontIn(A, (px, py) => Math.abs(px) < 0.04 && Math.abs(py - (L[0].y + L[1].y) / 2) < 0.03) + 0.015);
+  return (ms.G._glFit = { L, zc });
+}
+function glassesMesh2(id, F) {
+  const g = new THREE.Group(), R = GL_R, k = R / 0.07, frame = lam(id === 'g_round' ? '#6b4226' : '#1d1b26');
+  const lc = { g_round: '#e6f6ff', g_black: '#17151f', g_star: '#ffcf33', g_heart: '#ff4d8d' }[id];
+  const lensMat = id === 'g_rainbow' ? new THREE.MeshBasicMaterial({ map: tex(64, 64, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); ['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#6a4c93'].forEach((x, i) => gr.addColorStop(i / 4, x)); c.fillStyle = gr; c.fillRect(0, 0, w, h); }), transparent: true, opacity: 0.92, side: THREE.DoubleSide })
+    : new THREE.MeshLambertMaterial({ color: lc, transparent: true, opacity: id === 'g_round' ? 0.35 : 0.9, side: THREE.DoubleSide });
+  for (const Ls of F.L) {
+    const s = Math.sign(Ls.x) || 1, side = new THREE.Group(); let lens, rim;
+    if (id === 'g_star') { lens = new THREE.Mesh(shapeGeo(STAR_PTS, 0.085 * k), lensMat); rim = new THREE.Mesh(shapeGeo(STAR_PTS, 0.1 * k), frame); }
+    else if (id === 'g_heart') { lens = new THREE.Mesh(shapeGeo(HEART_PTS, 0.075 * k), lensMat); rim = new THREE.Mesh(shapeGeo(HEART_PTS, 0.088 * k), frame); }
+    else { lens = new THREE.Mesh(new THREE.CircleGeometry((id === 'g_round' ? 0.062 : 0.068) * k, 26), lensMat); rim = new THREE.Mesh(new THREE.TorusGeometry((id === 'g_round' ? 0.064 : 0.07) * k, 0.011 * k * 0.8, 6, 26), id === 'g_rainbow' ? lam('#ffffff') : frame); }
+    lens.position.z = 0.006; rim.position.z = id === 'g_star' || id === 'g_heart' ? 0 : 0.004; side.add(rim, lens);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.3), frame); arm.position.set(s * 0.07 * k, 0.01, -0.15); side.add(arm);
+    side.position.set(Ls.x, Ls.y, Ls.z); side.rotation.y = Ls.yaw; g.add(side);
+  }
+  const xi = Math.abs(F.L[0].x) - 0.07 * k; if (xi > 0.005) { const br = new THREE.Mesh(new THREE.BoxGeometry(2 * xi + 0.02, 0.014, 0.014), frame); br.position.set(0, (F.L[0].y + F.L[1].y) / 2 + 0.02 * k, F.zc); g.add(br); }
+  return g;
+}
 function setAcc(e) {
   const ms = e.mesh; if (!ms || !ms.pose) return;
   if (e.isPlayer) { e.gl = P.gl; e.ti = P.ti; }
-  for (const k of ['gl', 'ti']) if (ms[k]) { ms.pose.remove(ms[k]); ms[k] = null; }
-  const A = accPos(ms);
-  if (e.gl && e.gl !== 'none') { const m = glassesMesh(e.gl); m.position.set(0, A.face[0], A.face[1]); m.scale.setScalar(A.face[2]); ms.pose.add(m); ms.gl = m; }
-  if (e.ti && e.ti !== 'none') { const m = tieMesh(e.ti); m.position.set(0, A.neck[0], A.neck[1]); m.scale.multiplyScalar(A.neck[2]); ms.pose.add(m); ms.ti = m; }
+  for (const k of ['gl', 'ti']) if (ms[k]) { ms[k].parent && ms[k].parent.remove(ms[k]); ms[k] = null; }
+  const A = accPos(ms), head = ms.bones && ms.bones[1], GF = e.gl && e.gl !== 'none' ? glassesFit(ms, ms.sp) : null;
+  if (e.gl && e.gl !== 'none') {
+    let m; if (GF) { m = glassesMesh2(e.gl, GF); if (head) { m.position.copy(head.position).negate(); m.position.y -= 0.015; head.add(m); } else ms.pose.add(m); }
+    else { m = glassesMesh(e.gl); m.position.set(0, A.face[0], A.face[1]); m.scale.setScalar(A.face[2]); ms.pose.add(m); }
+    ms.gl = m;
+  }
+  if (e.ti && e.ti !== 'none') { // 나비넥타이: 몸 너비에 맞춰 크게, 턱·가슴 털보다 앞에
+    const F = hatFit(ms), s = Math.max(1.1, Math.min(2.0, F.s * 0.95)), key = Object.keys(SPECIES_GEO).find(x => SPECIES_GEO[x] === ms.G) || 'x', V = accVerts(ms, key), ny = A.neck[0];
+    const zf = frontIn(V, (px, py) => Math.abs(px) < 0.13 * s && Math.abs(py - ny) < 0.06 * s);
+    const m = tieMesh(e.ti); m.position.set(0, ny, (zf > -9 ? zf : A.neck[1]) + 0.012 * s); m.scale.multiplyScalar(A.neck[2] * s); ms.pose.add(m); ms.ti = m;
+  }
 }
 function setBubble(e, on) { const ms = e.mesh; if (on && !ms.bubble) { ms.bubble = new THREE.Mesh(bubbleGeo, bubbleMat); ms.bubble.position.y = 0.6; ms.pose.add(ms.bubble); } if (!on && ms.bubble) { ms.pose.remove(ms.bubble); ms.bubble = null; } }
 
@@ -906,7 +977,7 @@ const camRight = new THREE.Vector3(), tagOff = new THREE.Vector3(), YAX = new TH
 function updateTag(e, dt) { // 닉네임표와 이모지를 알파카 머리 위에
   const ms = e.mesh, kind = e === me ? 'm' : e.human ? 'h' : 'b', lv = cleanLv(e.lv), tc = hidden === 3 && e.fbt ? fbNames()[e.fbt].c : '', key = e.name + '|' + kind + '|' + lv + '|' + tc;
   if (ms.tagKey !== key) { if (ms.tag) { ms.root.remove(ms.tag); ms.tag.material.map.dispose(); ms.tag.material.dispose(); } ms.tag = nameTag(e.name, kind, lv, tc); ms.tag.position.set(0, ms.G.tagY, 0); ms.root.add(ms.tag); ms.tagKey = key; }
-  ms.tag.visible = phase !== 'lobby'; ms.tag.position.y = e.under ? 0.45 : ms.G.tagY;
+  ms.tag.visible = phase !== 'lobby'; ms.tag.position.y = e.under ? 0.45 : Math.max(ms.G.tagY, ms.hatTop || 0); // 모자를 쓰면 이름표가 모자 위로
   const spk = lv && lvTier(lv).sp; // 동·은·금 클로버는 반짝반짝
   if (spk && ms.tag.visible) {
     if (!ms.spark) { ms.spark = new THREE.Sprite(clvSparkMat); ms.spark.renderOrder = 7; ms.root.add(ms.spark); }
@@ -3058,7 +3129,7 @@ const SB_URL = 'https://itcyydbdcxgegvsbcgmv.supabase.co', SB_KEY = 'eyJhbGciOiJ
 const CF_RELAY = ''; // Cloudflare 중계 주소(relay-cf 를 배포한 뒤 https://alpaca-ox-relay.<계정>.workers.dev 를 넣어요). 비어 있으면 안 써요
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY && { cf: CF_RELAY }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
-const RELAY_NS = 'aox1/', BUILD = '12-23 22:20', RELAY_TO = 25000;
+const RELAY_NS = 'aox1/', BUILD = '12-23 22:50', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
