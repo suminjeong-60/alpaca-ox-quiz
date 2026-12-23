@@ -47,3 +47,4 @@ node cf/test/filter-test.mjs                                  # 욕설 거르기
 1. 폰으로 `/preview/` 와 `/` 가 열리는지, 환경설정의 버전 글자가 바뀌었는지
 2. `/square/selftest.html` 이 "모두 통과"
 3. 폰 두 대로 광장에서 서로 보이는지, 방 찾기로 들어가지는지
+- 소품 그림 확인: 작업 폴더 dev-tools/game/shot/propgame.js(경기장마다 ARENA=정글 등으로 게임 화면과 가까운 그림), propshot.js(소품 모음). 그림 도구는 webp를 못 읽어서 로비 배경은 BG=png 로 붙여 찍어요.
