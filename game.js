@@ -732,6 +732,15 @@ SPECIES_GEO.alpaca = { body: bodyGeo, legs: legGeo, arm: armGeo, legP: [0.29, -0
 const TOPS = { alpaca: 0.82, cat: 0.66, bichon: 0.66, bird: 0.76, lizard: 0.72, mole: 0.72 }; // 올라탈 때 등 높이
 for (const k in TOPS) SPECIES_GEO[k].top = TOPS[k];
 const shadowGeo = new THREE.CircleGeometry(0.4, 16), shadowMat = new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.22, depthWrite: false });
+const shadowSet = new Set(); let shadowIM = null; const _shM = new THREE.Matrix4(); // 12-24 100명 판 무게: 발밑 그림자를 캐릭터마다 따로 그리지 않고 한 번에 그려요
+function shadowsDraw() {
+  if (!shadowIM) { shadowIM = new THREE.InstancedMesh(shadowGeo, shadowMat, 256); shadowIM.frustumCulled = false; shadowIM.renderOrder = -1; scene.add(shadowIM); }
+  let n = 0;
+  for (const sh of shadowSet) { const r = sh.parent; if (!r || !r.parent) { shadowSet.delete(sh); sh.visible = true; continue; } // 다른 장면(미리보기)에 간 캐릭터는 원래대로 따로 그려요
+    if (r.parent !== scene || n >= 256) { sh.visible = true; continue; } sh.visible = false; if (!r.visible) continue;
+    if (sh.matrixAutoUpdate) { sh.updateMatrix(); sh.matrixAutoUpdate = false; } _shM.compose(r.position, r.quaternion, r.scale).multiply(sh.matrix); shadowIM.setMatrixAt(n++, _shM); }
+  shadowIM.count = n; shadowIM.instanceMatrix.needsUpdate = true;
+}
 const holeGeo = new THREE.CircleGeometry(0.42, 20), holeMat = new THREE.MeshBasicMaterial({ color: '#1b1410', transparent: true, opacity: 0.75, depthWrite: false });
 const puddleGeo = new THREE.CircleGeometry(0.4, 18), puddleMat = new THREE.MeshBasicMaterial({ color: '#f2d64b', transparent: true, opacity: 0.6, depthWrite: false }), puddleMeshes = [];
 const bubbleGeo = new THREE.SphereGeometry(0.75, 18, 12), bubbleMat = new THREE.MeshLambertMaterial({ color: '#7fdcff', transparent: true, opacity: 0.32, depthWrite: false });
@@ -739,7 +748,7 @@ const matCache = {};
 // ---------- 3D 알파카 모델(alpaca-game.glb: 자세한 모양 hi + 가벼운 모양 lo, 텍스처 하나) ----------
 // 한 번만 불러와 모든 알파카가 같은 모양·텍스처를 나눠 써요. 못 불러오면 예전 도형 알파카를 그대로 써요.
 let alpacaModel = null;
-const MODEL_H = 1.35, HI_MAX = LITE ? 6 : 12, ACC_NEAR = LITE ? 16 : 40; // 알파카 키(예전 도형 알파카와 같은 높이), 자세한 모양으로 그릴 가까운 캐릭터 수
+const MODEL_H = 1.35, HI_MAX = LITE ? 6 : 12, ACC_NEAR = LITE ? 16 : 40, MID_MAX = LITE ? 14 : 28, EYE_MAX = LITE ? 36 : 56; // MID_MAX: 그다음 가까운 캐릭터까지는 가벼운 모양, 더 먼 캐릭터는 아주 가벼운 모양(lod2.js) // 알파카 키(예전 도형 알파카와 같은 높이), 자세한 모양으로 그릴 가까운 캐릭터 수
 // 직접 만든 3D 모델이 있는 캐릭터: 파일, 키, 머리 위치 같은 자리 정보. 못 불러오면 그 캐릭터만 도형으로 그려요
 const MODEL_SPECS = { alpaca: { url: 'alpaca-game.glb', h: MODEL_H, g: 'alpaca3d' }, cat: { url: 'cat-game.glb', h: 1.2, g: 'cat3d' }, bichon: { url: 'bichon-game.glb', h: 1.2, g: 'bichon3d', noLo: 1 }, bird: { url: 'bird-game.glb', h: 1.15, g: 'bird3d' }, lizard: { url: 'lizard-game.glb', h: 0.95, g: 'lizard3d' }, mole: { url: 'mole-game.glb', h: 1.0, g: 'mole3d' }, penguin: { url: 'penguin-game.glb', h: 1.05, g: 'penguin3d' }, turtle: { url: 'turtle-game.glb', h: 0.92, g: 'turtle3d' }, squirrel: { url: 'squirrel-game.glb', h: 1.15, g: 'squirrel3d' }, fox: { url: 'fox-game.glb', h: 1.15, g: 'fox3d' }, wolf: { url: 'wolf-game.glb', h: 1.2, g: 'wolf3d' }, rabbit: { url: 'rabbit-game.glb', h: 1.3, g: 'rabbit3d' }, kangaroo: { url: 'kangaroo-game.glb', h: 1.45, g: 'kangaroo3d' }, camel: { url: 'camel-game.glb', h: 1.4, g: 'camel3d' }, snake: { url: 'snake-game.glb', h: 1.2, g: 'snake3d' } };
 const models = {}; if (window.OXWalk) for (const k in MODEL_SPECS) if (OXWalk.GAIT[k] || k === 'snake') MODEL_SPECS[k].url = 'walk/' + MODEL_SPECS[k].url + '?v=1224-1150'; // 걷는 뼈대가 든 모델(무늬를 고치면 v를 올려요: 폰에 옛 파일이 남지 않게)
@@ -805,7 +814,7 @@ function makeAlpacaMesh(color, sp = 'alpaca') {
   const body = new THREE.Mesh(G.body, mat); pose.add(body);
   const legs = new THREE.Mesh(G.legs, mat); legs.position.set(0, G.legP[0], G.legP[1]); pose.add(legs);
   const arms = [1, -1].map(sd => { const a = new THREE.Mesh(G.arm, mat); a.position.set(G.armP[0] * sd, G.armP[1], G.armP[2]); a.scale.x = sd; a.userData.sd = sd; pose.add(a); return a; });
-  const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; root.add(sh);
+  const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; root.add(sh); shadowSet.add(sh);
   root.add(pose); scene.add(root);
   return { root, pose, legs, arms, mat, G, hat: null, bubble: null };
 }
@@ -825,7 +834,7 @@ function makeModelAlpaca(color, sp = 'alpaca') { // 사용자가 만든 3D 캐�
   if (!M.half) { M.hi.computeBoundingBox(); const b = M.hi.boundingBox; M.half = [Math.max(-b.min.x, b.max.x), Math.max(-b.min.z, b.max.z)]; }
   const legs = new THREE.Group(); pose.add(legs); // 움직이는 다리가 없어서 빈 자리만
   const arms = [1, -1].map(sd => { const a = new THREE.Group(); a.userData.sd = sd; pose.add(a); return a; });
-  const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; sh.scale.set(1.05, 1.25, 1); root.add(sh);
+  const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; sh.scale.set(1.05, 1.25, 1); root.add(sh); shadowSet.add(sh);
   root.add(pose); scene.add(root);
   const out = { root, pose, legs, arms, mat, G, hat: null, bubble: null, hi, lo, model: true, half: M.half, bones, sp, arch: M.rig && mat.userData.arch }; if (window.OXWalk) OXWalk.setup(out, M.rig); addLids(out, sp); if (sp === 'snake' && M.rig) snakeSetup(out, M); return out;
 }
@@ -965,7 +974,7 @@ const arcGeo = new THREE.TorusGeometry(1, 0.13, 5, 18, Math.PI).rotateZ(Math.PI)
 function blink(e, ms, now) { // 2초마다 눈 깜박, 캐릭터마다 시작을 엇갈리게
   if (!ms.lids) return;
   const ph = ((now / 1000 + e.id * 0.613) % 2), d = 0.18, f = ph < d ? Math.sin(ph / d * Math.PI) : 0;
-  if (ms.balls) { for (const g of ms.balls) { const u = g.userData; u.ball.scale.y = u.sy * Math.max(0.05, 1 - f); u.hl.visible = f < 0.3; u.arc.visible = f > 0.65; u.ball.visible = f <= 0.65; } return; }
+  if (ms.balls) { for (const g of ms.balls) { const u = g.userData; u.ball.scale.y = u.sy * Math.max(0.05, 1 - f); u.hl.visible = f < 0.3 && !u.far; u.arc.visible = f > 0.65; u.ball.visible = f <= 0.65; } return; }
   for (const m of ms.lids) { const u = m.userData; m.visible = f > 0.04 && ms.pose.visible; if (!m.visible) continue;
     m.scale.set(u.rx, u.ry * Math.max(0.08, f), u.rz); m.position.copy(u.base); m.position.y += (1 - f) * u.ry * 0.75; }
 }
@@ -1059,7 +1068,16 @@ function tintEyes(mat, tintMap) {
   mat.customProgramCacheKey = () => 'tintEyes';
 }
 const _lodList = [];
-function modelLod() { // 카메라에 가장 가까운 알파카 HI_MAX마리만 자세한 모양, 나머지는 가벼운 모양
+const farGeos = {};
+function farGeo(ms) { // 아주 가벼운 모양: lo 모양의 점·뼈 무게를 그대로 쓰고 삼각형 목록만 줄인 것(뱀·특별 모양은 빼요)
+  const sp = ms.sp; if (!sp || sp === 'snake' || !window.OXLod2 || !OXLod2[sp] || !models[sp] || MODEL_SPECS[sp].noLo) return null;
+  if (farGeos[sp] !== undefined) return farGeos[sp]; let g = null;
+  try { const lo = models[sp].lo, b = atob(OXLod2[sp][1]), u8 = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u8[i] = b.charCodeAt(i);
+    const ix = new Uint16Array(u8.buffer), nv = lo.attributes.position.count; let ok = ix.length === OXLod2[sp][0]; for (let i = 0; ok && i < ix.length; i++) if (ix[i] >= nv) ok = false;
+    if (ok) { g = new THREE.BufferGeometry(); for (const k in lo.attributes) g.setAttribute(k, lo.attributes[k]); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.boundingSphere = lo.boundingSphere; } } catch (e) { g = null; }
+  return (farGeos[sp] = g);
+}
+function modelLod() { // 먼 캐릭터는 아주 가벼운 모양, 눈 반짝임·눈알도 거리에 따라 빼요(그리기 횟수 줄이기). 카메라에 가장 가까운 알파카 HI_MAX마리만 자세한 모양, 나머지는 가벼운 모양
   _lodList.length = 0;
   for (const e of ents) { // 뼈대 없는 모델은 몸을 기울이면(뒷발차기·펀치·댄스·비틀) 발끝이 땅에 들어가서, 바닥 아래로 안 가게 살짝 들어 올려요
     const ms = e.mesh; if (!ms || !ms.model) continue; const p = ms.pose, rx = p.rotation.x, rz = p.rotation.z;
@@ -1069,7 +1087,7 @@ function modelLod() { // 카메라에 가장 가까운 알파카 HI_MAX마리만
   for (const e of ents) { const ms = e.mesh; if (ms && ms.model) { ms.camD = ms.root.visible ? camera.position.distanceToSquared(ms.root.position) : Infinity; _lodList.push(ms); } }
   if (!_lodList.length) return;
   _lodList.sort((a, b) => a.camD - b.camD);
-  for (let i = 0; i < _lodList.length; i++) { const ms = _lodList[i], hi = i < HI_MAX && ms.camD < 900, acc = i < ACC_NEAR || phase === 'lobby'; ms.hi.visible = hi; ms.lo.visible = !hi; if (ms.hat) ms.hat.visible = acc; if (ms.gl) ms.gl.visible = acc; if (ms.ti) ms.ti.visible = acc; } // 먼 캐릭터는 모자·안경·넥타이를 그리지 않아요
+  for (let i = 0; i < _lodList.length; i++) { const ms = _lodList[i], hi = i < HI_MAX && ms.camD < 900, acc = i < ACC_NEAR || phase === 'lobby'; ms.hi.visible = hi; ms.lo.visible = !hi; if (!hi) { if (!ms.loG) ms.loG = ms.lo.geometry; const fg = i >= MID_MAX ? farGeo(ms) : null, want = fg || ms.loG; if (ms.lo.geometry !== want) ms.lo.geometry = want; } if (ms.balls) { const far = i >= MID_MAX, gone = i >= EYE_MAX; for (const b of ms.balls) { const u = b.userData; if (u.far !== far) { u.far = far; if (far) u.hl.visible = false; } b.visible = !gone; } } if (ms.hat) ms.hat.visible = acc; if (ms.gl) ms.gl.visible = acc; if (ms.ti) ms.ti.visible = acc; } // 먼 캐릭터는 모자·안경·넥타이를 그리지 않아요
 }
 const _accV = new Map();
 function accVerts(ms, key) { // 몸 표면 점(포즈 좌표, 거칠게 추림). 캐릭터마다 한 번만 재요
@@ -3756,7 +3774,7 @@ function render(dt, now) {
   if (lobViewT > 0) lobViewT -= dt; const sm = lob && lobOnMain && !lobbyDrag && lobViewT <= 0 ? 1 : 1 - Math.exp(-dt * (lobOnMain ? 8 : 3.5)); camera.position.lerp(camPos, sm); camLookS.lerp(camLook, sm); camera.lookAt(camLookS);
   { if (!meRing) { meRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.95, depthWrite: false })); meRing.renderOrder = 3; scene.add(meRing); }
     meRing.visible = !!(me && me.mesh && phase === 'lobby' && lobOnMain && lobView === 'all'); if (meRing.visible) { meRing.position.set(me.rx, 0.04 + (me.pzYr || 0), me.rz); const s = (1 + 0.06 * Math.sin(now / 200)) * (me.size || 1); meRing.scale.set(s, 1, s); } } // 전체 보기: 내 캐릭터 발밑 고리
-  modelLod();
+  modelLod(); shadowsDraw();
   renderer.render(scene, camera);
 }
 function loop(now) {
@@ -3922,7 +3940,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 19:55', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 20:10', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
