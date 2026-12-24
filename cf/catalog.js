@@ -19,4 +19,6 @@ export const COIN_TEAM_WIN = 40, COIN_TEAM_LOSE = 10;
 export const COIN_BOX = { h: 10, g: 5, s: 3, b: 1 }, COIN_BOX_MAX = 100; // 상자 하트·거대 상자 금·은·동, 한 판 최대
 export const RESULT_GAP_SEC = 60;              // 판 결과는 60초에 한 번까지
 // 폰(기기)에 있던 기록을 가입할 때 한 번 옮길 때의 한도(기기 값은 고칠 수 있어서)
+// 계정 보관 기간: 마지막 접속 뒤 이 날수가 지나면 계정과 기록을 지워요. 바꿀 땐 여기 한 곳만(0이면 지우지 않아요. 지금은 시험이라 1년)
+export const RETAIN_DAYS = 365;
 export const IMPORT_MAX_LV = 10, IMPORT_MAX_COINS = 3000, IMPORT_MAX_ITEMS = 10;

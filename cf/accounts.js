@@ -42,7 +42,20 @@ const bad = (code, msg, status = 400) => { throw new HttpErr(status, code, msg);
 export class Acct extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env); this.sql = ctx.storage.sql; this.env = env;
-    ctx.blockConcurrencyWhile(async () => this.migrate());
+    ctx.blockConcurrencyWhile(async () => { this.migrate(); if (this.keepSec() > 0 && !(await ctx.storage.getAlarm())) await ctx.storage.setAlarm(Date.now() + this.tick()); });
+  }
+  tick() { return +(this.env && this.env.TEST_RETAIN_SEC) > 0 ? 2000 : 86400000; } // 정리 간격: 하루(시험 때 2초)
+  keepSec() { const t = +(this.env && this.env.TEST_RETAIN_SEC); return t > 0 ? t : C.RETAIN_DAYS * 86400; } // TEST_RETAIN_SEC 는 시험 때만(배포 설정에는 없어요)
+  purge() { // 오래 안 들어온 계정과 끝난 로그인 지우기
+    const keep = this.keepSec(); let n = 0;
+    if (keep > 0) for (const r of this.all('SELECT id FROM users WHERE seen < ?', now() - keep)) {
+      this.ctx.storage.transactionSync(() => { this.sql.exec('DELETE FROM owned WHERE uid = ?', r.id); this.sql.exec('DELETE FROM sessions WHERE uid = ?', r.id); this.sql.exec('DELETE FROM friends WHERE a = ? OR b = ?', r.id, r.id); this.sql.exec('DELETE FROM users WHERE id = ?', r.id); }); n++;
+    }
+    this.sql.exec('DELETE FROM sessions WHERE exp < ?', now()); this.sql.exec('DELETE FROM rl WHERE until < ?', now()); return n;
+  }
+  async alarm() { // 하루에 한 번 정리(시험 때는 2초마다)
+    try { this.purge(); } catch (e) { console.error(e); }
+    if (this.keepSec() > 0) await this.ctx.storage.setAlarm(Date.now() + this.tick());
   }
   migrate() {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS users(
