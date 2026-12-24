@@ -2219,7 +2219,7 @@ function startHidden(k) {
     fbScore = { R: 0, B: 0 }; fbLineUp(al);
     ball = { x: Math.random() < 0.5 ? Math.floor(FB.mid) : Math.ceil(FB.mid), y: F_Y0 + Math.floor(FS / 2) - (Math.random() < 0.5 ? 1 : 0), kc: 0, shake: 0, hop: 0 };
     const o = occ[ball.y * W + ball.x]; if (o >= 0 && ents[o]) { const e = ents[o], spot = freeCellNear(e, e.gx, e.gy, null, e.size); if (spot) place(e, spot[0], spot[1]); }
-    const N = fbNames(); sayAll(`${by}히든 스테이지: <b>축구</b>!<br>${N.R.n} 팀은 공을 X 쪽으로, ${N.B.n} 팀은 O 쪽으로 차요. ${HID3_T}초 뒤 공이 우리 쪽에 있으면 져요`, 3.2);
+    const N = fbNames(); sayAll(`${by}히든 스테이지: <b>축구</b>!<br>${N.R.n} 팀은 오른쪽(X) 골대, ${N.B.n} 팀은 왼쪽(O) 골대에 넣어요. ${HID3_T}초 동안 골을 더 넣은 팀이 이겨요(같으면 공이 우리 쪽에 있는 팀이 져요)`, 3.2);
   } else { // 가운데 9×9 거대 보물상자: 그 자리의 캐릭터는 밀려나요
     giant = { x: Math.floor((W - GS) / 2), y: Math.floor((H - GS) / 2), hits: 0, open: false, openT: null, shake: 0 };
     for (const e of ents) { if (!e.alive) continue; if (!cellsOf(e).some(([x, y]) => inGiant(x, y))) continue;
