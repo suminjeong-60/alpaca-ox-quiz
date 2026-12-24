@@ -11,7 +11,7 @@ const PBKDF2_ITER = 100000;            // Cloudflare Workers 가 허용하는 �
 const SESSION_DAYS = 90;
 const FAIL_MAX = 5, FAIL_LOCK_MIN = 15; // 비밀번호 5번 틀리면 15분 잠금
 const SIGNUP_PER_IP_HOUR = 5;
-const FRIENDS_MAX = 100;
+const FRIENDS_MAX = 100, FR_REQ_DAYS = 7; // 친구 요청은 7일 지나면 사라져요
 const NICK_RE = /^[0-9A-Za-z가-힣_]{2,10}$/;
 const RESERVED = ['관리자', '운영자', 'admin', 'administrator', 'gm', '알파카운영'];
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[A-Za-z]{2,24}$/;
@@ -206,9 +206,10 @@ export class Acct extends DurableObject {
       return { me: this.me(u), got: { xp: xpGain, coins, lvUp: lv1 - lv0, lvCoins } };
     }
     if (m === 'GET' && p === 'friends') {
+      this.sql.exec(`DELETE FROM friends WHERE st IN ('req', 'no') AND at < ?`, now() - FR_REQ_DAYS * 86400); // 7일 지난 요청·거절 기록은 지워요
       const ok = this.all(`SELECT u.* FROM friends f JOIN users u ON u.id = f.b WHERE f.a = ? AND f.st = 'ok' ORDER BY u.nick`, u.id).map(x => this.pub(x));
-      const inc = this.all(`SELECT u.* FROM friends f JOIN users u ON u.id = f.a WHERE f.b = ? AND f.st = 'req'`, u.id).map(x => this.pub(x));
-      const out = this.all(`SELECT u.* FROM friends f JOIN users u ON u.id = f.b WHERE f.a = ? AND f.st = 'req'`, u.id).map(x => this.pub(x));
+      const inc = this.all(`SELECT u.*, f.at AS rat FROM friends f JOIN users u ON u.id = f.a WHERE f.b = ? AND f.st = 'req' AND NOT EXISTS (SELECT 1 FROM friends g WHERE g.a = f.b AND g.b = f.a AND g.st = 'ok') ORDER BY f.at`, u.id).map(x => this.pub(x));
+      const out = this.all(`SELECT u.* FROM friends f JOIN users u ON u.id = f.b WHERE f.a = ? AND f.st IN ('req', 'no')`, u.id).map(x => this.pub(x));
       return { friends: ok, incoming: inc, outgoing: out };
     }
     if (m === 'POST' && p === 'friends') {
@@ -217,20 +218,23 @@ export class Acct extends DurableObject {
       const ab = this.one('SELECT st FROM friends WHERE a = ? AND b = ?', u.id, o.id), ba = this.one('SELECT st FROM friends WHERE a = ? AND b = ?', o.id, u.id);
       if (b.act === 'add') {
         if (ab && ab.st === 'ok') return { ok: true, st: 'ok' };
-        const n = this.one(`SELECT COUNT(*) AS n FROM friends WHERE a = ?`, u.id).n; if (n >= FRIENDS_MAX) bad('full', `친구는 ${FRIENDS_MAX}명까지예요`);
+        const n = this.one(`SELECT COUNT(*) AS n FROM friends WHERE a = ? AND st != 'no'`, u.id).n; if (n >= FRIENDS_MAX) bad('full', `친구는 ${FRIENDS_MAX}명까지예요`);
         if (ba && ba.st === 'req') { // 상대가 먼저 신청했으면 바로 친구
           this.ctx.storage.transactionSync(() => { this.sql.exec(`INSERT OR REPLACE INTO friends(a, b, st, at) VALUES(?, ?, 'ok', ?)`, u.id, o.id, now()); this.sql.exec(`UPDATE friends SET st = 'ok' WHERE a = ? AND b = ?`, o.id, u.id); });
           return { ok: true, st: 'ok' };
         }
+        const ab2 = this.one('SELECT st, at FROM friends WHERE a = ? AND b = ?', u.id, o.id);
+        if (ab2 && (ab2.st === 'req' || ab2.st === 'no') && now() - ab2.at < 86400) { if (ab2.st === 'req') return { ok: true, st: 'req', again: true }; return { ok: true, st: 'req' }; } // 같은 사람에게는 하루에 한 번만(거절된 것도 상대에게 알리지 않고 '보냄'으로 보여요)
         this.limit('fr:' + u.id, 30, 3600);
         this.sql.exec(`INSERT OR REPLACE INTO friends(a, b, st, at) VALUES(?, ?, 'req', ?)`, u.id, o.id, now()); return { ok: true, st: 'req' };
       }
       if (b.act === 'accept') {
-        if (!ba || ba.st !== 'req') bad('noreq', '받은 친구 신청이 없어요');
+        const ba2 = this.one('SELECT st, at FROM friends WHERE a = ? AND b = ?', o.id, u.id); if (!ba2 || ba2.st !== 'req' || now() - ba2.at > FR_REQ_DAYS * 86400) bad('noreq', '받은 친구 신청이 없어요');
         this.ctx.storage.transactionSync(() => { this.sql.exec(`INSERT OR REPLACE INTO friends(a, b, st, at) VALUES(?, ?, 'ok', ?)`, u.id, o.id, now()); this.sql.exec(`UPDATE friends SET st = 'ok' WHERE a = ? AND b = ?`, o.id, u.id); });
         return { ok: true, st: 'ok' };
       }
-      if (b.act === 'remove' || b.act === 'decline') { this.sql.exec('DELETE FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)', u.id, o.id, o.id, u.id); return { ok: true, st: 'none' }; }
+      if (b.act === 'decline') { this.sql.exec(`UPDATE friends SET st = 'no' WHERE a = ? AND b = ? AND st = 'req'`, o.id, u.id); return { ok: true, st: 'none' }; } // 거절: 보낸 사람에게는 알리지 않고, 하루 동안 다시 못 보내게 기록만
+      if (b.act === 'remove') { this.sql.exec('DELETE FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)', u.id, o.id, o.id, u.id); return { ok: true, st: 'none' }; } // 친구 삭제는 양쪽에서
       bad('act', '알 수 없는 요청이에요');
     }
     if (m === 'POST' && p === 'password') {
