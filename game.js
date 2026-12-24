@@ -3077,7 +3077,7 @@ function renderRank() {
   const show = list.slice(0, 15); if (mi >= 15) show.push(list[mi]);
   $('rank').innerHTML = `<ol>${show.map(x => `<li class="${x.me ? 'me' : ''}"><span class="n">${list.indexOf(x) + 1}</span><span>${x.me ? cloverImg(myLv()) : ''}${esc(x.name)}${x.me ? '' : '<span class="bot">AI</span>'}</span><span>${x.v.toLocaleString()}P</span></li>`).join('')}</ol><p class="cash">게임 ${store.games || 0}판 · 이 기기에만 저장돼요</p>`;
 }
-const helloMsg = () => ({ t: 'hello', name: myName(), color: myColor(), hat: P.hat, gl: P.gl, ti: P.ti, gm: store.games | 0, sp: P.sp, lv: myLv(), u: P.uid, x: P.xp | 0, rp: myRep(), tm: P.team });
+const helloMsg = () => ({ t: 'hello', ak: acctNick(), name: myName(), color: myColor(), hat: P.hat, gl: P.gl, ti: P.ti, gm: store.games | 0, sp: P.sp, lv: myLv(), u: P.uid, x: P.xp | 0, rp: myRep(), tm: P.team });
 const cleanRep = r => r && typeof r === 'object' ? { sp: cleanSp(r.sp), color: cleanColor(r.color), hat: cleanHat(r.hat), gl: cleanGl(r.gl), ti: cleanTi(r.ti) } : null;
 const cleanUid = u => String(u || '').replace(/[^a-z0-9]/gi, '').slice(0, 12);
 function roomProfile() { socTrack(); if (me && phase === 'lobby') me.mesh.mat.color.set(myColor()); if (mode === 'host' && roster[0]) { Object.assign(roster[0], { name: myName(), color: myColor(), hat: P.hat, gl: P.gl, ti: P.ti, gm: store.games | 0, sp: P.sp, lv: myLv(), uid: P.uid, xp: P.xp | 0, rep: myRep(), team: P.team }); sendRoster(); renderRoom(); } else if (mode === 'client' && net) net.send(helloMsg()); }
@@ -3845,7 +3845,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 18:15', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 18:40', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
@@ -4019,7 +4019,7 @@ function makeRoom() {
   mode = 'host'; net = transport(); netNote('방을 여는 중…');
   const myNet = net; let opened = false;
   clearTimeout(netTimer); netTimer = setTimeout(() => { if (!opened && net === myNet) { closeNet(); netNote('연결 서버가 응답하지 않아 방을 열지 못했어요. 잠시 뒤 다시 하거나 다른 인터넷으로 해 주세요.', true); } }, 15000);
-  roster = [{ pid: 'host', name: myName(), color: myColor(), hat: P.hat, gl: P.gl, ti: P.ti, gm: store.games | 0, sp: P.sp, lv: myLv(), uid: P.uid, xp: P.xp | 0, rep: myRep(), team: P.team }]; renderRoom();
+  roster = [{ pid: 'host', ak: acctNick(), name: myName(), color: myColor(), hat: P.hat, gl: P.gl, ti: P.ti, gm: store.games | 0, sp: P.sp, lv: myLv(), uid: P.uid, xp: P.xp | 0, rep: myRep(), team: P.team }]; renderRoom();
   net.host(roomCode, {
     open: () => { opened = true; hostOpen = true; clearTimeout(netTimer); boardWant(); netNote('방이 열렸어요. 친구 목록의 초대 버튼이나 방 코드·링크로 친구를 불러요.'); keepAwake(true); renderRoom(); socFlush(); },
     relay: (ok, fail, n, peerOk) => { if (!hostOpen) return; netNote(`방이 열렸어요. 초대를 보낸 뒤 이 화면으로 돌아와 켜 두세요. (직접 연결 ${peerOk ? '준비됨' : '안 됨'} · 중계 서버 ${ok}/${n})`, !peerOk && !ok); },
@@ -4041,10 +4041,11 @@ function hostMsg(pid, m) {
     }
     if (roster.length >= ROOM_CAP() && !roster.some(p => p.pid === pid)) { net.to(pid, { t: 'full' }); return; }
     const p = roster.find(x => x.pid === pid) || (roster.push({ pid }), roster[roster.length - 1]);
-    p.name = uniqName(cleanName(m.name), pid); p.color = cleanColor(m.color); p.hat = cleanHat(m.hat); p.gl = cleanGl(m.gl); p.ti = cleanTi(m.ti); p.gm = Math.max(0, m.gm | 0); p.sp = cleanSp(m.sp); p.lv = cleanLv(m.lv); p.uid = cleanUid(m.u); p.xp = Math.max(0, +m.x || 0) | 0; p.rep = cleanRep(m.rp); p.team = m.tm === 'W' ? 'W' : 'B'; if (gameMode === 'team') p.color = TEAMS[p.team].c; touchFriends();
+    p.name = uniqName(cleanName(m.name), pid); p.color = cleanColor(m.color); p.hat = cleanHat(m.hat); p.gl = cleanGl(m.gl); p.ti = cleanTi(m.ti); p.gm = Math.max(0, m.gm | 0); p.sp = cleanSp(m.sp); p.lv = cleanLv(m.lv); p.uid = cleanUid(m.u); p.ak = cleanAk(m.ak); p.xp = Math.max(0, +m.x || 0) | 0; p.rep = cleanRep(m.rp); p.team = m.tm === 'W' ? 'W' : 'B'; if (gameMode === 'team') p.color = TEAMS[p.team].c; touchFriends();
     sendRoster(); renderRoom(); return;
   }
   if (m.t === 'chat') { roomChatIn(pid, m.c); return; }
+  if (m.t === 'frq') { frqRelay(cleanAk(m.ak)); return; }
   if (m.t === 'wait') { const p = roster.find(x => x.pid === pid); if (p) { p.wait = !!m.on; sendRoster(); } return; }
   if (m.t === 'ready') { const p = roster.find(x => x.pid === pid); if (p && (phase === 'lobby' || phase === 'result')) { p.ready = !!m.on; sendRoster(); renderRoom(); } return; }
   const e = ents.find(x => x.remote === pid);
@@ -4069,7 +4070,7 @@ function onLeave(pid) {
   if (e) { e.remote = null; e.human = false; e.inp = null; e.left = true; if (e.alive) { sayAll(`${esc(e.name)}이(가) 나가서 AI가 대신해요`, 1.6); const q = Q[round - 1]; e.bot = { knows: q ? Math.random() < KNOW[q.stars] : true, react: 0, decided: false, side: null, tx: e.gx, ty: e.gy, stuck: 0, cd: MOVE_CD }; } }
   sendRoster(); renderRoom();
 }
-function sendRoster() { if (net && mode === 'host') net.all({ t: 'roster', bv: BUILD, ai: roomAIList().map(a => [a.s, a.n]), code: roomCode, rn: roomName, rp: roomPriv ? 1 : 0, ps: roster.map(p => ({ s: p.sp, n: p.name, c: p.color, h: p.hat, g: p.gl || 'none', ti: p.ti || 'none', gm: p.gm | 0, l: p.lv || 0, host: p.pid === 'host' ? 1 : 0, r: p.pid === 'host' || p.ready ? 1 : 0, u: p.uid || '', x: p.xp || 0, rp: p.rep || null, tm: p.team || 'B', w: p.wait ? 1 : 0 })), bots: P.bots, gm: gameMode, bn: [...roomBan].slice(0, 200) }); }
+function sendRoster() { if (net && mode === 'host') net.all({ t: 'roster', bv: BUILD, ai: roomAIList().map(a => [a.s, a.n]), code: roomCode, rn: roomName, rp: roomPriv ? 1 : 0, ps: roster.map(p => ({ s: p.sp, n: p.name, c: p.color, h: p.hat, g: p.gl || 'none', ti: p.ti || 'none', gm: p.gm | 0, l: p.lv || 0, host: p.pid === 'host' ? 1 : 0, r: p.pid === 'host' || p.ready ? 1 : 0, u: p.uid || '', ak: p.ak || '', x: p.xp || 0, rp: p.rep || null, tm: p.team || 'B', w: p.wait ? 1 : 0 })), bots: P.bots, gm: gameMode, bn: [...roomBan].slice(0, 200) }); }
 function joinRoom(code) {
   code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
   if (!code || net) { if (!code) netNote('방 코드를 넣어 주세요.'); return; }
@@ -4090,7 +4091,7 @@ function takeOver(cb, mem) { // 방장이 돌아오지 않으면 서버가 고�
   const inGame = phase !== 'lobby' && phase !== 'result';
   mode = 'host'; hostOpen = true; roomKeyD = joinKey; roomKey = ''; roomAI = roomAIc.slice(); roomAIc = []; roomBan = new Set(roomBanC); roomBanP = new Set(); botsWant = roomBots | 0; roomChal = {}; myReady = false;
   roomAuth = new Set((Array.isArray(mem) ? mem : []).map(id => 'm-' + String(id).slice(0, 40)));
-  roster = [{ pid: 'host', name: myName(), color: myColor(), hat: P.hat, gl: P.gl, ti: P.ti, gm: store.games | 0, sp: P.sp, lv: myLv(), uid: P.uid, xp: P.xp | 0, rep: myRep(), team: P.team }];
+  roster = [{ pid: 'host', ak: acctNick(), name: myName(), color: myColor(), hat: P.hat, gl: P.gl, ti: P.ti, gm: store.games | 0, sp: P.sp, lv: myLv(), uid: P.uid, xp: P.xp | 0, rep: myRep(), team: P.team }];
   cb.msg = (pid, m) => hostMsg(pid, m); cb.leave = pid => onLeave(pid); cb.open = () => {}; cb.status = () => {}; cb.close = () => leaveRoom('방 연결이 끊겼어요', true);
   net.becomeHost();
   try { sessionStorage.setItem('aoxRoom', JSON.stringify({ c: roomCode, t: Date.now() })); } catch (e) {}
@@ -4160,7 +4161,7 @@ function openSeat(k) { // 방 칸을 누르면: 정보보기(누구나), 강제�
   const ai = k[0] === 'a', p = (ai ? seatList.a : seatList.h)[+k.slice(1)]; if (!p) return; seatK = k;
   const mine = !ai && (p.pid === 'me' || (p.uid && p.uid === P.uid) || (mode !== 'client' && p.pid === 'host'));
   $('seatName').textContent = ai ? p.n : (mine ? myName() : p.name); $('seatInfo').classList.add('hide');
-  $('seatKick').classList.toggle('hide', mode === 'client' || mine); $('mSeat').classList.remove('hide');
+  $('seatKick').classList.toggle('hide', mode === 'client' || mine); { const fb = $('seatFr'), can = !ai && !mine && !!p.uid; fb.classList.toggle('hide', !can); if (can) { fb.textContent = frIs(p) ? '친구예요' : frSentTo(p) ? '요청 보냄' : '친구 요청'; fb.disabled = frIs(p) || !!frSentTo(p); fb.onclick = () => friendReq(p); } } $('mSeat').classList.remove('hide');
 }
 function seatInfo() { const ai = seatK[0] === 'a', p = (ai ? seatList.a : seatList.h)[+seatK.slice(1)]; if (!p) return;
   const mine = !ai && (p.pid === 'me' || (p.uid && p.uid === P.uid) || (mode !== 'client' && p.pid === 'host')), sp = cleanSp(ai ? p.s : mine ? P.sp : p.sp);
@@ -4205,7 +4206,7 @@ function renderRoom() {
   const AIs = roomAIList().slice(0, Math.max(0, Math.min(PLAYERS - list.length, mode === 'client' ? roomBots | 0 : P.bots)));
   const cell = (p, ai) => { const mine = !ai && (p.pid === 'me' || (p.uid && p.uid === P.uid) || (mode !== 'client' && p.pid === 'host')); if (mine) p = Object.assign({}, p, { sp: P.sp, name: myName(), lv: myLv() }); const sp = cleanSp(p.sp), ic = SP_ICON[sp] ? `<img src="${SP_ICON[sp]}" alt="">` : (SPECIES[sp] || SPECIES.alpaca).i, me = mine;
     const st = ai ? '<span class="st rdy">레디 중</span>' : (mode === 'client' ? !!p.host : p.pid === 'host') ? '<span class="st hst">방장</span>' : p.ready ? '<span class="st rdy">레디 중</span>' : '<span class="st">고르는 중</span>';
-    const fr = !ai && p.uid && p.uid !== P.uid ? (store.friends[p.uid] ? '<b class="frd">친구</b>' : `<button class="addFr" data-u="${p.uid}" aria-label="${esc(p.name)} 친구 추가">+친구</button>`) : '';
+    const fr = !ai && p.uid && p.uid !== P.uid ? (frIs(p) ? '<b class="frd">친구</b>' : frSentTo(p) ? '<b class="frs">요청 보냄</b>' : `<button class="addFr" data-u="${p.uid}" aria-label="${esc(p.name)}에게 친구 요청">+친구</button>`) : '';
     const tm = gameMode === 'team' && !ai ? (p.team === 'W' ? ' tW' : ' tB') : '';
     return `<li class="${ai ? 'ai' : 'hu'}${me ? ' me' : ''}${tm}" data-k="${p.__k}" role="button" tabindex="0"><span class="ic">${ic}</span><span class="lv">${ai ? 'AI' : 'Lv ' + cleanLv(p.lv)}</span><span class="nm">${esc(ai ? p.n : p.name)}</span>${st}${fr}</li>`; };
   const empty = Math.max(0, PLAYERS - list.length - AIs.length);
@@ -4215,18 +4216,57 @@ function renderRoom() {
   if (!(document.activeElement && document.activeElement.id === 'aiNum')) $('rCount').innerHTML = `사람 ${list.length} · AI ${AIs.length}${ctl}${empty ? ` · 공석 ${empty}` : ''}`;
   if (ctl && $('aiMinus')) { const setB = n => { botsWant = Math.max(0, Math.min(PLAYERS - list.length, n | 0)); renderRoom(); if (mode === 'host') sendRoster(); }; $('aiMinus').onclick = () => setB(P.bots - 1); $('aiPlus').onclick = () => setB(P.bots + 1); $('aiNum').onchange = ev => setB(+ev.target.value); }
   [...$('roster').querySelectorAll('li[data-k]')].forEach(li => { li.onclick = ev => { if (ev.target.closest('.addFr')) return; openSeat(li.dataset.k); }; li.onkeydown = ev => { if (ev.key === 'Enter') openSeat(li.dataset.k); }; });
-  [...$('roster').querySelectorAll('.addFr')].forEach(b => b.onclick = () => { const p = roster.find(x => x.uid === b.dataset.u); if (p) { addFriend(p); socAdded(p.uid); renderRoom(); } });
+  [...$('roster').querySelectorAll('.addFr')].forEach(b => b.onclick = () => { const p = roster.find(x => x.uid === b.dataset.u); if (p) friendReq(p); });
   $('roomNote').textContent = mode === 'host' ? (netOn ? `방 코드 ${roomCode}` : '') : mode === 'client' ? '' : '혼자서 AI와 해요. 모자란 자리는 AI가 채워요.';
   renderFriends();
 }
 // ---------- 친구 목록 (이 기기에 저장, 같이 방에서 논 사람만) ----------
 const repBadge = r => { r = r || { sp: 'alpaca', color: '#f6ead7' }; return `<i class="rep" style="background:#fff6e8">${(SPECIES[r.sp] || SPECIES.alpaca).i}</i>`; };
+// ---------- 친구 요청(12-24 jeong): 누르면 요청 → 받은 쪽이 승낙·거절 → 서로 친구. 계정 서버에 저장(가입한 사람끼리)
+var cleanAk = s => String(s || '').replace(/[^0-9A-Za-z가-힣_]/g, '').slice(0, 10);
+function acctNick() { return ACCT_ON && ACCT_ME && ACCT_ME.nick ? cleanAk(ACCT_ME.nick) : ''; }
+var FR = { friends: [], incoming: [], outgoing: [] }, frSent = {}, frAsked = new Set(), frQ = [], frSyncT = 0; // var: 위쪽에서 먼저 불려도 되게
+var frIs = p => !!(store.friends[p.uid] || (p.ak && FR.friends.some(f => f.nick === p.ak)));
+var frSentTo = p => !!(p.ak && (FR.outgoing.some(f => f.nick === p.ak) || Date.now() - (frSent[p.ak] || 0) < 86400000));
+async function friendReq(p) {
+  if (!acctNick()) { lobbyTip('가입하고 로그인하면 친구를 저장할 수 있어요.'); netNote('가입하고 로그인하면 친구를 저장할 수 있어요.', true); return; }
+  if (!p || !p.ak) { lobbyTip('상대가 가입하지 않아서 친구 요청을 보낼 수 없어요.'); netNote('상대가 가입하지 않아서 친구 요청을 보낼 수 없어요.', true); return; }
+  if (p.ak === acctNick()) return;
+  const r = await acctCall('friends', 'POST', { nick: p.ak, act: 'add' });
+  if (!r || r.error) { const t = (r && r.msg) || '친구 요청을 보내지 못했어요. 잠시 뒤 다시 해 주세요.'; lobbyTip(t); netNote(t, true); return; }
+  if (r.st === 'ok') { lobbyTip(`${p.name}님과 친구가 됐어요.`); frSync(); }
+  else { frSent[p.ak] = Date.now(); netNote(`${p.name}님에게 친구 요청을 보냈어요.`); if (net && !r.again) { if (mode === 'client') net.send({ t: 'frq', ak: p.ak }); else frqRelay(p.ak); } } // 같은 방이면 바로 알려요(아니면 상대가 다음에 들어올 때 봐요)
+  $('mSeat').classList.add('hide'); renderRoom(); renderFriends(); }
+function frqRelay(ak) { if (mode !== 'host' || !ak) return; const t = roster.find(x => x.ak === ak); if (!t) return; if (t.pid === 'host') frSync(true); else if (net) net.to(t.pid, { t: 'frq' }); }
+async function frSync(now) { // 받은 요청·친구 목록 불러오기(들어올 때, 같은 방에서 알림이 오면 바로, 그 밖에는 1분마다)
+  if (!acctNick()) return; const r = await acctCall('friends', 'GET'); if (!r || r.error || !Array.isArray(r.friends)) return;
+  FR = { friends: r.friends || [], incoming: r.incoming || [], outgoing: r.outgoing || [] };
+  for (const f of FR.incoming) if (!frAsked.has(f.nick)) { frAsked.add(f.nick); frQ.push(f); }
+  renderFriends(); try { if (view === 'room') renderRoom(); } catch (e) {} frqShow(); }
+function frqShow() { // 퀴즈 판 중에는 가리지 않게 판이 끝난 뒤에 보여요
+  if (!frQ.length || !$('mFrq').classList.contains('hide')) return; if (phase !== 'lobby' && phase !== 'result') { clearTimeout(frqShow.t); frqShow.t = setTimeout(frqShow, 2000); return; }
+  const f = frQ.shift(); if (!FR.incoming.some(x => x.nick === f.nick)) { frqShow(); return; }
+  const S = SPECIES[cleanSp(f.pet)] || SPECIES.alpaca; $('frqPic').innerHTML = SP_ICON[cleanSp(f.pet)] ? `<img src="${SP_ICON[cleanSp(f.pet)]}" alt="${esc(S.n)}">` : S.i;
+  $('frqTxt').textContent = `${cleanName(f.nick)}님이 친구가 되고 싶어 해요`; $('frqLv').textContent = `Lv ${cleanLv(f.lv)} · ${S.n}`; $('mFrq').classList.remove('hide'); beep(988, 0.1, 'triangle', 0.06);
+  $('frqYes').onclick = () => frAnswer(f.nick, true); $('frqNo').onclick = () => frAnswer(f.nick, false); }
+async function frAnswer(nick, yes) { $('mFrq').classList.add('hide'); const r = await acctCall('friends', 'POST', { nick, act: yes ? 'accept' : 'decline' }); if (r && r.error) lobbyTip(r.msg || '처리하지 못했어요.'); else if (yes) { lobbyTip(`${cleanName(nick)}님과 친구가 됐어요.`); if (net) { if (mode === 'client') net.send({ t: 'frq', ak: nick }); else frqRelay(nick); } } await frSync(); setTimeout(frqShow, 300); } // 승낙하면 보낸 사람 화면도 바로
+async function frRemove(nick) { const r = await acctCall('friends', 'POST', { nick, act: 'remove' }); if (r && r.error) lobbyTip(r.msg || '지우지 못했어요.'); await frSync(); }
+setInterval(() => { if (document.visibilityState === 'visible' && acctNick() && (phase === 'lobby' || phase === 'result')) frSync(); }, 60000);
 function addFriend(p) { if (!p.uid || p.uid === P.uid) return; store.friends[p.uid] = { uid: p.uid, name: p.name, lv: cleanLv(p.lv), xp: p.xp | 0, rep: p.rep || { sp: p.sp, color: p.color, hat: p.hat || 'none', gl: p.gl || 'none', ti: p.ti || 'none' }, games: p.gm | 0, last: Date.now() }; save(); }
 function touchFriends() { let ch = false; for (const p of roster) { const f = p.uid && store.friends[p.uid]; if (!f) continue; Object.assign(f, { name: p.name, lv: cleanLv(p.lv), xp: p.xp | 0, rep: p.rep || f.rep, games: p.gm != null ? p.gm | 0 : f.games, last: Date.now() }); ch = true; } if (ch) save(); }
 function renderFriends() {
   $('frMe').innerHTML = `<button class="fr" data-me="1">${repBadge(myRep())}<span>${cloverImg(myLv())}${esc(myName())}<small>나 · Lv ${myLv()}</small></span></button>`;
   const L = Object.values(store.friends).sort((a, b) => (socOn(b.uid) - socOn(a.uid)) || (b.last || 0) - (a.last || 0));
   $('frList').innerHTML = L.map(f => { const on = socOn(f.uid), st = SOC.st[f.uid]; return `<li><button class="fr" data-u="${f.uid}">${repBadge(f.rep)}<span><span class="frn"><i class="dot ${on ? 'on' : 'off'}" aria-label="${on ? '접속 중' : '접속 안 함'}"></i>${cloverImg(f.lv)}${esc(f.name)}</span><small>Lv ${cleanLv(f.lv)} · ${on ? (st === 'game' ? '게임 중' : '접속 중') : '접속 안 함'}</small></span></button><button class="inv" data-u="${f.uid}"${on ? '' : ' disabled'}>초대</button></li>`; }).join('');
+  if (FR.incoming.length || FR.friends.length) { // 계정 친구: 받은 요청을 맨 위에, 그다음 서로 친구
+    const sp = f => { const k = cleanSp(f.pet); return SP_ICON[k] ? `<img class="frPet" src="${SP_ICON[k]}" alt="">` : (SPECIES[k] || SPECIES.alpaca).i; };
+    const top = FR.incoming.map(f => `<li class="frReq"><span class="frx">${sp(f)}<span><b>${esc(cleanName(f.nick))}</b><small>친구 요청 · Lv ${cleanLv(f.lv)}</small></span></span><button class="main frY" data-n="${esc(f.nick)}">승낙</button><button class="frN" data-n="${esc(f.nick)}">거절</button></li>`).join('')
+      + FR.friends.filter(f => !Object.values(store.friends).some(x => x.name === f.nick)).map(f => `<li class="frAcct"><span class="frx">${sp(f)}<span>${cloverImg(cleanLv(f.lv))}${esc(cleanName(f.nick))}<small>Lv ${cleanLv(f.lv)}</small></span></span><button class="frDel" data-n="${esc(f.nick)}" aria-label="${esc(f.nick)} 친구 삭제">삭제</button></li>`).join('');
+    $('frList').insertAdjacentHTML('afterbegin', top);
+    [...$('frList').querySelectorAll('.frY')].forEach(b => b.onclick = () => frAnswer(b.dataset.n, true));
+    [...$('frList').querySelectorAll('.frN')].forEach(b => b.onclick = () => frAnswer(b.dataset.n, false));
+    [...$('frList').querySelectorAll('.frDel')].forEach(b => b.onclick = () => { if (b.dataset.arm) { frRemove(b.dataset.n); return; } b.dataset.arm = '1'; b.textContent = '한 번 더'; setTimeout(() => { if (b.isConnected) { delete b.dataset.arm; b.textContent = '삭제'; } }, 3000); });
+  }
   $('frNote').textContent = Date.now() - SOC.noteT < 12000 ? SOC.note : !L.length ? "대기방에서 같이 게임한 사람을 '친구 추가'하면 여기에 나와요." : SOC.blocked ? '친구 접속 표시와 바로 초대는 게임 웹사이트에서 돼요.' : !SOC.ok ? '친구 접속 상태를 확인하는 중…' : '초록불 친구는 접속 중이에요. 초대를 누르면 바로 초대가 가요.';
   $('frMe').querySelector('button').onclick = () => openFriend(null);
   [...$('frList').querySelectorAll('.fr')].forEach(b => b.onclick = () => openFriend(b.dataset.u));
@@ -4447,7 +4487,7 @@ let roomBots = 0;
 $('readyBtn').onclick = () => { if (mode !== 'client' || !net) return; myReady = !myReady; net.send({ t: 'ready', on: myReady }); beep(myReady ? 720 : 420, 0.1, 'triangle', 0.05); renderRoom(); };
 function clientMsg(m) {
   if (!m || typeof m !== 'object') return;
-  if (m.t === 'roster') { if (typeof m.bv === 'string' && m.bv !== BUILD && !clientMsg.vw) { clientMsg.vw = 1; netNote('방장과 게임 버전이 달라요. 둘 다 새로고침하면 같은 버전이 돼요.', true); lobbyTip('방장과 게임 버전이 달라요. 새로고침해 주세요.'); } roomBanC = Array.isArray(m.bn) ? m.bn.slice(0, 200).map(cleanUid).filter(Boolean) : roomBanC; if (Array.isArray(m.ai)) roomAIc = m.ai.slice(0, PLAYERS - 1).map(a => ({ s: cleanSp(a && a[0]), n: cleanName(a && a[1]) || 'AI' })); roomName = cleanRoomName(m.rn); roomPriv = !!m.rp; roster = (Array.isArray(m.ps) ? m.ps : []).slice(0, 100).map(p => ({ sp: cleanSp(p.s), name: cleanName(p.n), color: cleanColor(p.c), hat: cleanHat(p.h), gl: cleanGl(p.g), ti: cleanTi(p.ti), gm: Math.max(0, p.gm | 0), lv: cleanLv(p.l), host: !!p.host, ready: !!p.r, uid: cleanUid(p.u), xp: Math.max(0, +p.x || 0) | 0, rep: cleanRep(p.rp), team: p.tm === 'W' ? 'W' : 'B', wait: !!p.w })); const gm = m.gm === 'team' ? 'team' : 'solo'; if (gm !== gameMode) { gameMode = gm; if (me && phase === 'lobby') me.mesh.mat.color.set(myColor()); } touchFriends(); roomBots = Math.max(0, Math.min(99, m.bots | 0)); netNote(''); renderRoom(); }
+  if (m.t === 'roster') { if (typeof m.bv === 'string' && m.bv !== BUILD && !clientMsg.vw) { clientMsg.vw = 1; netNote('방장과 게임 버전이 달라요. 둘 다 새로고침하면 같은 버전이 돼요.', true); lobbyTip('방장과 게임 버전이 달라요. 새로고침해 주세요.'); } roomBanC = Array.isArray(m.bn) ? m.bn.slice(0, 200).map(cleanUid).filter(Boolean) : roomBanC; if (Array.isArray(m.ai)) roomAIc = m.ai.slice(0, PLAYERS - 1).map(a => ({ s: cleanSp(a && a[0]), n: cleanName(a && a[1]) || 'AI' })); roomName = cleanRoomName(m.rn); roomPriv = !!m.rp; roster = (Array.isArray(m.ps) ? m.ps : []).slice(0, 100).map(p => ({ sp: cleanSp(p.s), name: cleanName(p.n), color: cleanColor(p.c), hat: cleanHat(p.h), gl: cleanGl(p.g), ti: cleanTi(p.ti), gm: Math.max(0, p.gm | 0), lv: cleanLv(p.l), host: !!p.host, ready: !!p.r, uid: cleanUid(p.u), ak: cleanAk(p.ak), xp: Math.max(0, +p.x || 0) | 0, rep: cleanRep(p.rp), team: p.tm === 'W' ? 'W' : 'B', wait: !!p.w })); const gm = m.gm === 'team' ? 'team' : 'solo'; if (gm !== gameMode) { gameMode = gm; if (me && phase === 'lobby') me.mesh.mat.color.set(myColor()); } touchFriends(); roomBots = Math.max(0, Math.min(99, m.bots | 0)); netNote(''); renderRoom(); }
   else if (m.t === 'pw') { const n = String(m.n || '').slice(0, 40); if (joinKey && !m.bad) { net.send({ ...helloMsg(), pp: sha256(n + '|' + joinKey) }); netNote('암호를 확인하는 중…'); } else { joinKey = ''; netNote('비공개 방이에요. 암호를 넣어 주세요.'); askPw({ c: roomCode, n: cleanRoomName(m.name), n2: n }, m.bad ? '암호가 맞지 않아요. 다시 넣어 주세요.' : ''); } }
   else if (m.t === 'pwlock') { $('mPw').classList.add('hide'); joinKey = ''; leaveRoom('암호를 여러 번 틀려서 들어가지 못했어요.', true); }
   else if (m.t === 'busy') { leaveRoom('이 방은 지금 게임 중이에요. 끝나면 다시 들어와 주세요.', true); }
@@ -4455,6 +4495,7 @@ function clientMsg(m) {
   else if (m.t === 'kicked') { leaveRoom('', false); lobbyTip('방장이 방에서 내보냈어요. 그 방에는 다시 들어갈 수 없어요.'); }
   else if (m.t === 'banned') { leaveRoom('', false); lobbyTip('이 방에는 다시 들어갈 수 없어요.'); }
   else if (m.t === 'chat') roomChatShow(m.n, m.c, m.mine);
+  else if (m.t === 'frq') frSync(true);
   else if (m.t === 'mute') muteSet(+m.mu || 0);
   else if (m.t === 'start') { myReady = false; for (const p of roster) p.ready = false; waitRoom = false; $('mWait').classList.add('hide'); clientStart(m); }
   else if (m.t === 'rehello') { if (m.g && phase !== 'lobby') { $('mRes').classList.add('hide'); backFromWait(true); } net.send(helloMsg()); if (myReady) net.send({ t: 'ready', on: true }); netNote('방장이 바뀌었어요. 새 방장과 이어졌어요.'); }
@@ -4741,7 +4782,7 @@ async function acctProbe() { // 계정 서버가 있으면 켜고(깃허브 시�
 }
 const acctSnap = () => ({ nick: P.name, pet: P.sp, h: P.hat || 'none', g: P.gl || 'none', t: P.ti || 'none', c: P.dye || 'none' });
 function acctApply(me) { // 서버 값이 기준이에요
-  if (!me) return; ACCT_ME = me; P.name = me.nick || P.name; P.ownSp = Array.isArray(me.pets) && me.pets.length ? me.pets.filter(k => SPECIES[k]) : [cleanSp(me.pet)]; P.sp = cleanSp(me.pet || P.ownSp[0]); if (!P.ownSp.includes(P.sp)) P.ownSp.push(P.sp);
+  if (!me) return; ACCT_ME = me; P.name = me.nick || P.name; setTimeout(() => { try { frSync(); } catch (e) {} }, 500); P.ownSp = Array.isArray(me.pets) && me.pets.length ? me.pets.filter(k => SPECIES[k]) : [cleanSp(me.pet)]; P.sp = cleanSp(me.pet || P.ownSp[0]); if (!P.ownSp.includes(P.sp)) P.ownSp.push(P.sp);
   P.owned = ['none', ...(me.items || [])]; const q = me.equip || {}; P.hat = q.h || 'none'; P.gl = q.g || 'none'; P.ti = q.t || 'none'; P.dye = q.c && q.c !== 'none' ? q.c : null; P.rep = null;
   if (typeof me.xp === 'number') P.xp = me.xp; if (typeof me.coins === 'number') P.coins = me.coins; if (typeof me.games === 'number') store.games = me.games;
   acctSync = acctSnap(); try { localStorage.setItem(LS, JSON.stringify(store)); } catch (e) {} const nm = $('nm'); if (nm) nm.value = P.name;
