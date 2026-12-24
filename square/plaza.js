@@ -62,6 +62,7 @@
         if (m.g) for (const id of m.g) { P.others.delete(id); fire('gone', id); }
         if (m.em) for (const [id, k] of m.em) if (id !== P.id) fire('emo', id, k);
         if (m.ch) for (const [id, n, t] of m.ch) { if (id === P.id) fire('chatMine', t); else fire('chat', id, t, n); }
+        if (m.fq) fire('frq', m.fq); // 친구 요청을 보냈다는 알림(누가)
         if (m.cw) fire('chatWarn', m.cw, m.mu); // mu: 도배 정지가 끝나는 때(ms)
         if (m.fx) { pos[0] = m.fx[0]; pos[1] = m.fx[1]; sent = ''; fire('fix', m.fx[0], m.fx[1]); } // 서버가 자리를 고쳐 줬어요(다른 사람과 겹침·공이 막힘)
         if (m.rooms) { P.rooms = m.rooms; fire('rooms', m.rooms); }
@@ -76,6 +77,7 @@
       if (wait <= 0) flush(); else if (!pend) pend = setTimeout(flush, wait);
     };
     P.emo = k => send({ e: String(k).slice(0, 4) });
+    P.frq = ak => send({ fq: String(ak || '').slice(0, 10) }); // 광장에 있는 그 닉네임 사람에게 친구 요청 알림
     P.act = (k, hit) => { const o = { a: String(k || '') }; if (Number.isInteger(hit)) o.h = hit; send(o); };
     P.chat = t => { t = String(t || '').trim().slice(0, 60); if (t) send({ c: t }); };
     P.setMe = info => { me = Object.assign(me, info || {}); send({ j: me, x: pos[0], z: pos[1], d: pos[2] }); };

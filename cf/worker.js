@@ -263,7 +263,7 @@ export class Hub extends DurableObject {
     const P = this.plaza(a.ns);
     let p = P.players.get(a.id);
     if (o.j && typeof o.j === 'object') { // 들어오기: 겉모습과 처음 자리
-      const info = { n: clean(cleanStr(o.j.n, 12), 12).text || '알파카', sp: cleanStr(o.j.sp, 16), c: cleanStr(o.j.c, 9), h: cleanStr(o.j.h, 24), g: cleanStr(o.j.g, 24), t: cleanStr(o.j.t, 24), lv: clampN(o.j.lv, 0, 99) | 0 };
+      const info = { n: clean(cleanStr(o.j.n, 12), 12).text || '알파카', sp: cleanStr(o.j.sp, 16), c: cleanStr(o.j.c, 9), h: cleanStr(o.j.h, 24), g: cleanStr(o.j.g, 24), t: cleanStr(o.j.t, 24), lv: clampN(o.j.lv, 0, 99) | 0, ak: cleanStr(o.j.ak, 10).replace(/[^0-9A-Za-z가-힣_]/g, '') }; // ak: 가입한 닉네임(친구 요청용, 닉네임은 원래 남에게 보여요)
       a.info = info; a.u = cleanStr(o.j.u, 40); a.x = r1(clampN(o.x, -WORLD, WORLD)); a.z = r1(clampN(o.z, -WORLD, WORLD)); a.d = r1(clampN(o.d, -7, 7)); // u: 기기·계정 표시(도배 정지를 새로고침해도 이어 가려고). 다른 사람에게는 안 보내요
       ws.serializeAttachment(a);
       if (p) { p.info = info; p.infoV = (p.infoV || 0) + 1; p.u = a.u; } else p = this.addPlayer(ws, a);
@@ -287,6 +287,11 @@ export class Hub extends DurableObject {
     if (typeof o.a === 'string' || o.h != null) return this.action(P, p, o);
     if (typeof o.e === 'string') { p.emo = cleanStr(o.e, 4); return; }
     if (typeof o.c === 'string') return this.chat(P, p, o.c);
+    if (typeof o.fq === 'string') { // 친구 요청 알림: 광장에 있는 그 닉네임 사람에게 '확인해 보세요'만 전해요(요청 자체는 계정 서버에 있어요)
+      const now = Date.now(), ak = cleanStr(o.fq, 10); if (!ak || !p.info || !p.info.ak || now - (p.fqT || 0) < 1500) return; p.fqT = now;
+      for (const q of P.players.values()) if (q !== p && q.info && q.info.ak === ak) { try { q.ws.send(JSON.stringify({ fq: p.info.ak })); } catch (e) {} }
+      return;
+    }
     if (o.ra && typeof o.ra === 'object') { // 방장: 방 알리기·바꾸기
       const c = cleanStr(o.ra.c, 8).toUpperCase(); if (!/^[A-Z0-9]{3,8}$/.test(c)) return;
       if (p.room && p.room.c !== c) P.rooms.delete(p.room.c);
