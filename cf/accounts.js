@@ -50,10 +50,11 @@ export class Acct extends DurableObject {
   purge() { // 오래 안 들어온 계정과 끝난 로그인 지우기
     const keep = this.keepSec(); let n = 0;
     if (keep > 0) for (const r of this.all('SELECT id FROM users WHERE seen < ?', now() - keep)) {
-      this.ctx.storage.transactionSync(() => { this.sql.exec('DELETE FROM owned WHERE uid = ?', r.id); this.sql.exec('DELETE FROM sessions WHERE uid = ?', r.id); this.sql.exec('DELETE FROM friends WHERE a = ? OR b = ?', r.id, r.id); this.sql.exec('DELETE FROM qstate WHERE uid = ?', r.id); this.sql.exec('DELETE FROM claims WHERE uid = ?', r.id); this.sql.exec('DELETE FROM users WHERE id = ?', r.id); }); n++;
+      this.ctx.storage.transactionSync(() => { this.sql.exec('DELETE FROM owned WHERE uid = ?', r.id); this.sql.exec('DELETE FROM sessions WHERE uid = ?', r.id); this.sql.exec('DELETE FROM friends WHERE a = ? OR b = ?', r.id, r.id); this.sql.exec('DELETE FROM qstate WHERE uid = ?', r.id); this.sql.exec('DELETE FROM claims WHERE uid = ?', r.id); this.sql.exec('DELETE FROM revives WHERE uid = ?', r.id); this.sql.exec('DELETE FROM users WHERE id = ?', r.id); }); n++;
     }
     this.sql.exec('DELETE FROM sessions WHERE exp < ?', now()); this.sql.exec('DELETE FROM rl WHERE until < ?', now());
     this.sql.exec("DELETE FROM claims WHERE k LIKE 'd:%' AND at < ?", now() - 3 * 86400); // 지난 오늘 퀘스트 수령 기록은 3일 뒤 지워요
+    this.sql.exec('DELETE FROM revives WHERE at < ?', now() - 2 * 86400); // 부활 기록은 이틀 뒤 지워요(한 판 안에서만 필요해요)
     return n;
   }
   async alarm() { // 하루에 한 번 정리(시험 때는 2초마다)
@@ -74,6 +75,8 @@ export class Acct extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS rl(k TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL)`);
     // 퀘스트·업적(새 표만 더해요. users 표는 그대로): 누적 값·오늘 진행은 한 사람 한 줄(JSON), 받은 보상은 claims 에 한 줄씩(같은 보상 두 번 못 받게)
     this.sql.exec(`CREATE TABLE IF NOT EXISTS qstate(uid INTEGER PRIMARY KEY, day TEXT NOT NULL, dj TEXT NOT NULL, sj TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS revives(uid INTEGER NOT NULL, gid TEXT NOT NULL, n INTEGER NOT NULL, coins INTEGER NOT NULL, tk TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(uid, gid, n))`);
+    this.sql.exec(`CREATE INDEX IF NOT EXISTS revives_tk ON revives(tk)`); // 코인 부활(한 판 3번까지)
     this.sql.exec(`CREATE TABLE IF NOT EXISTS claims(uid INTEGER NOT NULL, k TEXT NOT NULL, coins INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(uid, k))`);
   }
 
@@ -192,6 +195,12 @@ export class Acct extends DurableObject {
       this.sql.exec('UPDATE users SET rec = ? WHERE id = ?', await sha(rec.replace(/-/g, '')), uid);
       return { token: await this.newSession(uid), recovery: rec, me: this.me({ id: uid }) };
     }
+    if (m === 'GET' && p === 'revive-ok') { // 방장 확인용(로그인 없이): 손님이 보낸 부활 표 tk 가 이 판(gid)에서 정말 코인을 낸 것인지
+      this.limit('rvok:' + ip, 300, 60);
+      const tk = String(url.searchParams.get('tk') || '').slice(0, 40), gid = String(url.searchParams.get('gid') || '').slice(0, 40);
+      const r = tk && this.one('SELECT r.n, r.gid, u.nick FROM revives r JOIN users u ON u.id = r.uid WHERE r.tk = ?', tk);
+      return r && r.gid === gid ? { ok: true, n: r.n, nick: r.nick } : { ok: false };
+    }
     if (m === 'GET' && p === 'nick-ok') { try { this.nickCheck(url.searchParams.get('n')); return { ok: true }; } catch (e) { return { ok: false, msg: e.message }; } }
     if (m === 'POST' && p === 'login') {
       const email = cleanEmail(b.email), u = this.one('SELECT * FROM users WHERE email = ?', email);
@@ -289,6 +298,23 @@ export class Acct extends DurableObject {
       });
       const v2 = this.questView(u, q); return { me: this.me(u), got: { coins: total, ids: got }, quests: v2 };
     }
+    if (m === 'POST' && p === 'revive') { // 코인 부활: { gid: 판 번호(결과 때와 같은 값), n: 이번 판 몇 번째(1~3) }. 같은 n 을 다시 보내면 코인을 또 빼지 않고 그대로 돌려줘요
+      this.limit('revive:' + u.id, 20, 60);
+      const gid = String(b.gid || '').slice(0, 40), n = Math.floor(+b.n || 0); if (!gid) bad('gid', '판 번호가 없어요');
+      if (gid === u.last_gid) bad('ended', '이미 끝난 판이에요', 409);
+      if (n < 1 || n > Q.REVIVE_COINS.length) bad('max', '부활은 한 판에 3번까지예요');
+      const cost = Q.REVIVE_COINS[n - 1]; let dup = false;
+      this.ctx.storage.transactionSync(() => {
+        if (this.one('SELECT 1 AS x FROM revives WHERE uid = ? AND gid = ? AND n = ?', u.id, gid, n)) { dup = true; return; }
+        const have = this.one('SELECT COUNT(*) AS c FROM revives WHERE uid = ? AND gid = ?', u.id, gid).c;
+        if (have !== n - 1) bad('order', `이번 판은 ${have + 1}번째 부활 차례예요`, 409);
+        const left = this.one('SELECT coins FROM users WHERE id = ?', u.id).coins; if (left < cost) bad('coins', '코인이 모자라요', 402);
+        this.sql.exec('UPDATE users SET coins = coins - ? WHERE id = ?', cost, u.id);
+        this.sql.exec('INSERT INTO revives(uid, gid, n, coins, tk, at) VALUES(?, ?, ?, ?, ?, ?)', u.id, gid, n, cost, b64u(rand(12)), now());
+      });
+      const tk = this.one('SELECT tk FROM revives WHERE uid = ? AND gid = ? AND n = ?', u.id, gid, n).tk;
+      return { me: this.me(u), paid: dup ? 0 : cost, n, dup, tk, next: n < Q.REVIVE_COINS.length ? Q.REVIVE_COINS[n] : null }; // tk: 방장이 '정말 냈는지' 확인할 표
+    }
     if (m === 'GET' && p === 'achievements') { const q = this.qs(u); const newAch = this.achCheck(u, q); return Object.assign(this.achView(u, q), { newAch }); }
     if (m === 'POST' && p === 'title') { // 지금 쓰는 칭호 바꾸기(얻은 것만, '' 이면 떼기)
       const id = String(b.id || ''); this.qs(u);
@@ -338,7 +364,7 @@ export class Acct extends DurableObject {
       if (!(await checkPw(String(b.password || ''), u.pw))) bad('cred', '비밀번호가 맞지 않아요', 401);
       this.ctx.storage.transactionSync(() => {
         this.sql.exec('DELETE FROM owned WHERE uid = ?', u.id); this.sql.exec('DELETE FROM sessions WHERE uid = ?', u.id);
-        this.sql.exec('DELETE FROM friends WHERE a = ? OR b = ?', u.id, u.id); this.sql.exec('DELETE FROM qstate WHERE uid = ?', u.id); this.sql.exec('DELETE FROM claims WHERE uid = ?', u.id); this.sql.exec('DELETE FROM users WHERE id = ?', u.id);
+        this.sql.exec('DELETE FROM friends WHERE a = ? OR b = ?', u.id, u.id); this.sql.exec('DELETE FROM qstate WHERE uid = ?', u.id); this.sql.exec('DELETE FROM claims WHERE uid = ?', u.id); this.sql.exec('DELETE FROM revives WHERE uid = ?', u.id); this.sql.exec('DELETE FROM users WHERE id = ?', u.id);
       });
       return { ok: true };
     }

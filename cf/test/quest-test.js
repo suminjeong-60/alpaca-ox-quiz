@@ -53,6 +53,23 @@ const R = Math.random().toString(36).slice(2, 7);
   check(r.winsToday === Q.WIN_DAY_MAX && wq.n === Q.WIN_DAY_MAX && last.quest.gain.capped && last.quest.gain.games === 1, `하루 1등은 ${Q.WIN_DAY_MAX}번까지만 퀘스트·업적에 셈(판 수는 계속 셈)`, JSON.stringify({ wt: r.winsToday, n: wq.n, g: last.quest.gain }));
   check(last.me.wins >= Q.WIN_DAY_MAX + 3, '계정의 1등 기록은 그대로 다 셈');
   r = await call('achievements', null, A); check(r.allTitles.find(t => t.id === 't6').border === '#ffd34d', '신의 칭호는 금색 테두리');
+  // 코인 부활
+  const cR = (await call('me', null, A)).me.coins, G = 'rv' + R;
+  r = await call('revive', { gid: G, n: 2 }, A); check(r._status === 409 && r.error === 'order', '부활은 1번째부터 차례로');
+  r = await call('revive', { gid: G, n: 1 }, A); check(r._status === 200 && r.paid === 100 && r.me.coins === cR - 100 && r.next === 300, '1번째 부활 100코인 빠짐(다음은 300)');
+  const tk1 = r.tk; let ok = await call('revive-ok?tk=' + tk1 + '&gid=' + G); check(ok.ok === true && ok.n === 1, '방장이 부활 표(tk)로 정말 냈는지 확인');
+  ok = await call('revive-ok?tk=' + tk1 + '&gid=other'); check(ok.ok === false, '다른 판 번호로는 안 맞음'); ok = await call('revive-ok?tk=fake&gid=' + G); check(ok.ok === false, '가짜 표는 안 맞음');
+  r = await call('revive', { gid: G, n: 1 }, A); check(r._status === 200 && r.dup && r.paid === 0 && r.me.coins === cR - 100, '같은 부활을 다시 보내도 두 번 안 빠짐');
+  const [y1, y2] = await Promise.all([call('revive', { gid: G, n: 2 }, A), call('revive', { gid: G, n: 2 }, A)]);
+  r = await call('me', null, A); check(r.me.coins === cR - 400 && [y1, y2].filter(x => x.paid === 300).length === 1, '동시에 두 번 눌러도 300코인 한 번만');
+  r = await call('revive', { gid: G, n: 3 }, A); check(r._status === 200 && r.paid === 500 && r.next === null, '3번째 부활 500코인');
+  r = await call('revive', { gid: G, n: 4 }, A); check(r._status === 400 && r.error === 'max', '4번째는 안 됨(한 판 3번까지)');
+  r = await call('revive', { gid: 'other' + R, n: 1 }, A); check(r._status === 200 && r.paid === 100, '다음 판은 다시 100코인부터');
+  r = await call('result', { qv: 1, gid: 'end' + R, place: 5, alive: false, xp: 10 }, A);
+  r = await call('revive', { gid: 'end' + R, n: 1 }, A); check(r._status === 409 && r.error === 'ended', '끝난 판에는 부활 안 됨');
+  { const s2 = await call('signup', { email: `p${R}@example.com`, password: 'pw123456', nick: '빈' + R.slice(0, 4), pet: 'cat', age14: true, agree: true });
+    r = await call('revive', { gid: 'poor' + R, n: 1 }, s2.token); check(r._status === 402 && r.error === 'coins', '코인이 모자라면 거절(코인 그대로)');
+    await call('delete', { password: 'pw123456' }, s2.token); }
   r = await call('delete', { password: 'pw123456' }, A); check(r._status === 200, '탈퇴하면 퀘스트 기록도 같이 지움');
   console.log(fail ? `\n${fail}개 실패` : '\n모두 통과'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
