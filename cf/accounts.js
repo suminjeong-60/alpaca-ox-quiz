@@ -5,6 +5,7 @@
 // - 비밀번호 해시는 계산이 무거워서(Worker 무료 CPU 10ms를 넘어요) Worker가 아니라 이 객체 안에서 해요(요청마다 30초까지).
 import { DurableObject } from 'cloudflare:workers';
 import * as C from './catalog.js';
+import * as Q from './quests.js';
 import { isClean } from './filter.js';
 
 const PBKDF2_ITER = 100000;            // Cloudflare Workers 가 허용하는 최대
@@ -49,9 +50,11 @@ export class Acct extends DurableObject {
   purge() { // 오래 안 들어온 계정과 끝난 로그인 지우기
     const keep = this.keepSec(); let n = 0;
     if (keep > 0) for (const r of this.all('SELECT id FROM users WHERE seen < ?', now() - keep)) {
-      this.ctx.storage.transactionSync(() => { this.sql.exec('DELETE FROM owned WHERE uid = ?', r.id); this.sql.exec('DELETE FROM sessions WHERE uid = ?', r.id); this.sql.exec('DELETE FROM friends WHERE a = ? OR b = ?', r.id, r.id); this.sql.exec('DELETE FROM users WHERE id = ?', r.id); }); n++;
+      this.ctx.storage.transactionSync(() => { this.sql.exec('DELETE FROM owned WHERE uid = ?', r.id); this.sql.exec('DELETE FROM sessions WHERE uid = ?', r.id); this.sql.exec('DELETE FROM friends WHERE a = ? OR b = ?', r.id, r.id); this.sql.exec('DELETE FROM qstate WHERE uid = ?', r.id); this.sql.exec('DELETE FROM claims WHERE uid = ?', r.id); this.sql.exec('DELETE FROM users WHERE id = ?', r.id); }); n++;
     }
-    this.sql.exec('DELETE FROM sessions WHERE exp < ?', now()); this.sql.exec('DELETE FROM rl WHERE until < ?', now()); return n;
+    this.sql.exec('DELETE FROM sessions WHERE exp < ?', now()); this.sql.exec('DELETE FROM rl WHERE until < ?', now());
+    this.sql.exec("DELETE FROM claims WHERE k LIKE 'd:%' AND at < ?", now() - 3 * 86400); // 지난 오늘 퀘스트 수령 기록은 3일 뒤 지워요
+    return n;
   }
   async alarm() { // 하루에 한 번 정리(시험 때는 2초마다)
     try { this.purge(); } catch (e) { console.error(e); }
@@ -69,6 +72,47 @@ export class Acct extends DurableObject {
     this.sql.exec(`CREATE INDEX IF NOT EXISTS sessions_uid ON sessions(uid)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS friends(a INTEGER NOT NULL, b INTEGER NOT NULL, st TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(a, b))`); // st: 'req'(a가 b에게 신청) | 'ok'
     this.sql.exec(`CREATE TABLE IF NOT EXISTS rl(k TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL)`);
+    // 퀘스트·업적(새 표만 더해요. users 표는 그대로): 누적 값·오늘 진행은 한 사람 한 줄(JSON), 받은 보상은 claims 에 한 줄씩(같은 보상 두 번 못 받게)
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS qstate(uid INTEGER PRIMARY KEY, day TEXT NOT NULL, dj TEXT NOT NULL, sj TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS claims(uid INTEGER NOT NULL, k TEXT NOT NULL, coins INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(uid, k))`);
+  }
+
+  // ── 퀘스트·업적·칭호
+  qs(u) { // 내 퀘스트 상태(처음이면 지금 기록으로 시작: 판·1등 수는 users 에서 가져와요)
+    let r = this.one('SELECT * FROM qstate WHERE uid = ?', u.id); const t = now(), day = Q.kstDay(t);
+    if (!r) { const st = {}; for (const k of Q.STAT_KEYS) st[k] = 0; st.games = u.games | 0; st.wins = u.wins | 0;
+      this.sql.exec('INSERT INTO qstate(uid, day, dj, sj, title, at) VALUES(?, ?, ?, ?, ?, ?)', u.id, day, '{}', JSON.stringify(st), '', t); r = this.one('SELECT * FROM qstate WHERE uid = ?', u.id); }
+    const S = JSON.parse(r.sj), D = r.day === day ? JSON.parse(r.dj) : {};
+    S.lv = C.lvOf(u.xp); return { day, S, D, title: r.title, rowDay: r.day };
+  }
+  qSave(u, q) { const S = Object.assign({}, q.S); delete S.lv; this.sql.exec('UPDATE qstate SET day = ?, dj = ?, sj = ?, at = ? WHERE uid = ?', q.day, JSON.stringify(q.D), JSON.stringify(S), now(), u.id); }
+  owned(u, kind) { return new Set(this.all('SELECT id FROM owned WHERE uid = ? AND kind = ?', u.id, kind).map(o => o.id)); }
+  achCheck(u, q) { // 조건을 넘은 업적을 저절로 달성(칭호·캐릭터 열림). 새로 얻은 것을 돌려줘요
+    const done = this.owned(u, 'ach'), got = [], t = now();
+    for (const a of Q.ACH) {
+      if (done.has(a.id)) continue; let ok = true; for (const k in a.need) if ((q.S[k] || 0) < a.need[k]) { ok = false; break; } if (!ok) continue;
+      this.sql.exec('INSERT OR IGNORE INTO owned(uid, kind, id, at) VALUES(?, ?, ?, ?)', u.id, 'ach', a.id, t);
+      this.sql.exec('INSERT OR IGNORE INTO owned(uid, kind, id, at) VALUES(?, ?, ?, ?)', u.id, a.kind === 'title' ? 'title' : 'unlock', a.reward, t);
+      got.push({ id: a.id, kind: a.kind, reward: a.reward });
+    }
+    return got;
+  }
+  claimKeys(u) { return new Set(this.all('SELECT k FROM claims WHERE uid = ?', u.id).map(r => r.k)); }
+  questView(u, q) {
+    const ck = this.claimKeys(u), resetAt = Q.kstNext(now());
+    const daily = Q.dailyFor(q.day).map(d => { const n = Math.min(d.need, q.D[d.k] || 0), done = n >= d.need, claimed = ck.has('d:' + q.day + ':' + d.id); return { id: 'd:' + d.id, name: d.name, k: d.k, need: d.need, n, coins: d.coins, done, claimed, ready: done && !claimed }; });
+    const perm = Q.PERM.map(p => { const n = q.S[p.k] || 0; const steps = p.steps.map(([need, coins]) => { const done = n >= need, claimed = ck.has('p:' + p.id + ':' + need); return { id: 'p:' + p.id + ':' + need, need, coins, done, claimed, ready: done && !claimed }; });
+      return { id: p.id, name: p.name, k: p.k, n, steps, next: (steps.find(x => !x.claimed) || null) }; });
+    const ready = daily.filter(x => x.ready).length + perm.reduce((a, p) => a + p.steps.filter(x => x.ready).length, 0);
+    return { day: q.day, resetAt, daily, perm, ready, glow: ready > 0 };
+  }
+  unlockedPets(u) { const s = new Set(['alpaca', u.pet]); for (const id of this.owned(u, 'unlock')) s.add(id); for (const id of this.owned(u, 'pet')) s.add(id); return [...s]; }
+  achView(u, q) {
+    const done = this.owned(u, 'ach'), titles = this.owned(u, 'title');
+    const list = Q.ACH.map(a => { const prog = {}; for (const k in a.need) prog[k] = Math.min(a.need[k], q.S[k] || 0);
+      const t = a.kind === 'title' ? Q.TITLES.find(x => x.id === a.reward) : null;
+      return { id: a.id, kind: a.kind, reward: a.reward, name: t ? t.name : a.reward, color: t ? t.color : undefined, need: a.need, prog, done: done.has(a.id) }; });
+    return { list, titles: Q.TITLES.filter(t => titles.has(t.id)), allTitles: Q.TITLES, title: q.title && titles.has(q.title) ? q.title : '', unlocked: this.unlockedPets(u), lock: !!(this.env && this.env.ACH_LOCK === '1'), stats: q.S };
   }
   one(q, ...a) { const r = this.sql.exec(q, ...a).toArray(); return r[0] || null; }
   all(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
@@ -103,7 +147,7 @@ export class Acct extends DurableObject {
     return { email: u.email, nick: u.nick, pet: u.pet, pets: own.filter(o => o.kind === 'pet').map(o => o.id), items: own.filter(o => o.kind === 'item').map(o => o.id),
       equip: { h: u.eh, g: u.eg, t: u.et, c: u.ec }, xp: u.xp, lv: C.lvOf(u.xp), coins: u.coins, games: u.games, wins: u.wins, created: u.created };
   }
-  pub(u) { return { nick: u.nick, pet: u.pet, lv: C.lvOf(u.xp), c: u.ec }; } // 다른 사람에게 보이는 것(이메일 없음)
+  pub(u) { const r = this.one('SELECT title FROM qstate WHERE uid = ?', u.id); return { nick: u.nick, pet: u.pet, lv: C.lvOf(u.xp), c: u.ec, tt: r ? r.title : '' }; } // 다른 사람에게 보이는 것(이메일 없음). tt = 지금 쓰는 칭호
   limit(k, max, sec) {
     if (Math.random() < 0.05) this.sql.exec('DELETE FROM rl WHERE until < ?', now()); // 지난 접속 기록은 지워요(IP는 1시간 넘게 남지 않아요)
     const r = this.one('SELECT n, until FROM rl WHERE k = ?', k), t = now();
@@ -185,6 +229,7 @@ export class Acct extends DurableObject {
       const kind = b.kind === 'pet' ? 'pet' : b.kind === 'item' ? 'item' : bad('kind', '살 수 없는 물건이에요');
       const id = String(b.id || ''), price = kind === 'pet' ? (C.PETS.includes(id) ? C.PET_PRICE : null) : C.ITEMS[id];
       if (price == null) bad('id', '없는 물건이에요');
+      if (kind === 'pet' && this.env && this.env.ACH_LOCK === '1' && !this.unlockedPets(u).includes(id)) bad('ach', '업적을 달성해야 열리는 캐릭터예요'); // 정식판: 업적으로 열린 캐릭터만 살 수 있어요(베타는 꺼 둠)
       const on = kind === 'item' ? this.env && this.env.ITEM_PRICES === '1' : this.env && this.env.PET_PRICES === '1';
       const cost = on ? price : 0; // 베타 동안 펫·모자·안경·넥타이 모두 무료(코인 안 줄어요). wrangler.jsonc 의 PET_PRICES / ITEM_PRICES 를 "1"로 바꾸면 값을 받아요(펫 1,000코인)
       this.ctx.storage.transactionSync(() => {
@@ -216,7 +261,38 @@ export class Acct extends DurableObject {
       const xpGain = Math.max(0, Math.min(C.XP_MAX_GAME, Math.floor(+b.xp || 0)));
       const lv0 = C.lvOf(u.xp), lv1 = C.lvOf(u.xp + xpGain), lvCoins = Math.max(0, lv1 - lv0) * C.COIN_PER_LV;
       this.sql.exec('UPDATE users SET xp = xp + ?, coins = coins + ?, games = games + 1, wins = wins + ?, last_result = ?, last_gid = ? WHERE id = ?', xpGain, coins + lvCoins, win, t, gid, u.id);
-      return { me: this.me(u), got: { xp: xpGain, coins, lvUp: lv1 - lv0, lvCoins } };
+      const out = { me: this.me(u), got: { xp: xpGain, coins, lvUp: lv1 - lv0, lvCoins } };
+      if (b.qv === 1) { // 시험판: 퀘스트·업적 진행도 같이 세요(웹판은 qv 를 안 보내서 그대로)
+        const u2 = this.one('SELECT * FROM users WHERE id = ?', u.id), q = this.qs(u2), g = Q.gainOf(b);
+        if (q.rowDay !== q.day) q.S.days = (q.S.days || 0) + 1;
+        for (const k in g) { q.S[k] = (q.S[k] || 0) + g[k]; q.D[k] = (q.D[k] || 0) + g[k]; }
+        q.S.lv = C.lvOf(u2.xp); this.qSave(u2, q);
+        const newAch = this.achCheck(u2, q), v = this.questView(u2, q);
+        out.quest = { glow: v.glow, ready: v.ready, newAch, gain: g };
+      }
+      return out;
+    }
+    if (m === 'GET' && p === 'quests') { const q = this.qs(u); const newAch = this.achCheck(u, q); return Object.assign(this.questView(u, q), { newAch }); }
+    if (m === 'POST' && p === 'claim') { // 수령하기: 다 한 퀘스트의 코인을 받아요(같은 보상은 한 번만). id 'all' 이면 받을 수 있는 것 모두
+      this.limit('claim:' + u.id, 30, 60);
+      const q = this.qs(u), v = this.questView(u, q), want = String(b.id || '');
+      const all = [...v.daily, ...v.perm.flatMap(p => p.steps)], pick = want === 'all' ? all.filter(x => x.ready) : all.filter(x => x.id === want);
+      if (!pick.length) bad('id', '없는 퀘스트예요', 404);
+      if (want !== 'all' && pick[0].claimed) bad('claimed', '이미 받았어요', 409);
+      if (want !== 'all' && !pick[0].done) bad('notdone', '아직 다 하지 않았어요', 409);
+      let total = 0; const got = [], t = now();
+      this.ctx.storage.transactionSync(() => {
+        for (const x of pick) { if (!x.ready) continue; const key = x.id.startsWith('d:') ? 'd:' + q.day + ':' + x.id.slice(2) : x.id;
+          const r = this.sql.exec('INSERT OR IGNORE INTO claims(uid, k, coins, at) VALUES(?, ?, ?, ?)', u.id, key, x.coins, t); if (!r.rowsWritten) continue; total += x.coins; got.push(x.id); }
+        if (total) this.sql.exec('UPDATE users SET coins = coins + ? WHERE id = ?', total, u.id);
+      });
+      const v2 = this.questView(u, q); return { me: this.me(u), got: { coins: total, ids: got }, quests: v2 };
+    }
+    if (m === 'GET' && p === 'achievements') { const q = this.qs(u); const newAch = this.achCheck(u, q); return Object.assign(this.achView(u, q), { newAch }); }
+    if (m === 'POST' && p === 'title') { // 지금 쓰는 칭호 바꾸기(얻은 것만, '' 이면 떼기)
+      const id = String(b.id || ''); this.qs(u);
+      if (id && !this.owned(u, 'title').has(id)) bad('locked', '아직 얻지 않은 칭호예요');
+      this.sql.exec('UPDATE qstate SET title = ? WHERE uid = ?', id, u.id); return { title: id, me: this.me(u) };
     }
     if (m === 'GET' && p === 'friends') {
       this.sql.exec(`DELETE FROM friends WHERE st IN ('req', 'no') AND at < ?`, now() - FR_REQ_DAYS * 86400); // 7일 지난 요청·거절 기록은 지워요
@@ -261,7 +337,7 @@ export class Acct extends DurableObject {
       if (!(await checkPw(String(b.password || ''), u.pw))) bad('cred', '비밀번호가 맞지 않아요', 401);
       this.ctx.storage.transactionSync(() => {
         this.sql.exec('DELETE FROM owned WHERE uid = ?', u.id); this.sql.exec('DELETE FROM sessions WHERE uid = ?', u.id);
-        this.sql.exec('DELETE FROM friends WHERE a = ? OR b = ?', u.id, u.id); this.sql.exec('DELETE FROM users WHERE id = ?', u.id);
+        this.sql.exec('DELETE FROM friends WHERE a = ? OR b = ?', u.id, u.id); this.sql.exec('DELETE FROM qstate WHERE uid = ?', u.id); this.sql.exec('DELETE FROM claims WHERE uid = ?', u.id); this.sql.exec('DELETE FROM users WHERE id = ?', u.id);
       });
       return { ok: true };
     }

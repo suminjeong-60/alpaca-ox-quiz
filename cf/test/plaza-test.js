@@ -47,6 +47,10 @@ const mk = (ns, n, x) => { const L = { add: [], move: [], gone: [], rooms: null,
     const bb = A.ball; let spot = null; for (let i = -2; i <= 2 && !spot; i++) for (let j = -2; j <= 2 && !spot; j++) { const x = Math.round(bb.x) + i, z = Math.round(bb.z) + j, dd = Math.hypot(bb.x - x, bb.z - z); if (dd > 0.9 && dd < 1.5 && x >= 0 && z >= 0 && x <= 23 && z <= 13) spot = [x, z, Math.atan2(bb.x - x, bb.z - z)]; } B.move(spot[0], spot[1], spot[2], 0); // 공에서 1칸쯤(닿지 않게) 떨어져 공을 바라봄 await sleep(400); A.L.ball.length = 0; B.act('kick'); await sleep(400);
     check(A.L.ball.some(b => b[2] || b[3]) && A.ball.by === B.id, '스킬로 차면 공이 굴러감(찬 사람 표시)', JSON.stringify([bb, A.L.ball.slice(0, 3)])); }
   { const q = await (await fetch(location.origin + '/quota')).json(); check(typeof q.pct === 'number' && q.limit > 0 && q.resetKST === '09:00', '하루 사용량 주소(/quota)', JSON.stringify(q)); }
+  A.announceRoom({ c: 'XYZ99', n: '섹스방', p: 1, mx: 12, lk: false, md: 'solo', st: 'wait', tp: '해킹' }); await sleep(500);
+  check(B.L.rooms && B.L.rooms.some(r => r.c === 'XYZ99' && r.tp === 'all'), '방 주제: 없는 주제는 all');
+  A.announceRoom({ c: 'XYZ99', n: '수학방', p: 1, mx: 12, lk: false, md: 'solo', st: 'wait', tp: '수학' }); await sleep(500);
+  check(B.L.rooms && B.L.rooms.some(r => r.c === 'XYZ99' && r.tp === '수학'), '방 주제: 방 목록에 주제(수학)가 실림');
   A.announceRoom({ c: 'XYZ99', n: '섹스방', p: 1, mx: 12, lk: false, md: 'solo', st: 'wait' }); await sleep(500);
   check(B.L.rooms && B.L.rooms.some(r => r.c === 'XYZ99' && r.n === '♡♡방'), '방 이름도 거름');
   A.announceRoom({ c: 'ABC12', n: '퀴즈 한판', p: 1, mx: 12, lk: false, md: 'solo', st: 'wait' }); await sleep(500);

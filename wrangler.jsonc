@@ -20,6 +20,7 @@
     "ALLOWED_ORIGINS": "https://suminjeong-60.github.io,app://game",
     // 모자·안경·넥타이 값 받기: "0"이면 무료(가진 것·착용한 것만 저장), "1"이면 값만큼 코인이 줄어요. 펫은 늘 1,000코인
     "ITEM_PRICES": "0",
-    "PET_PRICES": "0"
+    "PET_PRICES": "0",
+    "ACH_LOCK": "0"
   }
 }

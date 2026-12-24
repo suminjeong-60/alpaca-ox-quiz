@@ -6,6 +6,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { clean } from './filter.js';
 import * as OB from './plaza-objects.js';
+import { TOPICS, TITLES } from './quests.js';
 export { Acct } from './accounts.js';
 
 const MAX_MSG = 16384, MAX_TOPICS = 4, MAX_RATE = 200;
@@ -263,7 +264,7 @@ export class Hub extends DurableObject {
     const P = this.plaza(a.ns);
     let p = P.players.get(a.id);
     if (o.j && typeof o.j === 'object') { // 들어오기: 겉모습과 처음 자리
-      const info = { n: clean(cleanStr(o.j.n, 12), 12).text || '알파카', sp: cleanStr(o.j.sp, 16), c: cleanStr(o.j.c, 9), h: cleanStr(o.j.h, 24), g: cleanStr(o.j.g, 24), t: cleanStr(o.j.t, 24), lv: clampN(o.j.lv, 0, 99) | 0, ak: cleanStr(o.j.ak, 10).replace(/[^0-9A-Za-z가-힣_]/g, '') }; // ak: 가입한 닉네임(친구 요청용, 닉네임은 원래 남에게 보여요)
+      const info = { n: clean(cleanStr(o.j.n, 12), 12).text || '알파카', sp: cleanStr(o.j.sp, 16), c: cleanStr(o.j.c, 9), h: cleanStr(o.j.h, 24), g: cleanStr(o.j.g, 24), t: cleanStr(o.j.t, 24), lv: clampN(o.j.lv, 0, 99) | 0, ak: cleanStr(o.j.ak, 10).replace(/[^0-9A-Za-z가-힣_]/g, ''), tt: TITLES.some(t => t.id === o.j.tt) ? o.j.tt : '' }; // tt: 칭호(t1~t6) // ak: 가입한 닉네임(친구 요청용, 닉네임은 원래 남에게 보여요)
       a.info = info; a.u = cleanStr(o.j.u, 40); a.x = r1(clampN(o.x, -WORLD, WORLD)); a.z = r1(clampN(o.z, -WORLD, WORLD)); a.d = r1(clampN(o.d, -7, 7)); // u: 기기·계정 표시(도배 정지를 새로고침해도 이어 가려고). 다른 사람에게는 안 보내요
       ws.serializeAttachment(a);
       if (p) { p.info = info; p.infoV = (p.infoV || 0) + 1; p.u = a.u; } else p = this.addPlayer(ws, a);
@@ -295,7 +296,7 @@ export class Hub extends DurableObject {
     if (o.ra && typeof o.ra === 'object') { // 방장: 방 알리기·바꾸기
       const c = cleanStr(o.ra.c, 8).toUpperCase(); if (!/^[A-Z0-9]{3,8}$/.test(c)) return;
       if (p.room && p.room.c !== c) P.rooms.delete(p.room.c);
-      const room = { c, n: clean(cleanStr(o.ra.n, 20), 20).text || c, p: clampN(o.ra.p, 0, ROOM_MAX) | 0, mx: clampN(o.ra.mx, 1, ROOM_MAX) | 0, lk: !!o.ra.lk, md: cleanStr(o.ra.md, 8), st: cleanStr(o.ra.st, 8), by: p.info ? p.info.n : '', x: p.x, z: p.z };
+      const room = { c, n: clean(cleanStr(o.ra.n, 20), 20).text || c, p: clampN(o.ra.p, 0, ROOM_MAX) | 0, mx: clampN(o.ra.mx, 1, ROOM_MAX) | 0, lk: !!o.ra.lk, md: cleanStr(o.ra.md, 8), tp: TOPICS.includes(o.ra.tp) ? o.ra.tp : 'all', st: cleanStr(o.ra.st, 8), by: p.info ? p.info.n : '', x: p.x, z: p.z };
       p.room = room; P.rooms.set(c, room); P.roomsDirty = true; a.room = room; ws.serializeAttachment(a);
       return;
     }
