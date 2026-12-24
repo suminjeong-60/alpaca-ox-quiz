@@ -123,7 +123,7 @@ i.rep{width:34px;height:34px;border-radius:50%;display:inline-grid;place-items:c
 #joy{position:absolute;left:22px;bottom:26px;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.35);border:3px solid rgba(255,255,255,.85);pointer-events:auto;touch-action:none}
 #knob{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(255,255,255,.95);box-shadow:0 3px 0 rgba(0,0,0,.18)}
 #kick{position:absolute;right:18px;bottom:30px;width:110px;height:110px;border-radius:50%;background:var(--acc);font-size:20px;pointer-events:auto;line-height:1.1}
-#kick.cd,#spit.cd{opacity:.5}
+#kick.cd,#spit.cd,#pzKick.cd{opacity:.5}
 #jumpB{position:absolute;right:30px;bottom:150px;width:78px;height:78px;border-radius:50%;background:#c9f2c7;font-size:17px;pointer-events:auto}
 #turnB{position:absolute;left:61px;bottom:186px;width:72px;height:60px;border-radius:18px;background:#ffd6a5;font-size:16px;pointer-events:auto;line-height:1.1;padding:0}
 #emoBox{position:absolute;right:150px;bottom:118px;display:flex;align-items:center;gap:6px;flex-direction:row-reverse;pointer-events:auto}
@@ -608,7 +608,7 @@ body.spec #keys{display:none}
     <li>문제를 4초 읽고, 10초 안에 O 땅(왼쪽)이나 X 땅(오른쪽)으로 가요. 틀린 쪽이나 가운데 길에 있으면 떨어져요.</li>
     <li>한 방은 100명이에요. 사람이 모자라면 AI가 채우고, AI는 15마리 중 무작위로 나와요. 이름표에는 레벨 대신 "AI"가 떠요.</li>
     <li>캐릭터 15마리: 알파카·고양이·비숑·뱁새·도마뱀·두더지·펭귄·여우·늑대·토끼·캥거루·낙타·뱀·거북이·다람쥐. 마리마다 기술 두 개를 써요(PC는 Q·W, 폰은 오른쪽 아래 두 버튼). 설명은 캐릭터를 고르면 보여요.</li>
-    <li>마비·침묵은 모두 2초예요. 다시 맞아도 2초를 넘지 않아요. 마비·침묵 기술은 3초마다 쓸 수 있어요. 밀기 기술은 1초마다예요.</li>
+    <li>마비·침묵은 모두 2초예요. 다시 맞아도 2초를 넘지 않아요. 마비·침묵 기술은 3초마다 쓸 수 있어요. 밀기 기술도 모든 캐릭터 3초마다예요.</li>
     <li>스페이스(폰은 점프 버튼)로 바라보는 앞 칸에 점프해요. 앞에 캐릭터가 있으면 밟고 빈 칸까지 넘어가요. 그 끝이 벽 밖이면 떨어져 탈락이에요. 뱁새는 점프 중에 한 번 더 뛰어요.</li>
     <li>펭귄의 눈사람은 그 문제 동안만 길을 막아요. 밀기로 부수면 부순 캐릭터가 3초 동안 얼어요.</li>
     <li>정답 칸에 가장 먼저 들어가 끝까지 버틴 캐릭터가 그 판 1등이고, 카드 3장 중 하나를 뽑아 다음 판 시작에 써요.</li>
@@ -621,7 +621,7 @@ body.spec #keys{display:none}
     <li>친구와 함께: 방을 만들고 방 코드나 링크를 보내면 친구가 들어와요. 공개 방은 방 찾기에서 바로, 비공개 방은 암호를 알아야 들어와요.</li>
     <li>폰에서는 조이스틱을 살짝 밀면 방향만 바뀌고, 끝까지 밀면 움직여요. 탈락하면 살아 있는 캐릭터를 골라 따라 볼 수 있어요.</li>
   </ul>
-  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 20:45</p>
+  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 20:55</p>
   </div>
 </div>
 
@@ -657,12 +657,12 @@ body.spec #keys{display:none}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="desk.js?v=12-24-2045"></script>
+<script src="desk.js?v=12-24-2055"></script>
 <script src="props/props.js?v=1"></script>
 <script src="square/plaza.js?v=3"></script>
 <script src="square/room.js?v=1"></script>
 <script src="lod2.js?v=2" async></script>
-<script src="walk.js?v=12-24-2045"></script>
-<script src="game.js?v=12-24-2045"></script>
+<script src="walk.js?v=12-24-2055"></script>
+<script src="game.js?v=12-24-2055"></script>
 </body>
 </html>

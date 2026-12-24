@@ -8,7 +8,7 @@ const STORM_N = 5, SHOCK = 3; // 라운드마다 O·X 땅 위에 먹구름 5개�
 const ROUNDS = 20, READ = 4, ANSWER = 10, PLAYERS = 100;
 const B_DUR = { alpaca: 0.4, cat: 0.8, bichon: 0.6, bird: 0.7, lizard: 0.65, mole: 0.4, fox: 0.8, wolf: 1.0, penguin: 0.5, turtle: 0.4, squirrel: 1.2, kangaroo: 0.6, snake: 0.55, rabbit: 0.45 }; // 기술 B 동작 길이(초)
 const cdMul = e => (e.fast ? 0.5 : 1) * (e.slow > 0 ? 2 : 1) * (e.rider >= 0 && typeof ents !== 'undefined' && ents[e.rider] && ents[e.rider].mount ? (e.sp === 'turtle' ? 0.5 : e.sp === 'camel' ? 2 : 1) : 1); // 이동 간격 배수: 속도 2배면 절반, 낼름에 핥이면 두 배
-const JUMP_CD = 1, KICK_CD = 1, MOVE_CD = 0.12, SPIT_CD = 2, SPIT_BAN = 2, SPIT_RANGE = 3, CC_CD = 3; // 마비·침묵은 2초로 고정, 마비·침묵 기술은 3초마다
+const JUMP_CD = 1, KICK_CD = 3, MOVE_CD = 0.12, SPIT_CD = 2, SPIT_BAN = 2, SPIT_RANGE = 3, CC_CD = 3; // 마비·침묵은 2초로 고정, 마비·침묵 기술은 3초마다. 12-24 jeong: 미는 기술은 모든 캐릭터 3초마다(예전 1초, 다람쥐는 원래 3초)
 const CC_SP = new Set(['alpaca', 'cat', 'bichon', 'bird', 'lizard', 'rabbit', 'camel', 'fox', 'wolf', 'squirrel', 'kangaroo']); // 마비·침묵 기술이 있는 펫
 const LURE_T = 2, FEAR_T = 2, SNOW_ICE = 3, SHELL_T = 3, SHELL_CD = 1.5, SQ_BAN = 2, DANCE_T = 2, PUNCH_STUN = 2, POISON_T = 5;
 const OWN_A = new Set(['turtle', 'squirrel', 'kangaroo', 'rabbit']), OWN_B = new Set(['turtle', 'squirrel', 'kangaroo', 'snake', 'rabbit']); // 자기만의 동작이 있는 기술 // 여우 유혹하기, 늑대 공포, 펭귄 눈사람(초)
@@ -3940,7 +3940,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 20:45', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 20:55', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
@@ -4728,7 +4728,7 @@ function pzAct(kind) { // 광장: 게임과 같은 점프·스킬 버튼. 점프
   if (kind === 'jump') { if (me.jump) return; const fx = me.rx, fz = me.rz, nx = me.gx + me.fx, ny = me.gy + me.fy, o = pzObjAt(nx, ny);
     if (o && o.k === 'ice' && o.up && nx >= 0 && ny >= 0 && nx < W && ny < H) { setOcc(me, -1); me.gx = nx; me.gy = ny; setOcc(me, me.id); }
     me.jump = { fx, fz, t: 0, d: 0.5, h: 0.9, lob: 1 }; me.jc = (me.jc || 0) + 1; if (PZ.act) PZ.act('jump'); return; }
-  if (kind === 'kick') { me.kickT = 0.35; me.kc = (me.kc || 0) + 1; } else { me.sc = (me.sc || 0) + 1; me.hop = 1; bLabel(me); }
+  if (kind === 'kick') { const now = performance.now(); if ((me.pzKickAt || 0) > now) return; me.pzKickAt = now + KICK_CD * 1000; const kb = $('pzKick'); if (kb) { kb.classList.add('cd'); setTimeout(() => kb.classList.remove('cd'), KICK_CD * 1000); } me.kickT = 0.35; me.kc = (me.kc || 0) + 1; } // 광장의 미는 기술도 게임과 같은 3초마다 else { me.sc = (me.sc || 0) + 1; me.hop = 1; bLabel(me); }
   const t = pzHitTarget(); if (t) t.shake = 0.3; // 맞는 모습은 바로, 열림·부서짐은 서버가 알려 준 것만
   if (PZ.act) { if (t) PZ.act(kind, t.i); else PZ.act(kind); }
 }
