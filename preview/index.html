@@ -226,6 +226,9 @@ i.tieI{display:inline-block;width:34px;height:20px;background:var(--c);clip-path
 #vMain h2{margin:0 48px 8px 0;font:26px Jua,sans-serif}#vMain h3{margin:12px 0 6px;font-size:18px}
 .rMode{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .rMode button{font:22px Jua,sans-serif;padding:12px 6px;display:flex;flex-direction:column;align-items:center;gap:2px}.rMode button span{font-size:26px}
+.tpSeg{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}.tpSeg button{font:15px Jua,sans-serif;padding:6px 11px;border-radius:999px;min-height:36px}.tpSeg button.on{background:#ffd23f;color:#3a2a00;box-shadow:inset 0 0 0 2px #d9a520}
+.rRand{width:100%;min-height:46px;font:19px Jua,sans-serif;margin:0 0 8px}
+#roomList .rtp{font-style:normal;background:#ffe9a8;color:#6a4b00;border-radius:6px;padding:0 5px}
 #roomList{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 #roomList li{display:flex;align-items:center;gap:8px;background:#fff;border-radius:12px;padding:6px 8px}
 #roomList li.off{opacity:.6}
@@ -472,6 +475,32 @@ body.spec #keys{display:none}
 /* 12-24 가로 방: 큰 캐릭터를 왼쪽 칸 위에 크게(온몸이 보이게), 그 아래 채팅. 오른쪽 칸은 캐릭터 선택, 색 변경(한 줄), 가방 */
 @media (orientation:landscape){#rRoom .rSide{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto auto}#rRoom .rSide #bigView2{grid-column:1;grid-row:2/5;min-height:150px}#rRoom .rSide .rChat{grid-column:1;grid-row:5/7;height:clamp(118px,36vh,170px);min-height:0}#rRoom .rSide #rSelBtn{grid-column:2;grid-row:2}#rRoom .rSide .rDye{grid-column:2;grid-row:3;padding:4px 6px}#rRoom .rSide .rBag{grid-column:2;grid-row:4/6;min-height:0}#rRoom .rSide #roomNote,#rRoom .rSide #netNote{grid-column:2;grid-row:6}#rRoom .rSide .rDye h3{font-size:12px;margin:0 0 2px}#rRoom .rSide .rDye .sw>*{min-width:28px;height:28px}}
 @media (orientation:landscape) and (max-height:400px){#rRoom .rSide .rDye h3{display:none}#rRoom .rSide #rSelBtn{min-height:34px}#rRoom .rSide #bigView2{min-height:120px}}
+/* 12-24 퀘스트·업적·칭호 */
+.qpanel{max-width:560px;width:min(560px,94vw);max-height:88vh;overflow-y:auto;position:relative}
+.qpanel .rx{position:absolute;right:10px;top:8px}
+.qSeg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 8px}.qSeg button.on{background:#ffd23f;color:#3a2a00}
+.qList,.aList{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.qList li,.aList li{display:grid;grid-template-columns:1fr auto auto;grid-template-areas:"n c b" "bar bar b";align-items:center;gap:2px 8px;background:#fff;border-radius:12px;padding:7px 10px;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.qList li.rdy{background:#fff7d6;box-shadow:0 0 0 2px #ffd23f,0 0 12px rgba(255,210,63,.6)}.qList li.got{opacity:.65}
+.qList .qn{grid-area:n;display:flex;flex-direction:column}.qList .qn small{color:#6c6788;font-size:12px}
+.qList .qc{grid-area:c;font-weight:700;color:#8a5a00}.qList button,.qList .qok,.qList .qing{grid-area:b;min-width:84px;text-align:center}
+.qList button{min-height:38px;font:15px Jua,sans-serif;padding:0 10px}.qok{color:#2f9a4c;font-weight:700}.qing{color:#8c8aa0;font-size:13px}
+.qbar{grid-area:bar;height:8px;border-radius:5px;background:#ece8f6;overflow:hidden}.qbar i{display:block;height:100%;background:linear-gradient(90deg,#7ad7ff,#8b6dff)}
+.qList li.qsteps{display:flex;flex-wrap:wrap;gap:4px;background:transparent;box-shadow:none;padding:0 4px 4px;margin-top:-4px}
+.qsteps span{font-size:11px;padding:1px 6px;border-radius:8px;background:#eeeaf8;color:#6c6788}.qsteps span.rdy{background:#ffe27a;color:#5a3d00}.qsteps span.got{background:#d8f2dd;color:#2f7a40;text-decoration:line-through}
+#qAll{width:100%;margin-top:8px;min-height:44px}.qEmpty{padding:18px 6px;text-align:center;color:#6c6788}
+.aList li{grid-template-columns:auto 1fr auto;grid-template-areas:"t n b" "t bar b"}.aList .aT,.aList .aP{grid-area:t;min-width:74px;display:flex;align-items:center;gap:4px}.aList .aP img{width:34px;height:34px}
+.aList .aN{grid-area:n;display:flex;flex-wrap:wrap;gap:4px;font-size:12px}.aList .aN span{background:#eeeaf8;border-radius:7px;padding:1px 6px}.aList .aN span.ok{background:#d8f2dd;color:#2f7a40}
+.aList button,.aList .qok,.aList .qing{grid-area:b;min-width:70px}.aList button{min-height:36px;font:14px Jua,sans-serif}.aList li.done{background:#fffbe8}
+#mAch h3{margin:10px 0 6px;font-size:17px}#mAch h3 small{font-size:12px;color:#6c6788;font-weight:400;margin-left:6px}.ttOff{margin-top:6px}
+.ttl{--c:#fff;--o:#1d1433;font-weight:900;color:var(--c);margin-right:4px;letter-spacing:.5px;text-shadow:-2px -2px 0 var(--o),2px -2px 0 var(--o),-2px 2px 0 var(--o),2px 2px 0 var(--o),0 -2px 0 var(--o),0 2px 0 var(--o),-2px 0 0 var(--o),2px 0 0 var(--o),0 0 6px var(--c);animation:ttlShine 1.8s ease-in-out infinite}
+.ttl.god{--o:#ffd34d;text-shadow:-2px -2px 0 var(--o),2px -2px 0 var(--o),-2px 2px 0 var(--o),2px 2px 0 var(--o),0 -2px 0 var(--o),0 2px 0 var(--o),-2px 0 0 var(--o),2px 0 0 var(--o),0 0 10px #ffd34d,0 0 18px #ff7a3b}
+@keyframes ttlShine{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35) drop-shadow(0 0 3px #fff)}}
+#questBtn.glow,#achBtn.glow{animation:qGlow 1s ease-in-out infinite alternate;box-shadow:0 0 0 3px #ffd23f,0 0 16px #ffd23f}
+@keyframes qGlow{from{filter:brightness(1)}to{filter:brightness(1.25);box-shadow:0 0 0 3px #ffe36b,0 0 26px #ffcf3a}}
+.coinPop{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:80;background:linear-gradient(180deg,#fff3a0,#ffc928);color:#5b3a00;font:20px Jua,sans-serif;padding:8px 18px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.25);animation:coinPop 2.2s ease-out both;pointer-events:none}
+@keyframes coinPop{0%{opacity:0;transform:translate(-50%,20px) scale(.8)}12%{opacity:1;transform:translate(-50%,0) scale(1.05)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-20px)}}
+.achNeed{display:block;font-size:11px;color:#7a5cc9;font-weight:400;margin-top:1px}.achNeed.ok{color:#2f9a4c}.lockB{font-size:12px;color:#8c8aa0}
 /* 12-24 시상대: 1·2·3등 이름, 내 경험치 게이지, 레벨 업 장면 */
 body.podOn #hud{display:none}
 #pod{position:fixed;inset:0;z-index:40;pointer-events:none;text-align:center;color:#2a2050}
@@ -580,7 +609,7 @@ body.podOn #hud{display:none}
 
 <section id="lobby" class="hide">
   <div id="lbTop"><div class="lobBtns" id="lobBtns"><button id="viewBtn" aria-pressed="false">🎥 시점 바꾸기</button><button id="shopBtn">🛍️ 상점</button><button id="setBtn">⚙️ 환경설정</button></div></div>
-  <nav id="lbLeft" aria-label="로비 메뉴"><button id="mkRoom" class="lbB"><span>🏠</span>방 만들기</button><button id="findRoom" class="lbB"><span>🔍</span>방 찾기</button><button id="dyeBtn" class="lbB"><span>🎨</span>색변경</button><button id="bagBtn" class="lbB bag"><span>🎒</span>가방</button><div id="pcAct" class="hide" aria-label="스킬·점프 버튼"><button class="pcB" data-a="skillA"><b>뒷발차기</b><kbd>Q</kbd></button><button class="pcB" data-a="skillB"><b>침뱉기</b><kbd>W</kbd></button><button class="pcB" data-a="jump"><b>점프</b><kbd>스페이스</kbd></button></div></nav>
+  <nav id="lbLeft" aria-label="로비 메뉴"><button id="mkRoom" class="lbB"><span>🏠</span>방 만들기</button><button id="findRoom" class="lbB"><span>🔍</span>방 찾기</button><button id="questBtn" class="lbB"><span>📜</span>퀘스트</button><button id="achBtn" class="lbB"><span>🏅</span>업적</button><button id="dyeBtn" class="lbB"><span>🎨</span>색변경</button><button id="bagBtn" class="lbB bag"><span>🎒</span>가방</button><div id="pcAct" class="hide" aria-label="스킬·점프 버튼"><button class="pcB" data-a="skillA"><b>뒷발차기</b><kbd>Q</kbd></button><button class="pcB" data-a="skillB"><b>침뱉기</b><kbd>W</kbd></button><button class="pcB" data-a="jump"><b>점프</b><kbd>스페이스</kbd></button></div></nav>
   <div id="lbMid">
     <div id="bigView" class="bv"><b class="bvName" id="bvName"></b><div class="bvTag" id="bvTag"></div><div id="pzJoy" class="hide" aria-label="광장 이동 조이스틱"><div class="knob"></div></div><div id="pzAct" class="hide"><button id="pzSpit" aria-label="침뱉기">침<br>뱉기</button><button id="pzJump" aria-label="점프">점프</button><button id="pzKick" aria-label="뒷발차기">뒷발<br>차기</button></div><div id="lbDock"><div id="emoPop" class="hide" role="dialog" aria-label="이모지 고르기"><p>끌어서 칸에 놓거나, 누른 다음 칸을 누르세요</p><div id="emoAllL"></div></div><ol id="chatLog" aria-live="polite" aria-label="채팅"></ol><form id="chatF" autocomplete="off"><button id="emoPk" type="button" aria-label="이모지 고르기" aria-expanded="false">😊</button><input id="chatIn" maxlength="60" placeholder="채팅" aria-label="채팅" enterkeyhint="send"><button id="chatSend" type="submit">보내기</button></form><div id="emoRow"><div id="emoSl" aria-label="이모지 칸 1~6"></div><button id="selBtn" class="selBtn" aria-expanded="false">캐릭터선택</button></div></div></div>
     <div id="lbSel"><div class="spk" id="spk" aria-label="캐릭터 선택"></div><div id="spDesc"></div></div>
@@ -601,10 +630,14 @@ body.podOn #hud{display:none}
       <div class="seg rVis" id="rVis"><button id="rPub" class="on">🌐 공개</button><button id="rPriv">🔒 비공개</button></div>
       <div class="rrow hide" id="rPwRow"><input id="rPw" type="password" maxlength="12" placeholder="암호 (4~12글자)" aria-label="방 암호" autocomplete="new-password"></div>
       <p class="cash">공개 방은 방 찾기 목록에서 누구나 바로 들어와요. 비공개 방은 암호를 아는 사람만 들어와요.</p>
+      <label class="rLab">퀴즈 주제</label>
+      <div class="tpSeg" id="rTopic" role="group" aria-label="퀴즈 주제"></div>
       <div class="rMode" id="rMode"><button data-g="solo"><span>🙋</span>개인전</button><button data-g="team"><span>⚫⚪</span>팀전</button></div>
     </div>
     <div id="vFind" class="hide">
       <h2>방 찾기</h2>
+      <button id="randRoom" class="main rRand">🎲 랜덤방 입장</button>
+      <div class="tpSeg" id="fTopic" role="group" aria-label="주제로 거르기"></div>
       <ul id="roomList"></ul>
       <p class="cash" id="roomListNote"></p>
       <h3>방 코드로 들어가기</h3>
@@ -665,7 +698,7 @@ body.podOn #hud{display:none}
     <li>친구와 함께: 방을 만들고 방 코드나 링크를 보내면 친구가 들어와요. 공개 방은 방 찾기에서 바로, 비공개 방은 암호를 알아야 들어와요.</li>
     <li>폰에서는 조이스틱을 살짝 밀면 방향만 바뀌고, 끝까지 밀면 움직여요. 탈락하면 살아 있는 캐릭터를 골라 따라 볼 수 있어요.</li>
   </ul>
-  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 21:20</p>
+  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 21:40</p>
   </div>
 </div>
 
@@ -696,18 +729,20 @@ body.podOn #hud{display:none}
 <div id="mSet" class="modal side hide"><div class="panel" id="setP"></div></div>
 <div id="mInv" class="modal hide"><div class="panel" id="invP"></div></div>
 <div id="mFriend" class="modal hide"><div class="panel" id="frCard"></div></div>
+<div id="mQuest" class="modal hide" role="dialog" aria-label="퀘스트"><div class="panel qpanel"><button id="qClose" class="rx" aria-label="닫기">✕</button><h2>📜 퀘스트</h2><div class="seg qSeg" id="qSeg"><button data-k="d" class="on">오늘 퀘스트</button><button data-k="p">영구 퀘스트</button></div><div id="qBody"></div><button id="qAll" class="main hide">모두 받기</button><p class="cash" id="qNote"></p></div></div>
+<div id="mAch" class="modal hide" role="dialog" aria-label="업적"><div class="panel qpanel"><button id="aClose" class="rx" aria-label="닫기">✕</button><h2>🏅 업적</h2><div id="aBody"></div></div></div>
 <div id="pod" class="hide" aria-live="polite"></div>
 <div id="mRes" class="modal hide"><div class="panel" id="res"></div></div>
 <div id="mWait" class="modal hide"><div class="panel" id="waitBox"></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="preview/desk.js?v=12-24-2120"></script>
+<script src="preview/desk.js?v=12-24-2140"></script>
 <script src="props/props.js?v=1"></script>
 <script src="square/plaza.js?v=3"></script>
 <script src="square/room.js?v=1"></script>
 <script src="lod2.js?v=2" async></script>
-<script src="preview/walk.js?v=12-24-2120"></script>
-<script src="preview/game.js?v=12-24-2120"></script>
+<script src="preview/walk.js?v=12-24-2140"></script>
+<script src="preview/game.js?v=12-24-2140"></script>
 </body>
 </html>
