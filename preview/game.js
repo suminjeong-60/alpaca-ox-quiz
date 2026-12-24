@@ -3244,7 +3244,7 @@ function podXp(info) { // 1·2·3등 안에 든 나: 레벨과 경험치 게이�
 function podLevelUp(L, coin, last) { // 환상적인 레벨 업: 빛줄기, 큰 클로버, 반짝이, 내 캐릭터 둘레 빛기둥과 고리
   if (!podium) return; const el = $('podLv'); el.classList.remove('hide', 'go'); void el.offsetWidth; el.classList.add('go');
   const big = podCanvas(220, 220, g => drawClover(g, 110, 104, 86, L));
-  el.innerHTML = `<div class="plRays"></div><div class="plGlow"></div><div class="plHead"><img class="plClv" src="${big.toDataURL ? big.toDataURL() : ''}" alt=""><div class="plTxt">LEVEL UP!</div></div><div class="plSub">Lv ${L} · ${esc(lvName(L))}${L >= LV_MAX ? ' · 최고 레벨!' : ''}</div>${coin ? `<div class="plCoin">🪙 +${coin.toLocaleString()} 코인</div>` : ''}${Array.from({ length: 22 }, (_, k) => `<i class="plSp" style="--a:${k * 16.4}deg;--d:${120 + (k * 37 % 90)}px;--t:${(k % 5) * 0.06}s"></i>`).join('')}`;
+  el.innerHTML = `<div class="plRays"></div><div class="plGlow"></div><div class="plHead"><img class="plClv" src="${big.toDataURL ? big.toDataURL() : ''}" alt=""><div class="plTxt">LEVEL UP!</div></div><div class="plSub">Lv ${L} · ${esc(lvName(L))}${L >= LV_MAX ? ' · 최고 레벨!' : ''}${coin ? ` · 🪙 +${coin.toLocaleString()}` : ''}</div>${Array.from({ length: 22 }, (_, k) => `<i class="plSp" style="--a:${k * 16.4}deg;--d:${120 + (k * 37 % 90)}px;--t:${(k % 5) * 0.06}s"></i>`).join('')}`;
   [523, 659, 784, 1047].forEach((f, k) => setTimeout(() => beep(f, 0.18, 'triangle', 0.06), k * 110)); setTimeout(() => beep(1319, 0.5, 'sine', 0.05), 480);
   const sp = podium.spot.get(me.id); if (sp) { me.jump = { fx: sp.x, fz: sp.z, t: 0, d: 0.6, h: 0.9 };
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.62, 40), new THREE.MeshBasicMaterial({ color: '#ffe36b', transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.set(sp.x - podium.c.x, sp.h + 0.05, 0);
@@ -4115,7 +4115,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 21:40', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 21:55', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
