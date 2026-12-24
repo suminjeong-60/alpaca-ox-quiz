@@ -40,11 +40,21 @@ SERVER=http://127.0.0.1:8787 node cf/test/account-test.js     # 계정 36가지
 SERVER=http://127.0.0.1:8787 node cf/test/plaza-test.js       # 광장 30여 가지
 SERVER=http://127.0.0.1:8787 node cf/test/room-host-test.js   # 방장 이어받기 6가지
 node cf/test/filter-test.mjs                                  # 욕설 거르기
+SERVER=http://127.0.0.1:8787 node cf/test/friend-req-test.js  # 친구 요청
+SERVER=http://127.0.0.1:8787 node cf/test/plaza-frq-test.js   # 광장 친구 요청 전달
+SERVER=http://127.0.0.1:8787 node cf/test/plaza-mute-test.js  # 광장 채팅 가리기
+# 보관 기간: wrangler dev 에 --var TEST_RETAIN_SEC:4 를 붙여 켠 뒤
+SERVER=http://127.0.0.1:8787 node cf/test/retain-test.js
 ```
-2026-12-24에 모두 통과했어요. `cf/test/quota-test.js`(하루 사용량)는 쓰는 법이 파일 맨 위에 있어요. `cf/worker.js`, `tools/`, `docs/`, `source/` 주소는 404가 나와야 해요(게임 파일로 안 올라감).
+2026-12-24에 모두 통과했어요. 가입은 같은 IP에서 1시간 5번까지라 여러 번 돌릴 때는 `--persist-to` 를 새 폴더로 바꿔요. plaza-collide-test는 새 상태에서만 통과해요. `cf/test/quota-test.js`(하루 사용량)는 쓰는 법이 파일 맨 위에 있어요. `cf/worker.js`, `tools/`, `docs/`, `source/` 주소는 404가 나와야 해요(게임 파일로 안 올라감).
 
 ## 올린 뒤에 볼 것
 1. 폰으로 `/preview/` 와 `/` 가 열리는지, 환경설정의 버전 글자가 바뀌었는지
 2. `/square/selftest.html` 이 "모두 통과"
 3. 폰 두 대로 광장에서 서로 보이는지, 방 찾기로 들어가지는지
 - 소품 그림 확인: 작업 폴더 dev-tools/game/shot/propgame.js(경기장마다 ARENA=정글 등으로 게임 화면과 가까운 그림), propshot.js(소품 모음). 그림 도구는 webp를 못 읽어서 로비 배경은 BG=png 로 붙여 찍어요.
+
+## 여러 창 시험과 화면 덤프 (작업 폴더 dev-tools/game)
+- jsdom으로 창 여러 개를 띄워 진짜 wrangler에 붙여요: mpfriend(방 친구 요청), mplobfr(로비 친구 요청, 광장은 `__ox.pzTick` 을 직접 돌림), mpdel(탈퇴), mpchat(방 채팅), mpstart(시작 멈춤). 모두 `errors []` 가 나와야 해요.
+- gamedump.js 는 lobby-main, game-read, game-answer, game-result를 `preview/shot/` 에 떠요(`TOUCH=1` 이면 폰 모양). roomchat.js 는 room-chat.
+- 무게: shot/fullrun2.js(xvfb-run, 게임 중 그리기 수와 삼각형 수, lod2.js 같이 읽음). 경기장 그림: arena7.js(첫 장은 카메라가 덜 잡혀서 버리는 경기장을 먼저).

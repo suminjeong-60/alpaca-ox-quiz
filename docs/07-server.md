@@ -47,6 +47,10 @@
 - 계정: 비밀번호는 PBKDF2-SHA256 10만 번 해시로만, 로그인 90일, 5번 틀리면 15분 잠금, 같은 IP에서 가입 1시간 5번, 친구 100명, 닉네임 2~10자.
 - 판 보상은 한 판 한 번, 60초에 한 번까지. 값은 `cf/catalog.js` 이고 게임 코드의 값과 같아야 해요.
 - 욕설 거르기: `cf/badwords.js` 의 `BAD`(막을 말), `OK`(괜찮은 말).
+- 계정 보관: `RETAIN_DAYS`(365). `Acct` 가 하루 한 번 알람으로 마지막 접속이 그보다 오래된 사람과 그 사람의 owned·sessions·friends 줄, 지난 로그인 표, 오래된 rl 줄을 지워요. 시험 때만 `--var TEST_RETAIN_SEC:4` 로 2초마다.
+- 탈퇴(`delete`): 비밀번호를 확인한 뒤 바로 지워요. 가입할 때 기기 기록을 한 번 가져와요(Lv10, 3000코인, 아이템 10개까지).
+- 광장 친구 요청: 접속할 때 보낸 계정 닉네임(`ak`, 한글·영문·숫자·_ 10자)으로 찾아 `{fq}` 를 전해요. 보낸 사람도 `ak` 가 있어야 하고 1.5초에 한 번까지.
+- GitHub Pages 주소(본판·시험판)도 계정과 광장은 Cloudflare 주소(`CF_HOME`)를 써요.
 
 ## 저장되는 곳
 | 자리 | 내용 |
@@ -62,5 +66,5 @@
 
 ## 친구 방이 주고받는 것
 방장은 0.08초마다 장면(모든 캐릭터의 자리·상태)을 보내고, 손님은 누른 것만 보내요. 글 종류:
-`hello roster ready start s drop storm afx grab arena cards pick cheat ice useice emo ban pw pwlock wait tolobby end inv dec fr busy full`
+`hello roster ready start s drop storm afx grab arena cards pick cheat ice useice emo ban pw pwlock wait tolobby end inv dec fr busy full` 와 방 채팅·친구 요청 글
 비공개 방 암호는 방장이 준 한 번짜리 숫자와 섞은 SHA-256으로만 확인해요.
