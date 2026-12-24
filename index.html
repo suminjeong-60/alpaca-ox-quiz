@@ -132,6 +132,7 @@ i.rep{width:34px;height:34px;border-radius:50%;display:inline-grid;place-items:c
 #emoBar.hide{display:none}
 #emoBar button{width:50px;height:58px;padding:2px 0;font-size:24px;line-height:1;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center}
 #emoBar small{font:11px Jua,sans-serif;margin-top:3px;color:#5a4f6b}
+#revBox{position:absolute;left:50%;transform:translateX(-50%);bottom:74px;z-index:30;display:flex;flex-direction:column;align-items:center;gap:6px;background:rgba(255,253,248,.97);border:3px solid #ffd34d;border-radius:20px;padding:12px 16px;pointer-events:auto;max-width:92vw;box-shadow:0 8px 24px rgba(0,0,0,.25);animation:revIn .35s ease-out}#revBox b{font-size:20px;color:#5b3fd1}#revBox small{font-size:13px;color:#6b6475;text-align:center}#revBox .revB{display:flex;gap:8px}#revGo{background:linear-gradient(#ffe066,#ffc928);font-size:17px;padding:8px 16px}#revGo:disabled{filter:grayscale(1);opacity:.6}#revNo{font-size:14px}@keyframes revIn{from{transform:translate(-50%,20px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
 #specBar{position:absolute;left:50%;transform:translateX(-50%);bottom:14px;display:flex;align-items:center;gap:6px;background:rgba(255,253,248,.95);border-radius:18px;padding:6px 8px;pointer-events:auto;max-width:94vw}
 #specBar button{padding:8px 12px;font-size:16px}
 #specName{font:15px Jua,sans-serif;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
@@ -698,7 +699,7 @@ body.podOn #hud{display:none}
     <li>친구와 함께: 방을 만들고 방 코드나 링크를 보내면 친구가 들어와요. 공개 방은 방 찾기에서 바로, 비공개 방은 암호를 알아야 들어와요.</li>
     <li>폰에서는 조이스틱을 살짝 밀면 방향만 바뀌고, 끝까지 밀면 움직여요. 탈락하면 살아 있는 캐릭터를 골라 따라 볼 수 있어요.</li>
   </ul>
-  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 22:20</p>
+  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 22:50</p>
   </div>
 </div>
 
@@ -713,6 +714,7 @@ body.podOn #hud{display:none}
   <button id="spit" class="hide">침<br>뱉기</button>
   <button id="jumpB" class="hide">점프</button>
   <button id="turnB" class="hide" aria-label="뒤로 돌기">뒤로<br>돌기</button>
+  <div id="revBox" class="hide" role="dialog" aria-label="부활"><b id="revT">부활할까요?</b><small id="revS"></small><div class="revB"><button id="revGo">💫 부활하기</button><button id="revNo">괜찮아요</button></div></div>
   <div id="specBar" class="hide"><button id="specPrev" aria-label="이전 알파카">◀</button><span id="specName"></span><button id="specNext" aria-label="다음 알파카">▶</button><button id="specAll">전체 보기</button></div>
   <div id="emoBox"><div id="emoBar" class="hide"></div><button id="emoBtn" aria-label="감정 표현">😊</button></div>
   <div class="keys" id="keys">이동: 방향키 · 방향만: Shift+방향키 · 점프: Q · 침뱉기: W · 뒷발차기: E·스페이스 · 뒤로 돌기: R · 이모지: 1~5</div>
@@ -737,12 +739,12 @@ body.podOn #hud{display:none}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="desk.js?v=12-24-2220"></script>
+<script src="desk.js?v=12-24-2250"></script>
 <script src="props/props.js?v=1"></script>
 <script src="square/plaza.js?v=3"></script>
 <script src="square/room.js?v=1"></script>
 <script src="lod2.js?v=2" async></script>
-<script src="walk.js?v=12-24-2220"></script>
-<script src="game.js?v=12-24-2220"></script>
+<script src="walk.js?v=12-24-2250"></script>
+<script src="game.js?v=12-24-2250"></script>
 </body>
 </html>
