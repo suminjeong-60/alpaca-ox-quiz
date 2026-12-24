@@ -3415,7 +3415,7 @@ const camPos = new THREE.Vector3(0, 20, 20), camLook = new THREE.Vector3(), camL
 // ---------- 광장: Cloudflare 주소에서 열면 로비 배경에서 접속한 사람들이 같이 돌아다녀요(주소가 없거나 끊기면 지금 로비 그대로) ----------
 let PZ = null, pzRooms = [], pzRoomKey = '', pzPos = null;
 const CF_HOME = 'https://alpaca-ox-quiz.mdr5234.workers.dev'; // jeong의 Cloudflare 무료 주소
-const CF_BASE = () => /\.workers\.dev$/.test(location.hostname) ? location.origin : NET_TAG ? CF_HOME : ''; // 시험판은 깃허브에서 열어도 같은 광장·중계로
+const CF_BASE = () => /\.workers\.dev$/.test(location.hostname) ? location.origin : NET_TAG || /\.github\.io$/.test(location.hostname) ? CF_HOME : ''; // 시험판은 깃허브에서 열어도 같은 광장·중계로
 const PZ_URL = () => window.__oxPlazaUrl !== undefined ? window.__oxPlazaUrl : CF_BASE();
 const pzOn = () => !!(PZ && PZ.ok);
 const pzBusy = () => !$('lbPop').classList.contains('hide') || document.activeElement === $('chatIn') || !$('mShop').classList.contains('hide') || !$('mBag').classList.contains('hide') || !$('mRoom').classList.contains('hide') || !$('mSet').classList.contains('hide');
@@ -3908,7 +3908,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 19:35', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 19:45', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
