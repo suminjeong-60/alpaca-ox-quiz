@@ -269,6 +269,7 @@ export class Acct extends DurableObject {
       coins += Math.min(C.COIN_BOX_MAX, box);
       const xpGain = Math.max(0, Math.min(C.XP_MAX_GAME, Math.floor(+b.xp || 0)));
       const lv0 = C.lvOf(u.xp), lv1 = C.lvOf(u.xp + xpGain), lvCoins = Math.max(0, lv1 - lv0) * C.COIN_PER_LV;
+      if (b.qv === 1) this.qs(u); // 퀘스트 기록이 처음이면 이번 판을 더하기 전 값으로 시작(안 그러면 첫 판의 판·1등이 두 번 세져요)
       this.sql.exec('UPDATE users SET xp = xp + ?, coins = coins + ?, games = games + 1, wins = wins + ?, last_result = ?, last_gid = ? WHERE id = ?', xpGain, coins + lvCoins, win, t, gid, u.id);
       const out = { me: this.me(u), got: { xp: xpGain, coins, lvUp: lv1 - lv0, lvCoins } };
       if (b.qv === 1) { // 시험판: 퀘스트·업적 진행도 같이 세요(웹판은 qv 를 안 보내서 그대로)

@@ -19,6 +19,11 @@ const R = Math.random().toString(36).slice(2, 7);
   // 웹판처럼 qv 없이 보내면 퀘스트는 그대로
   r = await call('result', { gid: 'g0' + R, place: 1, alive: true, xp: 100, st: { correct: 20 } }, A); check(r._status === 200 && !r.quest, '웹판 결과(qv 없음)는 퀘스트에 안 셈');
   r = await call('quests', null, A); check(r.perm.find(p => p.id === 'correct').n === 0, '…맞힌 수 0 그대로');
+  // 처음 보내는 시험판 결과에서 판·1등이 두 번 세지지 않음(퀘스트 기록이 없던 계정)
+  { const r2 = await call('signup', { email: `q2${R}@example.com`, password: 'pw123456', nick: '첫' + R.slice(0, 4), pet: 'penguin', age14: true, agree: true }), B2 = r2.token;
+    const f1 = await call('result', { qv: 1, gid: 'f1' + R, place: 1, alive: true, xp: 100, st: { correct: 3 } }, B2), f2 = await call('quests', null, B2);
+    const w = f2.perm.find(p => p.id === 'win'), gm = f2.perm.find(p => p.id === 'games');
+    check(f1._status === 200 && w && w.n === 1 && (!gm || gm.n === 1), '첫 판 결과: 1등 1번·판 1번(두 번 세지 않음)', JSON.stringify({ w: w && w.n, g: gm && gm.n })); }
   // 시험판 결과 6판(1등, 생존, 정답·상자·밀기)
   let last = null;
   for (let i = 1; i <= 6; i++) last = await call('result', { qv: 1, gid: 'g' + i + R, place: 1, alive: true, xp: 300, box: { h: 2, g: 1 }, st: { correct: 999, push: 12 } }, A);
