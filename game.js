@@ -1538,7 +1538,7 @@ function updateTag(e, dt) { // 닉네임표와 이모지를 알파카 머리 위
   if (e === me && phase === 'lobby') { e.name = myName(); e.lv = myLv(); e.tt = P.tt || ''; } // 로비(광장)에서도 내 머리 위에 레벨·닉네임
   const ms = e.mesh, kind = e === me ? 'm' : e.human ? 'h' : 'b', lv = cleanLv(e.lv), tc = hidden === 3 && e.fbt ? fbNames()[e.fbt].c : '', mini = kind === 'b' && phase !== 'lobby' && !!tagNear && !tagNear.has(e) && !(lblFirst.visible && lblFirst.userData.e === e), key = (mini ? '' : e.name) + '|' + kind + '|' + lv + '|' + tc + '|' + fontGen + '|' + (e.tt || ''); if (ms.tagKey !== key) fontReady(e.name);
   if (ms.tagKey !== key) { if (ms.tag) { ms.root.remove(ms.tag); ms.tag.material.map.dispose(); ms.tag.material.dispose(); } ms.tag = nameTag(mini ? '' : e.name, kind, lv, tc, e.tt); ms.tag.position.set(0, ms.G.tagY, 0); ms.root.add(ms.tag); ms.tagKey = key; }
-  const tk = tagK(); ms.tag.visible = phase !== 'lobby' || !!e.pz || (e === me && lobOnMain); ms.tag.position.y = (e.under ? 0.45 : Math.max(ms.G.tagY, ms.hatTop || 0)) + 0.15 * (tk - 1) + (phase === 'lobby' ? 0.2 * tk : 0); ms.tag.scale.set(ms.tag.userData.sx * tk, 0.3 * tk, 1); // 모자를 쓰면 이름표가 모자 위로
+  const tk = tagK(); ms.tag.visible = (phase !== 'lobby' || !!e.pz || (e === me && lobOnMain)) && !(podium && podium.spot && podium.spot.has(e.id)); ms.tag.position.y = (e.under ? 0.45 : Math.max(ms.G.tagY, ms.hatTop || 0)) + 0.15 * (tk - 1) + (phase === 'lobby' ? 0.2 * tk : 0); ms.tag.scale.set(ms.tag.userData.sx * tk, 0.3 * tk, 1); // 모자를 쓰면 이름표가 모자 위로
   const spk = lv && lvTier(lv).sp; // 동·은·금 클로버는 반짝반짝
   if (spk && ms.tag.visible) {
     if (!ms.spark) { ms.spark = new THREE.Sprite(clvSparkMat); ms.spark.renderOrder = 7; ms.root.add(ms.spark); }
@@ -3191,11 +3191,19 @@ function drawAward(g, w, h) { // 시상 그림: 남색 바탕에 빛줄기, 트�
   const ry = h * 0.17, rw = w * 0.5; g.fillStyle = '#c2283a'; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(cx + s * rw / 2, ry - h * 0.07); g.lineTo(cx + s * (rw / 2 + h * 0.12), ry - h * 0.07); g.lineTo(cx + s * (rw / 2 + h * 0.07), ry); g.lineTo(cx + s * (rw / 2 + h * 0.12), ry + h * 0.07); g.lineTo(cx + s * rw / 2, ry + h * 0.07); g.fill(); }
   g.fillStyle = '#e8414f'; g.fillRect(cx - rw / 2, ry - h * 0.09, rw, h * 0.18); g.fillStyle = '#fff'; g.font = `bold ${Math.round(h * 0.12)}px Jua, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('시상식', cx, ry + 2);
 }
-function drawBlock(g, w, h, i) { const [hi, mid, lo] = POD_COL[i], gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#e6e9f2'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = mid; g.fillRect(0, 0, w, h * 0.16); g.fillStyle = lo; g.font = `bold ${Math.round(h * 0.5)}px Jua, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), w / 2, h * 0.58); g.strokeStyle = hi; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6); }
+function drawBlock(g, w, h, i, e) { // 시상대 앞면: 위에 색 띠, 가운데에 이름(머리 위 이름표 대신, 시상 그림을 가리지 않게)
+  const [hi, mid, lo] = POD_COL[i], gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#e6e9f2'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  const bh = Math.round(h * 0.13); g.fillStyle = mid; g.fillRect(0, 0, w, bh); g.textAlign = 'center'; g.textBaseline = 'middle';
+  const nm = e ? String(e.name || '') : '', ai = e && !e.human; let fs = Math.min((h - bh) * 0.6, 64); g.font = `bold ${fs}px Jua, sans-serif`;
+  while (fs > 18 && g.measureText(nm).width + (ai ? fs * 1.3 : 0) > w * 0.9) { fs -= 2; g.font = `bold ${fs}px Jua, sans-serif`; }
+  const tw = g.measureText(nm).width, cy = bh + (h - bh) * 0.5, x0 = w / 2 - (tw + (ai ? fs * 1.3 : 0)) / 2;
+  if (ai) { g.fillStyle = '#8a93a3'; g.beginPath(); g.roundRect ? g.roundRect(x0, cy - fs * 0.42, fs * 1.1, fs * 0.84, fs * 0.2) : g.rect(x0, cy - fs * 0.42, fs * 1.1, fs * 0.84); g.fill(); g.fillStyle = '#fff'; g.font = `bold ${Math.round(fs * 0.55)}px Jua, sans-serif`; g.fillText('AI', x0 + fs * 0.55, cy + 1); g.font = `bold ${fs}px Jua, sans-serif`; }
+  g.fillStyle = e === me ? '#e8590c' : lo; g.textAlign = 'left'; g.fillText(nm, x0 + (ai ? fs * 1.3 : 0), cy + 2); g.strokeStyle = hi; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8);
+}
 function medalOn(e, i) { // 메달을 넥타이처럼 몸에: 줄은 목에서, 메달은 목 아래 가슴·배에(넥타이를 찼으면 그 아래)
   const ms = e.mesh; if (!ms || !ms.pose) return null; let T = null; try { T = tieFit(ms, e.sp); } catch (er) {}
   const sc = T ? T.s : 1, r = 0.085 * Math.max(0.85, Math.min(1.5, sc)), k = r / 42, tie = e.ti && e.ti !== 'none';
-  const ny = T ? T.y : (ms.G.mouth || 0.8) - 0.15, cy = ny - (tie ? 0.09 * sc + r * 0.95 : r * 1.05);
+  const ny = (T ? T.y : (ms.G.mouth || 0.8) - 0.15) - (tie ? 0 : (e.sp === 'lizard' ? 0.13 : 0.07) * sc), cy = ny - (tie ? 0.09 * sc + r * 0.95 : r * 1.05);
   let V = null; try { const key = Object.keys(SPECIES_GEO).find(x => SPECIES_GEO[x] === ms.G) || 'x'; V = accVerts(ms, key); } catch (er) {}
   const fz = (y, dy) => V ? frontInY(V, y, dy) : -9, zd = Math.max(fz(cy, r), T ? T.z - 0.03 : -9), zr = Math.max(fz(ny - 0.02, 0.04), fz(cy + r, 0.03));
   const g = new THREE.Group(), mk = (part, z, ro) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(128 * k, 160 * k), new THREE.MeshBasicMaterial({ map: podTex(podCanvas(128, 160, (q, w, h) => drawMedal(q, w, h, i, part))), transparent: true, alphaTest: 0.05, depthWrite: part === 'd' })); m.position.set(0, cy + 22 * k - ny, z); m.renderOrder = ro; g.add(m); return m; }; g.position.y = ny; // 목을 축으로 흔들려요
@@ -3204,16 +3212,17 @@ function medalOn(e, i) { // 메달을 넥타이처럼 몸에: 줄은 목에서, 
 }
 function podiumStart(info, done) { // info: { top: [엔티티 최대 3], me 자리, 경험치 전후 }
   podiumEnd(); const top = info.top.filter(Boolean); if (!top.length) { done(); return; }
+  setGold(null); lblFirst.visible = false; lblCard.visible = false; // 지난 문제 1등 금색·라벨은 끄고
   const c = { x: 0, z: wz(H - 1) + 4.2 }, grp = new THREE.Group(); grp.position.set(c.x, 0, c.z); scene.add(grp);
   const spot = new Map(), meds = [];
   top.forEach((e, i) => { const h = POD_H[i], x = POD_X[i];
-    const side = new THREE.MeshLambertMaterial({ color: '#f4f5fa' }), topM = new THREE.MeshLambertMaterial({ color: POD_COL[i][1] }), front = new THREE.MeshLambertMaterial({ map: podTex(podCanvas(128, 128 * h / 1.3 | 0 || 64, (g, w, hh) => drawBlock(g, w, hh, i))) });
+    const side = new THREE.MeshLambertMaterial({ color: '#f4f5fa' }), topM = new THREE.MeshLambertMaterial({ color: POD_COL[i][1] }), front = new THREE.MeshLambertMaterial({ map: podTex(podCanvas(320, 320 * h / 1.3 | 0 || 160, (g, w, hh) => drawBlock(g, w, hh, i, e))) });
     const b = new THREE.Mesh(new THREE.BoxGeometry(1.3, h, 1.3), [side, side, topM, side, front, side]); b.position.set(x, h / 2, 0); grp.add(b);
     const md = medalOn(e, i); if (md) meds.push({ s: md, e, i, t0: 1.1 + (2 - i) * 0.55, h });
     e.fall = null; e.fly = null; e.under = 0; e.ride = -1; e.rideC = null; e.onChest = null; e.shell = 0; e.frozen = false; e.iceY = 0; e.bump = 0; e.fx = 0; e.fy = 1; e.size = e.size || 1;
     spot.set(e.id, { x: c.x + x, z: c.z, h }); e.rx = c.x + x; e.rz = c.z; e.jump = { fx: e.rx, fz: e.rz, t: -0.25 * (2 - i), d: 0.7, h: 0.4, y0: 5 };
   });
-  const bd = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 3.2), new THREE.MeshBasicMaterial({ map: podTex(podCanvas(720, 360, drawAward)), transparent: true })); bd.position.set(0, 2.55, -1.6); grp.add(bd); // 시상 그림
+  const bd = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 3.2), new THREE.MeshBasicMaterial({ map: podTex(podCanvas(720, 360, drawAward)), transparent: true })); bd.position.set(0, 2.75, -1.6); grp.add(bd); // 시상 그림
   const N = LITE ? 70 : 150, cf = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.09, 0.15), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), N), cfd = []; cf.frustumCulled = false; grp.add(cf);
   const cols = ['#ff5c7a', '#ffd23f', '#4fd08c', '#5aa8ff', '#c77dff', '#ffffff'].map(s => new THREE.Color(s));
   for (let k = 0; k < N; k++) { cfd.push({ x: (Math.random() - 0.5) * 7, y: 3 + Math.random() * 6, z: (Math.random() - 0.5) * 3, r: Math.random() * 6, v: 0.8 + Math.random() * 1.2, w: 2 + Math.random() * 5 }); cf.setColorAt(k, cols[k % cols.length]); }
@@ -3936,7 +3945,7 @@ function render(dt, now) {
       lobCamD = d; camPos.set(lx + Math.sin(A) * Math.cos(el) * d, 0.5 + Math.sin(el) * d, lz + Math.cos(A) * Math.cos(el) * d); camLook.set(lx, 0.5, lz);
     } else { if (onLob && !store.lbFold) lobBvH = bv.height; const bh = bv ? (onLob && store.lbFold ? Math.min(bv.height, lobBvH || bv.height * 0.45) : bv.height) : 0, r = bv ? Math.max(2.2, Math.min(16, lobbyCovV ? 2.0 * innerHeight / Math.min(bv.height, bv.width * 1.05) : 2.42 * innerHeight / bh)) : 3.4; const lx = me ? me.rx : wx(11), lz = me ? me.rz : wz(6), af2 = a + (me && !onLob ? Math.atan2(me.fx, me.fy) : 0); camPos.set(lx + Math.sin(af2) * r, 0.75 + 0.34 * r, lz + Math.cos(af2) * r); camLook.set(lx, 0.75, lz); // 창을 접어도 캐릭터 크기는 그대로, 광장만 넓게. 대기실: 처음엔 정면, 스크롤·드래그로 돌려 봐요. 상점·가방 칸은 머리부터 발까지 다 들어오게
     }
-  } else if (podium) { const d = narrow ? 12.5 : 6.2; camPos.set(podium.c.x, 1.7 + d * 0.2, podium.c.z + d); camLook.set(podium.c.x, narrow ? 1.6 : 1.3, podium.c.z); podiumTick(dt); // 시상대를 앞에서
+  } else if (podium) { const d = narrow ? 12.5 : 6.2; camPos.set(podium.c.x, 1.7 + d * 0.2, podium.c.z + d); camLook.set(podium.c.x, narrow ? 1.8 : 1.55, podium.c.z); podiumTick(dt); // 시상대를 앞에서
   } else if ((camMode === 'follow' && me && me.alive) || (specE && specE.alive && me && !me.alive)) {
     const f = me.alive ? me : specE, big = f.size > 1 ? 1.8 : 1; camPos.set(f.rx * 0.85, (narrow ? 11 : 8) * big, f.rz + (narrow ? 9 : 8) * big); camLook.set(f.rx * 0.9, 0, f.rz - 1.5);
   } else { camPos.set(0, narrow ? 46 : 21, narrow ? 24 : 15); camLook.set(0, 0, 0.5); }
@@ -4115,7 +4124,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 21:55', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 22:20', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
