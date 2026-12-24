@@ -505,7 +505,8 @@ function applyArena(k) {
   for (const o of decoL) o.visible = !A;
   for (const c of clouds) c.visible = !!A && A.clouds !== false; // 로비는 위에서 내려다봐서 낮은 구름이 판을 가려요
   { const gt = A ? arenaGround(k) : null, gm = groundM.material; gm.map = gt; gm.color.set(gt ? '#ffffff' : A ? A.ground : '#f1e4e3'); gm.needsUpdate = true; } // 12-24: 경기장 둘레 바닥은 배경 그림 아래쪽 땅을 이어 붙여요
-  if (A) neutralG.color.set(new THREE.Color(A.ground).lerp(new THREE.Color('#2e2433'), 0.62)); // 테두리 안 빈 땅(떨어지는 곳·줄어 사라진 곳)은 어둡게 scene.background.set(A ? A.sky : '#9fdcff'); scene.fog.color.set(A ? A.sky : '#9fdcff');
+  if (A) neutralG.color.set(new THREE.Color(A.ground).lerp(new THREE.Color('#2e2433'), 0.62)); // 테두리 안 빈 땅(떨어지는 곳·줄어 사라진 곳)은 어둡게
+  scene.background.set(A ? A.sky : '#9fdcff'); scene.fog.color.set(A ? A.sky : '#9fdcff');
   railMat.color.set(A ? '#d8a46a' : '#ffffff');
   for (const r of railsL) r.visible = !!A; midM.material = A ? midMatG : midMatL; neutralM.material = A ? neutralG : neutralL;
   backdrop.visible = !!A;
@@ -3907,7 +3908,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 19:20', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 19:35', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
@@ -4518,11 +4519,12 @@ function renderSettings() {
     ${touch ? '' : '<h3>조작키</h3>'}<table class="frInfo keysT${touch ? ' hide' : ''}"><tbody><tr><td>이동</td><td><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></td></tr><tr><td>방향만 바꾸기</td><td><kbd>Shift</kbd>+방향키</td></tr>${[['jump', '점프'], ['skillA', '첫째 스킬 (' + (SPECIES[P.sp] || SPECIES.alpaca).A + ')'], ['skillB', '둘째 스킬 (' + (SPECIES[P.sp] || SPECIES.alpaca).B + ')'], ['turn', '뒤로 돌기']].map(([a, n]) => `<tr><td>${n}</td><td><button class="keyB" data-a="${a}" aria-label="${n} 키 바꾸기">${keyName(KEYS[a])}</button></td></tr>`).join('')}<tr><td>이모지</td><td><kbd>1</kbd>~<kbd>6</kbd></td></tr></tbody></table>${touch ? '' : '<p class="cash" id="keyNote">키를 누른 다음 바꿀 키를 누르세요. 다른 동작이 쓰던 키면 서로 바뀌어요.</p><button id="keyReset">처음 값으로</button>'}
     <h3>이모지 단축키</h3><p class="cash">숫자 칸을 고른 다음 아래에서 이모지를 누르세요.</p><div class="emoSlots">${s.map((k, i) => `<button data-i="${i}" class="${i === emoPick ? 'on' : ''}" aria-label="${i + 1}번 ${EMOS[k].n}">${EMOS[k].e}<small>${i + 1}</small></button>`).join('')}</div>
     <div class="emoAll">${EMOS.map((x, k) => x ? `<button data-k="${k}" class="${s[emoPick] === k ? 'on' : ''}" title="${x.n}" aria-label="${x.n}">${x.e}</button>` : '').join('')}</div>
-    ${ACCT_ON && ACCT_ME ? `<h3>계정</h3><p class="cash">${esc(ACCT_ME.email || '')}(으)로 로그인했어요. 기록은 서버에 저장돼요.</p><button id="acctOut">로그아웃</button>` : ACCT_BASE ? '<h3>계정</h3><p class="cash">지금은 이 기기에만 저장돼요.</p><button id="acctIn">가입·로그인</button>' : ''}
+    ${ACCT_ON && ACCT_ME ? `<h3>계정</h3><p class="cash">${esc(ACCT_ME.email || '')}(으)로 로그인했어요. 기록은 서버에 저장돼요.</p><button id="acctOut">로그아웃</button> <button id="acctDel">탈퇴</button><div id="acctDelF" class="hide"><p class="cash">탈퇴하면 계정과 레벨, 코인, 가진 것, 친구가 모두 바로 지워지고 되돌릴 수 없어요.</p><input id="acctDelPw" type="password" autocomplete="current-password" placeholder="비밀번호" maxlength="128"> <button id="acctDelGo">탈퇴하기</button><p id="acctDelE" class="cash"></p></div><p class="cash"><a href="${PRIV_URL()}" target="_blank" rel="noopener">개인정보 처리방침</a></p>` : ACCT_BASE ? '<h3>계정</h3><p class="cash">지금은 이 기기에만 저장돼요.</p><button id="acctIn">가입·로그인</button>' : ''}
     <div id="setSlot"></div>
     ${window.aoxDesktop ? '<button id="setQuit">게임 종료</button>' : ''}<button id="setClose" class="main">닫기</button>`;
   $('setSlot').append($('setMore')); $('nm').value = P.name; renderLevel(); renderRank();
-  if ($('acctOut')) $('acctOut').onclick = acctLogout; if ($('acctIn')) $('acctIn').onclick = () => { $('mSet').classList.add('hide'); acctStart(true).then(on => { if (on) { newPreview(); openLobby(); } }); };
+  if ($('acctOut')) $('acctOut').onclick = acctLogout;
+  if ($('acctDel')) { $('acctDel').onclick = () => { $('acctDelF').classList.toggle('hide'); $('acctDelPw').value = ''; $('acctDelE').textContent = ''; }; $('acctDelGo').onclick = acctDelete; } if ($('acctIn')) $('acctIn').onclick = () => { $('mSet').classList.add('hide'); acctStart(true).then(on => { if (on) { newPreview(); openLobby(); } }); };
   [...$('sndSeg').children].forEach(b => b.onclick = () => { P.mute = b.dataset.v === '0'; save(); if (!P.mute) beep(660, 0.1); renderSettings(); });
   [...$('scrSeg').children].forEach(b => b.onclick = () => { setScreen(b.dataset.v === 'full'); setTimeout(renderSettings, 400); });
   [...$('setP').querySelectorAll('.emoSlots button')].forEach(b => b.onclick = () => { emoPick = +b.dataset.i; renderSettings(); });
@@ -4862,6 +4864,13 @@ function acctResult(gain) { // 판이 끝나면 결과를 서버에(같은 판 �
   const body = { gid: acctGid || ((roomCode || 'solo') + '-' + Date.now()), mode: gameMode === 'team' ? 'team' : 'solo', place, alive: !!me.alive, win: !!(T2 && me.team === T2.win), box: { h: me.hearts | 0, g: cc.g | 0, s: cc.s | 0, b: cc.b | 0 }, xp: gain | 0 };
   acctCall('result', 'POST', body).then(r => { if (r.me) { acctApply(r.me); if (phase === 'result') { const ct = document.querySelector('#coinTxt'); if (ct) ct.textContent = `🪙 ${(P.coins | 0).toLocaleString()}`; } } });
 }
+const PRIV_URL = () => NET_TAG ? 'preview/privacy.html' : 'privacy.html';
+async function acctDelete() { // 탈퇴: 비밀번호를 한 번 더 받아 서버에서 모든 기록을 지워요(비밀번호는 보내기만 하고 어디에도 남기지 않아요)
+  const pw = $('acctDelPw').value; $('acctDelPw').value = ''; if (!pw) { $('acctDelE').textContent = '비밀번호를 넣어 주세요'; return; }
+  $('acctDelGo').disabled = true; const r = await acctCall('delete', 'POST', { password: pw }); $('acctDelGo').disabled = false;
+  if (r.error || !r.ok) { $('acctDelE').textContent = r.msg || '탈퇴하지 못했어요. 잠시 뒤 다시 해 주세요'; return; }
+  ACCT_TOK = ''; ACCT_ON = false; ACCT_ME = null; try { localStorage.removeItem(ACCT_TOKK); } catch (e) {} store.guest = false; save(); lobbyTip('탈퇴했어요. 계정과 기록을 모두 지웠어요.'); setTimeout(() => location.reload(), 1500);
+}
 function acctLogout() { if (ACCT_TOK) acctCall('logout', 'POST'); ACCT_TOK = ''; ACCT_ON = false; ACCT_ME = null; try { localStorage.removeItem(ACCT_TOKK); } catch (e) {} store.guest = false; save(); location.reload(); }
 function acctStart(force) { // 처음 화면: 로그인돼 있으면 바로 로비, 아니면 가입·로그인 / 만 14세 미만은 가입 없이(기기 저장)
   return new Promise(async done => {
@@ -4872,7 +4881,7 @@ function acctStart(force) { // 처음 화면: 로그인돼 있으면 바로 로�
     const err = (n, t) => { $('auErr' + (n === 1 ? '' : n)).textContent = t || ''; };
     const step = n => { for (const i of [1, 2, 3, 4, 5]) $('auS' + i).classList.toggle('hide', i !== n); $('mAuth').classList.remove('hide'); for (const i of [1, 2, 3, 4, 5]) err(i, ''); if (n === 2) { $('auNick').value = nick || (P.name && !/^나의 /.test(P.name) ? P.name : ''); } if (n === 3) pets(); };
     const tab = nw => { isNew = nw; $('auTabNew').classList.toggle('on', nw); $('auTabIn').classList.toggle('on', !nw); $('auGo').textContent = nw ? '다음' : '로그인'; $('auPw').autocomplete = nw ? 'new-password' : 'current-password'; $('auPw').placeholder = nw ? '비밀번호 (8자 이상)' : '비밀번호'; $('auChecks').classList.toggle('hide', !nw); $('auForgot').classList.toggle('hide', nw); err(1, ''); };
-    $('auAgreeT').innerHTML = NET_TAG ? '<a href="preview/privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>에 동의해요' : '개인정보 처리방침에 동의해요';
+    $('auAgreeT').innerHTML = `<a href="${PRIV_URL()}" target="_blank" rel="noopener">개인정보 처리방침</a>에 동의해요`;
     $('auTabNew').onclick = () => tab(true); $('auTabIn').onclick = () => tab(false); $('auGuest').onclick = guest;
     $('auForgot').onclick = () => { $('auREmail').value = $('auEmail').value; step(5); };
     const go = async () => {
