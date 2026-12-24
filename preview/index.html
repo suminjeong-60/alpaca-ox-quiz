@@ -463,6 +463,17 @@ body.spec #keys{display:none}
 #rRoom #roster li .st{max-width:100%;overflow:hidden;text-overflow:clip;letter-spacing:-.6px;font-size:9.5px}
 #rRoom #roster li .addFr{white-space:nowrap;letter-spacing:-.4px;max-width:100%;overflow:hidden}
 @media (max-aspect-ratio:4/5){#lbDock{width:min(270px,68%)}.selBtn{white-space:nowrap;font-size:15px}}
+
+/* 12-24: 방 화면 — 캐릭터 선택은 버튼(누르면 창), 색 변경과 가방 사이 채팅 */
+#rRoom .rSide #rSelBtn{flex:0 0 auto;min-height:40px}
+#rRoom .rSide .rSel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,94vw);max-height:84vh;max-height:84dvh;z-index:30;box-shadow:0 10px 40px rgba(0,0,0,.3);padding:44px 10px 10px;overflow-y:auto}
+#rRoom .rSide .rSel.hide{display:none}#rRoom .rSide .rSel h3{position:absolute;top:12px;left:14px;font-size:18px}#rRoom .rSide .rSel .rx{position:absolute;top:6px;right:6px}
+#rRoom .rSide .rChat{flex:0.9 1 0;min-height:96px;background:#fff8ec;border-radius:14px;padding:5px;display:flex;flex-direction:column;gap:4px;position:relative}
+#rChatLog{list-style:none;margin:0;padding:0;flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+#rChatLog li{background:#fff;border-radius:9px;padding:2px 7px;font-size:12px;line-height:1.35;overflow-wrap:anywhere}#rChatLog li b{font:12px Jua,sans-serif;color:#6a4fd8;margin-right:5px}#rChatLog li.me b{color:#e8590c}
+#rChatF{display:flex;gap:4px;flex:0 0 auto}#rChatIn{flex:1;min-width:0;min-height:34px;border-radius:10px;border:2px solid #e6dccb;padding:0 8px;font-size:16px}#rChatF button{min-height:34px;padding:0 8px;font:13px Jua,sans-serif}#rEmoPk{flex:0 0 34px;padding:0!important;font-size:18px!important}
+#rEmoPop{position:absolute;left:4px;right:4px;bottom:44px;background:rgba(255,253,248,.98);border-radius:12px;padding:5px;display:grid;grid-template-columns:repeat(7,1fr);gap:3px;box-shadow:0 6px 18px rgba(0,0,0,.18);z-index:3}#rEmoPop.hide{display:none}#rEmoPop button{font-size:19px;padding:2px 0;min-height:0}
+#chatIn.muted,#rChatIn.muted{background:#f1f1f1}
 </style>
 </head>
 <body>
@@ -553,8 +564,9 @@ body.spec #keys{display:none}
     <div class="rSide">
       <div class="rTop"><button id="start" class="main">게임 시작</button><button id="readyBtn" class="main hide">레디</button><div id="teamBox" class="hide"><span class="ctlL">내 팀</span><div class="seg" id="teamSeg"><button data-t="B">흑</button><button data-t="W">백</button></div></div><button id="backLobby">방 나가기</button></div>
       <div id="bigView2" class="bv"><b class="bvName" id="bvName2"></b><div class="bvTag" id="bvTag2"></div></div>
-      <div class="rSel" id="rSel"><h3>캐릭터 선택</h3><div id="rSelSlot"></div></div>
+      <button id="rSelBtn" class="selBtn">캐릭터 선택</button><div class="rSel hide" id="rSel" role="dialog" aria-label="캐릭터 선택"><h3>캐릭터 선택</h3><button id="rSelX" class="rx" aria-label="닫기">✕</button><div id="rSelSlot"></div></div>
       <div class="rDye"><h3>캐릭터 색 변경</h3><div id="rSwSlot"></div></div>
+      <div class="rChat"><ol id="rChatLog" aria-live="polite" aria-label="방 채팅"></ol><div id="rEmoPop" class="hide" role="dialog" aria-label="이모지 넣기"></div><form id="rChatF" autocomplete="off"><button id="rEmoPk" type="button" aria-label="이모지 넣기">😊</button><input id="rChatIn" maxlength="60" placeholder="채팅" aria-label="방 채팅" enterkeyhint="send"><button type="submit">보내기</button></form></div>
       <div id="rBagP" class="rBag"><h3>가방</h3><div class="seg" id="rBagSeg"><button data-c="hat">모자</button><button data-c="gl">안경</button><button data-c="ti">나비넥타이</button></div><div id="rBagL"></div><p class="cash" id="rBagNote"></p></div>
       <p class="cash" id="roomNote"></p><p class="cash" id="netNote"></p>
       <div class="hide" id="rHold"><button id="dyeBtn2"></button><button id="bagBtn2"></button><div id="rDyeP"></div><div class="seg hide" id="gmSeg"><button data-g="solo">개인전</button><button data-g="team">팀전</button></div><div id="roomBox" class="hide"><span class="ctlL">초대 링크</span><div class="rrow"><input id="invite" readonly aria-label="초대 링크"><button id="copyInv">링크 복사</button></div></div><div id="botsBox"><span class="ctlL">AI 수 <span class="cash" id="botsLbl"></span></span><input id="bots" type="range" min="0" max="99" step="1" aria-label="AI 수"></div></div>
@@ -597,7 +609,7 @@ body.spec #keys{display:none}
     <li>친구와 함께: 방을 만들고 방 코드나 링크를 보내면 친구가 들어와요. 공개 방은 방 찾기에서 바로, 비공개 방은 암호를 알아야 들어와요.</li>
     <li>폰에서는 조이스틱을 살짝 밀면 방향만 바뀌고, 끝까지 밀면 움직여요. 탈락하면 살아 있는 캐릭터를 골라 따라 볼 수 있어요.</li>
   </ul>
-  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 17:50</p>
+  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 18:10</p>
   </div>
 </div>
 
@@ -633,11 +645,11 @@ body.spec #keys{display:none}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="preview/desk.js?v=12-24-1750"></script>
+<script src="preview/desk.js?v=12-24-1810"></script>
 <script src="props/props.js?v=1"></script>
 <script src="square/plaza.js?v=2"></script>
 <script src="square/room.js?v=1"></script>
-<script src="preview/walk.js?v=12-24-1750"></script>
-<script src="preview/game.js?v=12-24-1750"></script>
+<script src="preview/walk.js?v=12-24-1810"></script>
+<script src="preview/game.js?v=12-24-1810"></script>
 </body>
 </html>
