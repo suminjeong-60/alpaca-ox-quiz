@@ -60,3 +60,5 @@ SERVER=http://127.0.0.1:8787 node cf/test/retain-test.js
 - 무게: shot/fullrun2.js(xvfb-run, 게임 중 그리기 수와 삼각형 수, lod2.js 같이 읽음). 경기장 그림: arena7.js(첫 장은 카메라가 덜 잡혀서 버리는 경기장을 먼저).
 - 시상대·메달·퀘스트·부활·함정(12-24): test2/podium.js(PLACE·XP0·GAIN·BOTS), test2/topic.js·findtp.js(주제·랜덤방), test/mpquest.js(진짜 wrangler 퀘스트·업적), test2/revive.js(혼자 판 부활), test/mprevive.js(친구 방 부활, 기기 코인), test/mprevacct.js(진짜 wrangler: 서버 부활표를 방장이 확인, 가짜 표 거절. 가입이 막히면 `CF-Connecting-IP` 를 바꿔 보냄), test2/trap.js(구멍 수·걸어 들어가기·눈덩이·무료 부활), test/mptrap.js(친구 방 구멍·눈덩이), shot/pod3d.js(시상대 그림), shot/medal15.js(15마리 메달, `TIE=tb1` 넥타이), shot/trap3d.js(구멍·둘레 눈덩이 그림).
 - 줄 가운데 `//` 주석 검사: `python3 tmp-scripts/scan.py game.js` 를 올리기 전에 꼭(같은 줄 뒤 코드가 주석에 먹히는 사고가 두 번 있었어요).
+- 12-25: fbgoal.js(히든 축구), pengsnow.js(퀴즈 판 펭귄 눈사람), runtest.js(장애물 달리기 AI 100마리 완주·겹침·복귀), mprun.js(친구 방 장애물 달리기), mpgoal.js·mpsnow.js(진짜 wrangler 광장에서 로비 골·눈사람), cf/test/plaza-test.js 에 골·공 띄우기 시험. 그림: run3d.js, fb3d.js, goallob.js.
+- 원격 브라우저는 웹소켓이 안 열려서 /square/selftest 가 모두 실패해요(바뀌지 않은 방 중계도). 진짜 서버의 광장·방 확인은 폰으로 해요.
