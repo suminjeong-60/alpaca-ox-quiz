@@ -1092,7 +1092,7 @@ function modelLod() { // 먼 캐릭터는 아주 가벼운 모양, 눈 반짝임
 const _accV = new Map();
 function accVerts(ms, key) { // 몸 표면 점(포즈 좌표, 거칠게 추림). 캐릭터마다 한 번만 재요
   if (_accV.has(key)) return _accV.get(key);
-  const P = []; const v = new THREE.Vector3();
+  const P = []; const v = new THREE.Vector3(), hv = ms.hi ? ms.hi.visible : true; if (ms.hi) ms.hi.visible = true; // 먼 캐릭터라 가벼운 모양을 보이는 중이어도 자세한 모양으로 재요
   try {
     ms.root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(ms.pose.matrixWorld).invert();
     (ms.hi || ms.root).traverseVisible(o => {
@@ -1101,13 +1101,14 @@ function accVerts(ms, key) { // 몸 표면 점(포즈 좌표, 거칠게 추림).
       for (let i = 0; i < pos.count; i += step) { v.fromBufferAttribute(pos, i); if (sk) o.boneTransform(i, v); v.applyMatrix4(o.matrixWorld).applyMatrix4(inv); P.push(v.x, v.y, v.z); }
     });
   } catch (e) {}
-  const A = new Float32Array(P); _accV.set(key, A); return A;
+  if (ms.hi) ms.hi.visible = hv;
+  const A = new Float32Array(P); if (A.length) _accV.set(key, A); return A; // 비었으면 다음에 다시 재요
 }
 function hatFit(ms) { // 머리 너비에 맞춘 크기, 머리 위 자리, 귀가 있으면 귀 앞으로
   const key = Object.keys(SPECIES_GEO).find(x => SPECIES_GEO[x] === ms.G) || 'x';
   if (ms.G._hatFit) return ms.G._hatFit;
   const A = accVerts(ms, key), hz = ms.G.hat[1], n = A.length / 3;
-  if (!n) return (ms.G._hatFit = { y: ms.G.hat[0], z: hz, s: 1, tilt: 0, earZ: null, earIn: 9 });
+  if (!n) return { y: ms.G.hat[0], z: hz, s: 1, tilt: 0, earZ: null, earIn: 9 }; // 못 쟀으면 다음에 다시
   const topAt = (z, dz = 0.05) => { let t = -9; for (let i = 0; i < n; i++) if (Math.abs(A[i * 3]) < 0.045 && Math.abs(A[i * 3 + 2] - z) < dz) t = Math.max(t, A[i * 3 + 1]); return t; };
   const top = topAt(hz, 0.06); let hw = 0; for (let i = 0; i < n; i++) if (Math.abs(A[i * 3 + 1] - (top - 0.12)) < 0.02 && Math.abs(A[i * 3 + 2] - hz) < 0.25) hw = Math.max(hw, Math.abs(A[i * 3]));
   let earIn = 9, ez1 = -9, et = -9, eo = 0; if (!ms.G.noEars) for (let i = 0; i < n; i++) if (A[i * 3 + 1] > top + 0.04 && Math.abs(A[i * 3 + 2] - hz) < 0.3) { earIn = Math.min(earIn, Math.abs(A[i * 3])); ez1 = Math.max(ez1, A[i * 3 + 2]); et = Math.max(et, A[i * 3 + 1]); eo = Math.max(eo, Math.abs(A[i * 3])); }
@@ -1458,7 +1459,7 @@ function tieFit(ms, sp) { // 나비넥타이: 얼굴(입·코·턱·볼) 아래 
   if (Bv.length) for (let kb = 0; kb <= 1.8001; kb += 0.1) { // 날개 전체가 몸 앞에 나오는 휨 중에서 몸과 가장 가까운 것
     const off = x => kb * x * x / sc, c = Math.max(...Bv.map(q => q[1] + m + off(q[0]))), gap = Bv.reduce((a, q) => a + (c - off(q[0]) - q[1]), 0);
     if (gap < bestG - 1e-6) { bestG = gap; bend = kb; zc = c; } }
-  return (ms.G._tieFit = { y, z: zc, s: sc, bend });
+  const R = { y, z: zc, s: sc, bend }; if (n) ms.G._tieFit = R; return R; // 몸을 못 쟀으면 다음에 다시 재요
 }
 function frontAt(V, y, dy) { const zs = []; for (let i = 0, n = V.length / 3; i < n; i++) if (Math.abs(V[i * 3]) < 0.045 && Math.abs(V[i * 3 + 1] - y) < dy) zs.push(V[i * 3 + 2]); if (!zs.length) return -9; zs.sort((a, b) => b - a); return zs[Math.min(zs.length - 1, 1)]; } // 가운데 줄 맨 앞(튀는 점 하나는 빼고)
 function frontInY(V, y, dy) { let z = -9; for (let i = 0, n = V.length / 3; i < n; i++) if (Math.abs(V[i * 3]) < 0.13 && Math.abs(V[i * 3 + 1] - y) < dy) z = Math.max(z, V[i * 3 + 2]); return z; }
@@ -3166,10 +3167,10 @@ function showResults(earned, xpm) {
 var podium = null; const POD_H = [1.0, 0.7, 0.46], POD_X = [0, -1.5, 1.5], POD_COL = [['#fff4b0', '#ffc928', '#b07d0a'], ['#ffffff', '#c9d2dc', '#7c8794'], ['#ffd9b0', '#d98a4a', '#8a4f1f']], POD_N = ['금', '은', '동'];
 function podCanvas(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; try { draw(c.getContext('2d'), w, h); } catch (e) {} return c; }
 function podTex(c) { const t = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace; return t; }
-function drawMedal(g, w, h, i) { // 메달: 리본 V자 + 둥근 메달(금속 빛) + 가운데 숫자와 별
+function drawMedal(g, w, h, i, part) { // 메달: 리본 V자 + 둥근 메달(금속 빛) + 가운데 숫자와 별. part: 'r' 리본만, 'd' 메달만
   const [hi, mid, lo] = POD_COL[i], cx = w / 2, cy = h * 0.64, r = w * 0.33;
-  for (const [s, col] of [[-1, i === 0 ? '#e8414f' : i === 1 ? '#3f7fe0' : '#2fae6b'], [1, i === 0 ? '#ff6b78' : i === 1 ? '#6ea4ff' : '#4fd08c']]) { g.fillStyle = col; g.beginPath(); g.moveTo(cx + s * w * 0.06, cy - r * 0.6); g.lineTo(cx + s * w * 0.36, 0); g.lineTo(cx + s * w * 0.14, 0); g.lineTo(cx - s * w * 0.1, cy - r * 0.7); g.closePath(); g.fill(); }
-  const gr = g.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.1, cx, cy, r); gr.addColorStop(0, hi); gr.addColorStop(0.55, mid); gr.addColorStop(1, lo);
+  if (part !== 'd') for (const [s, col] of [[-1, i === 0 ? '#e8414f' : i === 1 ? '#3f7fe0' : '#2fae6b'], [1, i === 0 ? '#ff6b78' : i === 1 ? '#6ea4ff' : '#4fd08c']]) { g.fillStyle = col; g.beginPath(); g.moveTo(cx + s * w * 0.06, cy - r * 0.6); g.lineTo(cx + s * w * 0.36, 0); g.lineTo(cx + s * w * 0.14, 0); g.lineTo(cx - s * w * 0.1, cy - r * 0.7); g.closePath(); g.fill(); }
+  if (part === 'r') return; const gr = g.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.1, cx, cy, r); gr.addColorStop(0, hi); gr.addColorStop(0.55, mid); gr.addColorStop(1, lo);
   g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); g.lineWidth = r * 0.12; g.strokeStyle = lo; g.stroke();
   g.lineWidth = r * 0.05; g.strokeStyle = hi; g.beginPath(); g.arc(cx, cy, r * 0.74, 0, 7); g.stroke();
   g.fillStyle = lo; g.font = `bold ${Math.round(r * 0.95)}px Jua, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), cx, cy + r * 0.06);
@@ -3189,6 +3190,16 @@ function drawAward(g, w, h) { // 시상 그림: 남색 바탕에 빛줄기, 트�
   g.fillStyle = '#e8414f'; g.fillRect(cx - rw / 2, ry - h * 0.09, rw, h * 0.18); g.fillStyle = '#fff'; g.font = `bold ${Math.round(h * 0.12)}px Jua, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('시상식', cx, ry + 2);
 }
 function drawBlock(g, w, h, i) { const [hi, mid, lo] = POD_COL[i], gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#e6e9f2'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = mid; g.fillRect(0, 0, w, h * 0.16); g.fillStyle = lo; g.font = `bold ${Math.round(h * 0.5)}px Jua, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), w / 2, h * 0.58); g.strokeStyle = hi; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6); }
+function medalOn(e, i) { // 메달을 넥타이처럼 몸에: 줄은 목에서, 메달은 목 아래 가슴·배에(넥타이를 찼으면 그 아래)
+  const ms = e.mesh; if (!ms || !ms.pose) return null; let T = null; try { T = tieFit(ms, e.sp); } catch (er) {}
+  const sc = T ? T.s : 1, r = 0.085 * Math.max(0.85, Math.min(1.5, sc)), k = r / 42, tie = e.ti && e.ti !== 'none';
+  const ny = T ? T.y : (ms.G.mouth || 0.8) - 0.15, cy = ny - (tie ? 0.09 * sc + r * 0.95 : r * 1.05);
+  let V = null; try { const key = Object.keys(SPECIES_GEO).find(x => SPECIES_GEO[x] === ms.G) || 'x'; V = accVerts(ms, key); } catch (er) {}
+  const fz = (y, dy) => V ? frontInY(V, y, dy) : -9, zd = Math.max(fz(cy, r), T ? T.z - 0.03 : -9), zr = Math.max(fz(ny - 0.02, 0.04), fz(cy + r, 0.03));
+  const g = new THREE.Group(), mk = (part, z, ro) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(128 * k, 160 * k), new THREE.MeshBasicMaterial({ map: podTex(podCanvas(128, 160, (q, w, h) => drawMedal(q, w, h, i, part))), transparent: true, alphaTest: 0.05, depthWrite: part === 'd' })); m.position.set(0, cy + 22 * k - ny, z); m.renderOrder = ro; g.add(m); return m; }; g.position.y = ny; // 목을 축으로 흔들려요
+  mk('r', Math.max(-8, tie && T ? Math.min(zr, T.z - 0.012) : zr) + 0.008, 1); mk('d', Math.max(-8, zd) + 0.018, 2);
+  g.scale.setScalar(0.001); ms.pose.add(g); return g;
+}
 function podiumStart(info, done) { // info: { top: [엔티티 최대 3], me 자리, 경험치 전후 }
   podiumEnd(); const top = info.top.filter(Boolean); if (!top.length) { done(); return; }
   const c = { x: 0, z: wz(H - 1) + 4.2 }, grp = new THREE.Group(); grp.position.set(c.x, 0, c.z); scene.add(grp);
@@ -3196,11 +3207,11 @@ function podiumStart(info, done) { // info: { top: [엔티티 최대 3], me 자�
   top.forEach((e, i) => { const h = POD_H[i], x = POD_X[i];
     const side = new THREE.MeshLambertMaterial({ color: '#f4f5fa' }), topM = new THREE.MeshLambertMaterial({ color: POD_COL[i][1] }), front = new THREE.MeshLambertMaterial({ map: podTex(podCanvas(128, 128 * h / 1.3 | 0 || 64, (g, w, hh) => drawBlock(g, w, hh, i))) });
     const b = new THREE.Mesh(new THREE.BoxGeometry(1.3, h, 1.3), [side, side, topM, side, front, side]); b.position.set(x, h / 2, 0); grp.add(b);
-    const md = new THREE.Sprite(new THREE.SpriteMaterial({ map: podTex(podCanvas(128, 160, (g, w, hh) => drawMedal(g, w, hh, i))), transparent: true, depthTest: false })); md.renderOrder = 6; md.scale.set(0.001, 0.001, 1); grp.add(md); meds.push({ s: md, e, i, t0: 1.1 + (2 - i) * 0.55, h });
+    const md = medalOn(e, i); if (md) meds.push({ s: md, e, i, t0: 1.1 + (2 - i) * 0.55, h });
     e.fall = null; e.fly = null; e.under = 0; e.ride = -1; e.rideC = null; e.onChest = null; e.shell = 0; e.frozen = false; e.iceY = 0; e.bump = 0; e.fx = 0; e.fy = 1; e.size = e.size || 1;
     spot.set(e.id, { x: c.x + x, z: c.z, h }); e.rx = c.x + x; e.rz = c.z; e.jump = { fx: e.rx, fz: e.rz, t: -0.25 * (2 - i), d: 0.7, h: 0.4, y0: 5 };
   });
-  const bd = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 3.6), new THREE.MeshBasicMaterial({ map: podTex(podCanvas(720, 360, drawAward)), transparent: true })); bd.position.set(0, 3.0, -1.6); grp.add(bd); // 시상 그림
+  const bd = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 3.2), new THREE.MeshBasicMaterial({ map: podTex(podCanvas(720, 360, drawAward)), transparent: true })); bd.position.set(0, 2.55, -1.6); grp.add(bd); // 시상 그림
   const N = LITE ? 70 : 150, cf = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.09, 0.15), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), N), cfd = []; cf.frustumCulled = false; grp.add(cf);
   const cols = ['#ff5c7a', '#ffd23f', '#4fd08c', '#5aa8ff', '#c77dff', '#ffffff'].map(s => new THREE.Color(s));
   for (let k = 0; k < N; k++) { cfd.push({ x: (Math.random() - 0.5) * 7, y: 3 + Math.random() * 6, z: (Math.random() - 0.5) * 3, r: Math.random() * 6, v: 0.8 + Math.random() * 1.2, w: 2 + Math.random() * 5 }); cf.setColorAt(k, cols[k % cols.length]); }
@@ -3208,7 +3219,7 @@ function podiumStart(info, done) { // info: { top: [엔티티 최대 3], me 자�
   podium = { c, grp, spot, meds, cf, cfd, t: 0, done, myI, info, fx: [], shown: false };
   document.body.classList.add('podOn'); $('pod').classList.remove('hide');
   const T = info.team;
-  $('pod').innerHTML = `<div class="podT">${T ? `${esc(T)} 우승!` : '시상식'}</div><div class="podNames">${top.map((e, i) => `<span class="pn${i}"><b>${POD_N[i]}</b> ${e.human ? cloverImg(e.lv) : '<i>AI</i>'}${esc(e.name)}${e === me ? ' (나)' : ''}</span>`).join('')}</div><div id="podXp" class="hide"></div><div id="podLv" class="hide"></div><button id="podGo" class="main">결과 보기</button>`;
+  $('pod').innerHTML = `${T ? `<div class="podT">${esc(T)} 우승!</div>` : ''}<div id="podXp" class="hide"></div><div id="podLv" class="hide"></div><button id="podGo" class="main">결과 보기</button>`;
   $('podGo').onclick = () => podiumFinish();
   beep(523, 0.14, 'triangle', 0.05); setTimeout(() => beep(659, 0.14, 'triangle', 0.05), 160); setTimeout(() => beep(784, 0.3, 'triangle', 0.06), 320);
   if (myI >= 0) setTimeout(() => { if (podium && podium.info === info) podXp(info); }, 2600);
@@ -3231,7 +3242,7 @@ function podXp(info) { // 1·2·3등 안에 든 나: 레벨과 경험치 게이�
 function podLevelUp(L, coin, last) { // 환상적인 레벨 업: 빛줄기, 큰 클로버, 반짝이, 내 캐릭터 둘레 빛기둥과 고리
   if (!podium) return; const el = $('podLv'); el.classList.remove('hide', 'go'); void el.offsetWidth; el.classList.add('go');
   const big = podCanvas(220, 220, g => drawClover(g, 110, 104, 86, L));
-  el.innerHTML = `<div class="plRays"></div><div class="plGlow"></div><img class="plClv" src="${big.toDataURL ? big.toDataURL() : ''}" alt=""><div class="plTxt">LEVEL UP!</div><div class="plSub">Lv ${L} · ${esc(lvName(L))}${L >= LV_MAX ? ' · 최고 레벨!' : ''}</div>${coin ? `<div class="plCoin">🪙 +${coin.toLocaleString()} 코인</div>` : ''}${Array.from({ length: 22 }, (_, k) => `<i class="plSp" style="--a:${k * 16.4}deg;--d:${120 + (k * 37 % 90)}px;--t:${(k % 5) * 0.06}s"></i>`).join('')}`;
+  el.innerHTML = `<div class="plRays"></div><div class="plGlow"></div><div class="plHead"><img class="plClv" src="${big.toDataURL ? big.toDataURL() : ''}" alt=""><div class="plTxt">LEVEL UP!</div></div><div class="plSub">Lv ${L} · ${esc(lvName(L))}${L >= LV_MAX ? ' · 최고 레벨!' : ''}</div>${coin ? `<div class="plCoin">🪙 +${coin.toLocaleString()} 코인</div>` : ''}${Array.from({ length: 22 }, (_, k) => `<i class="plSp" style="--a:${k * 16.4}deg;--d:${120 + (k * 37 % 90)}px;--t:${(k % 5) * 0.06}s"></i>`).join('')}`;
   [523, 659, 784, 1047].forEach((f, k) => setTimeout(() => beep(f, 0.18, 'triangle', 0.06), k * 110)); setTimeout(() => beep(1319, 0.5, 'sine', 0.05), 480);
   const sp = podium.spot.get(me.id); if (sp) { me.jump = { fx: sp.x, fz: sp.z, t: 0, d: 0.6, h: 0.9 };
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.62, 40), new THREE.MeshBasicMaterial({ color: '#ffe36b', transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.set(sp.x - podium.c.x, sp.h + 0.05, 0);
@@ -3241,14 +3252,14 @@ function podLevelUp(L, coin, last) { // 환상적인 레벨 업: 빛줄기, 큰 
 }
 function podiumTick(dt) { // render 에서 매 장면 불러요
   const P0 = podium; P0.t += dt;
-  for (const m of P0.meds) { const u = Math.max(0, Math.min(1, (P0.t - m.t0) / 0.45)), s = u <= 0 ? 0.001 : 0.42 * (u < 1 ? 1 + Math.sin(u * Math.PI) * 0.5 : 1); m.s.scale.set(s, s * 1.25, 1); const ms = m.e.mesh, top = (ms && ms.G && ms.G.tagY) || 1.3; m.s.position.set(POD_X[m.i], (ms ? ms.root.position.y : m.h) + top * 0.4 + Math.sin(P0.t * 3 + m.i) * 0.03, 0.62); if (u > 0 && !m.snd) { m.snd = 1; beep([1047, 880, 740][m.i], 0.16, 'triangle', 0.05); } }
+  for (const m of P0.meds) { const u = Math.max(0, Math.min(1, (P0.t - m.t0) / 0.45)), s = u <= 0 ? 0.001 : (u < 1 ? 1 + Math.sin(u * Math.PI) * 0.6 : 1); m.s.scale.setScalar(s); m.s.rotation.z = u < 1 ? Math.sin(u * Math.PI * 3) * 0.25 : Math.sin(P0.t * 2.5 + m.i) * 0.06; if (u > 0 && !m.snd) { m.snd = 1; beep([1047, 880, 740][m.i], 0.16, 'triangle', 0.05); } }
   const o = new THREE.Object3D(); for (let k = 0; k < P0.cfd.length; k++) { const p = P0.cfd[k]; p.y -= p.v * dt; p.r += p.w * dt; if (p.y < 0) { p.y = 5 + Math.random() * 2; p.x = (Math.random() - 0.5) * 7; } o.position.set(p.x + Math.sin(p.r * 0.5) * 0.2, p.y, p.z); o.rotation.set(p.r, p.r * 0.7, 0); o.updateMatrix(); P0.cf.setMatrixAt(k, o.matrix); } P0.cf.instanceMatrix.needsUpdate = true;
   for (const f of P0.fx) { f.t += dt; const u = f.t / 1.6; f.ring.scale.setScalar(1 + u * 5); f.ring.material.opacity = Math.max(0, 1 - u); f.pil.material.opacity = Math.max(0, 0.25 * (1 - u)); f.pil.scale.set(1 - u * 0.4, 1, 1 - u * 0.4); f.pil.rotation.y += dt * 2; }
   if (P0.auto != null) { P0.auto -= dt; if (P0.auto <= 0) podiumFinish(); }
 }
 function podiumFinish() { const d = podium && podium.done; podiumEnd(); if (d) d(); }
 function podiumEnd() {
-  if (!podium) return; const P0 = podium; podium = null; clearTimeout(P0.lvT); scene.remove(P0.grp);
+  if (!podium) return; const P0 = podium; podium = null; clearTimeout(P0.lvT); scene.remove(P0.grp); for (const m of P0.meds) { if (m.s.parent) m.s.parent.remove(m.s); m.s.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); } // 몸에 단 메달도 떼요
   P0.grp.traverse(o => { if (o.geometry) o.geometry.dispose(); const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) { if (m.map) m.map.dispose(); m.dispose(); } });
   document.body.classList.remove('podOn'); const el = $('pod'); if (el) { el.classList.add('hide'); el.innerHTML = ''; }
 }
@@ -4034,7 +4045,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 21:10', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 21:20', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
@@ -5053,6 +5064,6 @@ function acctStart(force) { // 처음 화면: 로그인돼 있으면 바로 로�
   });
 }
 // 테스트·디버그용 훅
-window.__ox = { chestOnLand: c => !chestLost(c), get propsKit() { return { makeSun, makeSpout, makeOasis, makeHole, makeCarrier, chestObj, snowmanObj, stormObj }; }, get P() { return P; }, acctStart, save, get acctOn() { return ACCT_ON; }, pzOn, pzTick, pzAct, get camera() { return camera; }, get lobbyAngV() { return lobbyAng; }, set lobbyAngV(v) { lobbyAng = v; }, get pzObjs() { return pzObjs; }, get PZ() { return PZ; }, get pzRooms() { return pzRooms; }, lobbyHide, lobbyClear, get lobbyAng() { return lobbyAng; }, showResults, placeOrder, snap: () => snapshot(), hidFromSnap, get ball() { return ball; }, clearBall() { ball = null; for (const e of ents) e.fbt = null; }, kickBall, get hidBy() { return hidBy; }, set hidBy(v) { hidBy = v; }, nextStage, get FB() { return FB; }, get hidden() { return hidden; }, get giant() { return giant; }, get coins() { return coins; }, hidWhite, startHidden, useIce, get heartCards() { return heartCards; }, drawCard, CARDS, setPending2(p) { pending = p; }, startRound, get arena() { return arena; }, get af() { return af; }, applyArena, planArena, grabOne, pushChain, ARENAS, get chests() { return chests; }, silvers, chestNew, fearTick, jump, emerge, eliminate, get storms() { return storms; }, fieldBox, fields, lvOf, LV_NEED, get xp() { return P.xp; }, get model() { return alpacaModel; }, get models() { return models; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, get podium() { return podium; }, podiumEnd, podiumFinish, podXp, podLevelUp, occ: () => occ, W, H };
+window.__ox = { chestOnLand: c => !chestLost(c), get propsKit() { return { makeSun, makeSpout, makeOasis, makeHole, makeCarrier, chestObj, snowmanObj, stormObj }; }, get P() { return P; }, acctStart, save, get acctOn() { return ACCT_ON; }, pzOn, pzTick, pzAct, get camera() { return camera; }, get lobbyAngV() { return lobbyAng; }, set lobbyAngV(v) { lobbyAng = v; }, get pzObjs() { return pzObjs; }, get PZ() { return PZ; }, get pzRooms() { return pzRooms; }, lobbyHide, lobbyClear, get lobbyAng() { return lobbyAng; }, showResults, placeOrder, snap: () => snapshot(), hidFromSnap, get ball() { return ball; }, clearBall() { ball = null; for (const e of ents) e.fbt = null; }, kickBall, get hidBy() { return hidBy; }, set hidBy(v) { hidBy = v; }, nextStage, get FB() { return FB; }, get hidden() { return hidden; }, get giant() { return giant; }, get coins() { return coins; }, hidWhite, startHidden, useIce, get heartCards() { return heartCards; }, drawCard, CARDS, setPending2(p) { pending = p; }, startRound, get arena() { return arena; }, get af() { return af; }, applyArena, planArena, grabOne, pushChain, ARENAS, get chests() { return chests; }, silvers, chestNew, fearTick, jump, emerge, eliminate, get storms() { return storms; }, fieldBox, fields, lvOf, LV_NEED, get xp() { return P.xp; }, get model() { return alpacaModel; }, get models() { return models; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, get podium() { return podium; }, medalOn, podiumEnd, podiumFinish, podXp, podLevelUp, occ: () => occ, W, H };
 boot();
 }

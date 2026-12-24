@@ -491,20 +491,22 @@ body.podOn #hud{display:none}
 #podXp .pxBar{height:16px;border-radius:9px;background:#e6e0f5;overflow:hidden;margin:6px 0 4px;box-shadow:inset 0 1px 3px rgba(0,0,0,.2)}
 #podXp .pxBar i{display:block;height:100%;width:0;border-radius:9px;background:linear-gradient(90deg,#7ad7ff,#8b6dff,#ff7ad9);box-shadow:0 0 10px #b89bff}
 #podXp .pxT{display:flex;justify-content:space-between;font-size:12px;color:#5c5778}#podXp .pxT b{color:#2f9a4c}
-#podLv{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
-#podLv .plRays{position:absolute;width:160vmax;height:160vmax;left:50%;top:50%;margin:-80vmax 0 0 -80vmax;background:repeating-conic-gradient(rgba(255,236,140,.38) 0 7deg,rgba(255,255,255,0) 7deg 18deg);-webkit-mask:radial-gradient(circle,#000 0,transparent 55%);mask:radial-gradient(circle,#000 0,transparent 55%)}
-#podLv .plGlow{position:absolute;width:60vmin;height:60vmin;border-radius:50%;background:radial-gradient(circle,rgba(255,248,200,.95),rgba(255,210,90,.45) 40%,rgba(255,200,80,0) 70%)}
-#podLv .plClv{position:relative;width:min(34vmin,170px);height:auto;filter:drop-shadow(0 0 18px #fff4a0)}
-#podLv .plTxt{position:relative;font-size:clamp(34px,9vmin,64px);font-weight:900;letter-spacing:2px;background:linear-gradient(180deg,#fffbe0,#ffd23f 45%,#ff8a3d);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:1.5px #7a3f00;filter:drop-shadow(0 0 10px rgba(255,246,176,.95)) drop-shadow(0 3px 0 rgba(90,40,10,.4))}
-#podLv .plSub{position:relative;font-size:clamp(15px,3.6vmin,22px);font-weight:800;color:#fff;text-shadow:0 2px 6px #5b3a9a,0 0 10px #8b6dff}
-#podLv .plCoin{position:relative;margin-top:4px;font-size:16px;font-weight:800;color:#fff;background:rgba(90,58,154,.75);border-radius:999px;padding:2px 12px}
-#podLv .plSp{position:absolute;left:50%;top:46%;width:12px;height:12px;margin:-6px;background:radial-gradient(circle,#fff,#ffe36b 45%,rgba(255,227,107,0) 70%);border-radius:50%;opacity:0}
+#podLv{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:max(14px,4vh);overflow:hidden}
+#podLv .plRays{position:absolute;width:160vmax;height:160vmax;left:50%;top:max(60px,13vh);margin:-80vmax 0 0 -80vmax;background:repeating-conic-gradient(rgba(255,236,140,.4) 0 7deg,rgba(255,255,255,0) 7deg 18deg);-webkit-mask:radial-gradient(circle,#000 0,transparent 42%);mask:radial-gradient(circle,#000 0,transparent 42%)}
+#podLv .plGlow{position:absolute;left:50%;top:max(60px,13vh);width:46vmin;height:30vmin;margin:-15vmin 0 0 -23vmin;border-radius:50%;background:radial-gradient(ellipse,rgba(255,248,200,.9),rgba(255,140,220,.35) 45%,rgba(255,200,80,0) 70%)}
+#podLv .plHead{position:relative;display:flex;align-items:center;gap:6px}
+#podLv .plClv{position:relative;width:min(16vmin,86px);height:auto;filter:drop-shadow(0 0 12px #fff4a0)}
+#podLv .plTxt{position:relative;font-size:clamp(34px,8.5vmin,62px);font-weight:900;letter-spacing:2px;line-height:1.05;background:linear-gradient(90deg,#fff6a0,#ffd23f,#ff8ad8,#8be0ff,#b9ffb0,#fff6a0);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:2px #fff;filter:drop-shadow(0 0 4px #ffd23f) drop-shadow(0 0 12px #ff6fd0) drop-shadow(0 2px 0 #7a3fb0)}
+#podLv .plSub{position:relative;margin-top:4px;font-size:clamp(14px,3.4vmin,19px);font-weight:800;color:#fff;background:linear-gradient(90deg,#5b2fb0,#8b3fd0);border:2px solid #ffe36b;border-radius:999px;padding:2px 14px;box-shadow:0 0 12px rgba(255,227,107,.8)}
+#podLv .plCoin{position:relative;margin-top:4px;font-size:15px;font-weight:800;color:#5b3a00;background:linear-gradient(180deg,#fff3a0,#ffc928);border-radius:999px;padding:1px 12px;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+#podLv .plSp{position:absolute;left:50%;top:max(60px,13vh);width:12px;height:12px;margin:-6px;background:radial-gradient(circle,#fff,#ffe36b 45%,rgba(255,227,107,0) 70%);border-radius:50%;opacity:0}
 #podLv.go .plRays{animation:plSpin 6s linear infinite,plFade 3s ease-out both}
 #podLv.go .plGlow{animation:plPulse 1.2s ease-in-out infinite alternate,plFade 3s ease-out both}
 #podLv.go .plClv{animation:plPop .7s cubic-bezier(.2,1.6,.4,1) both}
-#podLv.go .plTxt{animation:plPop .6s .12s cubic-bezier(.2,1.6,.4,1) both}
+#podLv.go .plTxt{animation:plPop .6s .12s cubic-bezier(.2,1.6,.4,1) both,plShine 1.4s linear infinite}
 #podLv.go .plSub,#podLv.go .plCoin{animation:podUp .5s .35s ease-out both}
 #podLv.go .plSp{animation:plBurst 1.3s var(--t) ease-out both}
+@keyframes plShine{to{background-position:-250% 0}}
 @keyframes plSpin{to{transform:rotate(360deg)}}
 @keyframes plPulse{from{transform:scale(.9)}to{transform:scale(1.12)}}
 @keyframes plFade{0%{opacity:0}12%{opacity:1}80%{opacity:1}100%{opacity:.6}}
@@ -663,7 +665,7 @@ body.podOn #hud{display:none}
     <li>친구와 함께: 방을 만들고 방 코드나 링크를 보내면 친구가 들어와요. 공개 방은 방 찾기에서 바로, 비공개 방은 암호를 알아야 들어와요.</li>
     <li>폰에서는 조이스틱을 살짝 밀면 방향만 바뀌고, 끝까지 밀면 움직여요. 탈락하면 살아 있는 캐릭터를 골라 따라 볼 수 있어요.</li>
   </ul>
-  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 21:10</p>
+  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 21:20</p>
   </div>
 </div>
 
@@ -700,12 +702,12 @@ body.podOn #hud{display:none}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="preview/desk.js?v=12-24-2110"></script>
+<script src="preview/desk.js?v=12-24-2120"></script>
 <script src="props/props.js?v=1"></script>
 <script src="square/plaza.js?v=3"></script>
 <script src="square/room.js?v=1"></script>
 <script src="lod2.js?v=2" async></script>
-<script src="preview/walk.js?v=12-24-2110"></script>
-<script src="preview/game.js?v=12-24-2110"></script>
+<script src="preview/walk.js?v=12-24-2120"></script>
+<script src="preview/game.js?v=12-24-2120"></script>
 </body>
 </html>
