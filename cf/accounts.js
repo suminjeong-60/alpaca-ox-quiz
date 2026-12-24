@@ -272,7 +272,7 @@ export class Acct extends DurableObject {
       if (b.qv === 1) this.qs(u); // 퀘스트 기록이 처음이면 이번 판을 더하기 전 값으로 시작(안 그러면 첫 판의 판·1등이 두 번 세져요)
       this.sql.exec('UPDATE users SET xp = xp + ?, coins = coins + ?, games = games + 1, wins = wins + ?, last_result = ?, last_gid = ? WHERE id = ?', xpGain, coins + lvCoins, win, t, gid, u.id);
       const out = { me: this.me(u), got: { xp: xpGain, coins, lvUp: lv1 - lv0, lvCoins } };
-      if (b.qv === 1) { // 시험판: 퀘스트·업적 진행도 같이 세요(웹판은 qv 를 안 보내서 그대로)
+      if (b.qv === 1) { // 퀘스트·업적 진행도도 세요(12-25부터 본판·시험판 모두 qv 를 보내요. 예전 판은 안 보내서 그대로)
         const u2 = this.one('SELECT * FROM users WHERE id = ?', u.id), q = this.qs(u2), g = Q.gainOf(b);
         if (q.rowDay !== q.day) q.S.days = (q.S.days || 0) + 1;
         if (g.wins && (q.D.wins || 0) >= Q.WIN_DAY_MAX) { g.wins = 0; g.teamwin = 0; g.capped = true; } // 오늘 1등 상한을 넘으면 퀘스트·업적에는 안 셈
