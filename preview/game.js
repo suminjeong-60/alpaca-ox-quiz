@@ -3101,7 +3101,7 @@ function pickSp(k) { // 가진 캐릭터는 고르고, 없는 캐릭터는 크�
 }
 const ownTiles = id => { $(id).innerHTML = SP_KEYS.filter(ownSp).map(k => `<button data-k="${k}" class="${viewSp() === k ? 'on' : ''}" aria-label="${SPECIES[k].n}" title="${SPECIES[k].n}">${SP_ICON[k] ? `<img src="${SP_ICON[k]}" alt="">` : SPECIES[k].i}</button>`).join(''); [...$(id).children].forEach(b => b.onclick = () => pickSp(b.dataset.k)); };
 function shopRefresh() { if (!$('mShop').classList.contains('hide')) renderShop(); if (!$('mBag').classList.contains('hide')) renderBag(); }
-function renderBig() { // 크게보기: 캐릭터 이름, 아래에 레벨·클로버·닉네임
+function renderBig() { try { keyLabels(); } catch (e) {} // 크게보기: 캐릭터 이름, 아래에 레벨·클로버·닉네임
   const L = myLv(), S = SPECIES[viewSp()] || SPECIES.alpaca, tag = `<b class="lvN">Lv ${L}</b>${cloverImg(L)}<span class="nk">${esc(myName())}</span>`;
   for (const i of ['', '2']) { $('bvName' + i).textContent = S.n + (ownSp(viewSp()) ? '' : ' 🔒'); $('bvTag' + i).innerHTML = tag; }
   for (const i of ['3', '4']) $('bvName' + i).textContent = S.n + (ownSp(viewSp()) ? '' : ' 🔒');
@@ -3217,18 +3217,28 @@ addEventListener('keydown', ev0 => {
   const ev = { key: normKey(ev0), preventDefault: () => ev0.preventDefault() };
   if (ev.key === 'Shift') shiftHeld = true;
   if (KEYMAP[ev.key]) { keys.add(ev.key); keyOrder = ev.key; ev.preventDefault(); }
-  if (ev.key === 'q') { act('jump'); ev.preventDefault(); } if (ev.key === 'w') { act('spit'); ev.preventDefault(); } if (ev.key === 'e') { act('kick'); ev.preventDefault(); } if (ev.key === 'r') { act('turn'); ev.preventDefault(); }
-  if (ev.key === 'j' || ev.key === 'J') { act('spit'); ev.preventDefault(); }
-  if (ev.key === 'l' || ev.key === 'L') { act('jump'); ev.preventDefault(); }
-  if (ev.key === 'b' || ev.key === 'B') { act('turn'); ev.preventDefault(); }
-  if (/^[1-5]$/.test(ev.key) && document.activeElement === document.body) sendEmo(emoSlotK(+ev.key));
-  if (ev.key === ' ' || ev.key === 'k' || ev.key === 'K') { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); act('kick'); ev.preventDefault(); }
+  { const code = ev0.key === ' ' ? 'Space' : ev0.code; let hit = ''; for (const a in KEYS) if (KEYS[a] === code) hit = a; // 단축키(환경설정에서 바꿔요): 스페이스 점프, Q·W 스킬, R 뒤로 돌기
+    if (hit) { if (code === 'Space' && document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); doKey(KEY_ACT[hit]); ev.preventDefault(); }
+    const dm = /^Digit([1-6])$/.exec(ev0.code || ''); if (dm && (!document.activeElement || document.activeElement === document.body || document.activeElement.tagName === 'BUTTON')) sendEmo(emoSlotK(+dm[1])); }
 });
 let keyOrder = null;
+const KEY_DEF = { jump: 'Space', skillA: 'KeyQ', skillB: 'KeyW', turn: 'KeyR' }, KEY_ACT = { jump: 'jump', skillA: 'kick', skillB: 'spit', turn: 'turn' }, KEY_ST = 'aoxKeys2'; // 12-24 jeong: 스페이스 점프, Q 첫째 스킬, W 둘째 스킬, R 뒤로 돌기(예전 저장값은 안 써요)
+function keyLoad() { const m = Object.assign({}, KEY_DEF); try { const o = JSON.parse(localStorage.getItem(KEY_ST) || 'null'); if (o && typeof o === 'object') for (const k in KEY_DEF) if (typeof o[k] === 'string' && /^(Key[A-Z]|Space)$/.test(o[k])) m[k] = o[k]; } catch (e) {} const seen = new Set(); for (const k in m) { if (seen.has(m[k])) return Object.assign({}, KEY_DEF); seen.add(m[k]); } return m; }
+let KEYS = keyLoad();
+const keyName = c => c === 'Space' ? '스페이스' : /^Key[A-Z]$/.test(c) ? c.slice(3) : c;
+function keySet(a, code) { if (!KEY_DEF[a] || !/^(Key[A-Z]|Space)$/.test(code)) return false; for (const b in KEYS) if (b !== a && KEYS[b] === code) KEYS[b] = KEYS[a]; KEYS[a] = code; try { localStorage.setItem(KEY_ST, JSON.stringify(KEYS)); } catch (e) {} keyLabels(); return true; } // 이미 쓰는 키면 서로 바꿔요
+function keyReset() { KEYS = Object.assign({}, KEY_DEF); try { localStorage.removeItem(KEY_ST); } catch (e) {} keyLabels(); }
+function doKey(kind) { if (phase === 'lobby') { if (kind === 'turn') pzTurn(); else pzAct(kind); } else act(kind); }
+function pzTurn() { if (phase !== 'lobby' || !me || !pzOn() || pzBusy()) return; me.fx = -me.fx; me.fy = -me.fy; if (!me.fx && !me.fy) me.fy = 1; if (PZ) PZ.move(me.gx, me.gy, Math.atan2(me.fx, me.fy), me.pzY || 0); }
+function keyLabels() { // PC 버튼 글자, 게임 안 안내
+  const S = SPECIES[(me && me.sp) || P.sp] || SPECIES.alpaca;
+  for (const [a, n] of [['skillA', S.A], ['skillB', S.B], ['jump', '점프']]) { const b = document.querySelector('#pcAct [data-a="' + a + '"]'); if (b) { b.querySelector('b').textContent = n; b.querySelector('kbd').textContent = keyName(KEYS[a]); b.setAttribute('aria-label', n + ' (' + keyName(KEYS[a]) + ')'); } }
+  try { setKeysHint(); } catch (e) {}
+}
 addEventListener('keyup', ev => { keys.delete(normKey(ev)); if (ev.key === 'Shift') shiftHeld = false; if (ev.key === ' ' && !(ev.target && ev.target.tagName === 'INPUT')) ev.preventDefault(); });
 addEventListener('blur', () => { keys.clear(); shiftHeld = false; });
 let padTurn = false, shiftHeld = false, padDir = null, touch = matchMedia('(pointer:coarse)').matches;
-function showTouch() { touch = true; $('joy').classList.remove('hide'); $('kick').classList.remove('hide'); $('spit').classList.remove('hide'); $('jumpB').classList.remove('hide'); $('turnB').classList.remove('hide'); $('keys').classList.add('hide'); }
+function showTouch() { touch = true; { const pa = $('pcAct'); if (pa) pa.classList.add('hide'); } $('joy').classList.remove('hide'); $('kick').classList.remove('hide'); $('spit').classList.remove('hide'); $('jumpB').classList.remove('hide'); $('turnB').classList.remove('hide'); $('keys').classList.add('hide'); }
 if (touch) showTouch();
 addEventListener('touchstart', () => { if (!touch) showTouch(); }, { once: true, passive: true });
 // 화면 조이스틱: 손가락을 민 쪽(가로·세로 중 큰 쪽)으로 한 칸씩 계속 이동 (게임 안, 그리고 폰 로비 광장에서 같은 조작)
@@ -3270,11 +3280,23 @@ $('emoBtn').addEventListener('click', ev => { ev.preventDefault(); $('emoBar').c
 $('emoBar').innerHTML = EMOS.map((x, i) => x ? `<button data-k="${i}" aria-label="${x.n}">${x.e}<small>${x.n}</small></button>` : '').join('');
 [...$('emoBar').children].forEach(b => b.addEventListener('click', ev => { ev.preventDefault(); sendEmo(+b.dataset.k); }));
 // 숫자 1~5 단축키마다 고른 이모지(환경설정에서 바꿔요)
-const EMO_DEF = [1, 2, 3, 4, 5];
-function emoSlots() { try { const a = JSON.parse(localStorage.getItem('aoxEmoKeys') || 'null'); if (Array.isArray(a) && a.length === 5) return a.map((k, i) => EMOS[k | 0] ? k | 0 : EMO_DEF[i]); } catch (e) {} return EMO_DEF.slice(); }
+const EMO_DEF = [1, 2, 3, 4, 5, 6];
+function emoSlots() { try { const a = JSON.parse(localStorage.getItem('aoxEmoKeys') || 'null'); if (Array.isArray(a) && (a.length === 5 || a.length === 6)) return EMO_DEF.map((d, i) => EMOS[a[i] | 0] ? a[i] | 0 : d); } catch (e) {} return EMO_DEF.slice(); } // 예전 5칸은 그대로, 6번만 채워요
 function emoSlotK(n) { return emoSlots()[n - 1] || n; }
 function emoBarBuild() { const s = emoSlots(); $('emoBar').innerHTML = s.map((k, i) => `<button data-k="${k}" aria-label="${EMOS[k].n}">${EMOS[k].e}<small>${i + 1} ${EMOS[k].n}</small></button>`).join(''); [...$('emoBar').children].forEach(b => b.addEventListener('click', ev => { ev.preventDefault(); sendEmo(+b.dataset.k); })); }
-function emoSet(slot, k) { const s = emoSlots(); if (slot >= 0 && slot < 5 && EMOS[k]) { s[slot] = k; try { localStorage.setItem('aoxEmoKeys', JSON.stringify(s)); } catch (e) {} emoBarBuild(); } }
+let emoHeld = 0;
+function emoRowBuild() { const el = $('emoSl'); if (!el) return; const s = emoSlots(); el.innerHTML = s.map((k, i) => `<button data-i="${i}" aria-label="${i + 1}번 ${EMOS[k].n}" title="${i + 1}번 ${EMOS[k].n}">${EMOS[k].e}<i>${i + 1}</i></button>`).join(''); el.classList.toggle('pick', !!emoHeld);
+  [...el.children].forEach(b => b.onclick = ev => { ev.preventDefault(); const i = +b.dataset.i; if (emoHeld) { const k = emoHeld; emoHeld = 0; emoSet(i, k); emoPopBuild(); } else sendEmo(emoSlots()[i]); }); }
+function emoPopBuild() { const el = $('emoAllL'); if (!el) return; el.innerHTML = EMOS.map((x, k) => x ? `<button data-k="${k}" class="${emoHeld === k ? 'on' : ''}" aria-label="${x.n}" title="${x.n}">${x.e}</button>` : '').join('');
+  [...el.children].forEach(b => { const k = +b.dataset.k; let st = null, gh = null;
+    const over = (x, y) => { const t = document.elementFromPoint(x, y); return t && t.closest ? t.closest('#emoSl button') : null; };
+    b.addEventListener('pointerdown', ev => { ev.preventDefault(); st = { x: ev.clientX, y: ev.clientY, mv: false }; try { b.setPointerCapture(ev.pointerId); } catch (e) {} });
+    b.addEventListener('pointermove', ev => { if (!st) return; if (!st.mv && Math.hypot(ev.clientX - st.x, ev.clientY - st.y) > 8) { st.mv = true; gh = document.createElement('div'); gh.className = 'emoGhost'; gh.textContent = EMOS[k].e; document.body.append(gh); }
+      if (gh) { gh.style.left = ev.clientX + 'px'; gh.style.top = ev.clientY + 'px'; for (const s of document.querySelectorAll('#emoSl button')) s.classList.toggle('over', s === over(ev.clientX, ev.clientY)); } });
+    const end = ev => { if (!st) return; const mv = st.mv; st = null; if (gh) { gh.remove(); gh = null; } for (const s of document.querySelectorAll('#emoSl button')) s.classList.remove('over');
+      if (mv) { const t = ev && over(ev.clientX, ev.clientY); if (t) { emoHeld = 0; emoSet(+t.dataset.i, k); emoPopBuild(); } } else { emoHeld = emoHeld === k ? 0 : k; emoPopBuild(); emoRowBuild(); } };
+    b.addEventListener('pointerup', end); b.addEventListener('pointercancel', () => { st = null; if (gh) { gh.remove(); gh = null; } }); }); }
+function emoSet(slot, k) { const s = emoSlots(); if (slot >= 0 && slot < 6 && EMOS[k]) { s[slot] = k; try { localStorage.setItem('aoxEmoKeys', JSON.stringify(s)); } catch (e) {} emoBarBuild(); emoRowBuild(); } }
 emoBarBuild();
 function turnOnly() { return padDir ? padTurn : shiftHeld; }
 function heldDir() {
@@ -3341,7 +3363,7 @@ function pzWant() {
     if (pzPos) { setOcc(me, -1); me.gx = pzPos[0]; me.gy = pzPos[1]; me.rx = wx(me.gx); me.rz = wz(me.gy); setOcc(me, me.id); } else { const sx = Math.max(1, Math.min(W - 2, 11 + Math.round((Math.random() - 0.5) * 8))), sy = Math.max(1, Math.min(H - 2, 6 + Math.round((Math.random() - 0.5) * 6))); setOcc(me, -1); me.gx = sx; me.gy = sy; me.rx = wx(sx); me.rz = wz(sy); setOcc(me, me.id); } // 광장에서는 사람마다 다른 자리에서 시작
     try {
       PZ = window.AoxPlaza.connect({ url: PZ_URL(), ns: 'aox1' + NET_TAG, me: pzMe(), x: me.gx, z: me.gy, d: Math.atan2(me.fx, me.fy), on: {
-        add: (id, info, x, z, d, y) => pzAdd(id, info, x, z, d, y), move: (id, x, z, d, y) => pzMove(id, x, z, d, false, y), act: (id, k) => pzActOf(pzSlot(id), k), obj: (i, hp, up, by, x, z) => pzObjSet(i, hp, up, by, x, z), ball: (x, z, vx, vz) => pzBallSet(x, z, vx, vz), fix: (x, z) => pzFix(x, z), quota: (p, full) => pzQuota(p, full), gone: id => pzGone(id), chat: (id, t, n) => { const e = pzSlot(id); chatAdd(n || (e && e.name) || '광장 친구', cleanChat(t)); chatSay(e, cleanChat(t)); }, chatMine: t => { chatAdd(myName(), cleanChat(t)); chatSay(me, cleanChat(t)); }, chatWarn: w => chatAdd('알림', w === 'fast' ? '조금 천천히 보내 주세요.' : w === 'many' ? '너무 자주 보냈어요. 잠깐 쉬었다 보내 주세요.' : '같은 말은 그만 보내 주세요.'),
+        add: (id, info, x, z, d, y) => pzAdd(id, info, x, z, d, y), move: (id, x, z, d, y) => pzMove(id, x, z, d, false, y), act: (id, k) => pzActOf(pzSlot(id), k), obj: (i, hp, up, by, x, z) => pzObjSet(i, hp, up, by, x, z), ball: (x, z, vx, vz) => pzBallSet(x, z, vx, vz), fix: (x, z) => pzFix(x, z), emo: (id, k) => { const e = pzSlot(id), n = parseInt(k, 10); if (e && phase === 'lobby' && EMOS[n]) { e.emoK = n; e.emoT = 3; } }, quota: (p, full) => pzQuota(p, full), gone: id => pzGone(id), chat: (id, t, n) => { const e = pzSlot(id); chatAdd(n || (e && e.name) || '광장 친구', cleanChat(t)); chatSay(e, cleanChat(t)); }, chatMine: t => { chatAdd(myName(), cleanChat(t)); chatSay(me, cleanChat(t)); }, chatWarn: w => chatAdd('알림', w === 'fast' ? '조금 천천히 보내 주세요.' : w === 'many' ? '너무 자주 보냈어요. 잠깐 쉬었다 보내 주세요.' : '같은 말은 그만 보내 주세요.'),
         rooms: list => { pzRooms = Array.isArray(list) ? list.slice(0, 40) : []; renderRoomList(); }, welcome: (id, rooms, objs) => { pzRooms = Array.isArray(rooms) ? rooms.slice(0, 40) : []; pzRoomKey = ''; renderRoomList(); pzObjsBuild(objs); if (PZ && PZ.ball) pzBallSet(PZ.ball.x, PZ.ball.z, PZ.ball.vx, PZ.ball.vz, true); },
         status: st => { if (st === 'open') pzClearSlots(); if (st === 'closed') { pzRooms = []; renderRoomList(); } if (st === 'quota') pzQuota(100, true); } } });
     } catch (e) { PZ = null; }
@@ -3496,7 +3518,7 @@ function skillButtons(client) { // 캐릭터에 맞는 기술 버튼 글자와 �
   sb.classList.toggle('cd', me.sp === 'mole' ? !me.under : ban || (!client && me.spitCd > 0)); const bl = ban ? `금지<br>${Math.ceil(me.spitBan)}` : S.Bl; if (sb.innerHTML !== bl) sb.innerHTML = bl;
   jb.classList.toggle('cd', me.spitBan > 0 || (!client && me.jumpCd > 0)); const jl = me.spitBan > 0 ? `금지<br>${Math.ceil(me.spitBan)}` : '점프'; if (jb.innerHTML !== jl) jb.innerHTML = jl;
 }
-function setKeysHint() { const S = SPECIES[(me && me.sp) || P.sp] || SPECIES.alpaca; $('keys').textContent = `이동: 방향키 · 방향만: Shift+방향키 · 점프: Q · ${S.B}: W · ${S.A}: E·스페이스 · 뒤로 돌기: R · 이모지: 1~5${window.aoxDesktop ? ' · 메뉴: Esc' : ''}`; }
+function setKeysHint() { const S = SPECIES[(me && me.sp) || P.sp] || SPECIES.alpaca, k = a => keyName(KEYS[a]); $('keys').textContent = `이동: 방향키 · 방향만: Shift+방향키 · 점프: ${k('jump')} · ${S.A}: ${k('skillA')} · ${S.B}: ${k('skillB')} · 뒤로 돌기: ${k('turn')} · 이모지: 1~6${window.aoxDesktop ? ' · 메뉴: Esc' : ''}`; }
 function hudTick() {
   specUI();
   if (phase === 'lobby' || !me || !me.mesh) return;
@@ -3676,6 +3698,7 @@ function snapshot() {
     e: ents.map(e => [e.gx, e.gy, Math.max(0, dirCode(e)), e.size, (e.alive ? 1 : 0) | (e.shield ? 2 : 0) | (e.frozen ? 4 : 0) | (e.ghost ? 8 : 0) | (e.fast ? 16 : 0) | (e.dance ? 32 : 0) | (e.stun > 0 ? 64 : 0) | (e.under ? 128 : 0) | (e.slow > 0 ? 256 : 0) | (e.shock > 0 ? 512 : 0) | (e.heart ? 1024 : 0) | (e.rideC ? 2048 : 0) | (e.poison > 0 ? 4096 : 0) | (e.shell > 0 ? 8192 : 0) | (e.stars > 0 ? 16384 : 0) | (e.charm > 0 ? 32768 : 0) | (e.mount ? 65536 : 0), e.score, e.kc % 1000, e.sc % 1000, Math.max(0, Math.round(e.spitBan * 10)), e.leashOn, e.flc % 1000, (e.jc || 0) % 1000, e.ride >= 0 ? e.ride : -1]), ...hidSnap(), pd: [...puddles.keys()], ch: chests.map(c => [c.x, c.y, c.snow ? 4 : c.open ? (c.taken ? 3 : 2) : c.hits, c.id]) };
 }
 function sendEmo(k) { // 내 알파카 머리 위에 감정 이모지
+  if (me && EMOS[k] && phase === 'lobby') { const t = performance.now() / 1000; if ((me.emoCd || 0) > t) return; me.emoCd = t + 0.7; me.emoK = k; me.emoT = 3; if (PZ && PZ.emo && pzOn()) PZ.emo(String(k)); return; } // 로비: 광장 사람들에게도
   if (!me || !EMOS[k] || phase === 'lobby') return;
   $('emoBar').classList.add('hide');
   if (mode === 'client') { if ((me.emoCd || 0) > performance.now() / 1000) return; me.emoCd = performance.now() / 1000 + 0.7; me.emoK = k; me.emoT = 3; if (net) net.send({ t: 'emo', k }); return; }
@@ -3822,7 +3845,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 17:25', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 17:45', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
@@ -4382,13 +4405,14 @@ $('shopClose').onclick = () => { $('mShop').classList.add('hide'); $('mBuy').cla
 const isFull = () => window.aoxDesktop ? !!window.__aoxFull : !!(document.fullscreenElement || document.webkitFullscreenElement);
 function setScreen(full) { if (window.aoxDesktop) window.aoxDesktop.setFullscreen(full); else if (isFull() !== full) goFull(); }
 let emoPick = 0;
+let keyCap = null;
 function renderSettings() {
   const s = emoSlots(), full = isFull();
   if ($('setMore').parentNode !== $('lbHold')) $('lbHold').append($('setMore')); // 이름·레벨·랭킹·규칙·버전은 환경설정 안에
   $('setP').innerHTML = `<h2>환경설정</h2>
     <h3>사운드</h3><div class="seg" id="sndSeg"><button data-v="1" class="${P.mute ? '' : 'on'}">켜기</button><button data-v="0" class="${P.mute ? 'on' : ''}">끄기</button></div>
     <h3>화면</h3><div class="seg" id="scrSeg"><button data-v="win" class="${full ? '' : 'on'}">창 모드</button><button data-v="full" class="${full ? 'on' : ''}">전체화면</button></div>${window.aoxDesktop ? '<p class="cash">F11이나 Alt+Enter로도 바꿔요.</p>' : ''}
-    ${touch ? '' : '<h3>조작키</h3>'}<table class="frInfo keysT${touch ? ' hide' : ''}"><tbody><tr><td>이동</td><td><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></td></tr><tr><td>방향만 바꾸기</td><td><kbd>Shift</kbd>+방향키</td></tr><tr><td>점프</td><td><kbd>Q</kbd></td></tr><tr><td>기술 2 (알파카: 침뱉기)</td><td><kbd>W</kbd></td></tr><tr><td>기술 1 (알파카: 뒷발차기)</td><td><kbd>E</kbd> · <kbd>스페이스</kbd></td></tr><tr><td>뒤로 돌기</td><td><kbd>R</kbd></td></tr><tr><td>이모지</td><td><kbd>1</kbd>~<kbd>5</kbd></td></tr></tbody></table>
+    ${touch ? '' : '<h3>조작키</h3>'}<table class="frInfo keysT${touch ? ' hide' : ''}"><tbody><tr><td>이동</td><td><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></td></tr><tr><td>방향만 바꾸기</td><td><kbd>Shift</kbd>+방향키</td></tr>${[['jump', '점프'], ['skillA', '첫째 스킬 (' + (SPECIES[P.sp] || SPECIES.alpaca).A + ')'], ['skillB', '둘째 스킬 (' + (SPECIES[P.sp] || SPECIES.alpaca).B + ')'], ['turn', '뒤로 돌기']].map(([a, n]) => `<tr><td>${n}</td><td><button class="keyB" data-a="${a}" aria-label="${n} 키 바꾸기">${keyName(KEYS[a])}</button></td></tr>`).join('')}<tr><td>이모지</td><td><kbd>1</kbd>~<kbd>6</kbd></td></tr></tbody></table>${touch ? '' : '<p class="cash" id="keyNote">키를 누른 다음 바꿀 키를 누르세요. 다른 동작이 쓰던 키면 서로 바뀌어요.</p><button id="keyReset">처음 값으로</button>'}
     <h3>이모지 단축키</h3><p class="cash">숫자 칸을 고른 다음 아래에서 이모지를 누르세요.</p><div class="emoSlots">${s.map((k, i) => `<button data-i="${i}" class="${i === emoPick ? 'on' : ''}" aria-label="${i + 1}번 ${EMOS[k].n}">${EMOS[k].e}<small>${i + 1}</small></button>`).join('')}</div>
     <div class="emoAll">${EMOS.map((x, k) => x ? `<button data-k="${k}" class="${s[emoPick] === k ? 'on' : ''}" title="${x.n}" aria-label="${x.n}">${x.e}</button>` : '').join('')}</div>
     ${ACCT_ON && ACCT_ME ? `<h3>계정</h3><p class="cash">${esc(ACCT_ME.email || '')}(으)로 로그인했어요. 기록은 서버에 저장돼요.</p><button id="acctOut">로그아웃</button>` : ACCT_BASE ? '<h3>계정</h3><p class="cash">지금은 이 기기에만 저장돼요.</p><button id="acctIn">가입·로그인</button>' : ''}
@@ -4399,8 +4423,15 @@ function renderSettings() {
   [...$('sndSeg').children].forEach(b => b.onclick = () => { P.mute = b.dataset.v === '0'; save(); if (!P.mute) beep(660, 0.1); renderSettings(); });
   [...$('scrSeg').children].forEach(b => b.onclick = () => { setScreen(b.dataset.v === 'full'); setTimeout(renderSettings, 400); });
   [...$('setP').querySelectorAll('.emoSlots button')].forEach(b => b.onclick = () => { emoPick = +b.dataset.i; renderSettings(); });
-  [...$('setP').querySelectorAll('.emoAll button')].forEach(b => b.onclick = () => { emoSet(emoPick, +b.dataset.k); emoPick = (emoPick + 1) % 5; renderSettings(); });
-  $('setClose').onclick = () => $('mSet').classList.add('hide');
+  [...$('setP').querySelectorAll('.keyB')].forEach(b => b.onclick = () => { // 단축키 바꾸기: 누른 다음 새 키
+    if (keyCap) keyCap(); b.textContent = '키를 누르세요…'; b.classList.add('on');
+    const f = ev => { ev.preventDefault(); ev.stopPropagation(); const code = ev.key === ' ' ? 'Space' : ev.code; if (code === 'Escape') { keyCap(); renderSettings(); return; }
+      if (!/^(Key[A-Z]|Space)$/.test(code)) { const n = $('keyNote'); if (n) n.textContent = '글자 키(A~Z)나 스페이스만 쓸 수 있어요.'; return; }
+      keyCap(); keySet(b.dataset.a, code); renderSettings(); };
+    addEventListener('keydown', f, true); keyCap = () => { removeEventListener('keydown', f, true); keyCap = null; }; });
+  if ($('keyReset')) $('keyReset').onclick = () => { if (keyCap) keyCap(); keyReset(); renderSettings(); };
+  [...$('setP').querySelectorAll('.emoAll button')].forEach(b => b.onclick = () => { emoSet(emoPick, +b.dataset.k); emoPick = (emoPick + 1) % 6; renderSettings(); });
+  $('setClose').onclick = () => { if (keyCap) keyCap(); $('mSet').classList.add('hide'); };
   if ($('setQuit')) $('setQuit').onclick = () => window.aoxDesktop.quit();
 }
 function openSettings() { $('mShop').classList.add('hide'); renderSettings(); $('mSet').classList.remove('hide'); }
@@ -4566,8 +4597,14 @@ for (const [id, k] of [['pzKick', 'kick'], ['pzSpit', 'spit'], ['pzJump', 'jump'
 $('lbPop').querySelector('.lpBox').append($('lbSel'), $('friends'));
 const selOpen = on => { if (!on && peekSp && !$('lbPop').classList.contains('hide')) { peekSp = null; newPreview(); } $('lbPop').classList.toggle('hide', !on); $('selBtn').classList.toggle('on', !!on); $('selBtn').setAttribute('aria-expanded', on ? 'true' : 'false'); if (on) { try { renderLobby(); } catch (e) {} } };
 $('selBtn').onclick = () => selOpen($('lbPop').classList.contains('hide'));
+// 이모지 칸(캐릭터선택 왼쪽 1~6)과 채팅 왼쪽 이모지 버튼, PC 버튼(가방 아래)
+emoRowBuild(); emoPopBuild();
+$('emoPk').onclick = ev => { if (ev) ev.preventDefault(); const p = $('emoPop'), on = p.classList.contains('hide'); p.classList.toggle('hide', !on); $('emoPk').setAttribute('aria-expanded', on ? 'true' : 'false'); if (!on) { emoHeld = 0; emoRowBuild(); } emoPopBuild(); };
+if (!touch) $('pcAct').classList.remove('hide');
+for (const b of document.querySelectorAll('#pcAct button')) b.addEventListener('pointerdown', ev => { ev.preventDefault(); doKey(KEY_ACT[b.dataset.a]); });
+keyLabels();
 // 뒤로 가기·Esc: 열린 창이나 방을 먼저 닫고, 주소는 그대로(시험 주소 /preview/ 에 머물러요)
-const NAV_CLOSE = [['mSeat', 'seatClose'], ['mPw', 'pwNo'], ['mBuy', 'buyNo'], ['mFriend', 'frClose'], ['mInv', null], ['mDye', 'dyeClose'], ['mSet', 'setClose'], ['lbPop', 'lpClose'], ['mBag', 'bagClose'], ['mShop', 'shopClose']];
+const NAV_CLOSE = [['emoPop', 'emoPk'], ['mSeat', 'seatClose'], ['mPw', 'pwNo'], ['mBuy', 'buyNo'], ['mFriend', 'frClose'], ['mInv', null], ['mDye', 'dyeClose'], ['mSet', 'setClose'], ['lbPop', 'lpClose'], ['mBag', 'bagClose'], ['mShop', 'shopClose']];
 function navTop() { for (const [m, b] of NAV_CLOSE) { const el = $(m); if (el && !el.classList.contains('hide') && !el.classList.contains('underRoom')) return [m, b]; } if (phase === 'lobby' && !$('mRoom').classList.contains('hide')) return ['mRoom', 'rClose']; return null; }
 function navCloseTop() { const t = navTop(); if (!t) return false; const b = t[1] && $(t[1]); if (b && b.onclick) b.onclick(); else if (b) b.click(); else $(t[0]).classList.add('hide'); return true; }
 let navGuarded = false;
