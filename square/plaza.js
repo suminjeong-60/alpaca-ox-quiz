@@ -6,13 +6,13 @@
 //     ns: 'aox1p',                                   // 시험판 'aox1p', 웹판 'aox1' (서로 안 섞여요)
 //     me: { n: '내이름', sp: 'alpaca', c: '#ffd9a0', h: '모자id', g: '안경id', t: '넥타이id', lv: 3 },
 //     x: 0, z: 0, d: 0,                              // 처음 자리와 방향(라디안)
-//     on: { welcome(id, rooms, objs) {}, add(id, info, x, z, d, y) {}, move(id, x, z, d, y) {}, act(id, kind) {}, obj(i, hp, up, byId, x, z) {}, ball(x, z, vx, vz, byId) {}, fix(x, z) {}, quota(pct, full) {}, gone(id) {}, emo(id, k) {}, chat(id, text, name) {}, chatMine(text) {}, chatWarn(why) {}, rooms(list) {}, status(s) {} }
+//     on: { welcome(id, rooms, objs) {}, add(id, info, x, z, d, y) {}, move(id, x, z, d, y) {}, act(id, kind) {}, obj(i, hp, up, byId, x, z) {}, ball(x, z, vx, vz, byId, airMs, goalSide) {}, fix(x, z) {}, quota(pct, full) {}, gone(id) {}, emo(id, k) {}, chat(id, text, name) {}, chatMine(text) {}, chatWarn(why) {}, rooms(list) {}, status(s) {} }
 //   });
 //   P.move(x, z, d, y)    // 내 자리(바뀔 때만, 1초에 최대 5번 보내요). y = 올라탄 높이(얼음 위 등, 땅이면 0)
 //   P.act('jump')         // 동작을 다른 사람에게 보여 주기: jump push kick spit skill dash shell snow dig fly
 //   P.act('push', 3)      // 공격하면서 물건 3번(보물상자·얼음)을 때리기. 서버가 거리(2칸)를 확인하고 3번 맞으면 열리거나 부서져요
 //   P.objs                // 물건 목록 [{ i, k:'box'|'ice', x, z, hp, up }] (up 0 = 열림·부서짐, 잠시 뒤 다시 1. 상자는 새 자리 x, z 로)
-//   P.ball                // 축구공 { x, z, vx, vz, by } — on.ball 은 굴러가는 동안 0.2초마다, 멈추면 vx=vz=0 으로 한 번 와요(사이는 x + vx·t 로 그리기)
+//   P.ball                // 축구공 { x, z, vx, vz, by, air(떠서 날아가는 남은 ms, 그동안 x,z 는 내려앉을 칸), goal(-1 왼쪽 골대, 1 오른쪽, 0 아님) } — on.ball 은 굴러가는 동안 0.2초마다, 멈추면 vx=vz=0 으로 한 번 와요(사이는 x + vx·t 로 그리기)
 //   on.quota(pct, full)   // 하루 무료 사용량이 80·90·100% 가 되면. full 이면 오늘(한국 오전 9시까지)은 새로 못 들어와요(status 'quota')
 //   P.emo('👍')           // 머리 위 이모지
 //   P.chat('안녕')         // 광장 채팅(60글자). 욕설·성 관련 말·전화번호·링크는 서버가 ♡로 바꿔서 다른 사람에게 보내요(내 글은 on.chatMine 으로 거른 모양이 와요)
@@ -51,14 +51,14 @@
         last = Date.now(); if (ev.data === 'pong') return;
         let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
         if (m.obj) P.objs = m.obj.map(([i, k, x, z, hp, up]) => ({ i, k, x, z, hp, up }));
-        if (m.ball) P.ball = { x: m.ball[0], z: m.ball[1], vx: m.ball[2], vz: m.ball[3], by: m.ball[4] };
+        if (m.ball) P.ball = { x: m.ball[0], z: m.ball[1], vx: m.ball[2], vz: m.ball[3], by: m.ball[4], air: +m.ball[5] || 0, goal: +m.ball[6] || 0 };
         if (m.q) { P.quota = m.q; if (m.full) P.full = true; fire('quota', m.q, !!m.full || m.q >= 100); }
         if (m.w) { P.id = m.w.id; fire('welcome', P.id, m.rooms || [], P.objs); }
         if (m.a) for (const [id, info, x, z, d, y] of m.a) { P.others.set(id, { info, x, z, d, y: y || 0 }); fire('add', id, info, x, z, d, y || 0); }
         if (m.s) for (const [id, x, z, d, y] of m.s) { const q = P.others.get(id); if (q) { q.x = x; q.z = z; q.d = d; q.y = y || 0; } fire('move', id, x, z, d, y || 0); }
         if (m.ac) for (const [id, k] of m.ac) fire('act', id, k);
         if (m.o) for (const [i, hp, up, by, x, z] of m.o) { const ob = P.objs[i]; if (ob) { ob.hp = hp; ob.up = up; if (x != null) { ob.x = x; ob.z = z; } } fire('obj', i, hp, up, by, ob ? ob.x : x, ob ? ob.z : z); }
-        if (m.b) { const [x, z, vx, vz, by] = m.b; P.ball = { x, z, vx, vz, by }; fire('ball', x, z, vx, vz, by); }
+        if (m.b) { const [x, z, vx, vz, by, air, goal] = m.b; P.ball = { x, z, vx, vz, by, air: +air || 0, goal: +goal || 0 }; fire('ball', x, z, vx, vz, by, +air || 0, +goal || 0); }
         if (m.g) for (const id of m.g) { P.others.delete(id); fire('gone', id); }
         if (m.em) for (const [id, k] of m.em) if (id !== P.id) fire('emo', id, k);
         if (m.ch) for (const [id, n, t] of m.ch) { if (id === P.id) fire('chatMine', t); else fire('chat', id, t, n); }

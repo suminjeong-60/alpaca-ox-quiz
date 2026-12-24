@@ -4,7 +4,7 @@ global.window = global; global.location = { origin: process.env.SERVER || 'http:
 require('../../square/plaza.js');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let fail = 0; const check = (ok, what, more) => { console.log((ok ? 'ok   ' : 'FAIL ') + what + (ok || !more ? '' : ' ' + more)); if (!ok) fail++; };
-const mk = (ns, n, x) => { const L = { add: [], move: [], gone: [], rooms: null, emo: [], chat: [], warn: [], act: [], obj: [], welcomeObjs: null, ball: [], quota: [], st: [] }; const P = AoxPlaza.connect({ ns, me: { n, sp: 'alpaca', c: '#ffffff', lv: 2 }, x, z: 0, d: 0, on: { add: (id, info) => L.add.push([id, info.n]), move: (id, x) => L.move.push([id, x]), gone: id => L.gone.push(id), rooms: r => L.rooms = r, emo: (id, k) => L.emo.push(k), chat: (id, t, n) => L.chat.push([n, t, false]), chatMine: t => L.chat.push(['', t, true]), chatWarn: w => L.warn.push(w), act: (id, k) => L.act.push(k), obj: (i, hp, up, by) => L.obj.push([i, hp, up]), welcome: (id, r, objs) => L.welcomeObjs = objs, ball: (x, z, vx, vz) => L.ball.push([x, z, vx, vz]), quota: (q, f) => L.quota.push([q, f]), status: s => L.st.push(s) } }); P.L = L; return P; };
+const mk = (ns, n, x) => { const L = { fx: [], add: [], move: [], gone: [], rooms: null, emo: [], chat: [], warn: [], act: [], obj: [], welcomeObjs: null, ball: [], quota: [], st: [] }; const P = AoxPlaza.connect({ ns, me: { n, sp: 'alpaca', c: '#ffffff', lv: 2 }, x, z: 0, d: 0, on: { add: (id, info) => L.add.push([id, info.n]), move: (id, x) => L.move.push([id, x]), gone: id => L.gone.push(id), rooms: r => L.rooms = r, emo: (id, k) => L.emo.push(k), chat: (id, t, n) => L.chat.push([n, t, false]), chatMine: t => L.chat.push(['', t, true]), chatWarn: w => L.warn.push(w), act: (id, k) => L.act.push(k), obj: (i, hp, up, by) => L.obj.push([i, hp, up]), welcome: (id, r, objs) => L.welcomeObjs = objs, ball: (x, z, vx, vz, by, air, goal) => L.ball.push([x, z, vx, vz, by, air, goal]), fix: (x, z) => L.fx.push([x, z]), quota: (q, f) => L.quota.push([q, f]), status: s => L.st.push(s) } }); P.L = L; return P; };
 (async () => {
   const A = mk('aox1p', '가', 0), B = mk('aox1p', '나', 5), C = mk('aox1', '다', 2), F = mk('aox1p', '멀리', 90);
   await sleep(800);
@@ -44,8 +44,19 @@ const mk = (ns, n, x) => { const L = { add: [], move: [], gone: [], rooms: null,
     const last = A.L.ball[A.L.ball.length - 1]; check(last && !last[2] && !last[3], '공은 점점 느려져 멈추고, 멈추면 한 번 알리고 그만 보냄', JSON.stringify(last));
     check(A.L.ball.every(b => b[0] >= 0 && b[0] <= 23 && b[1] >= 0 && b[1] <= 13), '공은 맵 밖으로 안 나감');
     const n0 = A.L.ball.length; await sleep(800); check(A.L.ball.length === n0, '멈춘 공은 더 안 보냄');
-    const bb = A.ball; let spot = null; for (let i = -2; i <= 2 && !spot; i++) for (let j = -2; j <= 2 && !spot; j++) { const x = Math.round(bb.x) + i, z = Math.round(bb.z) + j, dd = Math.hypot(bb.x - x, bb.z - z); if (dd > 0.9 && dd < 1.5 && x >= 0 && z >= 0 && x <= 23 && z <= 13) spot = [x, z, Math.atan2(bb.x - x, bb.z - z)]; } B.move(spot[0], spot[1], spot[2], 0); // 공에서 1칸쯤(닿지 않게) 떨어져 공을 바라봄 await sleep(400); A.L.ball.length = 0; B.act('kick'); await sleep(400);
-    check(A.L.ball.some(b => b[2] || b[3]) && A.ball.by === B.id, '스킬로 차면 공이 굴러감(찬 사람 표시)', JSON.stringify([bb, A.L.ball.slice(0, 3)])); }
+    // 밀기 동작(스킬)으로 차면 공이 떠올라 바라보는 쪽으로 1칸, 내려앉을 칸이 막혀 있으면 그다음 빈칸(점프와 같아요)
+    const stand = async (x, z, d) => { B.move(x, z, d, 0); await sleep(300); };
+    const lob = async (dir) => { const b = A.ball, bx = Math.round(b.x), bz = Math.round(b.z), [sx, sz, d] = dir === 'r' ? [bx - 1, bz, Math.PI / 2] : dir === 'l' ? [bx + 1, bz, -Math.PI / 2] : dir === 'd' ? [bx, bz - 1, 0] : [bx, bz + 1, Math.PI]; await stand(sx, sz, d); A.L.ball.length = 0; B.act('push'); await sleep(750); return A.L.ball[0]; };
+    if (Math.round(A.ball.x) < 2) await lob('r'); if (Math.round(A.ball.x) > 20) await lob('l');
+    { const bx = Math.round(A.ball.x), bz = Math.round(A.ball.z), m = await lob(bx < 12 ? 'r' : 'l'); check(m && m[5] > 0 && A.ball.by === B.id && Math.abs(Math.round(A.ball.x) - bx) >= 1 && Math.round(A.ball.z) === bz, '밀기로 차면 공이 떠서(떠 있는 시간 보냄) 1칸 넘어감, 찬 사람 표시', JSON.stringify([bx, bz, m])); }
+    { const D = mk('aox1p', '막는이', 0); await sleep(500); const bx = Math.round(A.ball.x), bz = Math.round(A.ball.z), s = bx < 12 ? 1 : -1; D.move(bx + s, bz, 0, 0); await sleep(300); await lob(s > 0 ? 'r' : 'l');
+      check(Math.round(A.ball.x) === bx + 2 * s || Math.round(A.ball.x) === bx + 3 * s, '내려앉을 칸에 사람이 있으면 그다음 빈칸으로', JSON.stringify([bx, A.ball.x])); D.close(); await sleep(300); }
+    // 골대: 왼쪽·오른쪽 끝 가운데 4줄(z 5~8). 사람은 못 들어가고, 공이 들어가면 골 → 1초 뒤 가운데로
+    B.move(23, 6, 0, 0); await sleep(400); check(B.L.fx.some(f => f[0] !== 23), '사람은 골대 칸에 못 들어감', JSON.stringify(B.L.fx.slice(-2)));
+    for (let k = 0; k < 14 && Math.round(A.ball.z) !== 6; k++) await lob(Math.round(A.ball.z) < 6 ? 'd' : 'u');
+    let gm = null; for (let k = 0; k < 26 && !gm; k++) { await lob('r'); gm = A.L.ball.find(b => b[6] === 1); }
+    check(gm && Math.round(gm[0]) === 23, '공이 오른쪽 골대에 들어가면 골(모두에게 골 표시)', JSON.stringify([A.ball, gm]));
+    await sleep(1500); check(A.ball.goal === 0 && Math.abs(A.ball.x - 11) <= 2 && Math.abs(A.ball.z - 6) <= 2, '골 뒤 공은 가운데(가까운 빈칸)로', JSON.stringify(A.ball)); }
   { const q = await (await fetch(location.origin + '/quota')).json(); check(typeof q.pct === 'number' && q.limit > 0 && q.resetKST === '09:00', '하루 사용량 주소(/quota)', JSON.stringify(q)); }
   A.announceRoom({ c: 'XYZ99', n: '섹스방', p: 1, mx: 12, lk: false, md: 'solo', st: 'wait', tp: '해킹' }); await sleep(500);
   check(B.L.rooms && B.L.rooms.some(r => r.c === 'XYZ99' && r.tp === 'all'), '방 주제: 없는 주제는 all');

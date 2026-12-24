@@ -187,17 +187,33 @@ export class Hub extends DurableObject {
     P.ball = null; const [bx, bz] = this.freeSpot(P, null); P.ball = { x: bx, z: bz, vx: 0, vz: 0, by: '' }; P.ballDirty = true;
   }
   cellBusy(P, x, z, skip) { const cx = Math.round(x), cz = Math.round(z); for (const q of P.players.values()) if (q !== skip && Math.round(q.x) === cx && Math.round(q.z) === cz) return true; return false; } // 한 칸에는 한 사람만
-  cellFree(P, x, z, skip) { if (x < 0 || z < 0 || x > OB.MAP_W - 1 || z > OB.MAP_H - 1) return false; if (P.objs.some(o => o.up === 1 && o.x === x && o.z === z)) return false; if (P.ball && Math.abs(P.ball.x - x) < 0.6 && Math.abs(P.ball.z - z) < 0.6) return false; return !this.cellBusy(P, x, z, skip); }
+  cellFree(P, x, z, skip) { if (x < 0 || z < 0 || x > OB.MAP_W - 1 || z > OB.MAP_H - 1 || OB.goalCell(x, z)) return false; if (P.objs.some(o => o.up === 1 && o.x === x && o.z === z)) return false; if (P.ball && Math.abs(P.ball.x - x) < 0.6 && Math.abs(P.ball.z - z) < 0.6) return false; return !this.cellBusy(P, x, z, skip); }
   freeNear(P, x, z, skip) { const cx = Math.round(x), cz = Math.round(z); for (let r = 1; r < 8; r++) { const L = []; for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) if (Math.max(Math.abs(dx), Math.abs(dz)) === r && this.cellFree(P, cx + dx, cz + dz, skip)) L.push([cx + dx, cz + dz]); if (L.length) { L.sort((a, b) => Math.hypot(a[0] - cx, a[1] - cz) - Math.hypot(b[0] - cx, b[1] - cz)); return L[0]; } } return [cx, cz]; }
   objList(P) { return P.objs.map(o => [o.i, o.k, o.x, o.z, o.hp, o.up]); }
-  ballMsg(P) { const b = P.ball; return [r2(b.x), r2(b.z), r2(b.vx), r2(b.vz), b.by]; }
+  ballMsg(P) { const b = P.ball, now = Date.now(); return [r2(b.x), r2(b.z), r2(b.vx), r2(b.vz), b.by, b.lob && b.lob.end > now ? b.lob.end - now : 0, b.goal ? b.goal.side : 0]; } // [x, z, vx, vz, 찬 사람, 떠 있는 남은 ms, 골(-1 왼쪽, 1 오른쪽)]
+  lobBall(P, p, range) { // 밀기 동작: 공이 떠올라 바라보는 쪽으로 1칸, 막혀 있으면 그다음 빈칸(골대 칸이면 골)
+    const b = P.ball; if (!b || b.goal || (b.lob && b.lob.end > Date.now())) return false; const dx = b.x - p.x, dz = b.z - p.z; if (Math.hypot(dx, dz) > range) return false;
+    let ux = Math.round(Math.sin(p.d)), uz = Math.round(Math.cos(p.d)); if (ux && uz) { if (Math.abs(Math.sin(p.d)) > Math.abs(Math.cos(p.d))) uz = 0; else ux = 0; } if (!ux && !uz) uz = 1;
+    const bx = Math.round(b.x), bz = Math.round(b.z), was = P.ball; P.ball = null; let land = null;
+    for (let k = 1; k < OB.MAP_W; k++) { const x = bx + ux * k, z = bz + uz * k; if (x < 0 || z < 0 || x > OB.MAP_W - 1 || z > OB.MAP_H - 1) break; if (OB.goalCell(x, z) && !P.objs.some(o => o.up === 1 && o.x === x && o.z === z)) { land = [x, z]; break; } if (this.cellFree(P, x, z, null)) { land = [x, z]; break; } }
+    if (!land) land = this.freeNear(P, bx + ux, bz + uz, null); P.ball = was;
+    b.x = land[0]; b.z = land[1]; b.vx = 0; b.vz = 0; b.by = p.id; b.kt = Date.now(); b.lob = { end: Date.now() + OB.LOB.ms }; P.ballDirty = true; return true;
+  }
+  goalCheck(P) { // 공이 골대 칸에 들어가면 골
+    const b = P.ball; if (!b || b.goal) return; const cx = Math.round(b.x), cz = Math.round(b.z); if (!OB.goalCell(cx, cz) || Math.abs(b.x - cx) > 0.45) return;
+    b.vx = 0; b.vz = 0; b.goal = { side: cx === 0 ? -1 : 1, at: Date.now() + (b.lob && b.lob.end > Date.now() ? b.lob.end - Date.now() : 0) }; P.ballDirty = true; this.stat.goals = (this.stat.goals || 0) + 1;
+  }
+  goalReset(P) { // 골 뒤 가운데(가까운 빈칸)로
+    const b = P.ball; if (!b || !b.goal || Date.now() - b.goal.at < OB.GOAL.resetMs) return; const cx = Math.floor((OB.MAP_W - 1) / 2), cz = Math.floor((OB.MAP_H - 1) / 2);
+    P.ball = null; const [x, z] = this.cellFree(P, cx, cz, null) ? [cx, cz] : this.freeNear(P, cx, cz, null); P.ball = b; b.x = x; b.z = z; b.vx = 0; b.vz = 0; b.goal = null; b.lob = { end: Date.now() + OB.LOB.ms }; b.by = ''; P.ballDirty = true;
+  }
   kickBall(P, p, speed, range) { // 사람이 공에 닿거나 찼을 때: 바라보는 쪽(공이 사람 앞에 있으면 사람→공 쪽)으로 굴려요
-    const b = P.ball; if (!b) return false; const dx = b.x - p.x, dz = b.z - p.z, dd = Math.hypot(dx, dz); if (dd > range) return false;
+    const b = P.ball; if (!b || b.goal || (b.lob && b.lob.end > Date.now())) return false; const dx = b.x - p.x, dz = b.z - p.z, dd = Math.hypot(dx, dz); if (dd > range) return false;
     let ux = Math.sin(p.d), uz = Math.cos(p.d); if (dd > 0.05) { const fx = dx / dd, fz = dz / dd; ux = (ux + fx) / 2; uz = (uz + fz) / 2; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l; }
     b.vx = ux * speed; b.vz = uz * speed; b.by = p.id; b.kt = Date.now(); P.ballDirty = true; return true;
   }
   ballStep(P, dt) { // 0.2초를 0.05초씩 나눠 굴려요: 벽·상자·얼음에 튕기고 점점 느려져요
-    const b = P.ball, B = OB.BALL; if (!b || (!b.vx && !b.vz)) return;
+    const b = P.ball, B = OB.BALL; if (!b) return; if (b.goal) { this.goalReset(P); return; } if (b.lob && b.lob.end > Date.now()) return; if (b.lob) { b.lob = null; this.goalCheck(P); if (b.goal) return; } if (!b.vx && !b.vz) return;
     for (let k = 0; k < 4; k++) {
       const h = dt / 4; let nx = b.x + b.vx * h, nz = b.z + b.vz * h;
       if (nx < 0) { nx = -nx; b.vx = -b.vx * B.bounce; } if (nx > OB.MAP_W - 1) { nx = 2 * (OB.MAP_W - 1) - nx; b.vx = -b.vx * B.bounce; }
@@ -206,7 +222,7 @@ export class Hub extends DurableObject {
         if (Math.abs(dx) > Math.abs(dz)) { b.vx = -b.vx * B.bounce; nx = o.x + Math.sign(dx || 1) * rr; } else { b.vz = -b.vz * B.bounce; nz = o.z + Math.sign(dz || 1) * rr; } } }
       for (const q of P.players.values()) { if (q.y >= 0.5 || (q.id === b.by && Date.now() - (b.kt || 0) < 300)) continue; const qx = Math.round(q.x), qz = Math.round(q.z), dx = nx - qx, dz = nz - qz, rr = 0.42 + B.r; if (Math.abs(dx) < rr && Math.abs(dz) < rr) { // 사람에게도 튕겨요(겹쳐 지나가지 않게)
         if (Math.abs(dx) > Math.abs(dz)) { b.vx = -b.vx * B.bounce; nx = qx + Math.sign(dx || 1) * rr; } else { b.vz = -b.vz * B.bounce; nz = qz + Math.sign(dz || 1) * rr; } } }
-      b.x = nx; b.z = nz; const f = Math.max(0, 1 - B.drag * h); b.vx *= f; b.vz *= f;
+      b.x = nx; b.z = nz; const f = Math.max(0, 1 - B.drag * h); b.vx *= f; b.vz *= f; this.goalCheck(P); if (b.goal) break;
       if (Math.hypot(b.vx, b.vz) < B.stop) { b.vx = 0; b.vz = 0; break; }
     }
     P.ballDirty = true;
@@ -220,7 +236,7 @@ export class Hub extends DurableObject {
     if (!P.players.size && P.emptyAt && Date.now() - P.emptyAt > 60000) this.reroll(P); // 비었다가 다시 켜지면 새 자리
     P.emptyAt = 0;
     const p = { ws, u: a.u || '', id: a.id, ns: a.ns, x: a.x, z: a.z, d: a.d, y: a.y || 0, info: a.info, seen: new Map(), moved: true, emo: null, room: a.room || null };
-    if (this.cellBusy(P, p.x, p.z, p)) { const [fx, fz] = this.freeNear(P, p.x, p.z, p); p.x = fx; p.z = fz; a.x = fx; a.z = fz; p.fix = 1; } // 들어올 때 자리가 겹치면 가까운 빈칸으로
+    if (this.cellBusy(P, p.x, p.z, p) || OB.goalCell(Math.round(p.x), Math.round(p.z))) { const [fx, fz] = this.freeNear(P, p.x, p.z, p); p.x = fx; p.z = fz; a.x = fx; a.z = fz; p.fix = 1; } // 들어올 때 자리가 겹치면 가까운 빈칸으로
     P.players.set(p.id, p);
     if (p.room) { P.rooms.set(p.room.c, p.room); P.roomsDirty = true; }
     this.startTick();
@@ -276,11 +292,11 @@ export class Hub extends DurableObject {
     if (Array.isArray(o.m)) { // 움직임 [x, z, 방향, 높이(얼음 위 등, 없으면 0)]
       const x = r1(clampN(o.m[0], -WORLD, WORLD)), z = r1(clampN(o.m[1], -WORLD, WORLD)), d = r1(clampN(o.m[2], -7, 7)), y = r1(clampN(o.m[3], 0, 9));
       const ncx = Math.round(x), ncz = Math.round(z), ocx = Math.round(p.x), ocz = Math.round(p.z);
-      if ((ncx !== ocx || ncz !== ocz) && this.cellBusy(P, x, z, p)) { try { ws.send(JSON.stringify({ fx: [p.x, p.z] })); } catch (e) {} return; } // 다른 사람이 선 칸으로는 못 들어가요
+      if ((ncx !== ocx || ncz !== ocz) && (this.cellBusy(P, x, z, p) || OB.goalCell(ncx, ncz))) { try { ws.send(JSON.stringify({ fx: [p.x, p.z] })); } catch (e) {} return; } // 다른 사람이 선 칸으로는 못 들어가요
       if ((ncx !== ocx || ncz !== ocz) && y < 0.5 && P.ball && Math.abs(P.ball.x - ncx) < 0.6 && Math.abs(P.ball.z - ncz) < 0.6) { // 공이 있는 칸: 굴릴 수 있으면 한 칸 밀고, 막혔으면 멈춰요
         const sx = Math.sign(ncx - ocx), sz = Math.sign(ncz - ocz), bx = ncx + sx, bz = ncz + sz;
-        if (!this.cellFree(P, bx, bz, p) && !(Math.abs(P.ball.x - bx) < 0.6 && Math.abs(P.ball.z - bz) < 0.6)) { try { ws.send(JSON.stringify({ fx: [p.x, p.z] })); } catch (e) {} return; }
-        const b = P.ball; b.x = bx; b.z = bz; const l = Math.hypot(sx, sz) || 1; b.vx = sx / l * OB.BALL.push; b.vz = sz / l * OB.BALL.push; b.by = p.id; b.kt = Date.now(); P.ballDirty = true;
+        if (P.ball.goal || (P.ball.lob && P.ball.lob.end > Date.now()) || (!this.cellFree(P, bx, bz, p) && !OB.goalCell(bx, bz) && !(Math.abs(P.ball.x - bx) < 0.6 && Math.abs(P.ball.z - bz) < 0.6))) { try { ws.send(JSON.stringify({ fx: [p.x, p.z] })); } catch (e) {} return; }
+        const b = P.ball; b.x = bx; b.z = bz; const l = Math.hypot(sx, sz) || 1; b.vx = sx / l * OB.BALL.push; b.vz = sz / l * OB.BALL.push; b.by = p.id; b.kt = Date.now(); P.ballDirty = true; this.goalCheck(P);
       }
       if (x !== p.x || z !== p.z || d !== p.d || y !== p.y) { p.x = x; p.z = z; p.d = d; p.y = y; p.moved = true; a.x = x; a.z = z; a.d = d; a.y = y; ws.serializeAttachment(a); if (y < 0.5) this.kickBall(P, p, OB.BALL.push, OB.BALL.touch); } // 몸으로 밀기
       if (typeof o.a !== 'string' && o.h == null) return;
@@ -306,7 +322,7 @@ export class Hub extends DurableObject {
   // 광장 동작(점프·스킬)과 물건 때리기: 동작은 보이는 사람에게, 물건 상태는 광장 모두에게 다음 묶음으로 가요
   action(P, p, o) {
     const now = Date.now();
-    if (typeof o.a === 'string' && OB.ACTIONS.includes(o.a)) { if (now - (p.acT || 0) >= 150) { p.acT = now; (p.ac || (p.ac = [])).push(o.a); if (OB.KICKS.includes(o.a)) this.kickBall(P, p, OB.BALL.kick, OB.BALL.kickRange); } }
+    if (typeof o.a === 'string' && OB.ACTIONS.includes(o.a)) { if (now - (p.acT || 0) >= 150) { p.acT = now; (p.ac || (p.ac = [])).push(o.a); if (OB.KICKS.includes(o.a)) this.lobBall(P, p, OB.BALL.kickRange); } }
     const ob = Number.isInteger(o.h) ? P.objs[o.h] : null;
     if (!ob || !ob.up || now - (p.hitT || 0) < OB.HIT_GAP_MS) return;
     const dx = ob.x - p.x, dz = ob.z - p.z; if (dx * dx + dz * dz > OB.HIT_RANGE * OB.HIT_RANGE) return; // 멀리서 때린 건 무시
