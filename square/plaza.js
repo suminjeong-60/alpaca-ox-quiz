@@ -62,7 +62,7 @@
         if (m.g) for (const id of m.g) { P.others.delete(id); fire('gone', id); }
         if (m.em) for (const [id, k] of m.em) if (id !== P.id) fire('emo', id, k);
         if (m.ch) for (const [id, n, t] of m.ch) { if (id === P.id) fire('chatMine', t); else fire('chat', id, t, n); }
-        if (m.cw) fire('chatWarn', m.cw);
+        if (m.cw) fire('chatWarn', m.cw, m.mu); // mu: 도배 정지가 끝나는 때(ms)
         if (m.fx) { pos[0] = m.fx[0]; pos[1] = m.fx[1]; sent = ''; fire('fix', m.fx[0], m.fx[1]); } // 서버가 자리를 고쳐 줬어요(다른 사람과 겹침·공이 막힘)
         if (m.rooms) { P.rooms = m.rooms; fire('rooms', m.rooms); }
       };

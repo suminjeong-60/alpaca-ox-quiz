@@ -19,6 +19,7 @@ const WORLD = 100;           // 광장 크기: -100 ~ 100
 const PLAZA_MAX = 2000;      // 광장 최대 인원(넘으면 들어오지 못해요)
 // 방 채널(/room): 방장이 한 번 보내면 서버가 방 사람 모두에게 나눠 보내요(나가는 메시지는 무료). 한 방 최대 100명
 // 광장 채팅: 60글자, 1초에 한 번, 10초에 5번까지, 같은 말 되풀이 막기. 대화는 저장하지 않아요(보내고 바로 잊어요).
+const MUTE_N = 5, MUTE_MS = 180000; // 같은 글을 연속 5번 보내면 3분 동안 광장 채팅 정지(12-24 jeong)
 const CHAT_LEN = 60, CHAT_GAP = 1000, CHAT_WIN = 10000, CHAT_IN_WIN = 5, CHAT_ALL = 300;
 // 하루 무료 한도 살피기(추정): Durable Object 요청 = 연결·HTTP 1개 + 들어오는 메시지 20개당 1개. 무료는 하루 10만 개(계정 서버 몫 1만 개를 남겨요).
 // 날짜는 UTC 0시(한국 오전 9시)에 바뀌어요. 80%·90%·100%가 되면 광장·방 사람에게 {q: 퍼센트}를 보내고, 100%부터는 새로 들어오는 사람을 받지 않아요(이미 있는 사람은 계속).
@@ -217,7 +218,7 @@ export class Hub extends DurableObject {
     const P = this.plaza(a.ns);
     if (!P.players.size && P.emptyAt && Date.now() - P.emptyAt > 60000) this.reroll(P); // 비었다가 다시 켜지면 새 자리
     P.emptyAt = 0;
-    const p = { ws, id: a.id, ns: a.ns, x: a.x, z: a.z, d: a.d, y: a.y || 0, info: a.info, seen: new Map(), moved: true, emo: null, room: a.room || null };
+    const p = { ws, u: a.u || '', id: a.id, ns: a.ns, x: a.x, z: a.z, d: a.d, y: a.y || 0, info: a.info, seen: new Map(), moved: true, emo: null, room: a.room || null };
     if (this.cellBusy(P, p.x, p.z, p)) { const [fx, fz] = this.freeNear(P, p.x, p.z, p); p.x = fx; p.z = fz; a.x = fx; a.z = fz; p.fix = 1; } // 들어올 때 자리가 겹치면 가까운 빈칸으로
     P.players.set(p.id, p);
     if (p.room) { P.rooms.set(p.room.c, p.room); P.roomsDirty = true; }
@@ -263,9 +264,10 @@ export class Hub extends DurableObject {
     let p = P.players.get(a.id);
     if (o.j && typeof o.j === 'object') { // 들어오기: 겉모습과 처음 자리
       const info = { n: clean(cleanStr(o.j.n, 12), 12).text || '알파카', sp: cleanStr(o.j.sp, 16), c: cleanStr(o.j.c, 9), h: cleanStr(o.j.h, 24), g: cleanStr(o.j.g, 24), t: cleanStr(o.j.t, 24), lv: clampN(o.j.lv, 0, 99) | 0 };
-      a.info = info; a.x = r1(clampN(o.x, -WORLD, WORLD)); a.z = r1(clampN(o.z, -WORLD, WORLD)); a.d = r1(clampN(o.d, -7, 7));
+      a.info = info; a.u = cleanStr(o.j.u, 40); a.x = r1(clampN(o.x, -WORLD, WORLD)); a.z = r1(clampN(o.z, -WORLD, WORLD)); a.d = r1(clampN(o.d, -7, 7)); // u: 기기·계정 표시(도배 정지를 새로고침해도 이어 가려고). 다른 사람에게는 안 보내요
       ws.serializeAttachment(a);
-      if (p) { p.info = info; p.infoV = (p.infoV || 0) + 1; } else p = this.addPlayer(ws, a);
+      if (p) { p.info = info; p.infoV = (p.infoV || 0) + 1; p.u = a.u; } else p = this.addPlayer(ws, a);
+      { const mu = this.mutes && this.mutes.get(a.u || a.id); if (mu > Date.now()) try { ws.send(JSON.stringify({ cw: 'mute', mu })); } catch (e) {} }
       try { ws.send(JSON.stringify({ w: { id: a.id }, rooms: [...P.rooms.values()], obj: this.objList(P), ball: this.ballMsg(P) })); if (p.fix) { p.fix = 0; ws.send(JSON.stringify({ fx: [p.x, p.z] })); ws.serializeAttachment(a); } } catch (e) {}
       return;
     }
@@ -309,8 +311,12 @@ export class Hub extends DurableObject {
 
   // 광장 채팅: 거른 글을 다음 묶음(0.2초)에 같은 광장 사람들에게 보내요. 300명이 넘으면 보이는 거리 안 사람에게만.
   chat(P, p, text) {
-    const now = Date.now(), c = p.chat || (p.chat = { last: 0, win: [], prev: '', rep: 0 });
+    const now = Date.now(), c = p.chat || (p.chat = { last: 0, win: [], prev: '', rep: 0, sk: '', sn: 0 });
     const r = clean(text, CHAT_LEN); if (!r.text) return;
+    const mk = p.u || p.id, mu = (this.mutes && this.mutes.get(mk)) || 0;
+    if (mu > now) { try { p.ws.send(JSON.stringify({ cw: 'mute', mu })); } catch (e) {} return; } // 도배 정지 중(3분)
+    const nk = r.text.toLowerCase().replace(/[\s\p{P}]/gu, '') || r.text; c.sn = nk === c.sk ? c.sn + 1 : 1; c.sk = nk; // 같은 글(띄어쓰기·문장부호만 다른 것 포함) 연속 횟수, 버려진 글도 세요
+    if (c.sn >= MUTE_N) { c.sn = 0; const until = now + MUTE_MS; (this.mutes || (this.mutes = new Map())).set(mk, until); if (this.mutes.size > 5000) for (const [k, v] of this.mutes) if (v < now) this.mutes.delete(k); try { p.ws.send(JSON.stringify({ cw: 'mute', mu: until })); } catch (e) {} this.stat.chatMute = (this.stat.chatMute || 0) + 1; return; }
     const why = now - c.last < CHAT_GAP ? 'fast' : (c.win = c.win.filter(t => now - t < CHAT_WIN)).length >= CHAT_IN_WIN ? 'many' : (r.text === c.prev && ++c.rep >= 2 && now - c.last < 30000) ? 'same' : '';
     if (why) { try { p.ws.send(JSON.stringify({ cw: why })); } catch (e) {} this.stat.chatDrop = (this.stat.chatDrop || 0) + 1; return; }
     if (r.text !== c.prev) c.rep = 0;
