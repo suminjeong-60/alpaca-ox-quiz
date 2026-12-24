@@ -47,6 +47,12 @@ const R = Math.random().toString(36).slice(2, 7);
   r = await call('title', { id: 't2' }, A); check(r._status === 400 && r.error === 'locked', '얻지 않은 칭호는 못 닮');
   r = await call('achievements', null, A); check(r.title === 't1', '지금 쓰는 칭호 저장');
   r = await call('buy', { kind: 'pet', id: 'snake' }, A); check(r._status === 200 && r.paid === 0, '베타: 안 열린 캐릭터도 무료로 살 수 있음');
+  // 하루 1등 상한(지금까지 오늘 1등 6번)
+  for (let i = 7; i <= Q.WIN_DAY_MAX + 3; i++) last = await call('result', { qv: 1, gid: 'w' + i + R, place: 1, alive: true, xp: 10 }, A);
+  r = await call('quests', null, A); const wq = r.perm.find(p => p.id === 'win');
+  check(r.winsToday === Q.WIN_DAY_MAX && wq.n === Q.WIN_DAY_MAX && last.quest.gain.capped && last.quest.gain.games === 1, `하루 1등은 ${Q.WIN_DAY_MAX}번까지만 퀘스트·업적에 셈(판 수는 계속 셈)`, JSON.stringify({ wt: r.winsToday, n: wq.n, g: last.quest.gain }));
+  check(last.me.wins >= Q.WIN_DAY_MAX + 3, '계정의 1등 기록은 그대로 다 셈');
+  r = await call('achievements', null, A); check(r.allTitles.find(t => t.id === 't6').border === '#ffd34d', '신의 칭호는 금색 테두리');
   r = await call('delete', { password: 'pw123456' }, A); check(r._status === 200, '탈퇴하면 퀘스트 기록도 같이 지움');
   console.log(fail ? `\n${fail}개 실패` : '\n모두 통과'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

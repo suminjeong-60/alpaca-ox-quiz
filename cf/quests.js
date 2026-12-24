@@ -5,15 +5,18 @@
 // 세는 값(st): games 판, wins 1등(팀전 승 포함), top3 3등 안, correct 맞힌 문제, survive 끝까지 생존, box 연 상자, push 밀기 성공, teamwin 팀전 승, lv 레벨, days 논 날
 export const STAT_KEYS = ['games', 'wins', 'top3', 'correct', 'survive', 'box', 'push', 'teamwin', 'days'];
 export const PER_GAME_MAX = { correct: 25, box: 20, push: 40 }; // 한 판에 셀 수 있는 최대(기기가 보낸 값을 여기서 잘라요)
+// 하루(한국 날짜)에 퀘스트·업적으로 세는 1등 수 상한. 한 판이 6~8분이라 40번 1등 하려면 쉬지 않고 이겨도 5시간쯤 걸려서 정직한 사람은 거의 안 걸려요.
+// 고친 기기로 1분마다 '1등'을 보내도 하루 40번까지만 세져서, 신의(1등 1,500번)는 최소 38일 걸려요. 계정의 판·1등 기록(users)과 판 코인은 그대로 받아요.
+export const WIN_DAY_MAX = 40;
 
-// 칭호: 닉네임 앞에 붙는 말과 색(화면은 두꺼운 반짝이는 테두리로)
+// 칭호: 닉네임 앞에 붙는 말과 글씨 색(화면은 두꺼운 반짝이는 테두리로, border 가 있으면 그 색 테두리)
 export const TITLES = [
   { id: 't1', name: '똑똑한', color: '#ffffff' },
   { id: 't2', name: '영리한', color: '#ffd84a' },
   { id: 't3', name: '천재', color: '#3fcf6a' },
   { id: 't4', name: '도사', color: '#3f8cff' },
   { id: 't5', name: '박사', color: '#a35cff' },
-  { id: 't6', name: '신의', color: '#ff3b3b' },
+  { id: 't6', name: '신의', color: '#ff3b3b', border: '#ffd34d' }, // 신의는 금색 테두리(jeong 결정)
 ]; // 검정(#111111)은 아직 칭호가 없어요(jeong 확인 전)
 
 export const DAILY = [ // 오늘 퀘스트 후보

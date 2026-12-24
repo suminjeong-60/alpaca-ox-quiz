@@ -104,14 +104,14 @@ export class Acct extends DurableObject {
     const perm = Q.PERM.map(p => { const n = q.S[p.k] || 0; const steps = p.steps.map(([need, coins]) => { const done = n >= need, claimed = ck.has('p:' + p.id + ':' + need); return { id: 'p:' + p.id + ':' + need, need, coins, done, claimed, ready: done && !claimed }; });
       return { id: p.id, name: p.name, k: p.k, n, steps, next: (steps.find(x => !x.claimed) || null) }; });
     const ready = daily.filter(x => x.ready).length + perm.reduce((a, p) => a + p.steps.filter(x => x.ready).length, 0);
-    return { day: q.day, resetAt, daily, perm, ready, glow: ready > 0 };
+    return { day: q.day, resetAt, daily, perm, ready, glow: ready > 0, winsToday: q.D.wins || 0, winDayMax: Q.WIN_DAY_MAX };
   }
   unlockedPets(u) { const s = new Set(['alpaca', u.pet]); for (const id of this.owned(u, 'unlock')) s.add(id); for (const id of this.owned(u, 'pet')) s.add(id); return [...s]; }
   achView(u, q) {
     const done = this.owned(u, 'ach'), titles = this.owned(u, 'title');
     const list = Q.ACH.map(a => { const prog = {}; for (const k in a.need) prog[k] = Math.min(a.need[k], q.S[k] || 0);
       const t = a.kind === 'title' ? Q.TITLES.find(x => x.id === a.reward) : null;
-      return { id: a.id, kind: a.kind, reward: a.reward, name: t ? t.name : a.reward, color: t ? t.color : undefined, need: a.need, prog, done: done.has(a.id) }; });
+      return { id: a.id, kind: a.kind, reward: a.reward, name: t ? t.name : a.reward, color: t ? t.color : undefined, border: t ? t.border : undefined, need: a.need, prog, done: done.has(a.id) }; });
     return { list, titles: Q.TITLES.filter(t => titles.has(t.id)), allTitles: Q.TITLES, title: q.title && titles.has(q.title) ? q.title : '', unlocked: this.unlockedPets(u), lock: !!(this.env && this.env.ACH_LOCK === '1'), stats: q.S };
   }
   one(q, ...a) { const r = this.sql.exec(q, ...a).toArray(); return r[0] || null; }
@@ -265,6 +265,7 @@ export class Acct extends DurableObject {
       if (b.qv === 1) { // 시험판: 퀘스트·업적 진행도 같이 세요(웹판은 qv 를 안 보내서 그대로)
         const u2 = this.one('SELECT * FROM users WHERE id = ?', u.id), q = this.qs(u2), g = Q.gainOf(b);
         if (q.rowDay !== q.day) q.S.days = (q.S.days || 0) + 1;
+        if (g.wins && (q.D.wins || 0) >= Q.WIN_DAY_MAX) { g.wins = 0; g.teamwin = 0; g.capped = true; } // 오늘 1등 상한을 넘으면 퀘스트·업적에는 안 셈
         for (const k in g) { q.S[k] = (q.S[k] || 0) + g[k]; q.D[k] = (q.D[k] || 0) + g[k]; }
         q.S.lv = C.lvOf(u2.xp); this.qSave(u2, q);
         const newAch = this.achCheck(u2, q), v = this.questView(u2, q);
