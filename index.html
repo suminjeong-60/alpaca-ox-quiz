@@ -465,7 +465,7 @@ body.spec #keys{display:none}
 @media (max-aspect-ratio:4/5){#lbDock{width:min(270px,68%)}.selBtn{white-space:nowrap;font-size:15px}}
 
 /* 12-24: 방 화면 — 캐릭터 선택은 버튼(누르면 창), 색 변경과 가방 사이 채팅 */
-#rRoom .rSide #rSelBtn{flex:0 0 auto;min-height:40px}
+#rRoom .rSide #rSelBtn{flex:0 0 auto;min-height:40px;position:relative;z-index:1}#rRoom .rSide .rChat{z-index:1}
 #rRoom .rSide .rSel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,94vw);max-height:84vh;max-height:84dvh;z-index:30;box-shadow:0 10px 40px rgba(0,0,0,.3);padding:44px 10px 10px;overflow-y:auto}
 #rRoom .rSide .rSel.hide{display:none}#rRoom .rSide .rSel h3{position:absolute;top:12px;left:14px;font-size:18px}#rRoom .rSide .rSel .rx{position:absolute;top:6px;right:6px}
 #rRoom .rSide .rChat{flex:0.9 1 0;min-height:96px;background:#fff8ec;border-radius:14px;padding:5px;display:flex;flex-direction:column;gap:4px;position:relative}
@@ -609,7 +609,7 @@ body.spec #keys{display:none}
     <li>친구와 함께: 방을 만들고 방 코드나 링크를 보내면 친구가 들어와요. 공개 방은 방 찾기에서 바로, 비공개 방은 암호를 알아야 들어와요.</li>
     <li>폰에서는 조이스틱을 살짝 밀면 방향만 바뀌고, 끝까지 밀면 움직여요. 탈락하면 살아 있는 캐릭터를 골라 따라 볼 수 있어요.</li>
   </ul>
-  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 18:10</p>
+  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 18:15</p>
   </div>
 </div>
 
@@ -645,11 +645,11 @@ body.spec #keys{display:none}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="desk.js?v=12-24-1810"></script>
+<script src="desk.js?v=12-24-1815"></script>
 <script src="props/props.js?v=1"></script>
 <script src="square/plaza.js?v=2"></script>
 <script src="square/room.js?v=1"></script>
-<script src="walk.js?v=12-24-1810"></script>
-<script src="game.js?v=12-24-1810"></script>
+<script src="walk.js?v=12-24-1815"></script>
+<script src="game.js?v=12-24-1815"></script>
 </body>
 </html>
