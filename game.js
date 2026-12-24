@@ -436,20 +436,64 @@ function arenaTex(k) {
   return (arenaTexs[k] = t);
 }
 const arenaGrounds = {};
-function arenaGround(k) { // 배경 그림 아래쪽 땅의 색을 뽑아, 그 색들로 부드러운 얼룩과 잔무늬를 그린 바닥 타일(이음선 없이 반복)
-  if (arenaGrounds[k]) return arenaGrounds[k]; const t = arenaTex(k), im = t && t.ok && t.image; if (!im || !im.width) return null;
-  let px = []; try { const s = document.createElement('canvas'); s.width = 32; s.height = 8; const sg = s.getContext('2d'); sg.drawImage(im, 0, Math.floor(im.height * 0.78), im.width, Math.ceil(im.height * 0.22), 0, 0, 32, 8); const D = sg.getImageData(0, 0, 32, 8).data; for (let i = 0; i < D.length; i += 4) px.push([D[i], D[i + 1], D[i + 2]]); } catch (e) { return null; }
-  if (!px.length) return null; px.sort((p, q) => (p[0] * 3 + p[1] * 6 + p[2]) - (q[0] * 3 + q[1] * 6 + q[2]));
-  const at = f => px[Math.min(px.length - 1, Math.floor(px.length * f))], css = (p, a) => `rgba(${p[0]},${p[1]},${p[2]},${a})`, pal = [0.2, 0.35, 0.65, 0.8].map(at);
-  let sd = 7; for (const ch of k) sd = (sd * 31 + ch.charCodeAt(0)) % 2147483647; const R = () => (sd = sd * 16807 % 2147483647) / 2147483647; // 경기장마다 늘 같은 무늬
+function floorPaint(g, k, N, R) { // 경기장마다 그 장소 바닥 무늬를 또렷하게 그려요(타일 가장자리를 넘는 건 반대편에도 그려 이어져요)
+  const W9 = f => { for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) { g.save(); g.translate(ox, oy); f(); g.restore(); } };
+  const rr = (a, b) => a + R() * (b - a), pick = a => a[Math.floor(R() * a.length)];
+  const fill = c => { g.fillStyle = c; g.fillRect(0, 0, N, N); };
+  const blob = (x, y, rx, ry, rot, c, edge) => W9(() => { g.save(); g.translate(x, y); g.rotate(rot); g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7); g.fillStyle = c; g.fill(); if (edge) { g.lineWidth = 2; g.strokeStyle = edge; g.stroke(); } g.restore(); });
+  const stone = (x, y, s, c, dk, hi) => { const rot = rr(0, 3); blob(x, y + s * 0.12, s, s * 0.7, rot, dk); blob(x, y, s, s * 0.7, rot, c); blob(x - s * 0.25, y - s * 0.2, s * 0.45, s * 0.22, rot, hi); };
+  const leaf = (x, y, s, c, vein) => W9(() => { g.save(); g.translate(x, y); g.rotate(rr(0, 6.3)); g.beginPath(); g.moveTo(-s, 0); g.quadraticCurveTo(0, -s * 0.6, s, 0); g.quadraticCurveTo(0, s * 0.6, -s, 0); g.fillStyle = c; g.fill(); g.strokeStyle = vein; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-s * 0.9, 0); g.lineTo(s * 0.85, 0); g.stroke(); g.restore(); });
+  const tuft = (x, y, s, c) => W9(() => { g.strokeStyle = c; g.lineWidth = 2.2; g.lineCap = 'round'; for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(x + i * s * 0.18, y); g.quadraticCurveTo(x + i * s * 0.3, y - s * 0.5, x + i * s * 0.55, y - s * (0.8 + 0.2 * (2 - Math.abs(i)) / 2)); g.stroke(); } });
+  const shell = (x, y, s, c, ln) => W9(() => { g.save(); g.translate(x, y); g.rotate(rr(-0.6, 0.6)); g.beginPath(); g.moveTo(0, s * 0.55); g.arc(0, 0, s, Math.PI * 1.08, Math.PI * 1.92); g.closePath(); g.fillStyle = c; g.fill(); g.strokeStyle = ln; g.lineWidth = 1.5; for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(0, s * 0.5); g.lineTo(Math.sin(i * 0.33) * s * 0.95, -Math.cos(i * 0.33) * s * 0.9); g.stroke(); } g.restore(); });
+  const star = (x, y, s, c, dk) => W9(() => { g.save(); g.translate(x, y); g.rotate(rr(0, 6.3)); g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? s * 0.45 : s; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fillStyle = c; g.fill(); g.strokeStyle = dk; g.lineWidth = 1.5; g.stroke(); g.restore(); });
+  const ripples = (c, hi, n, amp) => W9(() => { g.lineCap = 'round'; for (let i = 0; i < n; i++) { const y0 = i * N / n + rr(-6, 6), x0 = rr(0, N), len = rr(N * 0.25, N * 0.6), ph = rr(0, 6); for (const [col, dy, lw] of [[c, 0, 3.2], [hi, -3, 1.6]]) { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); for (let x = 0; x <= len; x += 6) g.lineTo(x0 + x, y0 + dy + Math.sin(x / 26 + ph) * amp); g.stroke(); } } });
+  const dots = (n, cols, r0, r1) => { for (let i = 0; i < n; i++) { const x = rr(0, N), y = rr(0, N), r = rr(r0, r1), c = pick(cols); W9(() => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }); } };
+  const crystal = (x, y, s, c, hi, dk) => W9(() => { g.save(); g.translate(x, y); g.rotate(rr(-0.5, 0.5)); for (const [dx, sc] of [[-s * 0.45, 0.7], [s * 0.4, 0.6], [0, 1]]) { const w = s * 0.32 * sc, h = s * 1.1 * sc; g.beginPath(); g.moveTo(dx - w, 0); g.lineTo(dx - w, -h * 0.7); g.lineTo(dx, -h); g.lineTo(dx + w, -h * 0.7); g.lineTo(dx + w, 0); g.closePath(); g.fillStyle = c; g.fill(); g.strokeStyle = dk; g.lineWidth = 1.5; g.stroke(); g.beginPath(); g.moveTo(dx, -h); g.lineTo(dx, 0); g.lineTo(dx - w, 0); g.lineTo(dx - w, -h * 0.7); g.closePath(); g.fillStyle = hi; g.fill(); } g.restore(); });
+  if (k === 'jungle') {
+    fill('#6aa944'); for (let i = 0; i < 14; i++) blob(rr(0, N), rr(0, N), rr(30, 60), rr(20, 40), rr(0, 3), pick(['#5c9a3a', '#78b84c', '#82c056']));
+    for (let i = 0; i < 9; i++) blob(rr(0, N), rr(0, N), rr(22, 40), rr(14, 26), rr(0, 3), '#8fcf5a', '#4f8a33');
+    for (let i = 0; i < 5; i++) stone(rr(0, N), rr(0, N), rr(14, 24), '#b7ad9a', '#7d7466', '#d8d0c0');
+    for (let i = 0; i < 26; i++) leaf(rr(0, N), rr(0, N), rr(13, 22), pick(['#e9a33b', '#d9772e', '#c9b23d', '#4f9a35', '#3f8a30']), 'rgba(60,40,20,.45)');
+    for (let i = 0; i < 60; i++) tuft(rr(0, N), rr(0, N), rr(10, 18), pick(['#3f7f2b', '#4c9233', '#9bd36a']));
+  } else if (k === 'sea') {
+    fill('#86cbd6'); for (let i = 0; i < 12; i++) blob(rr(0, N), rr(0, N), rr(30, 70), rr(20, 40), rr(0, 3), pick(['#7cc2cf', '#93d4dd']));
+    ripples('#6fb3c2', '#b8e9ee', 14, 5);
+    dots(60, ['#a9dde4', '#6aa9b7', '#d8f1f2'], 2, 4.5);
+    for (let i = 0; i < 9; i++) shell(rr(0, N), rr(0, N), rr(13, 19), pick(['#f7c9d2', '#fbe6cf', '#f3b0c2']), 'rgba(160,90,110,.55)');
+    for (let i = 0; i < 4; i++) star(rr(0, N), rr(0, N), rr(13, 18), pick(['#f6c548', '#f08a6b']), 'rgba(150,80,40,.6)');
+    for (let i = 0; i < 5; i++) stone(rr(0, N), rr(0, N), rr(8, 14), '#9bb6c9', '#6d879b', '#c9dbe6');
+  } else if (k === 'desert') {
+    fill('#f0b574'); for (let i = 0; i < 10; i++) blob(rr(0, N), rr(0, N), rr(40, 80), rr(25, 45), rr(0, 3), pick(['#eda968', '#f5c184']));
+    ripples('#d9934f', '#fbd29b', 18, 6);
+    dots(70, ['#d58b4a', '#fbd8a6'], 1.5, 3);
+    for (let i = 0; i < 6; i++) stone(rr(0, N), rr(0, N), rr(7, 13), '#d38a55', '#a7643a', '#eeb187');
+  } else if (k === 'cave') {
+    fill('#5d5480'); const S = 128 / 1.5; for (let y = 0; y < N; y += S) for (let x = 0; x < N; x += S) { const cx = x + S / 2 + rr(-8, 8), cy = y + S / 2 + rr(-8, 8); blob(cx, cy + 3, S * 0.48, S * 0.42, rr(-0.3, 0.3), '#564d74'); blob(cx, cy, S * 0.46, S * 0.4, rr(-0.3, 0.3), pick(['#8b80ad', '#968bb8', '#8379a6'])); blob(cx - 8, cy - 8, S * 0.2, S * 0.1, 0.3, 'rgba(255,255,255,.16)'); }
+    for (let i = 0; i < 7; i++) crystal(rr(0, N), rr(0, N), rr(20, 32), pick(['#c9a4f2', '#a9c8f5', '#e3b6f0']), 'rgba(255,255,255,.45)', 'rgba(70,50,110,.7)');
+    dots(40, ['#d9c8ff', '#a3f0ff'], 1, 2.2);
+  } else if (k === 'beach') {
+    fill('#f4dcac'); for (let i = 0; i < 10; i++) blob(rr(0, N), rr(0, N), rr(40, 80), rr(25, 45), rr(0, 3), pick(['#f0d39e', '#f8e5bd']));
+    ripples('#e4c48c', '#fff1d2', 8, 4);
+    dots(120, ['#e2c18a', '#fff6e0', '#d6b37a'], 1.2, 2.6);
+    for (let i = 0; i < 10; i++) shell(rr(0, N), rr(0, N), rr(12, 18), pick(['#fbe6cf', '#f7c9d2', '#ffffff']), 'rgba(170,120,90,.55)');
+    for (let i = 0; i < 4; i++) star(rr(0, N), rr(0, N), rr(13, 18), pick(['#f39a5b', '#f6c548']), 'rgba(150,80,40,.6)');
+    for (let i = 0; i < 4; i++) stone(rr(0, N), rr(0, N), rr(7, 12), '#c9c3b8', '#948d82', '#ebe6dc');
+  } else if (k === 'gate') {
+    fill('#9d9180'); const S = 64, H2 = 48; for (let r = 0; r * H2 < N; r++) { const off = r % 2 ? S / 2 : 0; for (let x = -S; x < N + S; x += S) { const x0 = x + off + 3, y0 = r * H2 + 3, c = pick(['#d8ccb6', '#cfc2aa', '#e0d5c1', '#c8bba3']); W9(() => { g.fillStyle = '#8c8070'; g.fillRect(x0, y0 + 3, S - 6, H2 - 6); g.fillStyle = c; g.fillRect(x0, y0, S - 6, H2 - 7); g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(x0, y0, S - 6, 4); }); } }
+    dots(80, ['rgba(120,105,85,.35)', 'rgba(255,255,255,.3)'], 1, 2.4);
+  } else if (k === 'cyber') {
+    fill('#2f2d52'); const S = 64; for (let y = 0; y < N; y += S) for (let x = 0; x < N; x += S) { g.fillStyle = pick(['#37355f', '#33315a', '#3c3a66']); g.fillRect(x + 3, y + 3, S - 6, S - 6); g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(x + 3, y + 3, S - 6, 6); }
+    for (const [col, step] of [['#ff6fd8', S * 2], ['#5ff1ff', S * 4]]) { g.strokeStyle = col; g.lineWidth = 3; g.shadowColor = col; g.shadowBlur = 10; for (let p = 0; p <= N; p += step) { g.beginPath(); g.moveTo(p, 0); g.lineTo(p, N); g.stroke(); g.beginPath(); g.moveTo(0, p); g.lineTo(N, p); g.stroke(); } }
+    g.shadowBlur = 8; for (let i = 0; i < 14; i++) { const x = Math.floor(rr(0, 8)) * S + S / 2, y = Math.floor(rr(0, 8)) * S + S / 2, c = pick(['#ff6fd8', '#5ff1ff', '#ffd36b']); g.shadowColor = c; g.fillStyle = c; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); } g.shadowBlur = 0;
+  } else return false;
+  return true;
+}
+function arenaGround(k) { // 경기장 둘레 바닥 타일: 그 장소 무늬를 그린 그림 한 장을 이어 깔아요(3D 물건 없음)
+  if (arenaGrounds[k]) return arenaGrounds[k];
   const N = 512, c = document.createElement('canvas'); c.width = c.height = N; const g2 = c.getContext('2d'); if (!g2) return null;
-  const dot = (x, y, r, col) => { g2.fillStyle = col; for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) { g2.beginPath(); g2.arc(x + ox, y + oy, r, 0, 7); g2.fill(); } }; // 가장자리를 넘으면 반대편에도 그려 타일이 이어져요
-  g2.fillStyle = css(at(0.5), 1); g2.fillRect(0, 0, N, N);
-  try { g2.filter = 'blur(18px)'; } catch (e) {}
-  for (let i = 0; i < 70; i++) dot(R() * N, R() * N, 30 + R() * 60, css(pal[i % 4], 0.3));
-  try { g2.filter = 'none'; } catch (e) {}
-  for (let i = 0; i < 700; i++) dot(R() * N, R() * N, 1 + R() * 2.2, css(R() < 0.5 ? pal[0] : pal[3], 0.5));
-  const T = new THREE.CanvasTexture(c); T.wrapS = T.wrapT = THREE.RepeatWrapping; T.repeat.set(60, 60); T.anisotropy = 4; T.needsUpdate = true;
+  let sd = 7; for (const ch of k) sd = (sd * 31 + ch.charCodeAt(0)) % 2147483647; const R = () => (sd = sd * 16807 % 2147483647) / 2147483647; // 경기장마다 늘 같은 무늬
+  try { if (!floorPaint(g2, k, N, R)) return null; } catch (e) { return null; }
+  const T = new THREE.CanvasTexture(c); T.wrapS = T.wrapT = THREE.RepeatWrapping; T.repeat.set(60, 60); T.anisotropy = 8; T.needsUpdate = true;
   return (arenaGrounds[k] = T);
 }
 const pm = n => (window.OXProps && OXProps.make(n)) || null; // 소품 3D 모델(아직 안 읽혔으면 null → 예전 도형)
@@ -3863,7 +3907,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 19:05', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 19:20', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
