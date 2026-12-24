@@ -132,6 +132,7 @@ i.rep{width:34px;height:34px;border-radius:50%;display:inline-grid;place-items:c
 #emoBar.hide{display:none}
 #emoBar button{width:50px;height:58px;padding:2px 0;font-size:24px;line-height:1;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center}
 #emoBar small{font:11px Jua,sans-serif;margin-top:3px;color:#5a4f6b}
+#snowB{position:absolute;right:18px;bottom:30px;width:104px;height:104px;border-radius:50%;background:linear-gradient(#e9f7ff,#9fd8ff);border:3px solid #fff;font-size:20px;line-height:1.15;pointer-events:auto;z-index:25;box-shadow:0 6px 16px rgba(40,90,140,.35)}#snowB.cd{filter:grayscale(.7);opacity:.7}@media (max-width:700px),(max-height:500px){#snowB{right:14px;bottom:14px;width:84px;height:84px;font-size:16px}}
 #revBox{position:absolute;left:50%;transform:translateX(-50%);bottom:74px;z-index:30;display:flex;flex-direction:column;align-items:center;gap:6px;background:rgba(255,253,248,.97);border:3px solid #ffd34d;border-radius:20px;padding:12px 16px;pointer-events:auto;max-width:92vw;box-shadow:0 8px 24px rgba(0,0,0,.25);animation:revIn .35s ease-out}#revBox b{font-size:20px;color:#5b3fd1}#revBox small{font-size:13px;color:#6b6475;text-align:center}#revBox .revB{display:flex;gap:8px}#revGo{background:linear-gradient(#ffe066,#ffc928);font-size:17px;padding:8px 16px}#revGo:disabled{filter:grayscale(1);opacity:.6}#revNo{font-size:14px}@keyframes revIn{from{transform:translate(-50%,20px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
 #specBar{position:absolute;left:50%;transform:translateX(-50%);bottom:14px;display:flex;align-items:center;gap:6px;background:rgba(255,253,248,.95);border-radius:18px;padding:6px 8px;pointer-events:auto;max-width:94vw}
 #specBar button{padding:8px 12px;font-size:16px}
@@ -699,7 +700,7 @@ body.podOn #hud{display:none}
     <li>친구와 함께: 방을 만들고 방 코드나 링크를 보내면 친구가 들어와요. 공개 방은 방 찾기에서 바로, 비공개 방은 암호를 알아야 들어와요.</li>
     <li>폰에서는 조이스틱을 살짝 밀면 방향만 바뀌고, 끝까지 밀면 움직여요. 탈락하면 살아 있는 캐릭터를 골라 따라 볼 수 있어요.</li>
   </ul>
-  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 22:50</p>
+  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 23:40</p>
   </div>
 </div>
 
@@ -710,6 +711,7 @@ body.podOn #hud{display:none}
   <div id="banner"></div>
   <div id="tools"><button id="fsBtn2">전체화면</button><button id="iceBtn" class="hide" style="background:#bfeeff">얼음 카드 쓰기</button><button id="cam">시점 바꾸기</button><button id="spd" class="hide">빠르게 ×3</button><button id="quit" class="hide">대기실로</button><button id="toWait" class="hide" style="background:#ffe08a">대기실로 가기</button><button id="forceEnd" class="hide" style="background:#ffc2c2">강제 퇴장</button></div>
   <div id="joy" class="hide" aria-label="이동 조이스틱"><div id="knob"></div></div>
+  <button id="snowB" class="hide" aria-label="눈덩이 던지기">❄️<br>눈덩이</button>
   <button id="kick" class="hide">뒷발<br>차기</button>
   <button id="spit" class="hide">침<br>뱉기</button>
   <button id="jumpB" class="hide">점프</button>
@@ -739,12 +741,12 @@ body.podOn #hud{display:none}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="preview/desk.js?v=12-24-2250"></script>
+<script src="preview/desk.js?v=12-24-2340"></script>
 <script src="props/props.js?v=1"></script>
 <script src="square/plaza.js?v=3"></script>
 <script src="square/room.js?v=1"></script>
 <script src="lod2.js?v=2" async></script>
-<script src="preview/walk.js?v=12-24-2250"></script>
-<script src="preview/game.js?v=12-24-2250"></script>
+<script src="preview/walk.js?v=12-24-2340"></script>
+<script src="preview/game.js?v=12-24-2340"></script>
 </body>
 </html>
