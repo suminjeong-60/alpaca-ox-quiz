@@ -2924,6 +2924,20 @@ canvas.addEventListener('pointerdown', ev => { // 탈락했으면 누른 알파�
   for (const e of ents) { if (!e.alive || !e.mesh.root.visible || e.under) continue; v.set(e.rx, e.mesh.root.position.y + 0.6 * (e.size > 1 ? 2.7 : 1), e.rz).project(camera); if (v.z > 1) continue; const d = Math.hypot((v.x + 1) / 2 * r.width - x, (1 - v.y) / 2 * r.height - y); if (d < bd) { bd = d; best = e; } }
   if (best) { specE = best; specUI(); }
 });
+let lobTap = null; // 로비: 다른 사람 캐릭터를 짧게 누르면 정보 창과 친구 요청(12-24 jeong). 끌면 시점 돌리기라 짧게 누를 때만
+canvas.addEventListener('pointerdown', ev => { lobTap = phase === 'lobby' ? { x: ev.clientX, y: ev.clientY, t: performance.now() } : null; });
+canvas.addEventListener('pointerup', ev => { const s = lobTap; lobTap = null; if (!s || phase !== 'lobby' || !me || view !== 'main') return; if (performance.now() - s.t > 350 || Math.hypot(ev.clientX - s.x, ev.clientY - s.y) > 10) return; lobbyPick(ev.clientX, ev.clientY); });
+function lobbyPick(cx, cy) { // 누른 곳에서 가장 가까운 사람(광장에 있는 사람만, AI·나는 빼고)
+  const r = canvas.getBoundingClientRect(), x = cx - r.left, y = cy - r.top, v = new THREE.Vector3(); let best = null, bd = Math.max(40, r.width * 0.05);
+  for (const e of ents) { if (e === me || !e.pz || !e.mesh.root.visible) continue; v.set(e.rx, e.mesh.root.position.y + 0.6, e.rz).project(camera); if (v.z > 1) continue; const d = Math.hypot((v.x + 1) / 2 * r.width - x, (1 - v.y) / 2 * r.height - y); if (d < bd) { bd = d; best = e; } }
+  if (best) openPzSeat(best); return best; }
+function openPzSeat(e) { // 방의 칸 창을 같이 써요: 레벨·닉네임·대표캐릭터와 친구 요청(강제퇴장 없음)
+  const p = { name: e.name, ak: e.ak || '', lv: e.lv }, sp = cleanSp(e.sp); seatK = '';
+  $('seatName').textContent = p.name; $('seatPic').innerHTML = SP_ICON[sp] ? `<img src="${SP_ICON[sp]}" alt="${esc(SPECIES[sp].n)}">` : SPECIES[sp].i;
+  $('seatLv').textContent = 'Lv ' + cleanLv(p.lv); $('seatNick').textContent = p.name; $('seatSp').textContent = '대표 캐릭터 · ' + SPECIES[sp].n;
+  $('seatInfo').classList.remove('hide'); $('seatInfoB').classList.add('hide'); $('seatKick').classList.add('hide');
+  const fb = $('seatFr'); fb.classList.remove('hide'); fb.textContent = frIs(p) ? '친구예요' : frSentTo(p) ? '요청 보냄' : '친구 요청'; fb.disabled = frIs(p) || !!frSentTo(p); fb.onclick = () => friendReq(p);
+  $('mSeat').classList.remove('hide'); }
 canvas.addEventListener('pointerdown', ev => { // 화면에서 알파카를 눌러 고르기
   if (!myCard || !me || !me.alive || (phase !== 'read' && phase !== 'answer' && phase !== 'cards') || (CARDS[myCard] && CARDS[myCard].dead)) return;
   const r = canvas.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top, v = new THREE.Vector3();
@@ -3419,14 +3433,14 @@ const CF_BASE = () => /\.workers\.dev$/.test(location.hostname) ? location.origi
 const PZ_URL = () => window.__oxPlazaUrl !== undefined ? window.__oxPlazaUrl : CF_BASE();
 const pzOn = () => !!(PZ && PZ.ok);
 const pzBusy = () => !$('lbPop').classList.contains('hide') || document.activeElement === $('chatIn') || !$('mShop').classList.contains('hide') || !$('mBag').classList.contains('hide') || !$('mRoom').classList.contains('hide') || !$('mSet').classList.contains('hide');
-function pzMe() { return { n: myName(), sp: cleanSp(P.sp), c: myColor(), h: P.hat, g: P.gl, t: P.ti, lv: myLv(), u: P.uid || '' }; } // u: 도배 정지를 새로고침해도 이어 가려고(서버는 다른 사람에게 안 보내요)
+function pzMe() { return { n: myName(), sp: cleanSp(P.sp), c: myColor(), h: P.hat, g: P.gl, t: P.ti, lv: myLv(), u: P.uid || '', ak: acctNick() }; } // u: 도배 정지를 새로고침해도 이어 가려고(서버는 다른 사람에게 안 보내요)
 function pzWant() {
   const want = phase === 'lobby' && !inClaude && !!PZ_URL() && !!window.AoxPlaza && !!me;
   if (want && !PZ) {
     if (pzPos) { setOcc(me, -1); me.gx = pzPos[0]; me.gy = pzPos[1]; me.rx = wx(me.gx); me.rz = wz(me.gy); setOcc(me, me.id); } else { const sx = Math.max(1, Math.min(W - 2, 11 + Math.round((Math.random() - 0.5) * 8))), sy = Math.max(1, Math.min(H - 2, 6 + Math.round((Math.random() - 0.5) * 6))); setOcc(me, -1); me.gx = sx; me.gy = sy; me.rx = wx(sx); me.rz = wz(sy); setOcc(me, me.id); } // 광장에서는 사람마다 다른 자리에서 시작
     try {
       PZ = window.AoxPlaza.connect({ url: PZ_URL(), ns: 'aox1' + NET_TAG, me: pzMe(), x: me.gx, z: me.gy, d: Math.atan2(me.fx, me.fy), on: {
-        add: (id, info, x, z, d, y) => pzAdd(id, info, x, z, d, y), move: (id, x, z, d, y) => pzMove(id, x, z, d, false, y), act: (id, k) => pzActOf(pzSlot(id), k), obj: (i, hp, up, by, x, z) => pzObjSet(i, hp, up, by, x, z), ball: (x, z, vx, vz) => pzBallSet(x, z, vx, vz), fix: (x, z) => pzFix(x, z), emo: (id, k) => { const e = pzSlot(id), n = parseInt(k, 10); if (e && phase === 'lobby' && EMOS[n]) { e.emoK = n; e.emoT = 3; } }, quota: (p, full) => pzQuota(p, full), gone: id => pzGone(id), chat: (id, t, n) => { const e = pzSlot(id); chatAdd(n || (e && e.name) || '광장 친구', cleanChat(t)); chatSay(e, cleanChat(t)); }, chatMine: t => { chatAdd(myName(), cleanChat(t)); chatSay(me, cleanChat(t)); }, chatWarn: (w, mu) => { if (w === 'mute' && mu) muteSet(+mu); }, chatWarn: w => chatAdd('알림', w === 'fast' ? '조금 천천히 보내 주세요.' : w === 'many' ? '너무 자주 보냈어요. 잠깐 쉬었다 보내 주세요.' : '같은 말은 그만 보내 주세요.'),
+        add: (id, info, x, z, d, y) => pzAdd(id, info, x, z, d, y), move: (id, x, z, d, y) => pzMove(id, x, z, d, false, y), act: (id, k) => pzActOf(pzSlot(id), k), obj: (i, hp, up, by, x, z) => pzObjSet(i, hp, up, by, x, z), ball: (x, z, vx, vz) => pzBallSet(x, z, vx, vz), frq: () => frSync(true), fix: (x, z) => pzFix(x, z), emo: (id, k) => { const e = pzSlot(id), n = parseInt(k, 10); if (e && phase === 'lobby' && EMOS[n]) { e.emoK = n; e.emoT = 3; } }, quota: (p, full) => pzQuota(p, full), gone: id => pzGone(id), chat: (id, t, n) => { const e = pzSlot(id); chatAdd(n || (e && e.name) || '광장 친구', cleanChat(t)); chatSay(e, cleanChat(t)); }, chatMine: t => { chatAdd(myName(), cleanChat(t)); chatSay(me, cleanChat(t)); }, chatWarn: (w, mu) => { if (w === 'mute' && mu) muteSet(+mu); }, chatWarn: w => chatAdd('알림', w === 'fast' ? '조금 천천히 보내 주세요.' : w === 'many' ? '너무 자주 보냈어요. 잠깐 쉬었다 보내 주세요.' : '같은 말은 그만 보내 주세요.'),
         rooms: list => { pzRooms = Array.isArray(list) ? list.slice(0, 40) : []; renderRoomList(); }, welcome: (id, rooms, objs) => { pzRooms = Array.isArray(rooms) ? rooms.slice(0, 40) : []; pzRoomKey = ''; renderRoomList(); pzObjsBuild(objs); if (PZ && PZ.ball) pzBallSet(PZ.ball.x, PZ.ball.z, PZ.ball.vx, PZ.ball.vz, true); },
         status: st => { if (st === 'open') pzClearSlots(); if (st === 'closed') { pzRooms = []; renderRoomList(); } if (st === 'quota') pzQuota(100, true); } } });
     } catch (e) { PZ = null; }
@@ -3441,7 +3455,7 @@ function pzAdd(id, info, x, z, d, y) {
   const sp = cleanSp(info.sp), col = cleanColor(info.c);
   if (e.sp !== sp || !e.pz) { scene.remove(e.mesh.root); e.sp = sp; e.mesh = makeAlpacaMesh(col, sp); }
   else e.mesh.mat.color.set(col);
-  setOcc(e, -1); e.pz = id; e.name = cleanName(info.n); e.lv = cleanLv(info.lv); e.human = true; e.gl = cleanGl(info.g); e.ti = cleanTi(info.t); setHat(e, cleanHat(info.h));
+  setOcc(e, -1); e.pz = id; e.name = cleanName(info.n); e.lv = cleanLv(info.lv); e.ak = cleanAk(info.ak); e.human = true; e.gl = cleanGl(info.g); e.ti = cleanTi(info.t); setHat(e, cleanHat(info.h));
   pzMove(id, x, z, d, true, y);
 }
 function pzMove(id, x, z, d, snap, y) {
@@ -3452,7 +3466,7 @@ function pzMove(id, x, z, d, snap, y) {
 }
 function pzFix(x, z) { if (!me || phase !== 'lobby') return; const nx = Math.max(0, Math.min(W - 1, Math.round(+x || 0))), ny = Math.max(0, Math.min(H - 1, Math.round(+z || 0))); setOcc(me, -1); me.gx = nx; me.gy = ny; setOcc(me, me.id); if (Math.hypot(wx(nx) - me.rx, wz(ny) - me.rz) > 2.5) { me.rx = wx(nx); me.rz = wz(ny); } } // 서버가 겹친 자리를 고쳐 줬어요
 function pzGone(id) { const e = pzSlot(id); if (e) pzFree(e); }
-function pzFree(e) { e.pz = null; e.human = false; e.pzY = 0; e.name = BOTS[(e.id - 1 + BOTS.length) % BOTS.length]; } // 빈 자리는 광장이 켜져 있으면 안 보여요
+function pzFree(e) { e.ak = ''; e.pz = null; e.human = false; e.pzY = 0; e.name = BOTS[(e.id - 1 + BOTS.length) % BOTS.length]; } // 빈 자리는 광장이 켜져 있으면 안 보여요
 // 광장 보물상자·얼음: 자리와 남은 횟수는 서버가 정하고(모두 같은 화면), 여기서는 새 소품 모델로 그리기만 해요
 const PZ_ICE_H = 0.5; let pzObjs = [];
 const pzObjAt = (x, y) => pzObjs.find(o => o.x === x && o.z === y);
@@ -3908,7 +3922,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 19:45', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 19:55', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
@@ -4223,7 +4237,7 @@ let seatList = { h: [], a: [] }, seatK = '';
 function openSeat(k) { // 방 칸을 누르면: 정보보기(누구나), 강제퇴장(방장만, 나는 빼고)
   const ai = k[0] === 'a', p = (ai ? seatList.a : seatList.h)[+k.slice(1)]; if (!p) return; seatK = k;
   const mine = !ai && (p.pid === 'me' || (p.uid && p.uid === P.uid) || (mode !== 'client' && p.pid === 'host'));
-  $('seatName').textContent = ai ? p.n : (mine ? myName() : p.name); $('seatInfo').classList.add('hide');
+  $('seatName').textContent = ai ? p.n : (mine ? myName() : p.name); $('seatInfo').classList.add('hide'); $('seatInfoB').classList.remove('hide');
   $('seatKick').classList.toggle('hide', mode === 'client' || mine); { const fb = $('seatFr'), can = !ai && !mine && !!p.uid; fb.classList.toggle('hide', !can); if (can) { fb.textContent = frIs(p) ? '친구예요' : frSentTo(p) ? '요청 보냄' : '친구 요청'; fb.disabled = frIs(p) || !!frSentTo(p); fb.onclick = () => friendReq(p); } } $('mSeat').classList.remove('hide');
 }
 function seatInfo() { const ai = seatK[0] === 'a', p = (ai ? seatList.a : seatList.h)[+seatK.slice(1)]; if (!p) return;
@@ -4298,8 +4312,8 @@ async function friendReq(p) {
   const r = await acctCall('friends', 'POST', { nick: p.ak, act: 'add' });
   if (!r || r.error) { const t = (r && r.msg) || '친구 요청을 보내지 못했어요. 잠시 뒤 다시 해 주세요.'; lobbyTip(t); netNote(t, true); return; }
   if (r.st === 'ok') { lobbyTip(`${p.name}님과 친구가 됐어요.`); frSync(); }
-  else { frSent[p.ak] = Date.now(); netNote(`${p.name}님에게 친구 요청을 보냈어요.`); if (net && !r.again) { if (mode === 'client') net.send({ t: 'frq', ak: p.ak }); else frqRelay(p.ak); } } // 같은 방이면 바로 알려요(아니면 상대가 다음에 들어올 때 봐요)
-  $('mSeat').classList.add('hide'); renderRoom(); renderFriends(); }
+  else { frSent[p.ak] = Date.now(); netNote(`${p.name}님에게 친구 요청을 보냈어요.`); if (net && !r.again) { if (mode === 'client') net.send({ t: 'frq', ak: p.ak }); else frqRelay(p.ak); } if (!r.again && PZ && PZ.frq && phase === 'lobby') PZ.frq(p.ak); } // 같은 방이면 방 연결로, 로비면 광장 연결로 바로 알려요(아니면 상대가 다음에 들어올 때 봐요)
+  $('mSeat').classList.add('hide'); if (view === 'room') renderRoom(); renderFriends(); }
 function frqRelay(ak) { if (mode !== 'host' || !ak) return; const t = roster.find(x => x.ak === ak); if (!t) return; if (t.pid === 'host') frSync(true); else if (net) net.to(t.pid, { t: 'frq' }); }
 async function frSync(now) { // 받은 요청·친구 목록 불러오기(들어올 때, 같은 방에서 알림이 오면 바로, 그 밖에는 1분마다)
   if (!acctNick()) return; const r = await acctCall('friends', 'GET'); if (!r || r.error || !Array.isArray(r.friends)) return;
@@ -4312,9 +4326,9 @@ function frqShow() { // 퀴즈 판 중에는 가리지 않게 판이 끝난 뒤�
   const S = SPECIES[cleanSp(f.pet)] || SPECIES.alpaca; $('frqPic').innerHTML = SP_ICON[cleanSp(f.pet)] ? `<img src="${SP_ICON[cleanSp(f.pet)]}" alt="${esc(S.n)}">` : S.i;
   $('frqTxt').textContent = `${cleanName(f.nick)}님이 친구가 되고 싶어 해요`; $('frqLv').textContent = `Lv ${cleanLv(f.lv)} · ${S.n}`; $('mFrq').classList.remove('hide'); beep(988, 0.1, 'triangle', 0.06);
   $('frqYes').onclick = () => frAnswer(f.nick, true); $('frqNo').onclick = () => frAnswer(f.nick, false); }
-async function frAnswer(nick, yes) { $('mFrq').classList.add('hide'); const r = await acctCall('friends', 'POST', { nick, act: yes ? 'accept' : 'decline' }); if (r && r.error) lobbyTip(r.msg || '처리하지 못했어요.'); else if (yes) { lobbyTip(`${cleanName(nick)}님과 친구가 됐어요.`); if (net) { if (mode === 'client') net.send({ t: 'frq', ak: nick }); else frqRelay(nick); } } await frSync(); setTimeout(frqShow, 300); } // 승낙하면 보낸 사람 화면도 바로
+async function frAnswer(nick, yes) { $('mFrq').classList.add('hide'); const r = await acctCall('friends', 'POST', { nick, act: yes ? 'accept' : 'decline' }); if (r && r.error) lobbyTip(r.msg || '처리하지 못했어요.'); else if (yes) { lobbyTip(`${cleanName(nick)}님과 친구가 됐어요.`); if (net) { if (mode === 'client') net.send({ t: 'frq', ak: nick }); else frqRelay(nick); } if (PZ && PZ.frq && phase === 'lobby') PZ.frq(nick); } await frSync(); setTimeout(frqShow, 300); } // 승낙하면 보낸 사람 화면도 바로
 async function frRemove(nick) { const r = await acctCall('friends', 'POST', { nick, act: 'remove' }); if (r && r.error) lobbyTip(r.msg || '지우지 못했어요.'); await frSync(); }
-setInterval(() => { if (document.visibilityState === 'visible' && acctNick() && (phase === 'lobby' || phase === 'result')) frSync(); }, 60000);
+setInterval(() => { if (document.visibilityState !== 'visible' || !acctNick() || (phase !== 'lobby' && phase !== 'result')) return; frSyncT++; if (!(pzOn() && phase === 'lobby') || frSyncT % 5 === 0) frSync(); }, 60000); // 광장에 붙어 있으면 알림이 바로 오니 5분마다만 물어요(무료 사용량 아끼기)
 function addFriend(p) { if (!p.uid || p.uid === P.uid) return; store.friends[p.uid] = { uid: p.uid, name: p.name, lv: cleanLv(p.lv), xp: p.xp | 0, rep: p.rep || { sp: p.sp, color: p.color, hat: p.hat || 'none', gl: p.gl || 'none', ti: p.ti || 'none' }, games: p.gm | 0, last: Date.now() }; save(); }
 function touchFriends() { let ch = false; for (const p of roster) { const f = p.uid && store.friends[p.uid]; if (!f) continue; Object.assign(f, { name: p.name, lv: cleanLv(p.lv), xp: p.xp | 0, rep: p.rep || f.rep, games: p.gm != null ? p.gm | 0 : f.games, last: Date.now() }); ch = true; } if (ch) save(); }
 function renderFriends() {
