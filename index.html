@@ -440,6 +440,24 @@ body.cover #lobby>*{visibility:hidden}
 #rRoom .rSide .rDye .sw{padding:5px 3px 6px;align-items:center}#rRoom .rSide .rDye{overflow:visible} /* 고른 색의 테두리가 위아래로 잘리지 않게 */
 @media (orientation:portrait){#rRoom #spk.g74{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}#rRoom .rSide .rSel{flex:0 1 auto}#rRoom .rSide #bigView2{flex:1.3 1 0}} /* 세로: 얼굴을 한 줄 4개로 크게, 남는 높이는 큰 캐릭터에 */
 @media (orientation:landscape){#mRoom.step2 #rRoom{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}#rRoom .rSide{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);grid-template-rows:auto auto minmax(0,1fr) auto auto}#rRoom #spk.g74{grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}#rRoom .rSide .rSel{overflow:visible;padding:4px 6px}#rRoom .rSide .rBag{min-height:0}#rRoom .rSide #bigView2{grid-row:2/4}#rRoom .rSide .rDye{grid-column:1;grid-row:4}#rRoom .rSide .rBag{grid-column:2;grid-row:3/6}#rRoom .rSide #roomNote,#rRoom .rSide #netNote{grid-column:1;grid-row:5}#rRoom .rSide .rDye .sw>*{min-width:30px;height:30px}#rRoom .rSide h3{font-size:13px}} /* 가로: 캐릭터 선택은 한 줄 5개로 크게, 가방은 남는 높이를 다 써요 */
+
+/* 12-24: PC 스킬·점프 버튼(가방 아래), 이모지 6칸(캐릭터선택 왼쪽), 채팅 왼쪽 이모지 버튼 */
+#pcAct{display:flex;flex-direction:column;gap:6px;flex:0 0 auto}#pcAct.hide{display:none}
+.pcB{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 2px;min-height:44px;font:13px Jua,sans-serif;line-height:1.1;box-shadow:0 3px 10px rgba(0,0,0,.12)}
+.pcB kbd,.keyB{font:11px system-ui,sans-serif;background:#efe7ff;border:1px solid #d8ccf5;border-radius:6px;padding:1px 6px;color:#5a4f6b}
+.keyB{font-size:13px;padding:3px 10px;min-height:30px}.keyB.on{background:#ffe7a3}
+#emoRow{display:flex;gap:5px;align-items:stretch}#emoRow .selBtn{flex:1;min-width:0}
+#emoSl{display:grid;grid-template-columns:repeat(3,31px);grid-auto-rows:26px;gap:3px}
+#emoSl button{position:relative;padding:0;font-size:17px;line-height:1;border-radius:8px;background:rgba(255,255,255,.92);box-shadow:0 2px 6px rgba(0,0,0,.12);min-height:0}
+#emoSl button i{position:absolute;left:2px;top:0;font:9px system-ui,sans-serif;font-style:normal;color:#8a7fa0}
+#emoSl.pick button{box-shadow:0 0 0 2px #ffb703}#emoSl button.over{background:#ffe7a3}
+#emoPk{flex:0 0 38px;min-height:38px;padding:0;font-size:20px}
+#emoPop{background:rgba(255,253,248,.97);border-radius:14px;padding:6px;box-shadow:0 6px 20px rgba(0,0,0,.18)}#emoPop.hide{display:none}#emoPop p{margin:0 0 4px;font-size:11.5px;color:#6b6280}
+#emoAllL{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}#emoAllL button{font-size:20px;padding:3px 0;touch-action:none;min-height:0}#emoAllL button.on{background:#ffe7a3;box-shadow:inset 0 0 0 2px #ffb703}
+.emoGhost{position:fixed;z-index:60;font-size:32px;pointer-events:none;transform:translate(-50%,-60%)}
+#lbDock.typing #emoRow{display:none}
+body.spec #keys{display:none}
+@media (max-height:500px) and (min-aspect-ratio:4/5){#emoSl{grid-auto-rows:20px;grid-template-columns:repeat(3,26px)}#emoSl button{font-size:14px}.pcB{min-height:34px;font-size:11px}}
 </style>
 </head>
 <body>
@@ -491,9 +509,9 @@ body.cover #lobby>*{visibility:hidden}
 
 <section id="lobby" class="hide">
   <div id="lbTop"><div class="lobBtns" id="lobBtns"><button id="viewBtn" aria-pressed="false">🎥 시점 바꾸기</button><button id="shopBtn">🛍️ 상점</button><button id="setBtn">⚙️ 환경설정</button></div></div>
-  <nav id="lbLeft" aria-label="로비 메뉴"><button id="mkRoom" class="lbB"><span>🏠</span>방 만들기</button><button id="findRoom" class="lbB"><span>🔍</span>방 찾기</button><button id="dyeBtn" class="lbB"><span>🎨</span>색변경</button><button id="bagBtn" class="lbB bag"><span>🎒</span>가방</button></nav>
+  <nav id="lbLeft" aria-label="로비 메뉴"><button id="mkRoom" class="lbB"><span>🏠</span>방 만들기</button><button id="findRoom" class="lbB"><span>🔍</span>방 찾기</button><button id="dyeBtn" class="lbB"><span>🎨</span>색변경</button><button id="bagBtn" class="lbB bag"><span>🎒</span>가방</button><div id="pcAct" class="hide" aria-label="스킬·점프 버튼"><button class="pcB" data-a="skillA"><b>뒷발차기</b><kbd>Q</kbd></button><button class="pcB" data-a="skillB"><b>침뱉기</b><kbd>W</kbd></button><button class="pcB" data-a="jump"><b>점프</b><kbd>스페이스</kbd></button></div></nav>
   <div id="lbMid">
-    <div id="bigView" class="bv"><b class="bvName" id="bvName"></b><div class="bvTag" id="bvTag"></div><div id="pzJoy" class="hide" aria-label="광장 이동 조이스틱"><div class="knob"></div></div><div id="pzAct" class="hide"><button id="pzSpit" aria-label="침뱉기">침<br>뱉기</button><button id="pzJump" aria-label="점프">점프</button><button id="pzKick" aria-label="뒷발차기">뒷발<br>차기</button></div><div id="lbDock"><ol id="chatLog" aria-live="polite" aria-label="채팅"></ol><form id="chatF" autocomplete="off"><input id="chatIn" maxlength="60" placeholder="채팅" aria-label="채팅" enterkeyhint="send"><button id="chatSend" type="submit">보내기</button></form><button id="selBtn" class="selBtn" aria-expanded="false">캐릭터선택</button></div></div>
+    <div id="bigView" class="bv"><b class="bvName" id="bvName"></b><div class="bvTag" id="bvTag"></div><div id="pzJoy" class="hide" aria-label="광장 이동 조이스틱"><div class="knob"></div></div><div id="pzAct" class="hide"><button id="pzSpit" aria-label="침뱉기">침<br>뱉기</button><button id="pzJump" aria-label="점프">점프</button><button id="pzKick" aria-label="뒷발차기">뒷발<br>차기</button></div><div id="lbDock"><div id="emoPop" class="hide" role="dialog" aria-label="이모지 고르기"><p>끌어서 칸에 놓거나, 누른 다음 칸을 누르세요</p><div id="emoAllL"></div></div><ol id="chatLog" aria-live="polite" aria-label="채팅"></ol><form id="chatF" autocomplete="off"><button id="emoPk" type="button" aria-label="이모지 고르기" aria-expanded="false">😊</button><input id="chatIn" maxlength="60" placeholder="채팅" aria-label="채팅" enterkeyhint="send"><button id="chatSend" type="submit">보내기</button></form><div id="emoRow"><div id="emoSl" aria-label="이모지 칸 1~6"></div><button id="selBtn" class="selBtn" aria-expanded="false">캐릭터선택</button></div></div></div>
     <div id="lbSel"><div class="spk" id="spk" aria-label="캐릭터 선택"></div><div id="spDesc"></div></div>
   </div>
   <aside id="friends" class="hide" aria-label="친구 목록"><h3>친구 목록</h3><div id="frMe"></div><ul id="frList"></ul><p class="cash" id="frNote"></p></aside>
@@ -574,7 +592,7 @@ body.cover #lobby>*{visibility:hidden}
     <li>친구와 함께: 방을 만들고 방 코드나 링크를 보내면 친구가 들어와요. 공개 방은 방 찾기에서 바로, 비공개 방은 암호를 알아야 들어와요.</li>
     <li>폰에서는 조이스틱을 살짝 밀면 방향만 바뀌고, 끝까지 밀면 움직여요. 탈락하면 살아 있는 캐릭터를 골라 따라 볼 수 있어요.</li>
   </ul>
-  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 17:25</p>
+  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 17:45</p>
   </div>
 </div>
 
@@ -610,11 +628,11 @@ body.cover #lobby>*{visibility:hidden}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="desk.js?v=12-24-1725"></script>
+<script src="desk.js?v=12-24-1745"></script>
 <script src="props/props.js?v=1"></script>
 <script src="square/plaza.js?v=2"></script>
 <script src="square/room.js?v=1"></script>
-<script src="walk.js?v=12-24-1725"></script>
-<script src="game.js?v=12-24-1725"></script>
+<script src="walk.js?v=12-24-1745"></script>
+<script src="game.js?v=12-24-1745"></script>
 </body>
 </html>
