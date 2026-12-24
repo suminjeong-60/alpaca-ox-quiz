@@ -458,6 +458,11 @@ body.cover #lobby>*{visibility:hidden}
 #lbDock.typing #emoRow{display:none}
 body.spec #keys{display:none}
 @media (max-height:500px) and (min-aspect-ratio:4/5){#emoSl{grid-auto-rows:20px;grid-template-columns:repeat(3,26px)}#emoSl button{font-size:14px}.pcB{min-height:34px;font-size:11px}}
+
+/* 12-24: 좁은 세로 화면 — 방 칸 글자 넘침, 로비 채팅 칸 너비 */
+#rRoom #roster li .st{max-width:100%;overflow:hidden;text-overflow:clip;letter-spacing:-.6px;font-size:9.5px}
+#rRoom #roster li .addFr{white-space:nowrap;letter-spacing:-.4px;max-width:100%;overflow:hidden}
+@media (max-aspect-ratio:4/5){#lbDock{width:min(270px,68%)}.selBtn{white-space:nowrap;font-size:15px}}
 </style>
 </head>
 <body>
@@ -578,9 +583,9 @@ body.spec #keys{display:none}
   <ul class="rules">
     <li>문제를 4초 읽고, 10초 안에 O 땅(왼쪽)이나 X 땅(오른쪽)으로 가요. 틀린 쪽이나 가운데 길에 있으면 떨어져요.</li>
     <li>한 방은 100명이에요. 사람이 모자라면 AI가 채우고, AI는 15마리 중 무작위로 나와요. 이름표에는 레벨 대신 "AI"가 떠요.</li>
-    <li>캐릭터 15마리: 알파카·고양이·비숑·뱁새·도마뱀·두더지·펭귄·여우·늑대·토끼·캥거루·낙타·뱀·거북이·다람쥐. 마리마다 기술 두 개를 써요(E·W 또는 오른쪽 아래 두 버튼). 설명은 캐릭터를 고르면 보여요.</li>
+    <li>캐릭터 15마리: 알파카·고양이·비숑·뱁새·도마뱀·두더지·펭귄·여우·늑대·토끼·캥거루·낙타·뱀·거북이·다람쥐. 마리마다 기술 두 개를 써요(PC는 Q·W, 폰은 오른쪽 아래 두 버튼). 설명은 캐릭터를 고르면 보여요.</li>
     <li>마비·침묵은 모두 2초예요. 다시 맞아도 2초를 넘지 않아요. 마비·침묵 기술은 3초마다 쓸 수 있어요. 밀기 기술은 1초마다예요.</li>
-    <li>Q(폰은 점프 버튼)로 바라보는 앞 칸에 점프해요. 앞에 캐릭터가 있으면 밟고 빈 칸까지 넘어가요. 그 끝이 벽 밖이면 떨어져 탈락이에요. 뱁새는 점프 중에 한 번 더 뛰어요.</li>
+    <li>스페이스(폰은 점프 버튼)로 바라보는 앞 칸에 점프해요. 앞에 캐릭터가 있으면 밟고 빈 칸까지 넘어가요. 그 끝이 벽 밖이면 떨어져 탈락이에요. 뱁새는 점프 중에 한 번 더 뛰어요.</li>
     <li>펭귄의 눈사람은 그 문제 동안만 길을 막아요. 밀기로 부수면 부순 캐릭터가 3초 동안 얼어요.</li>
     <li>정답 칸에 가장 먼저 들어가 끝까지 버틴 캐릭터가 그 판 1등이고, 카드 3장 중 하나를 뽑아 다음 판 시작에 써요.</li>
     <li>카드: 1회 무적, 전체 생존, 반대로 보내기, 1등 날리기, 목줄, 덩치 커지기, 속도 2배, 관통, 종목 고르기, 얼음, 보물상자 5개, 공포, 맵 선택, 컨닝페이퍼, 부활, 히든 스테이지, 꽝.</li>
@@ -592,7 +597,7 @@ body.spec #keys{display:none}
     <li>친구와 함께: 방을 만들고 방 코드나 링크를 보내면 친구가 들어와요. 공개 방은 방 찾기에서 바로, 비공개 방은 암호를 알아야 들어와요.</li>
     <li>폰에서는 조이스틱을 살짝 밀면 방향만 바뀌고, 끝까지 밀면 움직여요. 탈락하면 살아 있는 캐릭터를 골라 따라 볼 수 있어요.</li>
   </ul>
-  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 17:45</p>
+  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 17:50</p>
   </div>
 </div>
 
@@ -628,11 +633,11 @@ body.spec #keys{display:none}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="desk.js?v=12-24-1745"></script>
+<script src="desk.js?v=12-24-1750"></script>
 <script src="props/props.js?v=1"></script>
 <script src="square/plaza.js?v=2"></script>
 <script src="square/room.js?v=1"></script>
-<script src="walk.js?v=12-24-1745"></script>
-<script src="game.js?v=12-24-1745"></script>
+<script src="walk.js?v=12-24-1750"></script>
+<script src="game.js?v=12-24-1750"></script>
 </body>
 </html>
