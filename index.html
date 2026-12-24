@@ -202,6 +202,7 @@ i.tieI{display:inline-block;width:34px;height:20px;background:var(--c);clip-path
 #lbMid{grid-area:mid;display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.35fr);gap:8px;min-height:0;pointer-events:none}
 #lbSel,.rSel{pointer-events:auto;display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;background:var(--card);border-radius:18px;padding:8px;box-shadow:0 3px 12px rgba(0,0,0,.12)}
 .bv{pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;align-items:center;min-height:0;min-width:0}
+#bigView{position:relative}#bigView>.bvTag{display:none}#pzJoy{position:absolute;left:6px;bottom:42px;width:104px;height:104px;border-radius:50%;background:rgba(43,35,64,.28);border:4px solid rgba(43,35,64,.7);pointer-events:auto;touch-action:none;z-index:3}#pzJoy .knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.95);box-shadow:0 3px 0 rgba(0,0,0,.18);border:3px solid #2b2340;box-shadow:0 2px 8px rgba(0,0,0,.35)}#pzJoy.hide{display:none}
 .bvName{font:22px Jua,sans-serif;background:var(--card);color:var(--ink);padding:3px 16px;border-radius:999px;box-shadow:0 3px 10px rgba(0,0,0,.12)}
 .bvTag{display:flex;align-items:center;gap:6px;max-width:100%;background:var(--card);padding:4px 14px;border-radius:999px;font:17px Jua,sans-serif;color:var(--ink);box-shadow:0 3px 10px rgba(0,0,0,.12)}
 .bvTag .lvN{color:#b2730f;white-space:nowrap}.bvTag img.clv{width:24px;height:24px;flex:0 0 auto}.bvTag .nk{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
@@ -247,6 +248,64 @@ i.tieI{display:inline-block;width:34px;height:20px;background:var(--c);clip-path
 .rCtl .rrow{flex:1;min-width:0;display:flex;gap:4px}.rCtl #invite{flex:1;min-width:0;font-size:12px;padding:4px 6px;min-height:34px}.rCtl #copyInv{font-size:13px;padding:4px 8px;min-height:34px}
 .rCtl #bots{flex:1;min-width:60px;height:30px;accent-color:#ffb703}
 #vRoom #roomNote,#rSel #netNote{font-size:12px;margin:4px 0 0}
+/* 대기창: 색변경·가방을 누르면 오른쪽 캐릭터 칸 자리가 바뀌어요 */
+.rTab{display:flex;flex-direction:column;gap:6px;flex:0 0 auto}.rTab.hide,#rSelSlot.hide{display:none}
+.rTab h3{margin:0;font:17px Jua,sans-serif;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.rTab h3 small{font:12px "Gowun Dodum",sans-serif;color:#6a6280}
+#rDyeP .sw{gap:8px}
+#rBagSeg{display:flex;gap:4px}#rBagSeg button{flex:1;min-height:34px;padding:2px 6px;font-size:14px}
+#rBagL{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
+#rBagL button{aspect-ratio:1;padding:2px;min-height:0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:26px;line-height:1;border:2px solid #eadfca;background:#fff;border-radius:10px;box-shadow:none;overflow:hidden}
+#rBagL button small{font:10px "Gowun Dodum",sans-serif;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rBagL button .tieI{width:60%;height:34%}
+#rBagL button.on{border-color:var(--o);box-shadow:0 0 0 2px var(--o)}
+#rRoom .rLeft .lbB.on{background:#ffe7a3;box-shadow:inset 0 0 0 3px var(--o),0 3px 10px rgba(0,0,0,.12)}
+/* 상점·가방 물건 그림: 만든 3D 물건을 찍은 묶음 그림에서 한 칸 */
+.itI{display:block;aspect-ratio:1;background-repeat:no-repeat;border-radius:8px;background-color:#fff}
+.shopL .ic .itI{width:56px;height:56px}.bagG button .itI{width:88%;height:88%}#rBagL button .itI{width:40px;height:40px;flex:0 0 auto}
+.sright .shopL button{min-height:max-content;align-content:start}
+body.cover #friends{visibility:hidden}
+/* 상점 상품 칸: 그림(누르면 미리 보기), 아래 줄에 코인 값과 구매하기 */
+#shopSeg button{white-space:nowrap;padding-inline:6px;min-width:0}
+.shItem{display:flex;flex-direction:column;gap:4px;background:#fff;border:2px solid #eadfca;border-radius:14px;padding:6px;min-width:0}
+.shItem.on{border-color:var(--o);background:#fff6dc}.shItem.pvOn{box-shadow:0 0 0 3px #8fd3ff}
+.sright .shopL .shItem .pv{border:0;display:flex;flex-direction:column;align-items:center;gap:3px;background:none;box-shadow:none;padding:2px;min-height:0;border-radius:10px;font-size:14px;line-height:1.2}
+.shItem .pv b{font-weight:400;font-size:13px;text-align:center;word-break:keep-all;overflow-wrap:anywhere}
+.shItem .ic{display:grid;place-items:center;min-height:56px}.shItem .ic .itI{width:56px;height:56px}
+.shRow{flex-wrap:nowrap;display:flex;align-items:center;justify-content:space-between;gap:3px;min-height:34px;margin-top:auto}
+.shRow .pr{flex:0 0 auto;font:13px "Gowun Dodum",sans-serif;color:#7a5a00;white-space:nowrap}
+.shRow button{min-height:36px;padding:3px 9px;font-size:14px;border-radius:10px;white-space:nowrap;flex:0 0 auto;min-width:0}
+.shRow .buy{background:#ffb703;color:#3a2a00}.shRow .wear{flex:1}.shRow .wearing{flex:1;text-align:center;font:13px Jua,sans-serif;color:#b2730f}
+#mBuy{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(30,24,48,.45)}#mBuy.hide{display:none}
+.buyBox{background:var(--card);border-radius:20px;padding:16px 18px;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:240px;max-width:86vw;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.buyIc .itI,.buyIc .spI{width:96px;height:96px;display:block}.buyIc .spI img{width:100%;height:100%;object-fit:cover;border-radius:12px}
+#buyName{font:20px Jua,sans-serif}.buyPr{font-size:15px;color:#7a5a00}.buyPr s{opacity:.6}#buyQ{margin:4px 0;font-size:16px}
+.buyBtns{display:flex;gap:10px;width:100%}.buyBtns button{flex:1;min-height:46px}
+/* 방 만들기: 이름·공개/비공개·암호, 방 찾기 목록, 암호 창 */
+.rLab{font:16px Jua,sans-serif;margin-top:4px}#rName,#rPw,#pwIn{font-size:17px;padding:10px 12px;border-radius:12px;border:2px solid #eadfca;width:100%;box-sizing:border-box}
+.rVis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.rVis button{min-height:44px;font-size:17px}
+#mAuth{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:linear-gradient(180deg,#bfe9ff,#fff3d6);overflow:auto;padding:12px}#mAuth.hide{display:none}
+.auBox{background:var(--card);border-radius:24px;padding:18px 20px;display:flex;flex-direction:column;gap:10px;width:min(420px,92vw);box-shadow:0 10px 40px rgba(0,0,0,.18)}
+.auBox>div{display:flex;flex-direction:column;gap:10px}.auBox>div.hide{display:none}
+.auT{margin:0;text-align:center;font:26px Jua,sans-serif;color:var(--ink)}.auQ{margin:0;font:20px Jua,sans-serif;color:var(--ink)}.auSub{margin:-4px 0 0;font-size:14px;color:#6a6280}
+.auTabs{display:flex;gap:6px;background:#f1ece3;border-radius:999px;padding:4px}.auTabs button{flex:1;min-height:40px;border-radius:999px;background:none;box-shadow:none;font:17px Jua,sans-serif;color:#6a6280}.auTabs button.on{background:#fff;color:var(--ink);box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.auBox input{min-height:46px;font-size:16px;padding:0 14px;border-radius:14px;border:2px solid #e6dccb;background:#fff}
+.auBox button.main{min-height:50px;font:19px Jua,sans-serif}
+.auChecks{display:flex;flex-direction:column;gap:6px;font-size:15px;color:var(--ink)}.auChecks label{display:flex;align-items:center;gap:8px}.auChecks input{width:20px;height:20px;min-height:0}.auChecks a{color:var(--o)}
+.auLink{background:none;box-shadow:none;min-height:34px;font-size:14px;color:#6a6280;text-decoration:underline}
+.auCode{font:30px/1.2 ui-monospace,Menlo,monospace;letter-spacing:2px;text-align:center;padding:14px;border-radius:14px;background:#fff6dc;border:2px dashed #f0c64a;color:var(--ink);user-select:all;word-break:break-all}
+.auPets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;max-height:52vh;overflow-y:auto}
+.auPets button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:14px;background:#fff;border:2px solid #efe6d6;box-shadow:none;font:13px Jua,sans-serif;color:var(--ink);min-height:0}
+.auPets button img{width:100%;max-width:64px;aspect-ratio:1;object-fit:cover;border-radius:10px}.auPets button.on{border-color:var(--o);background:#eaf4ff}
+@media (orientation:landscape) and (max-height:520px){.auBox{width:min(640px,94vw);padding:12px 16px;gap:8px}.auPets{grid-template-columns:repeat(8,minmax(0,1fr));max-height:56vh}.auT{font-size:20px}}
+#mSeat{position:fixed;inset:0;z-index:31;display:grid;place-items:center;background:rgba(30,24,48,.45)}#mSeat.hide{display:none}
+#seatInfo{display:flex;gap:12px;align-items:center;background:#fff8ec;border-radius:14px;padding:10px}#seatInfo.hide{display:none}#seatPic{width:84px;height:84px;border-radius:12px;background:#fff1d6;overflow:hidden;display:grid;place-items:center;font-size:40px;flex:none}#seatPic img{width:100%;height:100%;object-fit:cover}
+#seatInfo span{display:flex;flex-direction:column;gap:2px;font:16px Jua,sans-serif}#seatLv{color:#b2730f}#seatInfo small{font:13px "Gowun Dodum",sans-serif;color:#6a6280}#seatKick.danger{background:#ffe3e3;color:#c92a2a}#seatKick.hide{display:none}
+#lobbyTip{position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:40;background:rgba(40,32,60,.92);color:#fff;font:15px Jua,sans-serif;padding:10px 16px;border-radius:14px;max-width:86vw;text-align:center}#lobbyTip.hide{display:none}
+#rRoom #roster li{cursor:pointer}#rRoom #roster li.emp{background:transparent;box-shadow:inset 0 0 0 1px #e3dccd;cursor:default;opacity:.7}#rRoom #roster li.emp .ic{background:#f6f1e6;color:#c9bfa9}
+.aiCtl{display:inline-flex;align-items:center;gap:2px;margin-left:6px;vertical-align:middle}.aiCtl button{min-height:0;width:26px;height:24px;padding:0;border-radius:8px;font:16px/1 Jua,sans-serif}.aiCtl input{width:44px;height:24px;padding:0 2px;text-align:center;font:13px Jua,sans-serif;border:1px solid #d9cfbd;border-radius:8px}
+#mPw{position:fixed;inset:0;z-index:31;display:grid;place-items:center;background:rgba(30,24,48,.45)}#mPw.hide{display:none}
+.pwBox{background:var(--card);border-radius:20px;padding:16px 18px;display:flex;flex-direction:column;gap:8px;width:min(320px,86vw);box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.pwBox b{font:20px Jua,sans-serif}.pwRoom{font-size:15px;color:#6a6280;word-break:keep-all;overflow-wrap:anywhere}.pwErr{margin:0;min-height:1.2em;color:#c0392b;font-size:14px}
 #mDye,#mBag{z-index:22}
 #mDye .panel,#mBag .panel{max-width:440px;width:92vw;max-height:86vh;overflow-y:auto}
 /* 세로 화면: 친구목록은 아래로, 가운데는 위아래로 */
@@ -264,66 +323,271 @@ i.tieI{display:inline-block;width:34px;height:20px;background:var(--c);clip-path
 /* 낮은 가로 화면(휴대폰 가로) */
 @media (max-height:500px) and (min-aspect-ratio:4/5){
   #lobby{gap:6px}.lbB{min-height:44px;font-size:13px}.lbB span{font-size:22px}
-  #lbTop .lobBtns button{min-height:34px;font-size:14px;padding:2px 10px}
+  #lbTop .lobBtns button{min-height:34px;font-size:13px;padding:2px 8px;white-space:nowrap}
   .bvName{font-size:18px;padding:2px 12px}.bvTag{font-size:14px;padding:2px 10px}
   #spk.g74{gap:4px}
   .rwin{border-radius:16px}#vMain{padding:10px 14px}#vMain h2{font-size:22px}.rMode button{font-size:18px;padding:6px}.rMode button span{font-size:20px}
-  #rRoom .rLeft,.rSel{margin-top:40px}
+  #mRoom.step2 .rx{top:-12px;right:-12px;width:36px;height:36px;min-height:36px;font-size:17px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+  #rRoom .rLeft{margin-top:0}
+  #rRoom .rMid{grid-template-columns:minmax(0,.48fr) minmax(0,1.6fr)}
+  /* 오른쪽 칸을 둘로: 왼쪽은 캐릭터 고르기·스킬 설명(또는 색변경·가방), 오른쪽은 대기자 목록. 넘치면 칸마다 따로 넘겨 봐요 */
+  .rSel{margin-top:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(104px,28%,170px);grid-template-rows:minmax(0,1fr) auto;overflow:hidden;gap:6px;padding:6px}
+  #rSelSlot,.rSel .rTab{grid-column:1;grid-row:1;overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:6px}
+  #rSelSlot.hide,.rSel .rTab.hide{display:none}
+  #vRoom{grid-column:2;grid-row:1/span 2;overflow-y:auto;overflow-x:hidden;min-height:0;background:#fffaf0;border-radius:12px;padding:4px 6px}
+  #rSel #netNote{grid-column:1;grid-row:2}
+  .rSel #spDesc{padding:6px 8px;gap:3px;margin:0}.rSel #spDesc .spn{font-size:16px}.rSel #spDesc .spf,.rSel #spDesc .skl{font-size:12px;line-height:1.35}.rSel #spDesc .skl b{font-size:13px}
+  #vRoom .wlH{font-size:14px;flex-wrap:wrap}.rCtl #start,.rCtl #readyBtn{font-size:15px;min-height:36px}
+  #rBagL{grid-template-columns:repeat(auto-fill,minmax(52px,1fr))}#rBagL button{font-size:22px}
+  #rDyeP .sw button{width:32px;height:32px;min-height:32px}#rDyeP .sw button.orig{width:auto;padding:0 8px;border-radius:16px}
+  .rCtl #botsBox,.rCtl #roomBox,.rCtl #teamBox{flex-wrap:wrap}.rCtl #bots{flex:1 1 100%}.rCtl .ctlL{white-space:normal;font-size:12px}
 }
+
+/* 12-23 상점·가방 (손그림): 위 가운데 제목, 오른쪽 위 닫기, 왼쪽 고른 캐릭터(3D)·보유 캐릭터, 오른쪽 탭과 물건 */
+body.cover #lobby>*{visibility:hidden}
+.swin{position:fixed;inset:0;z-index:19;display:grid;place-items:center;pointer-events:none}
+.swin.hide{display:none}
+.sbox{pointer-events:auto;position:relative;width:94vw;height:92vh;height:92dvh;display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.5fr);grid-template-rows:auto minmax(0,1fr);gap:8px;padding:8px;border-radius:20px;box-shadow:0 0 0 100vmax rgba(30,24,48,.5),0 10px 40px rgba(0,0,0,.3);border:3px solid var(--card)}
+.stitle{grid-column:1/-1;margin:0;font:24px Jua,sans-serif;text-align:center;background:var(--card);border-radius:14px;padding:4px 70px}
+.sx{position:absolute;top:10px;right:10px;min-height:36px;padding:4px 14px;font-size:15px;z-index:2}
+.sleft{display:flex;flex-direction:column;gap:8px;min-height:0}
+.sleft .bv{flex:1 1 40%;min-height:90px;justify-content:flex-start}
+.sown,.sdye{background:var(--card);border-radius:14px;padding:6px 8px;min-height:0;overflow-y:auto}
+.sown{flex:1 1 40%}.sown h3,.sdye h3{margin:0 0 4px;font-size:15px}
+.ownG{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:4px}
+.ownG button,.shopL .spI{aspect-ratio:1;padding:0;min-height:0;border-radius:9px;overflow:hidden;background:#fff;border:2px solid #eadfca}
+.ownG button img{width:100%;height:100%;object-fit:cover;display:block}.ownG button.on{border-color:var(--o);box-shadow:0 0 0 2px var(--o)}
+.sdye .sw{gap:5px}.sdye .sw button{width:30px;height:30px;min-height:30px}.sdye .sw input[type=color]{width:34px;height:30px}
+.sright{display:flex;flex-direction:column;gap:6px;min-height:0;background:var(--card);border-radius:14px;padding:6px 8px}
+.stabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.stabs .seg{flex:1;display:flex;flex-wrap:wrap;gap:4px;margin:0}.stabs .seg button{flex:1;min-height:36px;padding:2px 8px;font-size:15px}
+.stabs .coin{font-size:14px;margin:0;white-space:nowrap}
+.sright .shopL{flex:1;min-height:0;overflow-y:auto;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));align-content:start;overflow-x:hidden}
+.shopL .spI{display:block;width:56px;height:56px;margin:0 auto}.shopL .spI img{width:100%;height:100%;object-fit:cover}
+.shopL button.lk{opacity:.85}
+.sright #shopNote{margin:0;font-size:12px}.sright #shopNote:empty{display:none}
+.sright .shopL button{border:2px solid #eadfca}.sright .shopL button.on{border-color:var(--o)}
+#shopBig,#bagBig{touch-action:none;cursor:grab}
+.bagG{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px;align-content:start}
+.bagG button{aspect-ratio:1;min-height:0;padding:0;border-radius:7px;font-size:clamp(14px,2.6vw,26px);background:#fff;border:2px solid #eadfca;display:grid;place-items:center;line-height:1}
+.bagG button.on{border-color:var(--o);background:#ffe8a8}.bagG button.e{background:#f4efe5;border-color:#efe6d4;cursor:default}
+.bagG .tieI{width:70%;height:40%}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:8px}.pager button{min-height:36px;padding:2px 18px;font-size:15px}.pager span{font-size:13px;color:#6a6280}
+#spk.g74 button.lk{position:relative}#spk.g74 button.lk img{filter:grayscale(.65) brightness(.95)}
+#spk.g74 button.lk::after{content:"🔒";position:absolute;right:1px;bottom:0;font-size:13px;line-height:1}
+@media (max-aspect-ratio:4/5){.sbox{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(150px,.75fr) minmax(0,1.5fr)}.sleft{flex-direction:row}.sleft .bv{flex:1 1 34%}.sown,.sdye{flex:1 1 33%}}
+@media (max-height:500px) and (min-aspect-ratio:4/5){.stitle{font-size:19px;padding:2px 70px}.sx{top:8px;min-height:30px;padding:2px 10px}.stabs .seg button,.pager button{min-height:30px;font-size:13px}.sown h3,.sdye h3{font-size:13px}}
+
+/* 12-24 로비: 캐릭터 선택은 팝업(친구 목록도 그 안), 광장은 넓게, 오른쪽 아래 채팅·캐릭터선택 */
+#lobby{grid-template-areas:"left top top" "left mid mid"}
+#lbMid{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+@media (max-aspect-ratio:4/5){#lobby{grid-template-rows:auto minmax(0,1fr);grid-template-areas:"left top" "left mid"}#lbMid{grid-template-rows:minmax(0,1fr)}}
+#lbDock{position:absolute;right:4px;bottom:40px;width:min(250px,56%);display:flex;flex-direction:column;gap:5px;pointer-events:auto;z-index:3}
+#chatLog{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;max-height:118px;overflow:hidden}
+#lbDock:not(.typing) #chatLog{max-height:66px;opacity:.82;pointer-events:none}#lbDock:not(.typing) #chatLog li{background:rgba(255,255,255,.62);font-size:11.5px;padding:1px 7px} /* 12-24: 쌓인 글은 세 줄쯤만 작게 비쳐 보이게(쓸 때는 더 많이) */
+#chatLog li{background:rgba(255,255,255,.85);border-radius:10px;padding:2px 8px;font-size:12.5px;line-height:1.35;color:var(--ink);overflow-wrap:anywhere}
+#chatLog li b{font:13px Jua,sans-serif;color:#6a4fd8;margin-right:5px}
+#chatF{display:flex;gap:4px}#chatIn{flex:1;min-width:0;min-height:38px;border-radius:12px;border:2px solid #e6dccb;padding:0 10px;font-size:16px;background:rgba(255,255,255,.95)}
+#chatSend{min-height:38px;padding:0 10px;font:14px Jua,sans-serif}
+.selBtn{min-height:42px;font:17px Jua,sans-serif;box-shadow:0 3px 10px rgba(0,0,0,.12)}.selBtn.on{background:#ffe7a3}
+#lbDock.typing{position:fixed;left:8px;right:8px;width:auto;bottom:var(--kb,8px);z-index:26}#lbDock.typing .selBtn{display:none}#lbDock.typing #chatLog{max-height:30vh}
+#lbPop{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(30,24,48,.35)}#lbPop.hide{display:none}
+.lpBox{position:relative;background:var(--card);border-radius:20px;width:min(760px,94vw);height:min(560px,88vh);height:min(560px,88dvh);display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:8px;padding:46px 10px 10px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.lpBox .lpT{position:absolute;top:12px;left:16px;margin:0;font:20px Jua,sans-serif}.lpBox .rx{position:absolute;top:6px;right:6px}
+.lpBox #lbSel{box-shadow:none;background:#fffaf0;min-height:0}
+.lpBox #friends{position:static!important;width:auto!important;max-height:none!important;min-height:0;margin:0!important;overflow-y:auto;box-shadow:none!important;background:#fffaf0;border-radius:14px;padding:8px;display:block}.lpBox #friends.hide{display:block}
+@media (max-aspect-ratio:4/5){.lpBox{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.7fr) minmax(0,1fr);height:88vh;height:88dvh}}
+@media (max-height:500px) and (min-aspect-ratio:4/5){.lpBox{height:94vh;height:94dvh;padding-top:40px}.lpBox .lpT{top:8px;font-size:17px}#chatLog{max-height:64px}.selBtn{min-height:36px;font-size:15px}#chatIn,#chatSend{min-height:34px}}
+#pzAct{position:absolute;right:4px;bottom:36px;width:176px;height:150px;pointer-events:none;z-index:3}#pzAct.hide{display:none}
+#pzAct button{position:absolute;border-radius:50%;pointer-events:auto;touch-action:none;line-height:1.1;padding:0;box-shadow:0 4px 0 rgba(0,0,0,.18)}
+#pzKick{right:0;bottom:0;width:88px;height:88px;background:var(--acc);font-size:17px}#pzSpit{right:94px;bottom:0;width:68px;height:68px;background:#8fe3ff;font-size:15px}#pzJump{right:10px;bottom:96px;width:62px;height:62px;background:#c9f2c7;font-size:15px}
+#bigView.act #lbDock{bottom:204px}
+@media (max-height:500px) and (min-aspect-ratio:4/5){#pzAct{width:150px;height:126px}#pzKick{width:74px;height:74px;font-size:15px}#pzSpit{right:80px;width:58px;height:58px;font-size:13px}#pzJump{right:8px;bottom:80px;width:52px;height:52px;font-size:13px}#bigView.act #lbDock{bottom:36px;right:166px;width:min(230px,40%)}#pzJoy{width:96px;height:96px}}
+
+/* 방 화면: 전체화면(손그림대로) — 왼쪽 참여자 5×20, 오른쪽 방 나가기·큰 캐릭터·캐릭터 선택·색 변경·가방 */
+#mRoom.step2 .rwin{width:100vw;height:100vh;height:100dvh;border-radius:0;border:0;box-shadow:none;background:transparent;overflow:hidden}
+#rRoom .rSide #bigView2{position:relative;z-index:0;box-shadow:0 0 0 200vmax var(--card)}#rRoom .rPeople,#rRoom .rTop,#rRoom .rSel,#rRoom .rDye,#rRoom .rBag,#rRoom .rSide .cash{position:relative;z-index:1} /* 큰 캐릭터 칸만 3D가 비치고 나머지는 판 색 */
+#mRoom.step2 #rClose{display:none}
+#mRoom.step2 #rRoom{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:8px;padding:8px;padding-top:max(8px,env(safe-area-inset-top));height:100%;min-height:0;box-sizing:border-box}
+#mRoom.step2 #rRoom.hide{display:none}
+#rRoom .rPeople{display:flex;flex-direction:column;min-height:0;background:#fff8ec;border-radius:16px;padding:6px}
+#rRoom .rPeople .wlH{margin:0 4px 6px;font:16px Jua,sans-serif;display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap}
+#rRoom .rPeople .wlH .big{font:16px Jua,sans-serif;color:var(--ink);margin:0}#rRoom .rPeople .wlH small{font:12px "Gowun Dodum",sans-serif;color:#6a6280}
+#rRoom #roster{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:0;padding:0;align-content:start;overscroll-behavior:contain}
+#rRoom #roster li{display:flex;flex-direction:column;align-items:center;gap:0;padding:3px 2px 4px;border-radius:10px;background:#fff;font-size:11px;min-width:0;line-height:1.25}
+#rRoom #roster li .ic{width:100%;aspect-ratio:1;border-radius:8px;background:#fff1d6;display:grid;place-items:center;overflow:hidden;font-size:22px}
+#rRoom #roster li .ic img{width:100%;height:100%;object-fit:cover}
+#rRoom #roster li .lv{font:11px Jua,sans-serif;color:#b2730f;margin-top:2px}#rRoom #roster li.ai .lv{color:#fff;background:#7a7290;border-radius:5px;padding:0 4px}
+#rRoom #roster li .nm{max-width:100%;overflow:hidden;font:10px/1.12 Jua,sans-serif;color:var(--ink);word-break:break-all;text-align:center;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;letter-spacing:-.3px}
+#rRoom #roster li .st{font-size:10px;color:#868e96;white-space:nowrap}#rRoom #roster li .st.rdy{color:#2f9e44}#rRoom #roster li .st.hst{color:#e8590c}
+#rRoom #roster li.me{box-shadow:inset 0 0 0 2px var(--o)}#rRoom #roster li.ai{background:#f3f1f7}
+#rRoom #roster li.tB .ic{box-shadow:inset 0 0 0 3px #3a3840}#rRoom #roster li.tW .ic{box-shadow:inset 0 0 0 3px #cfc7dd}
+#rRoom #roster li .addFr{font:10px Jua,sans-serif;padding:0 4px;min-height:0;border-radius:6px;margin-top:1px}#rRoom #roster li .frd{font:10px Jua,sans-serif;color:#fff;background:#ff8fa3;border-radius:5px;padding:0 4px}
+#rRoom .rSide{display:flex;flex-direction:column;gap:6px;min-height:0}#lobby.underRoom,#lbPop.underRoom{visibility:hidden}
+#rRoom .rTop{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+#rRoom .rTop{flex-wrap:nowrap}#rRoom .rTop>button{min-height:36px;padding:4px 12px;font-size:14px;flex:0 1 auto;width:auto;margin:0}#rRoom .rTop #start.main,#rRoom .rTop #readyBtn.main{font-size:14px}
+#rRoom .rTop #teamBox{display:flex;align-items:center;gap:4px}#rRoom .rTop #teamBox.hide{display:none}#rRoom .rTop .ctlL{font-size:12px;white-space:nowrap}#rRoom .rTop .seg button{min-height:32px;padding:2px 8px;font-size:13px}
+#rRoom .rSide #bigView2{flex:1.15 1 0;min-height:80px;border-radius:14px}
+#rRoom .rSide .rSel{flex:1 1 0;min-height:0;overflow-y:auto;margin:0;display:flex;flex-direction:column;gap:4px;padding:6px}
+#rRoom .rSide #rSelSlot{display:block;overflow:visible}#rRoom #spDesc{display:none}
+#rRoom .rSide .rDye{flex:0 0 auto;background:#fff8ec;border-radius:14px;padding:4px 8px}
+#rRoom .rSide .rDye .sw{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:4px;padding-bottom:2px}#rRoom .rSide .rDye .sw>*{flex:0 0 auto;min-width:34px;height:34px}
+#rRoom .rSide .rBag{flex:1 1 0;min-height:0;overflow-y:auto;background:#fff8ec;border-radius:14px;padding:6px;display:flex;flex-direction:column;gap:4px}
+#rRoom .rSide h3{margin:0 0 2px;font:14px Jua,sans-serif}
+#rRoom .rSide .cash{margin:0;font-size:12px}#rRoom .rSide #roomNote:empty,#rRoom .rSide #netNote:empty{display:none}
+#rRoom #spk.g74{grid-template-columns:repeat(5,minmax(0,1fr));max-width:none}#rRoom #spk.g74 button.q{display:none}#rRoom #spk.g74 button.lk::after{font-size:11px;right:2px;bottom:2px}
+@media (orientation:landscape){#rRoom .rSide{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:auto minmax(0,1fr) auto minmax(0,1fr) auto;column-gap:6px}#rRoom .rTop{grid-column:1/3;grid-row:1}#rRoom .rSide #bigView2{grid-column:1;grid-row:2/6;min-height:0}#rRoom .rSide .rSel{grid-column:2;grid-row:2}#rRoom .rSide .rDye{grid-column:2;grid-row:3}#rRoom .rSide .rBag{grid-column:2;grid-row:4}#rRoom .rSide #roomNote,#rRoom .rSide #netNote{grid-column:2}#rRoom #spk.g74{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media (orientation:portrait){#mRoom.step2 #rRoom{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}#rRoom #roster{grid-template-columns:repeat(5,minmax(0,1fr))}#rRoom .rTop>button{padding:4px 8px;font-size:13px}}
+#rRoom .rSide .rDye .sw{padding:5px 3px 6px;align-items:center}#rRoom .rSide .rDye{overflow:visible} /* 고른 색의 테두리가 위아래로 잘리지 않게 */
+@media (orientation:portrait){#rRoom #spk.g74{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}#rRoom .rSide .rSel{flex:0 1 auto}#rRoom .rSide #bigView2{flex:1.3 1 0}} /* 세로: 얼굴을 한 줄 4개로 크게, 남는 높이는 큰 캐릭터에 */
+@media (orientation:landscape){#mRoom.step2 #rRoom{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}#rRoom .rSide{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);grid-template-rows:auto auto minmax(0,1fr) auto auto}#rRoom #spk.g74{grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}#rRoom .rSide .rSel{overflow:visible;padding:4px 6px}#rRoom .rSide .rBag{min-height:0}#rRoom .rSide #bigView2{grid-row:2/4}#rRoom .rSide .rDye{grid-column:1;grid-row:4}#rRoom .rSide .rBag{grid-column:2;grid-row:3/6}#rRoom .rSide #roomNote,#rRoom .rSide #netNote{grid-column:1;grid-row:5}#rRoom .rSide .rDye .sw>*{min-width:30px;height:30px}#rRoom .rSide h3{font-size:13px}} /* 가로: 캐릭터 선택은 한 줄 5개로 크게, 가방은 남는 높이를 다 써요 */
+
+/* 12-24: PC 스킬·점프 버튼(가방 아래), 이모지 6칸(캐릭터선택 왼쪽), 채팅 왼쪽 이모지 버튼 */
+#pcAct{display:flex;flex-direction:column;gap:6px;flex:0 0 auto}#pcAct.hide{display:none}
+.pcB{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 2px;min-height:44px;font:13px Jua,sans-serif;line-height:1.1;box-shadow:0 3px 10px rgba(0,0,0,.12)}
+.pcB kbd,.keyB{font:11px system-ui,sans-serif;background:#efe7ff;border:1px solid #d8ccf5;border-radius:6px;padding:1px 6px;color:#5a4f6b}
+.keyB{font-size:13px;padding:3px 10px;min-height:30px}.keyB.on{background:#ffe7a3}
+#emoRow{display:flex;gap:5px;align-items:stretch}#emoRow .selBtn{flex:1;min-width:0}
+#emoSl{display:grid;grid-template-columns:repeat(3,31px);grid-auto-rows:26px;gap:3px}
+#emoSl button{position:relative;padding:0;font-size:17px;line-height:1;border-radius:8px;background:rgba(255,255,255,.92);box-shadow:0 2px 6px rgba(0,0,0,.12);min-height:0}
+#emoSl button i{position:absolute;left:2px;top:0;font:9px system-ui,sans-serif;font-style:normal;color:#8a7fa0}
+#emoSl.pick button{box-shadow:0 0 0 2px #ffb703}#emoSl button.over{background:#ffe7a3}
+#emoPk{flex:0 0 38px;min-height:38px;padding:0;font-size:20px}
+#emoPop{background:rgba(255,253,248,.97);border-radius:14px;padding:6px;box-shadow:0 6px 20px rgba(0,0,0,.18)}#emoPop.hide{display:none}#emoPop p{margin:0 0 4px;font-size:11.5px;color:#6b6280}
+#emoAllL{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}#emoAllL button{font-size:20px;padding:3px 0;touch-action:none;min-height:0}#emoAllL button.on{background:#ffe7a3;box-shadow:inset 0 0 0 2px #ffb703}
+.emoGhost{position:fixed;z-index:60;font-size:32px;pointer-events:none;transform:translate(-50%,-60%)}
+#lbDock.typing #emoRow{display:none}
+body.spec #keys{display:none}
+@media (max-height:500px) and (min-aspect-ratio:4/5){#emoSl{grid-auto-rows:20px;grid-template-columns:repeat(3,26px)}#emoSl button{font-size:14px}.pcB{min-height:34px;font-size:11px}}
+
+/* 12-24: 좁은 세로 화면 — 방 칸 글자 넘침, 로비 채팅 칸 너비 */
+#rRoom #roster li .st{max-width:100%;overflow:hidden;text-overflow:clip;letter-spacing:-.6px;font-size:9.5px}
+#rRoom #roster li .addFr{white-space:nowrap;letter-spacing:-.4px;max-width:100%;overflow:hidden}
+@media (max-aspect-ratio:4/5){#lbDock{width:min(270px,68%)}.selBtn{white-space:nowrap;font-size:15px}}
+
+/* 12-24: 방 화면 — 캐릭터 선택은 버튼(누르면 창), 색 변경과 가방 사이 채팅 */
+#rRoom .rSide #rSelBtn{flex:0 0 auto;min-height:40px;position:relative;z-index:1}#rRoom .rSide .rChat{z-index:1}
+#rRoom .rSide .rSel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,94vw);max-height:84vh;max-height:84dvh;z-index:30;box-shadow:0 10px 40px rgba(0,0,0,.3);padding:44px 10px 10px;overflow-y:auto}
+#rRoom .rSide .rSel.hide{display:none}#rRoom .rSide .rSel h3{position:absolute;top:12px;left:14px;font-size:18px}#rRoom .rSide .rSel .rx{position:absolute;top:6px;right:6px}
+#rRoom .rSide .rChat{flex:0.9 1 0;min-height:96px;background:#fff8ec;border-radius:14px;padding:5px;display:flex;flex-direction:column;gap:4px;position:relative}
+#rChatLog{list-style:none;margin:0;padding:0;flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+#rChatLog li{background:#fff;border-radius:9px;padding:2px 7px;font-size:12px;line-height:1.35;overflow-wrap:anywhere}#rChatLog li b{font:12px Jua,sans-serif;color:#6a4fd8;margin-right:5px}#rChatLog li.me b{color:#e8590c}
+#rChatF{display:flex;gap:4px;flex:0 0 auto}#rChatIn{flex:1;min-width:0;min-height:34px;border-radius:10px;border:2px solid #e6dccb;padding:0 8px;font-size:16px}#rChatF button{min-height:34px;padding:0 8px;font:13px Jua,sans-serif}#rEmoPk{flex:0 0 34px;padding:0!important;font-size:18px!important}
+#rEmoPop{position:absolute;left:4px;right:4px;bottom:44px;background:rgba(255,253,248,.98);border-radius:12px;padding:5px;display:grid;grid-template-columns:repeat(7,1fr);gap:3px;box-shadow:0 6px 18px rgba(0,0,0,.18);z-index:3}#rEmoPop.hide{display:none}#rEmoPop button{font-size:19px;padding:2px 0;min-height:0}
+#chatIn.muted,#rChatIn.muted{background:#f1f1f1}
+
+/* 12-24: 친구 요청 */
+#mFrq{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:rgba(30,24,48,.35)}#mFrq.hide{display:none}
+#mFrq .pwBox{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}#mFrq b{font:18px Jua,sans-serif}#mFrq small{color:#7a7290}
+.frqPic{width:72px;height:72px;border-radius:16px;overflow:hidden;background:#fff1d6;display:grid;place-items:center;font-size:40px}.frqPic img{width:100%;height:100%;object-fit:cover}
+#frList li.frReq,#frList li.frAcct{display:flex;align-items:center;gap:6px}#frList li.frReq{background:#fff3d6;border-radius:12px;padding:4px}#frList li .frx{flex:1;min-width:0;display:flex;align-items:center;gap:6px}
+#frList li .frPet{width:34px;height:34px;border-radius:10px;object-fit:cover}#frList li.frReq button,#frList li.frAcct button{min-height:32px;padding:0 9px;font:13px Jua,sans-serif;flex:0 0 auto}
+#rRoom #roster li .frs{font:10px Jua,sans-serif;color:#7a7290}
 </style>
 </head>
 <body>
 <canvas id="cv"></canvas>
+<div id="mAuth" class="hide" role="dialog" aria-label="시작하기"><div class="auBox">
+  <h2 class="auT">🦙 알파카 OX 퀴즈</h2>
+  <div id="auS1">
+    <div class="auTabs" role="tablist"><button id="auTabNew" class="on" role="tab">가입하기</button><button id="auTabIn" role="tab">로그인</button></div>
+    <input id="auEmail" type="email" maxlength="80" placeholder="이메일" autocomplete="email" aria-label="이메일">
+    <input id="auPw" type="password" maxlength="64" placeholder="비밀번호 (8자 이상)" autocomplete="new-password" aria-label="비밀번호">
+    <div id="auChecks" class="auChecks"><label><input type="checkbox" id="auAge"> 만 14세 이상이에요</label><label><input type="checkbox" id="auAgree"> <span id="auAgreeT">개인정보 처리방침에 동의해요</span></label></div>
+    <p id="auErr" class="pwErr"></p>
+    <button id="auGo" class="main">다음</button>
+    <button id="auForgot" class="auLink hide">비밀번호를 잊었어요</button>
+    <button id="auGuest" class="auLink">만 14세 미만이에요 · 가입 없이 놀기</button>
+  </div>
+  <div id="auS2" class="hide">
+    <p class="auQ">닉네임을 정해 주세요</p>
+    <input id="auNick" maxlength="10" placeholder="닉네임 (2~10자)" aria-label="닉네임" autocomplete="nickname">
+    <p id="auErr2" class="pwErr"></p>
+    <div class="buyBtns"><button id="auBack2">뒤로</button><button id="auNickGo" class="main">다음</button></div>
+  </div>
+  <div id="auS3" class="hide">
+    <p class="auQ">나와 함께할 대표펫을 한 마리 골라 주세요</p>
+    <p class="auSub">고른 펫만 열려요. 다른 펫은 상점에서 구매하기로 열어요. 베타 동안은 무료예요.</p>
+    <div id="auPets" class="auPets" aria-label="대표펫"></div>
+    <p id="auErr3" class="pwErr"></p>
+    <div class="buyBtns"><button id="auBack3">뒤로</button><button id="auPetGo" class="main" disabled>펫을 골라 주세요</button></div>
+  </div>
+  <div id="auS4" class="hide">
+    <p class="auQ">복구 코드를 꼭 적어 두세요</p>
+    <p class="auSub">비밀번호를 잊었을 때 이 코드로 새 비밀번호를 정해요. 이 코드는 지금 한 번만 보여요.</p>
+    <div id="auCode" class="auCode"></div>
+    <button id="auCopy">복사하기</button>
+    <p id="auErr4" class="pwErr"></p>
+    <button id="auDone" class="main">적어 뒀어요, 시작하기</button>
+  </div>
+  <div id="auS5" class="hide">
+    <p class="auQ">복구 코드로 새 비밀번호 정하기</p>
+    <input id="auREmail" type="email" maxlength="80" placeholder="이메일" autocomplete="email" aria-label="이메일">
+    <input id="auRCode" maxlength="20" placeholder="복구 코드 (예: ABCD-EFGH-JKLM)" aria-label="복구 코드" autocomplete="off">
+    <input id="auRPw" type="password" maxlength="64" placeholder="새 비밀번호 (8자 이상)" autocomplete="new-password" aria-label="새 비밀번호">
+    <p id="auErr5" class="pwErr"></p>
+    <div class="buyBtns"><button id="auBack5">뒤로</button><button id="auRGo" class="main">새 비밀번호로 바꾸기</button></div>
+  </div>
+</div></div>
 <div id="loading"><div class="lbox"><p id="ltxt">알파카들을 깨우는 중…</p><div class="lbar" role="progressbar" aria-label="불러오기"><i id="lfill"></i></div><p class="lrow"><b id="lpct">0%</b> <span id="lcnt"></span></p><p id="lnet"></p></div></div>
 <script>document.getElementById('loading').style.backgroundImage = 'url(load-' + (1 + Math.floor(Math.random() * 3)) + '.jpg)';</script>
 
 <section id="lobby" class="hide">
-  <div id="lbTop"><div class="lobBtns" id="lobBtns"><button id="shopBtn">🛍️ 상점</button><button id="setBtn">⚙️ 환경설정</button></div></div>
-  <nav id="lbLeft" aria-label="로비 메뉴"><button id="mkRoom" class="lbB"><span>🏠</span>방 만들기</button><button id="dyeBtn" class="lbB"><span>🎨</span>색변경</button><button id="bagBtn" class="lbB bag"><span>🎒</span>가방</button></nav>
+  <div id="lbTop"><div class="lobBtns" id="lobBtns"><button id="viewBtn" aria-pressed="false">🎥 시점 바꾸기</button><button id="shopBtn">🛍️ 상점</button><button id="setBtn">⚙️ 환경설정</button></div></div>
+  <nav id="lbLeft" aria-label="로비 메뉴"><button id="mkRoom" class="lbB"><span>🏠</span>방 만들기</button><button id="findRoom" class="lbB"><span>🔍</span>방 찾기</button><button id="dyeBtn" class="lbB"><span>🎨</span>색변경</button><button id="bagBtn" class="lbB bag"><span>🎒</span>가방</button><div id="pcAct" class="hide" aria-label="스킬·점프 버튼"><button class="pcB" data-a="skillA"><b>뒷발차기</b><kbd>Q</kbd></button><button class="pcB" data-a="skillB"><b>침뱉기</b><kbd>W</kbd></button><button class="pcB" data-a="jump"><b>점프</b><kbd>스페이스</kbd></button></div></nav>
   <div id="lbMid">
-    <div id="bigView" class="bv"><b class="bvName" id="bvName"></b><div class="bvTag" id="bvTag"></div></div>
+    <div id="bigView" class="bv"><b class="bvName" id="bvName"></b><div class="bvTag" id="bvTag"></div><div id="pzJoy" class="hide" aria-label="광장 이동 조이스틱"><div class="knob"></div></div><div id="pzAct" class="hide"><button id="pzSpit" aria-label="침뱉기">침<br>뱉기</button><button id="pzJump" aria-label="점프">점프</button><button id="pzKick" aria-label="뒷발차기">뒷발<br>차기</button></div><div id="lbDock"><div id="emoPop" class="hide" role="dialog" aria-label="이모지 고르기"><p>끌어서 칸에 놓거나, 누른 다음 칸을 누르세요</p><div id="emoAllL"></div></div><ol id="chatLog" aria-live="polite" aria-label="채팅"></ol><form id="chatF" autocomplete="off"><button id="emoPk" type="button" aria-label="이모지 고르기" aria-expanded="false">😊</button><input id="chatIn" maxlength="60" placeholder="채팅" aria-label="채팅" enterkeyhint="send"><button id="chatSend" type="submit">보내기</button></form><div id="emoRow"><div id="emoSl" aria-label="이모지 칸 1~6"></div><button id="selBtn" class="selBtn" aria-expanded="false">캐릭터선택</button></div></div></div>
     <div id="lbSel"><div class="spk" id="spk" aria-label="캐릭터 선택"></div><div id="spDesc"></div></div>
   </div>
   <aside id="friends" class="hide" aria-label="친구 목록"><h3>친구 목록</h3><div id="frMe"></div><ul id="frList"></ul><p class="cash" id="frNote"></p></aside>
 </section>
+<div id="lbPop" class="hide" role="dialog" aria-label="캐릭터 선택"><div class="lpBox"><h3 class="lpT">캐릭터 선택</h3><button id="lpClose" class="rx" aria-label="닫기">✕</button></div></div>
+<div id="mFrq" class="hide" role="dialog" aria-label="친구 요청"><div class="pwBox"><span id="frqPic" class="frqPic"></span><b id="frqTxt"></b><small id="frqLv"></small><div class="buyBtns"><button id="frqNo">거절</button><button id="frqYes" class="main">승낙</button></div></div></div>
+<div id="mSeat" class="hide" role="dialog" aria-label="참가자"><div class="pwBox"><b id="seatName"></b><div id="seatInfo" class="hide"><span id="seatPic"></span><span><b id="seatLv"></b> <b id="seatNick"></b><small id="seatSp"></small></span></div><div class="buyBtns"><button id="seatFr" class="hide">친구 요청</button><button id="seatInfoB">정보보기</button><button id="seatKick" class="danger">강제퇴장</button></div><button id="seatClose">닫기</button></div></div><div id="lobbyTip" class="hide" role="status"></div>
+<div id="mPw" class="hide" role="dialog" aria-label="비공개 방 암호"><div class="pwBox"><b>🔒 비공개 방</b><span id="pwRoom" class="pwRoom"></span><input id="pwIn" type="password" maxlength="12" placeholder="암호" aria-label="암호" autocomplete="off"><p id="pwErr" class="pwErr"></p><div class="buyBtns"><button id="pwNo">취소</button><button id="pwOk" class="main">들어가기</button></div></div></div>
 <div id="mRoom" class="hide" role="dialog" aria-label="방 만들기"><div class="rwin">
   <button id="rClose" class="rx" aria-label="닫기">✕</button>
   <div id="vMain">
-    <h2>방 만들기</h2>
-    <div class="rMode" id="rMode"><button data-g="solo"><span>🙋</span>개인전</button><button data-g="team"><span>⚫⚪</span>팀전</button></div>
-    <h3>열린 방</h3>
-    <ul id="roomList"></ul>
-    <p class="cash" id="roomListNote"></p>
-    <h3>방 코드로 들어가기</h3>
-    <div class="rrow" style="margin-top:10px"><input id="code" maxlength="6" placeholder="방 코드" aria-label="방 코드" autocomplete="off"><button id="joinRoom">방 코드로 들어가기</button></div>
+    <div id="vMake">
+      <h2>방 만들기</h2>
+      <label class="rLab" for="rName">방 이름</label>
+      <input id="rName" maxlength="16" autocomplete="off" aria-label="방 이름">
+      <div class="seg rVis" id="rVis"><button id="rPub" class="on">🌐 공개</button><button id="rPriv">🔒 비공개</button></div>
+      <div class="rrow hide" id="rPwRow"><input id="rPw" type="password" maxlength="12" placeholder="암호 (4~12글자)" aria-label="방 암호" autocomplete="new-password"></div>
+      <p class="cash">공개 방은 방 찾기 목록에서 누구나 바로 들어와요. 비공개 방은 암호를 아는 사람만 들어와요.</p>
+      <div class="rMode" id="rMode"><button data-g="solo"><span>🙋</span>개인전</button><button data-g="team"><span>⚫⚪</span>팀전</button></div>
+    </div>
+    <div id="vFind" class="hide">
+      <h2>방 찾기</h2>
+      <ul id="roomList"></ul>
+      <p class="cash" id="roomListNote"></p>
+      <h3>방 코드로 들어가기</h3>
+      <div class="rrow" style="margin-top:10px"><input id="code" maxlength="6" placeholder="방 코드" aria-label="방 코드" autocomplete="off"><button id="joinRoom">방 코드로 들어가기</button></div>
+    </div>
     <p class="cash" id="netNote1"></p>
   </div>
   <div id="rRoom" class="hide">
-    <nav class="rLeft" aria-label="방 메뉴"><button id="dyeBtn2" class="lbB"><span>🎨</span>색변경</button><button id="bagBtn2" class="lbB bag"><span>🎒</span>가방</button></nav>
-    <div class="rMid">
+    <section class="rPeople" aria-label="참여자">
+      <h3 class="wlH" id="vRoom"><span class="big" id="roomTitle">내 방</span><small id="rCount"></small></h3>
+      <ul id="roster"></ul>
+    </section>
+    <div class="rSide">
+      <div class="rTop"><button id="start" class="main">게임 시작</button><button id="readyBtn" class="main hide">레디</button><div id="teamBox" class="hide"><span class="ctlL">내 팀</span><div class="seg" id="teamSeg"><button data-t="B">흑</button><button data-t="W">백</button></div></div><button id="backLobby">방 나가기</button></div>
       <div id="bigView2" class="bv"><b class="bvName" id="bvName2"></b><div class="bvTag" id="bvTag2"></div></div>
-      <div class="rSel" id="rSel">
-        <div id="rSelSlot"></div>
-        <div id="vRoom" class="hide">
-          <h3 class="wlH">대기자 목록 <span class="big" id="roomTitle">내 방</span></h3>
-          <ul id="roster"></ul>
-          <div class="rCtl">
-            <button id="start" class="main">게임 시작</button><button id="readyBtn" class="main hide">레디</button>
-            <div class="seg hide" id="gmSeg"><button data-g="solo">개인전</button><button data-g="team">팀전</button></div>
-            <div id="teamBox" class="hide"><span class="ctlL">내 팀</span><div class="seg" id="teamSeg"><button data-t="B">흑</button><button data-t="W">백</button></div></div>
-            <div id="roomBox" class="hide"><span class="ctlL">초대 링크</span><div class="rrow"><input id="invite" readonly aria-label="초대 링크"><button id="copyInv">링크 복사</button></div></div>
-            <div id="botsBox"><span class="ctlL">AI 수 <span class="cash" id="botsLbl"></span></span><input id="bots" type="range" min="0" max="99" step="1" aria-label="AI 수"></div>
-            <button id="backLobby">방 나가기</button>
-          </div>
-          <p class="cash" id="roomNote"></p>
-        </div>
-        <p class="cash" id="netNote"></p>
-      </div>
+      <button id="rSelBtn" class="selBtn">캐릭터 선택</button><div class="rSel hide" id="rSel" role="dialog" aria-label="캐릭터 선택"><h3>캐릭터 선택</h3><button id="rSelX" class="rx" aria-label="닫기">✕</button><div id="rSelSlot"></div></div>
+      <div class="rDye"><h3>캐릭터 색 변경</h3><div id="rSwSlot"></div></div>
+      <div class="rChat"><ol id="rChatLog" aria-live="polite" aria-label="방 채팅"></ol><div id="rEmoPop" class="hide" role="dialog" aria-label="이모지 넣기"></div><form id="rChatF" autocomplete="off"><button id="rEmoPk" type="button" aria-label="이모지 넣기">😊</button><input id="rChatIn" maxlength="60" placeholder="채팅" aria-label="방 채팅" enterkeyhint="send"><button type="submit">보내기</button></form></div>
+      <div id="rBagP" class="rBag"><h3>가방</h3><div class="seg" id="rBagSeg"><button data-c="hat">모자</button><button data-c="gl">안경</button><button data-c="ti">나비넥타이</button></div><div id="rBagL"></div><p class="cash" id="rBagNote"></p></div>
+      <p class="cash" id="roomNote"></p><p class="cash" id="netNote"></p>
+      <div class="hide" id="rHold"><button id="dyeBtn2"></button><button id="bagBtn2"></button><div id="rDyeP"></div><div class="seg hide" id="gmSeg"><button data-g="solo">개인전</button><button data-g="team">팀전</button></div><div id="roomBox" class="hide"><span class="ctlL">초대 링크</span><div class="rrow"><input id="invite" readonly aria-label="초대 링크"><button id="copyInv">링크 복사</button></div></div><div id="botsBox"><span class="ctlL">AI 수 <span class="cash" id="botsLbl"></span></span><input id="bots" type="range" min="0" max="99" step="1" aria-label="AI 수"></div></div>
     </div>
   </div>
 </div></div>
 <div id="mDye" class="modal hide"><div class="panel"><h2>색변경</h2><div class="sw" id="sw"></div><p class="cash">처음엔 원래 털색이에요. 고른 색으로 바뀌고, '원래'를 누르면 돌아가요. 팀전에서는 팀 이름표로 구분해요.</p><button id="dyeClose" class="main">닫기</button></div></div>
-<div id="mBag" class="modal hide"><div class="panel"><h2>가방</h2><div class="seg" id="bagSeg"><button data-c="hat">모자</button><button data-c="gl">선글라스</button><button data-c="ti">나비넥타이</button></div><div class="shopL" id="bagL"></div><p class="cash" id="bagNote"></p><button id="bagClose" class="main">닫기</button></div></div>
+<div id="mBag" class="swin hide" role="dialog" aria-label="가방"><div class="sbox">
+  <h2 class="stitle">가방</h2><button id="bagClose" class="sx">닫기</button>
+  <div class="sleft"><div id="bagBig" class="bv"><b class="bvName" id="bvName4"></b></div><div class="sdye"><h3>색 변경</h3><div id="swSlot"></div></div><div class="sown"><h3>보유 캐릭터</h3><div class="ownG" id="bagOwn"></div></div></div>
+  <div class="sright"><div class="stabs"><div class="seg" id="bagSeg"><button data-c="hat">모자</button><button data-c="gl">선글라스</button><button data-c="ti">넥타이</button><button data-c="etc">기타</button></div></div><div class="bagG" id="bagL"></div><div class="pager"><button id="bagPrev">이전</button><span id="bagPg"></span><button id="bagNext">다음</button></div></div>
+</div></div>
 <div id="lbHold" class="hide">
   <div id="setMore">
   <h3>내 이름</h3>
@@ -338,29 +602,23 @@ i.tieI{display:inline-block;width:34px;height:20px;background:var(--c);clip-path
   <div id="rank"></div>
   <h3>규칙</h3>
   <ul class="rules">
-    <li>문제를 4초 읽고, 10초 안에 O 땅(왼쪽)이나 X 땅(오른쪽)으로 가요.</li>
-    <li>틀린 쪽과 가운데 길에 있으면 떨어져요.</li>
-    <li>정답 칸에 가장 먼저 들어가 계속 버틴 알파카가 그 판 1등이고, 카드 3장 중 하나를 뽑아요. 카드는 다음 판 시작에 저절로 써져요.</li>
-    <li>카드: 1회 무적, 전체 생존, 반대로 보내기, 1등 날리기, 목줄, 덩치 커지기, 속도 2배, 관통, 종목 고르기, 얼음, 보물상자 5개, 공포, 맵 선택(다음 문제부터 경기장을 골라요), 컨닝페이퍼(다음 문제 정답을 나만 미리 봐요), 부활(탈락한 캐릭터 한 명 살리기), 꽝.</li>
-    <li>히든 스테이지: 4번과 5번 문제 사이엔 올라타자(흰 바닥에 직사각형 얼음 덩이가 생기고, 얼음엔 점프로만 올라가요. 누가 있는 자리로 점프하면 그 캐릭터는 부딪힌 방향으로 1칸 날아가고, 점프한 캐릭터는 원래 칸으로 떨어지며 둘 다 2초 마비돼요. 얼음 칸은 살아남은 수에서 10분의 1(반올림)을 뺀 만큼이라 못 올라간 캐릭터는 모두 떨어져요), 9번과 10번 문제 사이엔 거대 보물상자(20번 공격하면 금·은·동 코인이 쏟아져요. 금 5, 은 3, 동 1 경험치를 게임이 끝나면 더해 줘요. 탈락해도 받아요). 히든 스테이지엔 퀴즈가 없어요.</li>
-    <li>AI는 모두 알파카예요.</li>
-    <li>팀전: 흑·백 두 팀으로 나뉘어요. 누구든 한 판 1등을 하면 그 팀 전원이 1등 점수를 받아요. 팀원 점수를 합해 이긴 팀 전원은 개인전 2등과 같은 150P를 받아요. 팀은 이름표 색으로 구분해요.</li>
-    <li>문제마다 보물상자가 나와요. 마비 효과를 3번 맞으면 열려 하트가 나오고, 하트를 먼저 얻으면 그 문제는 무조건 살아남고 카드도 한 장 받아요(꽝이 나올 확률은 두 배, 1회 무적은 안 나와요). 그 카드는 다음 문제에 발동해요.</li>
-    <li>Q(폰은 점프 버튼)로 바라보는 앞 칸에 점프해요. 앞에 알파카가 있으면 밟고 빈 칸까지 넘어가요. 그 끝이 벽 밖이면 떨어져 탈락이에요(1초마다). 뱁새는 점프 중에 한 번 더 점프할 수 있어요.</li>
-    <li>얼음 카드는 다음 문제가 끝나기 전에 '얼음 카드 쓰기'를 눌러 한 명을 얼려요. 언 알파카는 움직이지도, 밀리지도 않아요. 안 쓰면 사라져요.</li>
-    <li>경기장 7곳 중 하나가 무작위로 나와요. 정글은 먹구름 번개(3초 못 움직임), 심해는 옆에서 쓸고 가는 물기둥(3초 마비, 1칸 밀림), 사막은 오아시스(밟으면 3초 마비), 동굴은 블랙홀(다른 블랙홀로 나오고 3초 느려짐), 바닷가는 따가운 햇빛(5초 느려짐), 광화문은 독수리, 사이버펑크는 인형뽑기 집게(한 명을 9×9칸 안 아무 데나 옮겨요).</li>
-    <li>친구와 함께: 방을 만들고 방 코드나 링크를 보내면 친구가 들어와요. 방장 기기가 게임을 진행해요.</li>
-    <li>방향키로 움직이고 E(또는 스페이스)로 뒷발차기를 해요. 뒤에 있는 알파카가 2칸 밀려나요(뒤가 막히면 1칸, 1초마다). 덩치가 커진 알파카는 뒤쪽 위·가운데·아래 3칸의 알파카를 한 번에 차요.</li>
-    <li>캐릭터 6종: 알파카(뒷발차기·침뱉기), 고양이(냥냥펀치·하악질), 비숑(오줌싸기·짖기), 뱁새(날개치기·부리쪼기), 도마뱀(올라타기·낼름), 두더지(땅속으로·나오기). E·W 또는 오른쪽 아래 두 버튼으로 써요.</li>
-    <li>R키나 조이스틱 위 "뒤로 돌기" 버튼을 누르면 그 자리에서 바로 뒤로 돌아요. 뒷발차기할 방향을 맞출 때 편해요.</li>
-    <li>탈락하면 관전해요. 살아 있는 알파카를 누르거나 ◀ ▶로 골라 그 알파카를 따라 볼 수 있어요.</li>
-    <li>정답을 맞힌 알파카는 다음 문제가 시작될 때까지 두 발로 서서 알파카 댄스를 춰요.</li>
-    <li>W로 침을 뱉어요. 앞쪽 3칸 안에서 처음 맞은 알파카는 5초 동안 땀을 흘리며 모든 기술과 점프를 못 해요(침은 2초마다).</li>
-    <li>폰에서는 조이스틱을 살짝 밀면 방향만 바뀌고, 끝까지 밀면 움직여요.</li>
-    <li>답을 고르는 동안 정답 칸에 가장 먼저 들어가 버티는 알파카가 금색으로 반짝여요. 1등이 바뀌면 금색도 옮겨 가요.</li>
-    <li>끝까지 살아남으면 100포인트, 점수 1·2·3등은 100·50·20포인트를 더 받아요. 모두 탈락하면 그 자리에서 게임이 끝나고, 가장 늦게 탈락한 순서(같으면 점수 순)로 1·2·3등이 100·50·20포인트를 받아요.</li>
+    <li>문제를 4초 읽고, 10초 안에 O 땅(왼쪽)이나 X 땅(오른쪽)으로 가요. 틀린 쪽이나 가운데 길에 있으면 떨어져요.</li>
+    <li>한 방은 100명이에요. 사람이 모자라면 AI가 채우고, AI는 15마리 중 무작위로 나와요. 이름표에는 레벨 대신 "AI"가 떠요.</li>
+    <li>캐릭터 15마리: 알파카·고양이·비숑·뱁새·도마뱀·두더지·펭귄·여우·늑대·토끼·캥거루·낙타·뱀·거북이·다람쥐. 마리마다 기술 두 개를 써요(PC는 Q·W, 폰은 오른쪽 아래 두 버튼). 설명은 캐릭터를 고르면 보여요.</li>
+    <li>마비·침묵은 모두 2초예요. 다시 맞아도 2초를 넘지 않아요. 마비·침묵 기술은 3초마다 쓸 수 있어요. 밀기 기술은 1초마다예요.</li>
+    <li>스페이스(폰은 점프 버튼)로 바라보는 앞 칸에 점프해요. 앞에 캐릭터가 있으면 밟고 빈 칸까지 넘어가요. 그 끝이 벽 밖이면 떨어져 탈락이에요. 뱁새는 점프 중에 한 번 더 뛰어요.</li>
+    <li>펭귄의 눈사람은 그 문제 동안만 길을 막아요. 밀기로 부수면 부순 캐릭터가 3초 동안 얼어요.</li>
+    <li>정답 칸에 가장 먼저 들어가 끝까지 버틴 캐릭터가 그 판 1등이고, 카드 3장 중 하나를 뽑아 다음 판 시작에 써요.</li>
+    <li>카드: 1회 무적, 전체 생존, 반대로 보내기, 1등 날리기, 목줄, 덩치 커지기, 속도 2배, 관통, 종목 고르기, 얼음, 보물상자 5개, 공포, 맵 선택, 컨닝페이퍼, 부활, 히든 스테이지, 꽝.</li>
+    <li>히든 스테이지는 카드로 나와요. 그 카드가 나오면 다음 판이 올라타자(얼음 덩이에 점프로 올라가기)·거대 보물상자(20번 공격하면 금·은·동 코인)·축구 중 하나가 돼요.</li>
+    <li>문제마다 보물상자가 나와요. 공격을 합쳐 3번 맞으면 열려 하트가 나오고, 하트를 먼저 얻으면 그 문제는 살아남고 카드도 한 장 받아요.</li>
+    <li>경기장 7곳 중 하나가 무작위로 나와요: 정글(번개), 심해(물기둥), 사막(오아시스), 동굴(블랙홀), 바닷가(따가운 햇빛), 광화문(독수리), 사이버펑크(인형뽑기 집게).</li>
+    <li>코인: 한 판이 끝나면 개인전 1·2·3등 50·40·30, 끝까지 생존 20, 탈락 10이에요. 팀전은 이긴 팀 40, 진 팀 10이에요. 상자 하트 10, 거대 상자 금 5·은 3·동 1, 레벨이 오르면 100을 더 받아요. 베타 동안 상점은 무료예요.</li>
+    <li>팀전: 흑·백 두 팀이에요. 누구든 한 판 1등을 하면 그 팀 전원이 1등 점수를 받고, 점수를 합해 이긴 팀이 이겨요. 팀은 이름표 색으로 구분해요.</li>
+    <li>친구와 함께: 방을 만들고 방 코드나 링크를 보내면 친구가 들어와요. 공개 방은 방 찾기에서 바로, 비공개 방은 암호를 알아야 들어와요.</li>
+    <li>폰에서는 조이스틱을 살짝 밀면 방향만 바뀌고, 끝까지 밀면 움직여요. 탈락하면 살아 있는 캐릭터를 골라 따라 볼 수 있어요.</li>
   </ul>
-  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 00:00</p>
+  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-24 19:45</p>
   </div>
 </div>
 
@@ -382,7 +640,12 @@ i.tieI{display:inline-block;width:34px;height:20px;background:var(--c);clip-path
 
 <div id="mCard" class="modal hide"><div class="panel"><h2>1등! 카드를 뽑아요</h2><p id="cardMsg">세 장 중 한 장을 고르세요. 다음 판 시작에 저절로 써져요.</p><div class="cards" id="cards"></div><p id="cardLeft" class="cash"></p></div></div>
 <div id="mTgt" class="modal hide"><div class="panel"><h2 id="tgtTitle">누구에게 쓸까요?</h2><p id="tgtLeft" class="cash"></p><div class="tgt" id="tgt"></div></div></div>
-<div id="mShop" class="modal side hide"><div class="panel"><h2>상점 <span class="coin" id="coinTxt"></span></h2><div class="seg" id="shopSeg"><button data-c="hat">모자</button><button data-c="gl">선글라스</button><button data-c="ti">나비넥타이</button></div><div class="shopL" id="shopL"></div><p class="cash" id="shopNote"></p><button id="shopClose" class="main">닫기</button></div></div>
+<div id="mBuy" class="hide" role="dialog" aria-label="구매 확인"><div class="buyBox"><div id="buyIc" class="buyIc"></div><b id="buyName"></b><span id="buyPrice" class="buyPr"></span><p id="buyQ">정말 구매하시겠습니까?</p><div class="buyBtns"><button id="buyNo">취소</button><button id="buyOk" class="main">구매</button></div></div></div>
+<div id="mShop" class="swin hide" role="dialog" aria-label="클로버 상점"><div class="sbox">
+  <h2 class="stitle">클로버 상점</h2><button id="shopClose" class="sx">닫기</button>
+  <div class="sleft"><div id="shopBig" class="bv"><b class="bvName" id="bvName3"></b></div><div class="sown"><h3>보유 중 캐릭터</h3><div class="ownG" id="shopOwn"></div></div></div>
+  <div class="sright"><div class="stabs"><div class="seg" id="shopSeg"><button data-c="sp">애니멀</button><button data-c="hat">모자</button><button data-c="gl">안경</button><button data-c="ti">넥타이</button><button data-c="etc">기타</button></div><span class="coin" id="coinTxt"></span></div><div class="shopL" id="shopL"></div><p class="cash" id="shopNote"></p></div>
+</div></div>
 <div id="mSet" class="modal side hide"><div class="panel" id="setP"></div></div>
 <div id="mInv" class="modal hide"><div class="panel" id="invP"></div></div>
 <div id="mFriend" class="modal hide"><div class="panel" id="frCard"></div></div>
@@ -391,7 +654,11 @@ i.tieI{display:inline-block;width:34px;height:20px;background:var(--c);clip-path
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="desk.js?v=12-24-0000"></script>
-<script src="game.js?v=12-24-0000"></script>
+<script src="desk.js?v=12-24-1945"></script>
+<script src="props/props.js?v=1"></script>
+<script src="square/plaza.js?v=2"></script>
+<script src="square/room.js?v=1"></script>
+<script src="walk.js?v=12-24-1945"></script>
+<script src="game.js?v=12-24-1945"></script>
 </body>
 </html>
