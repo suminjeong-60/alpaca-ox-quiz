@@ -435,6 +435,23 @@ function arenaTex(k) {
   t.repeat.set(-1, 1); t.offset.set(1, 0); // 원통 안쪽에서 보면 좌우가 뒤집혀서 되돌려요
   return (arenaTexs[k] = t);
 }
+const arenaGrounds = {};
+function arenaGround(k) { // 배경 그림 아래쪽 땅의 색을 뽑아, 그 색들로 부드러운 얼룩과 잔무늬를 그린 바닥 타일(이음선 없이 반복)
+  if (arenaGrounds[k]) return arenaGrounds[k]; const t = arenaTex(k), im = t && t.ok && t.image; if (!im || !im.width) return null;
+  let px = []; try { const s = document.createElement('canvas'); s.width = 32; s.height = 8; const sg = s.getContext('2d'); sg.drawImage(im, 0, Math.floor(im.height * 0.78), im.width, Math.ceil(im.height * 0.22), 0, 0, 32, 8); const D = sg.getImageData(0, 0, 32, 8).data; for (let i = 0; i < D.length; i += 4) px.push([D[i], D[i + 1], D[i + 2]]); } catch (e) { return null; }
+  if (!px.length) return null; px.sort((p, q) => (p[0] * 3 + p[1] * 6 + p[2]) - (q[0] * 3 + q[1] * 6 + q[2]));
+  const at = f => px[Math.min(px.length - 1, Math.floor(px.length * f))], css = (p, a) => `rgba(${p[0]},${p[1]},${p[2]},${a})`, pal = [0.2, 0.35, 0.65, 0.8].map(at);
+  let sd = 7; for (const ch of k) sd = (sd * 31 + ch.charCodeAt(0)) % 2147483647; const R = () => (sd = sd * 16807 % 2147483647) / 2147483647; // 경기장마다 늘 같은 무늬
+  const N = 512, c = document.createElement('canvas'); c.width = c.height = N; const g2 = c.getContext('2d'); if (!g2) return null;
+  const dot = (x, y, r, col) => { g2.fillStyle = col; for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) { g2.beginPath(); g2.arc(x + ox, y + oy, r, 0, 7); g2.fill(); } }; // 가장자리를 넘으면 반대편에도 그려 타일이 이어져요
+  g2.fillStyle = css(at(0.5), 1); g2.fillRect(0, 0, N, N);
+  try { g2.filter = 'blur(18px)'; } catch (e) {}
+  for (let i = 0; i < 70; i++) dot(R() * N, R() * N, 30 + R() * 60, css(pal[i % 4], 0.3));
+  try { g2.filter = 'none'; } catch (e) {}
+  for (let i = 0; i < 700; i++) dot(R() * N, R() * N, 1 + R() * 2.2, css(R() < 0.5 ? pal[0] : pal[3], 0.5));
+  const T = new THREE.CanvasTexture(c); T.wrapS = T.wrapT = THREE.RepeatWrapping; T.repeat.set(60, 60); T.anisotropy = 4; T.needsUpdate = true;
+  return (arenaGrounds[k] = T);
+}
 const pm = n => (window.OXProps && OXProps.make(n)) || null; // 소품 3D 모델(아직 안 읽혔으면 null → 예전 도형)
 const ARENA_PROPS = { jungle: ['storm-cloud'], sea: ['waterspout'], desert: ['oasis'], cave: ['black-hole'], beach: ['sun'], gate: ['eagle'], cyber: ['claw'] };
 function propsWant(k) { if (!window.OXProps) return; for (const n of ['chest', 'snowman', 'coin-lo', 'giant-chest', 'ice', 'soccer-ball'].concat(ARENA_PROPS[k] || [])) OXProps.load(n).catch(() => {}); }
@@ -443,7 +460,8 @@ function applyArena(k) {
   const A = ARENAS[k] || null; arena = A ? k : '';
   for (const o of decoL) o.visible = !A;
   for (const c of clouds) c.visible = !!A && A.clouds !== false; // 로비는 위에서 내려다봐서 낮은 구름이 판을 가려요
-  groundM.material.color.set(A ? A.ground : '#f1e4e3'); scene.background.set(A ? A.sky : '#9fdcff'); scene.fog.color.set(A ? A.sky : '#9fdcff');
+  { const gt = A ? arenaGround(k) : null, gm = groundM.material; gm.map = gt; gm.color.set(gt ? '#ffffff' : A ? A.ground : '#f1e4e3'); gm.needsUpdate = true; } // 12-24: 경기장 둘레 바닥은 배경 그림 아래쪽 땅을 이어 붙여요
+  if (A) neutralG.color.set(new THREE.Color(A.ground).lerp(new THREE.Color('#2e2433'), 0.62)); // 테두리 안 빈 땅(떨어지는 곳·줄어 사라진 곳)은 어둡게 scene.background.set(A ? A.sky : '#9fdcff'); scene.fog.color.set(A ? A.sky : '#9fdcff');
   railMat.color.set(A ? '#d8a46a' : '#ffffff');
   for (const r of railsL) r.visible = !!A; midM.material = A ? midMatG : midMatL; neutralM.material = A ? neutralG : neutralL;
   backdrop.visible = !!A;
@@ -3845,7 +3863,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 18:45', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-24 19:05', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
