@@ -3071,7 +3071,7 @@ function trapTick(dt) { // 방장·혼자: 매 프레임
   if (mode === 'client') return;
   if (phase !== 'answer') for (const e of ents) if (e.snowIce > 0) { e.snowIce -= dt; if (e.snowIce <= 0) { e.snowIce = 0; if (!e.cardIce) e.frozen = false; } }
   if (holes.size && playPh()) for (const e of ents) if (e.alive && !e.jump && !e.fly && !e.under && !e.ghost && e.ride < 0 && !e.rideC && !e.onChest && onHole(e)) holeFall(e);
-  if (playPh() || phase === 'pick') { const cap = ents.length > 40 ? 8 : 12; let nAI = ents.filter(x => !x.human && x.ox != null).length;
+  if ((playPh() || phase === 'pick') && hidden !== 4) { const cap = ents.length > 40 ? 8 : 12; let nAI = ents.filter(x => !x.human && x.ox != null).length;
     for (const e of ents) if (!e.alive && !e.left && e.ox == null && e.fall && e.fall.y <= -8 && (e.human || nAI < cap)) { if (outPlace(e) && !e.human) nAI++; } }
   if (me && !me.alive && me.ox != null && me.moveCd <= 0 && !podium) { const d = heldDir(); if (d) { outMove(me, d[0], d[1], turnOnly()); me.moveCd = MOVE_CD; } }
   for (const e of ents) if (e.remote && !e.alive && e.ox != null && e.inp && e.inp.d && e.moveCd <= 0) { outMove(e, e.inp.d[0], e.inp.d[1], e.inp.turn); e.moveCd = MOVE_CD; }
@@ -3711,9 +3711,10 @@ let specKey = '';
 function specUI() {
   const on = !!me && !me.alive && phase !== 'lobby' && phase !== 'result' && phase !== 'intro';
   if (specE && !specE.alive) { const L = specList(); specE = L.length ? L[0] : null; }
-  const key = on + '|' + (specE ? specE.id + specE.name : '-'); if (key === specKey) return; specKey = key;
-  $('specBar').classList.toggle('hide', !on); document.body.classList.toggle('spec', on); if (!on) return;
-  $('specName').textContent = specE ? `${specE.name} 따라 보는 중` : '전체 보기 · 알파카를 누르면 따라 봐요';
+  const roam = on && ringOn(me), why = on && !roam ? (hidden === 4 ? 'run' : 'wait') : ''; // 탈락해도 경기장 밖을 다닐 수 있으면 조이스틱·뒤로돌기·눈덩이 버튼을 그대로 보여 줘요
+  const key = on + '|' + roam + '|' + why + '|' + (specE ? specE.id + specE.name : '-'); if (key === specKey) return; specKey = key;
+  $('specBar').classList.toggle('hide', !on); document.body.classList.toggle('spec', on); document.body.classList.toggle('roam', roam); if (!on) return;
+  $('specName').textContent = specE ? `${specE.name} 따라 보는 중${roam ? ' · 조이스틱을 움직이면 내 캐릭터로 돌아와요' : ''}` : why === 'run' ? '장애물 달리기 중에는 관전만 해요. 끝나면 다시 경기장 밖을 다녀요' : why === 'wait' ? '떨어지는 중이에요. 곧 경기장 밖을 다닐 수 있어요' : roam ? '조이스틱으로 경기장 밖을 다니고 ❄️ 로 눈덩이를 던져요' : '전체 보기 · 알파카를 누르면 따라 봐요';
 }
 $('snowB').onclick = () => snowGo(); $('revGo').onclick = () => revGo(); $('revNo').onclick = () => revNo();
 $('specPrev').onclick = () => specStep(-1); $('specNext').onclick = () => specStep(1); $('specAll').onclick = () => { specE = null; specUI(); };
@@ -3765,7 +3766,7 @@ for (const [joy, knob] of [[$('joy'), $('knob')], [$('pzJoy'), $('pzJoy') && $('
     padTurn = len < max * 0.6; knob.style.background = padDir && padTurn ? '#ffe08a' : '';
   };
   const end = ev => { if (ev.pointerId !== pid) return; pid = null; padDir = null; padTurn = false; setKnob(0, 0); knob.style.background = ''; };
-  joy.addEventListener('pointerdown', ev => { ev.preventDefault(); pid = ev.pointerId; try { joy.setPointerCapture(pid); } catch (e) {} moveTo(ev); });
+  joy.addEventListener('pointerdown', ev => { ev.preventDefault(); pid = ev.pointerId; try { joy.setPointerCapture(pid); } catch (e) {} if (me && !me.alive && specE && ringOn(me)) { specE = null; specUI(); } moveTo(ev); }); // 탈락한 뒤 남을 따라 보다가 조이스틱을 잡으면 내 캐릭터로
   joy.addEventListener('pointermove', ev => { if (ev.pointerId === pid) { ev.preventDefault(); moveTo(ev); } });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) joy.addEventListener(t, end);
 }
@@ -4451,7 +4452,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-25 05:40', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-25 06:15', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
