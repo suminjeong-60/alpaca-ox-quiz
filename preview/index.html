@@ -135,7 +135,7 @@ i.rep{width:34px;height:34px;border-radius:50%;display:inline-grid;place-items:c
 #snowB{position:absolute;right:18px;bottom:30px;width:104px;height:104px;border-radius:50%;background:linear-gradient(#e9f7ff,#9fd8ff);border:3px solid #fff;font-size:20px;line-height:1.15;pointer-events:auto;z-index:25;box-shadow:0 6px 16px rgba(40,90,140,.35)}#snowB.cd{filter:grayscale(.7);opacity:.7}@media (max-width:700px),(max-height:500px){#snowB{right:14px;bottom:14px;width:84px;height:84px;font-size:16px}}
 #revBox{position:absolute;left:50%;transform:translateX(-50%);bottom:74px;z-index:30;display:flex;flex-direction:column;align-items:center;gap:6px;background:rgba(255,253,248,.97);border:3px solid #ffd34d;border-radius:20px;padding:12px 16px;pointer-events:auto;max-width:92vw;box-shadow:0 8px 24px rgba(0,0,0,.25);animation:revIn .35s ease-out}#revBox b{font-size:20px;color:#5b3fd1}#revBox small{font-size:13px;color:#6b6475;text-align:center}#revBox .revB{display:flex;gap:8px}#revGo{background:linear-gradient(#ffe066,#ffc928);font-size:17px;padding:8px 16px}#revGo:disabled{filter:grayscale(1);opacity:.6}#revNo{font-size:14px}@keyframes revIn{from{transform:translate(-50%,20px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
 #specBar{position:absolute;left:50%;transform:translateX(-50%);bottom:14px;display:flex;align-items:center;gap:6px;background:rgba(255,253,248,.95);border-radius:18px;padding:6px 8px;pointer-events:auto;max-width:94vw}
-#specBar button{padding:8px 12px;font-size:16px}
+#specBar button{padding:8px 12px;font-size:16px}body.roam #specBar{bottom:150px;pointer-events:none;padding:4px 10px;font-size:13px;background:rgba(255,253,248,.78);max-width:56vw;text-align:center}body.roam #specPrev,body.roam #specNext,body.roam #specAll{display:none}
 #specName{font:15px Jua,sans-serif;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
 body.spec:not(.roam) #joy,body.spec #kick,body.spec #spit,body.spec #jumpB,body.spec:not(.roam) #turnB{display:none!important}
 #spit{position:absolute;right:140px;bottom:22px;width:84px;height:84px;border-radius:50%;background:#8fe3ff;font-size:17px;pointer-events:auto;line-height:1.1}
@@ -700,7 +700,7 @@ body.podOn #hud{display:none}
     <li>친구와 함께: 방을 만들고 방 코드나 링크를 보내면 친구가 들어와요. 공개 방은 방 찾기에서 바로, 비공개 방은 암호를 알아야 들어와요.</li>
     <li>폰에서는 조이스틱을 살짝 밀면 방향만 바뀌고, 끝까지 밀면 움직여요. 탈락하면 살아 있는 캐릭터를 골라 따라 볼 수 있어요.</li>
   </ul>
-  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-25 06:30</p>
+  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-25 11:00</p>
   </div>
 </div>
 
@@ -747,6 +747,6 @@ body.podOn #hud{display:none}
 <script src="square/room.js?v=1"></script>
 <script src="lod2.js?v=2" async></script>
 <script src="preview/walk.js?v=12-25-0050"></script>
-<script src="preview/game.js?v=12-25-0630"></script>
+<script src="preview/game.js?v=12-25-1100"></script>
 </body>
 </html>
