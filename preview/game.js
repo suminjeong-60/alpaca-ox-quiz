@@ -429,13 +429,14 @@ const ARENAS = {
 };
 const ARENA_KEYS = Object.keys(ARENAS); let arena = ''; // '' = 기본 목장(대기실)
 const BD_R = 40, BD_A = 1.75, BD_H = BD_R * BD_A / 5.8; // 운동장 뒤로 둥글게 두른 배경 그림
-const backdrop = new THREE.Mesh(new THREE.CylinderGeometry(BD_R, BD_R, BD_H, 48, 1, true, Math.PI - BD_A / 2, BD_A), new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.BackSide, fog: false }));
+const BD_N = 4; // 12-25 22:30: 탱크 운전자 시점은 옆·뒤도 보여서 배경을 한 바퀴 둘러요. 그림 한 장이 1/4 바퀴, 이웃은 거울처럼 뒤집어 붙여 끊김 없이 이어져요(그림·물체는 하나라 폰 부담은 그대로)
+const backdrop = new THREE.Mesh(new THREE.CylinderGeometry(BD_R, BD_R, BD_H, 128, 1, true, Math.PI - Math.PI / BD_N, Math.PI * 2), new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.BackSide, fog: false }));
 backdrop.position.set(0, BD_H / 2 - 0.3, BD_R - 11); backdrop.visible = false; scene.add(backdrop);
 const arenaTexs = {};
 function arenaTex(k) {
   if (arenaTexs[k]) return arenaTexs[k];
   const t = new THREE.TextureLoader().load('arena-' + k + '.jpg', () => { t.ok = true; if (arena === k) applyArena(k); });
-  t.repeat.set(-1, 1); t.offset.set(1, 0); // 원통 안쪽에서 보면 좌우가 뒤집혀서 되돌려요
+  t.wrapS = THREE.MirroredRepeatWrapping; t.repeat.set(-BD_N, 1); t.offset.set(1, 0); // 원통 안쪽에서 보면 좌우가 뒤집혀서 되돌려요. 한 바퀴에 BD_N장, 이웃은 거울 모양
   return (arenaTexs[k] = t);
 }
 const arenaGrounds = {};
@@ -4712,7 +4713,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-25 22:15', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-25 22:35', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
