@@ -60,6 +60,10 @@ const mk = (ns, n, x) => { const L = { fx: [], add: [], move: [], gone: [], room
   { const q = await (await fetch(location.origin + '/quota')).json(); check(typeof q.pct === 'number' && q.limit > 0 && q.resetKST === '09:00', '하루 사용량 주소(/quota)', JSON.stringify(q)); }
   A.announceRoom({ c: 'XYZ99', n: '섹스방', p: 1, mx: 12, lk: false, md: 'solo', st: 'wait', tp: '해킹' }); await sleep(500);
   check(B.L.rooms && B.L.rooms.some(r => r.c === 'XYZ99' && r.tp === 'all'), '방 주제: 없는 주제는 all');
+  A.announceRoom({ c: 'MUS01', n: '음악방', p: 1, mx: 12, lk: false, md: 'solo', st: 'wait', tp: '음악' }); await sleep(500);
+  check(B.L.rooms && B.L.rooms.some(r => r.c === 'MUS01' && r.tp === '음악'), '방 주제: 음악(12-25 더함)은 그대로');
+  A.announceRoom({ c: 'HIS01', n: '역사방', p: 1, mx: 12, lk: false, md: 'solo', st: 'wait', tp: '역사' }); await sleep(500);
+  check(B.L.rooms && B.L.rooms.some(r => r.c === 'HIS01' && r.tp === '역사'), '방 주제: 원래 주제(역사)도 그대로');
   A.announceRoom({ c: 'XYZ99', n: '수학방', p: 1, mx: 12, lk: false, md: 'solo', st: 'wait', tp: '수학' }); await sleep(500);
   check(B.L.rooms && B.L.rooms.some(r => r.c === 'XYZ99' && r.tp === '수학'), '방 주제: 방 목록에 주제(수학)가 실림');
   A.announceRoom({ c: 'XYZ99', n: '섹스방', p: 1, mx: 12, lk: false, md: 'solo', st: 'wait' }); await sleep(500);
