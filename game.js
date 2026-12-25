@@ -3176,7 +3176,9 @@ function outGone(e) { if (e.ox != null && outOcc.get(okey(e.ox, e.oy)) === e.id)
 function outClear() { outOcc.clear(); for (const e of ents) e.ox = e.oy = null; }
 function outMove(e, dx, dy, turn) { // 밖에서 한 칸
   if (e.snowIce > 0) return false; e.fx = dx; e.fy = dy; if (turn) return false; const x = e.ox + dx, y = e.oy + dy;
-  if (!outOk(x, y) || outOcc.has(okey(x, y))) return false; outOcc.delete(okey(e.ox, e.oy)); e.ox = x; e.oy = y; outOcc.set(okey(x, y), e.id); return true;
+  let tx = x, ty = y; if (!outOk(x, y)) return false;
+  if (outOcc.has(okey(x, y))) { tx = x + dx; ty = y + dy; if (!outOk(tx, ty) || outOcc.has(okey(tx, ty))) return false; } // 앞 칸에 다른 캐릭터가 서 있으면 넘어서 그다음 칸으로(막혀서 못 가는 일이 없게)
+  outOcc.delete(okey(e.ox, e.oy)); e.ox = tx; e.oy = ty; outOcc.set(okey(tx, ty), e.id); return true;
 }
 function outSnap() { return ents.filter(e => e.ox != null).map(e => e.id + '.' + e.ox + '.' + e.oy).join(','); }
 function outFromSnap(v) { if (typeof v !== 'string') return; const seen = new Set(); for (const p of v ? v.split(',') : []) { const [i, x, y] = p.split('.').map(n => parseInt(n, 10)); const e = ents[i]; if (!e || !Number.isFinite(x) || !Number.isFinite(y)) continue; seen.add(e); if (e.ox == null) { e.rx = wx(x); e.rz = wz(y); } e.ox = x; e.oy = y; } for (const e of ents) if (!seen.has(e)) e.ox = e.oy = null; }
@@ -3191,19 +3193,26 @@ function snowThrow(e) { // 방장·혼자: 보는 방향으로 곧게, 최대 13
 }
 function snowSpawn(m, host) {
   if (!m || !Array.isArray(m.a) || !Array.isArray(m.v)) return; const by = ents[m.by | 0], dx = Math.sign(m.v[0] | 0), dy = dx ? 0 : Math.sign(m.v[1] | 0); if (!dx && !dy) return;
-  const mesh = new THREE.Mesh(snowGeo, snowMat); mesh.position.set(wx(m.a[0] | 0), 1, wz(m.a[1] | 0)); scene.add(mesh);
-  snows.push({ x0: m.a[0] | 0, y0: m.a[1] | 0, dx, dy, k: 0, t: 0, by: m.by | 0, i: m.i | 0, mesh, host: !!host });
-  if (by) by.throwT = 0.4; if (by === me) beep(880, 0.08, 'triangle', 0.04, 1200);
+  const mesh = new THREE.Mesh(snowGeo, snowMat); mesh.scale.setScalar(0.8); scene.add(mesh);
+  const sn = { x0: m.a[0] | 0, y0: m.a[1] | 0, dx, dy, k: 0, t: 0, by: m.by | 0, i: m.i | 0, mesh, host: !!host, off: null }; snows.push(sn); snowPlace(sn);
+  if (by) { by.fx = dx; by.fy = dy; by.throwP = SNOW_HOLD + 0.27; } if (by === me) beep(880, 0.08, 'triangle', 0.04, 1200); // 캐릭터가 그 방향으로 돌아서서 몸을 젖혔다가 던져요
 }
 function snowWho(x, y, by) { // 그 칸에 있는 캐릭터(경기장 안은 살아 있는, 밖은 탈락한)
   if (inGrid(x, y)) { const id = occ[y * W + x], t = id >= 0 ? ents[id] : null; if (t && t.alive && !t.jump && !t.fly && !t.under && t.id !== by) return t; if (chestAt(x, y)) return 'wall'; return null; }
   const id = outOcc.get(okey(x, y)); const t = id != null ? ents[id] : null; return t && t.id !== by && !t.jump ? t : null;
 }
+const SNOW_HOLD = 0.18; // 손에 들고 몸을 젖히는 시간(초). 그동안은 날아가지 않아요
+function snowPlace(s) { // 눈덩이 그리는 자리: 들고 있을 땐 던지는 캐릭터 바로 앞, 날아가면 그 자리에서 곧게(칸 줄과 차이는 2칸 안에 사라져요)
+  const by = ents[s.by], gx = wx(s.x0) + s.dx * s.k, gz = wz(s.y0) + s.dy * s.k;
+  if (s.t < SNOW_HOLD) { const bx = by && by.ox != null ? by.rx : wx(s.x0), bz = by && by.ox != null ? by.rz : wz(s.y0); s.mesh.position.set(bx + s.dx * 0.3, 0.55 + s.t * 1.2, bz + s.dy * 0.3); return; }
+  if (!s.off) { const p = s.mesh.position; s.off = [p.x - wx(s.x0), p.z - wz(s.y0), p.y]; if (Math.hypot(s.off[0], s.off[1]) > 2) s.off = [0, 0, p.y]; }
+  const f = Math.max(0, 1 - s.k / 2); s.mesh.position.set(gx + s.off[0] * f, s.off[2] + (0.95 - s.off[2]) * Math.min(1, s.k / 1.5) - Math.max(0, s.k - SNOW_MAX + 3) * 0.2, gz + s.off[1] * f);
+}
 function snowTick(dt) {
-  for (let i = snows.length - 1; i >= 0; i--) { const s = snows[i]; s.t += dt; const k1 = Math.min(SNOW_MAX + 0.4, s.t * SNOW_SPEED);
+  for (let i = snows.length - 1; i >= 0; i--) { const s = snows[i]; s.t += dt; const k1 = Math.min(SNOW_MAX + 0.4, Math.max(0, s.t - SNOW_HOLD) * SNOW_SPEED);
     if (s.host) for (let c = Math.floor(s.k) + 1; c <= Math.min(SNOW_MAX, Math.floor(k1)); c++) { const t = snowWho(s.x0 + s.dx * c, s.y0 + s.dy * c, s.by); if (t) { s.dead = true; s.k = c; if (t !== 'wall') snowHit(s, t); if (mode === 'host' && net) net.all({ t: 'snowx', i: s.i, k: c }); break; } }
     if (!s.dead) s.k = k1;
-    s.mesh.position.set(wx(s.x0) + s.dx * s.k, 1 - Math.max(0, s.k - SNOW_MAX + 3) * 0.2, wz(s.y0) + s.dy * s.k); s.mesh.rotation.x += dt * 8;
+    snowPlace(s); if (s.t >= SNOW_HOLD) s.mesh.rotation.x += dt * 8;
     if (s.dead || s.k >= SNOW_MAX + 0.4) { scene.remove(s.mesh); snows.splice(i, 1); snowPuff(wx(s.x0) + s.dx * s.k, wz(s.y0) + s.dy * s.k); } }
   for (let i = puffs.length - 1; i >= 0; i--) { const p = puffs[i]; p.t += dt; const u = p.t / 0.45; if (u >= 1) { scene.remove(p.m); p.m.material.dispose(); puffs.splice(i, 1); continue; } p.m.scale.setScalar(0.4 + u * 1.4); p.m.material.opacity = 0.9 * (1 - u); }
 }
@@ -3325,7 +3334,7 @@ function tapUse(id) { // 내가 고른 알파카에게 대상 카드 쓰기
   else useIce(me, t);
 }
 canvas.addEventListener('pointerdown', ev => { // 탈락했으면 누른 알파카를 따라 봐요
-  if (!me || me.alive || phase === 'lobby' || phase === 'result') return;
+  if (!me || me.alive || phase === 'lobby' || phase === 'result' || ringOn(me)) return; // 밖을 다니는 동안엔 화면을 눌러도 다른 캐릭터로 안 바뀌어요
   const r = canvas.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top, v = new THREE.Vector3();
   let best = null, bd = Math.max(48, r.width * 0.06);
   for (const e of ents) { if (!e.alive || !e.mesh.root.visible || e.under) continue; v.set(e.rx, e.mesh.root.position.y + 0.6 * (e.size > 1 ? 2.7 : 1), e.rz).project(camera); if (v.z > 1) continue; const d = Math.hypot((v.x + 1) / 2 * r.width - x, (1 - v.y) / 2 * r.height - y); if (d < bd) { bd = d; best = e; } }
@@ -3868,7 +3877,7 @@ function specUI() {
   const roam = on && ringOn(me), why = on && !roam ? (hidden === 4 ? 'run' : 'wait') : ''; // 탈락해도 경기장 밖을 다닐 수 있으면 조이스틱·뒤로돌기·눈덩이 버튼을 그대로 보여 줘요
   const key = on + '|' + roam + '|' + why + '|' + (specE ? specE.id + specE.name : '-'); if (key === specKey) return; specKey = key;
   $('specBar').classList.toggle('hide', !on); document.body.classList.toggle('spec', on); document.body.classList.toggle('roam', roam); if (!on) return;
-  $('specName').textContent = specE ? `${specE.name} 따라 보는 중${roam ? ' · 조이스틱을 움직이면 내 캐릭터로 돌아와요' : ''}` : why === 'run' ? '장애물 달리기 중에는 관전만 해요. 끝나면 다시 경기장 밖을 다녀요' : why === 'wait' ? '떨어지는 중이에요. 곧 경기장 밖을 다닐 수 있어요' : roam ? '조이스틱으로 경기장 밖을 다니고 ❄️ 로 눈덩이를 던져요' : '전체 보기 · 알파카를 누르면 따라 봐요';
+  $('specName').textContent = specE ? `${specE.name} 따라 보는 중${roam ? ' · 조이스틱을 움직이면 내 캐릭터로 돌아와요' : ''}` : why === 'run' ? '장애물 달리기 중에는 관전만 해요. 끝나면 다시 경기장 밖을 다녀요' : why === 'wait' ? '떨어지는 중이에요. 곧 경기장 밖을 다닐 수 있어요' : roam ? '조이스틱으로 다니고 ❄️ 로 던져요' : '전체 보기 · 알파카를 누르면 따라 봐요';
 }
 $('snowB').onclick = () => snowGo(); $('revGo').onclick = () => revGo(); $('revNo').onclick = () => revNo();
 $('specPrev').onclick = () => specStep(-1); $('specNext').onclick = () => specStep(1); $('specAll').onclick = () => { specE = null; specUI(); };
@@ -3917,7 +3926,7 @@ for (const [joy, knob] of [[$('joy'), $('knob')], [$('pzJoy'), $('pzJoy') && $('
     if (len > max) { dx *= max / len; dy *= max / len; }
     setKnob(dx, dy);
     padDir = len < 12 ? null : Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
-    padTurn = len < max * 0.6; knob.style.background = padDir && padTurn ? '#ffe08a' : '';
+    padTurn = len < max * 0.6 && !(me && !me.alive && me.ox != null); knob.style.background = padDir && padTurn ? '#ffe08a' : '';
   };
   const end = ev => { if (ev.pointerId !== pid) return; pid = null; padDir = null; padTurn = false; setKnob(0, 0); knob.style.background = ''; };
   joy.addEventListener('pointerdown', ev => { ev.preventDefault(); pid = ev.pointerId; try { joy.setPointerCapture(pid); } catch (e) {} if (me && !me.alive && specE && ringOn(me)) { specE = null; specUI(); } moveTo(ev); }); // 탈락한 뒤 남을 따라 보다가 조이스틱을 잡으면 내 캐릭터로
@@ -4325,6 +4334,8 @@ function render(dt, now) {
     const ang = Math.atan2(e.fx, e.fy), cur = ms.root.rotation.y, dA = Math.atan2(Math.sin(ang - cur), Math.cos(ang - cur)); ms.root.rotation.y = cur + dA * Math.min(1, dt * 14);
     if (ms.gait) OXWalk.track(e, ms, dt, !e.jump && !e.fly && !e.fall && !e.frozen && !e.under && !(e.ride >= 0));
     if (ms.snk) snakeCrawl(e, ms, dt);
+    if (rg && e.throwP > 0) { e.throwP = Math.max(0, e.throwP - dt); const u = 1 - e.throwP / (SNOW_HOLD + 0.27); ms.pose.rotation.x = u < 0.4 ? -0.45 * (u / 0.4) : -0.45 + 0.95 * Math.sin((u - 0.4) / 0.6 * Math.PI); e.thrPose = true; } // 눈덩이 던지기: 뒤로 젖혔다가 앞으로
+    else if (e.thrPose) { e.thrPose = false; ms.pose.rotation.x = 0; }
     if (e.kickT > 0) { e.kickT -= dt; const u = 1 - e.kickT / 0.35, a = Math.sin(u * Math.PI), sp = bsp(e.sp); // 기술1 동작
       if (e.sp === 'fox') { const u2 = 1 - e.kickT / 0.5; ms.pose.rotation.y = u2 * Math.PI * 2; } // 꼬리치기: 한 바퀴 돌기
       else if (e.sp === 'wolf') { ms.pose.rotation.x = 0.35 * a; ms.pose.position.z = 0.25 * a; } // 물어뜯기: 앞으로 덥석
@@ -4429,8 +4440,8 @@ function render(dt, now) {
     }
   } else if (podium) { const d = narrow ? 12.5 : 6.2; camPos.set(podium.c.x, 1.7 + d * 0.2, podium.c.z + d); camLook.set(podium.c.x, narrow ? 1.8 : 1.55, podium.c.z); podiumTick(dt); // 시상대를 앞에서
   } else if (hidden === 4 && W === RUN_W && me) { const f = me.alive ? me : (specE && specE.alive ? specE : runLead()) || me, cx = gOX + (f.rx - gOX) * (narrow ? 0.25 : 0.6); camPos.set(cx, narrow ? 24 : 10, f.rz + (narrow ? 17 : 10)); camLook.set(cx, 0, f.rz - (narrow ? 8 : 4)); // 폰 세로는 트랙 폭 20칸이 다 보이게 높이 // 장애물 달리기: 내 뒤에서 결승선 쪽을 바라봐요
-  } else if ((camMode === 'follow' && me && (me.alive || (ringOn(me) && !specE))) || (specE && specE.alive && me && !me.alive)) {
-    const f = me.alive || !specE ? me : specE, big = f.size > 1 ? 1.8 : 1; camPos.set(f.rx * 0.85, (narrow ? 11 : 8) * big, f.rz + (narrow ? 9 : 8) * big); camLook.set(f.rx * 0.9, 0, f.rz - 1.5);
+  } else if ((camMode === 'follow' && me && me.alive) || (me && !me.alive && ringOn(me) && !specE) || (specE && specE.alive && me && !me.alive)) { // 탈락해서 밖을 다닐 땐 시야 버튼과 상관없이 내 캐릭터를 가운데에
+    const f = me.alive || !specE ? me : specE, big = f.size > 1 ? 1.8 : 1, cxk = f === me && !me.alive ? 1 : 0.85; camPos.set(f.rx * cxk, (narrow ? 11 : 8) * big, f.rz + (narrow ? 9 : 8) * big); camLook.set(f.rx * (cxk === 1 ? 1 : 0.9), 0, f.rz - 1.5);
   } else { camPos.set(0, narrow ? 46 : 21, narrow ? 24 : 15); camLook.set(0, 0, 0.5); }
   const lob = phase === 'lobby' || phase === 'loading', vw = innerWidth, vh = innerHeight;
   const bvr = lob && bigRect();
@@ -4608,7 +4619,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-25 06:30', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-25 11:00', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
