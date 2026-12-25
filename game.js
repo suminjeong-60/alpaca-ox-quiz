@@ -1,4 +1,4 @@
-// 알파카 OX 퀴즈 — Three.js 브라우저 게임 (봇 99마리 + 나)
+// 알파카 OX 퀴즈 — Three.js 브라우저 게임 (봇 49마리 + 나)
 { const L = document.getElementById('loading'); if (L && !L.style.backgroundImage) L.style.backgroundImage = 'url(load-' + (1 + Math.floor(Math.random() * 3)) + '.jpg)'; } // 불러오기 배경 그림(페이지 안 스크립트가 막힌 곳 대비)
 {
 let W = 24, H = 14, gOX = 0;     // 격자 크기 (칸). 장애물 달리기 동안만 20×200, gOX 는 그 트랙을 원래 경기장에서 떨어뜨려 그리는 x 거리
@@ -6,7 +6,7 @@ const BASE_W = 24, BASE_H = 14;
 const O_X0 = 1, X_X0 = 13, F_Y0 = 2, FS = 10; // O 땅: x 1~10, X 땅: x 13~22, y 2~11 (각 10×10 = 100칸)
 let SHR = 0; const SHR_MAX = 3, SHR_EVERY = 3; // 3라운드마다 O·X 땅이 위·아래·왼쪽·오른쪽에서 한 줄씩 줄어요(10×10 → 8×8 → 6×6 → 4×4, 4×4가 가장 작아요)
 const STORM_N = 5, SHOCK = 3; // 라운드마다 O·X 땅 위에 먹구름 5개씩, 번개 맞으면 3초 동안 못 움직여요
-const ROUNDS = 20, READ = 4, ANSWER = 10, PLAYERS = 100;
+const ROUNDS = 20, READ = 4, ANSWER = 10, PLAYERS = 50; // jeong 12-25: 한 방 최대 100명 → 50명
 const B_DUR = { alpaca: 0.4, cat: 0.8, bichon: 0.6, bird: 0.7, lizard: 0.65, mole: 0.4, fox: 0.8, wolf: 1.0, penguin: 0.5, turtle: 0.4, squirrel: 1.2, kangaroo: 0.6, snake: 0.55, rabbit: 0.45 }; // 기술 B 동작 길이(초)
 const cdMul = e => (e.fast ? 0.5 : 1) * (e.slow > 0 ? 2 : 1) * (e.rider >= 0 && typeof ents !== 'undefined' && ents[e.rider] && ents[e.rider].mount ? (e.sp === 'turtle' ? 0.5 : e.sp === 'camel' ? 2 : 1) : 1); // 이동 간격 배수: 속도 2배면 절반, 낼름에 핥이면 두 배
 const JUMP_CD = 1, KICK_CD = 3, MOVE_CD = 0.12, SPIT_CD = 2, SPIT_BAN = 2, SPIT_RANGE = 3, CC_CD = 3; // 마비·침묵은 2초로 고정, 마비·침묵 기술은 3초마다. 12-24 jeong: 미는 기술은 모든 캐릭터 3초마다(예전 1초, 다람쥐는 원래 3초)
@@ -24,7 +24,7 @@ let store = {};
 try { store = JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { store = {}; }
 let ACCT_ON = false, acctGid = ''; // 계정 서버에 붙었으면 내 기록을 서버에도 저장해요
 const save = () => { try { localStorage.setItem(LS, JSON.stringify(store)); } catch (e) {} if (ACCT_ON) acctDirty(); };
-store.profile = Object.assign({ name: '', color: '#f6ead7', hat: 'none', owned: ['none'], cash: 1000, bots: 99 }, store.profile || {});
+store.profile = Object.assign({ name: '', color: '#f6ead7', hat: 'none', owned: ['none'], cash: 1000, bots: 49 }, store.profile || {}); if (store.profile.bots > 49) store.profile.bots = 49; // 최대 50명(사람 1 + AI 49)
 store.rank = store.rank || {};
 store.seen = store.seen || [];
 const P = store.profile;
@@ -416,7 +416,7 @@ const lobbyBG = (() => { // 멀리 도시와 하늘: 로비 그림의 계단 위
 // 구름
 const trunk = new THREE.CylinderGeometry(0.25, 0.35, 1.6, 7), leaf = new THREE.ConeGeometry(1.4, 3.2, 8), bush = new THREE.SphereGeometry(1.3, 10, 8);
 const tMat = lam('#8d5a3b'), lMats = [lam('#2f9e44'), lam('#40c057'), lam('#2b8a3e')];
-const clouds = []; const cMat = lam('#ffffff');
+const clouds = []; const cMat = lam('#ffffff'); let cloudsOn = false, tankView = false; // tankView: 탱크에 타서 넓게 보는 중이면 구름을 숨겨요(카메라 앞을 가려요)
 // ---------- 경기장 테마 ----------
 const ARENAS = {
   jungle: { n: '정글', sky: '#a9d98a', ground: '#e8b784', tip: '먹구름에서 번개가 떨어져요. 맞으면 3초 동안 못 움직여요' },
@@ -501,12 +501,12 @@ function arenaGround(k) { // 경기장 둘레 바닥 타일: 그 장소 무늬�
 }
 const pm = n => (window.OXProps && OXProps.make(n)) || null; // 소품 3D 모델(아직 안 읽혔으면 null → 예전 도형)
 const ARENA_PROPS = { jungle: ['storm-cloud'], sea: ['waterspout'], desert: ['oasis'], cave: ['black-hole'], beach: ['sun'], gate: ['eagle'], cyber: ['claw'] };
-function propsWant(k) { if (!window.OXProps) return; for (const n of ['chest', 'snowman', 'coin-lo', 'giant-chest', 'ice', 'soccer-ball'].concat(ARENA_PROPS[k] || [])) OXProps.load(n).catch(() => {}); }
+function propsWant(k) { if (!window.OXProps) return; for (const n of ['chest', 'snowman', 'coin-lo', 'giant-chest', 'ice', 'soccer-ball', 'snow-tank'].concat(ARENA_PROPS[k] || [])) OXProps.load(n).catch(() => {}); }
 function applyArena(k) {
   propsWant(k);
   const A = ARENAS[k] || null; arena = A ? k : '';
   for (const o of decoL) o.visible = !A;
-  for (const c of clouds) c.visible = !!A && A.clouds !== false; // 로비는 위에서 내려다봐서 낮은 구름이 판을 가려요
+  cloudsOn = !!A && A.clouds !== false; for (const c of clouds) c.visible = cloudsOn; // 로비는 위에서 내려다봐서 낮은 구름이 판을 가려요
   { const gt = A ? arenaGround(k) : null, gm = groundM.material; gm.map = gt; gm.color.set(gt ? '#ffffff' : A ? A.ground : '#f1e4e3'); gm.needsUpdate = true; } // 12-24: 경기장 둘레 바닥은 배경 그림 아래쪽 땅을 이어 붙여요
   if (A) neutralG.color.set(new THREE.Color(A.ground).lerp(new THREE.Color('#2e2433'), 0.62)); // 테두리 안 빈 땅(떨어지는 곳·줄어 사라진 곳)은 어둡게
   scene.background.set(A ? A.sky : '#9fdcff'); scene.fog.color.set(A ? A.sky : '#9fdcff');
@@ -3168,23 +3168,93 @@ const inGrid = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
 const outOk = (x, y) => !inGrid(x, y) && x >= -OUT_M && y >= -OUT_M && x < W + OUT_M && y < H + OUT_M;
 function ringOn(e) { return !!(e && !e.alive && !e.left && e.ox != null && !podium && hidden !== 4 && (playPh() || phase === 'pick')); }
 function outPlace(e) { // 다 떨어진 뒤 밖으로: 떨어진 자리에서 가장 가까운 빈 밖 칸
-  let best = null, bd = 1e9; for (let y = -OUT_M; y < H + OUT_M; y++) for (let x = -OUT_M; x < W + OUT_M; x++) { if (!outOk(x, y) || outOcc.has(okey(x, y))) continue; const d = Math.abs(x - e.gx) + Math.abs(y - e.gy) + (Math.random() * 0.5); if (d < bd) { bd = d; best = [x, y]; } }
+  let best = null, bd = 1e9; for (let y = -OUT_M; y < H + OUT_M; y++) for (let x = -OUT_M; x < W + OUT_M; x++) { if (!outOk(x, y) || outOcc.has(okey(x, y)) || tankAt(x, y)) continue; const d = Math.abs(x - e.gx) + Math.abs(y - e.gy) + (Math.random() * 0.5); if (d < bd) { bd = d; best = [x, y]; } }
   if (!best) return false; e.ox = best[0]; e.oy = best[1]; outOcc.set(okey(e.ox, e.oy), e.id); e.rx = wx(e.ox); e.rz = wz(e.oy);
   if (e.ox < 0) { e.fx = 1; e.fy = 0; } else if (e.ox >= W) { e.fx = -1; e.fy = 0; } else if (e.oy < 0) { e.fx = 0; e.fy = 1; } else { e.fx = 0; e.fy = -1; } return true;
 }
-function outGone(e) { if (e.ox != null && outOcc.get(okey(e.ox, e.oy)) === e.id) outOcc.delete(okey(e.ox, e.oy)); e.ox = e.oy = null; }
-function outClear() { outOcc.clear(); for (const e of ents) e.ox = e.oy = null; }
+function outGone(e) { if (e.ox != null && outOcc.get(okey(e.ox, e.oy)) === e.id) outOcc.delete(okey(e.ox, e.oy)); e.ox = e.oy = null; tankOff(e); }
+function outClear() { outOcc.clear(); for (const e of ents) { e.ox = e.oy = null; e.tank = null; } tankReset(); }
 function outMove(e, dx, dy, turn) { // 밖에서 한 칸
-  if (e.snowIce > 0) return false; e.fx = dx; e.fy = dy; if (turn) return false; const x = e.ox + dx, y = e.oy + dy;
-  let tx = x, ty = y; if (!outOk(x, y)) return false;
-  if (outOcc.has(okey(x, y))) { tx = x + dx; ty = y + dy; if (!outOk(tx, ty) || outOcc.has(okey(tx, ty))) return false; } // 앞 칸에 다른 캐릭터가 서 있으면 넘어서 그다음 칸으로(막혀서 못 가는 일이 없게)
+  if (e.snowIce > 0) return false; if (e.tank != null && tanks[e.tank]) return tankDrive(e, tanks[e.tank], dx, dy, turn);
+  e.fx = dx; e.fy = dy; if (turn) return false; const x = e.ox + dx, y = e.oy + dy;
+  let tx = x, ty = y; if (!outOk(x, y)) return false; const t0 = tankAt(x, y);
+  if (t0 && t0.rider < 0 && e.human && tanksOn()) return tankMount(e, t0); // 빈 탱크로 걸어가면 올라타요(사람만)
+  if (t0 || outOcc.has(okey(x, y))) { let k = 2; for (; k <= 4; k++) { tx = e.ox + dx * k; ty = e.oy + dy * k; if (!outOk(tx, ty)) return false; if (!outOcc.has(okey(tx, ty)) && !tankAt(tx, ty)) break; } if (k > 4) return false; } // 앞에 다른 캐릭터나 탱크가 서 있으면 넘어서 처음 빈칸으로(3칸까지, 막혀서 못 가는 일이 없게)
   outOcc.delete(okey(e.ox, e.oy)); e.ox = tx; e.oy = ty; outOcc.set(okey(tx, ty), e.id); return true;
 }
 function outSnap() { return ents.filter(e => e.ox != null).map(e => e.id + '.' + e.ox + '.' + e.oy).join(','); }
 function outFromSnap(v) { if (typeof v !== 'string') return; const seen = new Set(); for (const p of v ? v.split(',') : []) { const [i, x, y] = p.split('.').map(n => parseInt(n, 10)); const e = ents[i]; if (!e || !Number.isFinite(x) || !Number.isFinite(y)) continue; seen.add(e); if (e.ox == null) { e.rx = wx(x); e.rz = wz(y); } e.ox = x; e.oy = y; } for (const e of ents) if (!seen.has(e)) e.ox = e.oy = null; }
+// ---------- 탱크 대포 (jeong 12-25): 탈락한 캐릭터가 탱크에 올라타 박치기로 레버를 밀면 대포에서 큰 눈덩이가 나가요 ----------
+// jeong 12-25: 1인용으로 작게, 한 칸짜리. 처음엔 왼쪽 10대·오른쪽 10대였다가 O 쪽 북·서·남, X 쪽 북·동·남 6대로 바뀜. 대포는 늘 경기장 쪽. 올라탄 채 조이스틱을 옆으로 밀면 그 변을 따라 한 칸씩, 뒤로 밀면 내려요.
+// 크기: 소품 스레드 모델(폭 3.12, 앞뒤 3.73)을 0.32배로(폭 한 칸). 탄 캐릭터는 0.45배로, 판 위 레버 바로 뒤에 서서 머리가 레버 공에 닿아요.
+const TANK_CD = 2, TANK_PUSH = 0.3, TANK_S = 0.32, TANK_RIDE = 0.45, tanks = [], tankMeshes = [];
+function tankSeat(t) { const m = tankMeshes[t.i], I = m && m.userData.info, S = m ? m.userData.s : TANK_S, lb = I && I.leverBase ? I.leverBase : [0.946, 1.277, 0.717], lx = lb[0] * S, lz = lb[2] * S - TANK_RIDE * 0.62, y = (I && I.deckY ? I.deckY : 1.223) * S, fx = t.fx, fz = t.fy; return [t.rx + lz * fx + lx * fz, t.rz + lz * fz - lx * fx, y]; } // 판 위, 레버 바로 뒤(박치기하면 머리가 레버에 닿아요)
+function tankSpots() { const ox = Math.round(5 * W / BASE_W), xx = W - 1 - ox, my = Math.floor(H / 2); return [[ox, -2, 0, 1], [-2, my, 1, 0], [ox, H + 1, 0, -1], [xx, -2, 0, 1], [W + 1, my - 1, -1, 0], [xx, H + 1, 0, -1]]; } // jeong 12-25: 왼쪽(O) 절반의 북·서·남, 오른쪽(X) 절반의 북·동·남에 한 대씩, 6대. 각 변 가운데쯤, 대포는 경기장 쪽
+function tankReset() { tanks.length = 0; tankSpots().forEach((p, i) => tanks.push({ i, x: p[0], y: p[1], fx: p[2], fy: p[3], rider: -1, cd: 0, lev: 0, rec: 0, rx: wx(p[0]), rz: wz(p[1]) })); }
+function tankAt(x, y) { for (const t of tanks) if (t.x === x && t.y === y) return t; return null; }
+function tanksOn() { return W === BASE_W && H === BASE_H && hidden !== 4 && !podium && phase !== 'lobby' && phase !== 'loading' && phase !== 'result'; }
+function tankOff(e) { if (e.tank != null) { const t = tanks[e.tank]; if (t && t.rider === e.id) t.rider = -1; } e.tank = null; }
+function tankMount(e, t) { outOcc.delete(okey(e.ox, e.oy)); e.ox = t.x; e.oy = t.y; outOcc.set(okey(t.x, t.y), e.id); t.rider = e.id; e.tank = t.i; e.fx = t.fx; e.fy = t.fy; e.throwT = 0.4; if (e === me) say(e, '탱크에 탔어요! 💥 박치기로 발사, 옆으로 밀면 이동, 뒤로 밀면 내려요', 2.2); return true; }
+function tankGetOff(e, t, dirs) { for (const [ax, ay] of dirs) { const gx = t.x + ax, gy = t.y + ay; if (outOk(gx, gy) && !outOcc.has(okey(gx, gy)) && !tankAt(gx, gy)) { outOcc.delete(okey(t.x, t.y)); t.rider = -1; e.tank = null; e.ox = gx; e.oy = gy; outOcc.set(okey(gx, gy), e.id); return true; } } return false; }
+function tankDrive(e, t, dx, dy, turn) { // 올라탄 채 조이스틱
+  e.fx = t.fx; e.fy = t.fy; if (turn || (dx === t.fx && dy === t.fy)) return false; // 경기장 쪽은 그대로(대포는 늘 경기장을 봐요)
+  const side = dx !== -t.fx || dy !== -t.fy, nx = t.x + dx, ny = t.y + dy, inSide = t.fy ? nx >= 0 && nx < W : ny >= 0 && ny < H;
+  if (side && inSide) { if (!outOk(nx, ny) || outOcc.has(okey(nx, ny)) || tankAt(nx, ny)) return false; outOcc.delete(okey(t.x, t.y)); t.x = nx; t.y = ny; e.ox = nx; e.oy = ny; outOcc.set(okey(nx, ny), e.id); return true; }
+  if (!tankGetOff(e, t, [[dx, dy], [t.fy, t.fx], [-t.fy, -t.fx], [t.fx, t.fy]])) return false; e.fx = dx; e.fy = dy; e.throwT = 0.4; return true; // 뒤로(또는 변 끝에서 옆으로) 밀면 내려요. 막혔으면 옆, 그다음 앞 칸으로
+}
+const RJ_T = 0.45; // 탈락한 캐릭터의 점프(밖에서): 앞 칸으로 폴짝. 앞이 사람이 탄 탱크면 부딪혀 둘 다 떨어져요(jeong 12-25)
+function ringJump(e) { // 방장·혼자
+  if (!ringOn(e) || e.tank != null || (e.rjCd || 0) > clock || e.snowIce > 0) return false; e.rjCd = clock + JUMP_CD; e.rjT = RJ_T;
+  const fx = e.ox + e.fx, fy = e.oy + e.fy, t = tankAt(fx, fy), r = t && t.rider >= 0 ? ents[t.rider] : null; let hit = -1;
+  if (t && r && r !== e && r.tank === t.i) { // 부딪힘: 탄 사람은 탱크 옆 바닥으로 떨어지고, 점프한 사람도 튕겨 제자리에 떨어져요. 둘 다 1초 못 움직여요
+    tankGetOff(r, t, [[e.fx, e.fy], [e.fy, e.fx], [-e.fy, -e.fx], [-t.fx, -t.fy], [t.fx, t.fy]]); r.rjT = RJ_T; r.snowIce = Math.max(r.snowIce || 0, 1); e.snowIce = Math.max(e.snowIce || 0, 1); r.knock = 0.3; e.knock = 0.3; hit = r.id;
+    say(r, `${e.name}이(가) 점프로 부딪혀 탱크에서 떨어졌어요!`, 1.6); say(e, '탱크에 부딪혀 둘 다 떨어졌어요!', 1.4); beep(300, 0.15, 'square', 0.05, 120);
+  } else if (outOk(fx, fy) && !outOcc.has(okey(fx, fy)) && !t) { outOcc.delete(okey(e.ox, e.oy)); e.ox = fx; e.oy = fy; outOcc.set(okey(fx, fy), e.id); }
+  if (mode === 'host' && net) net.all({ t: 'rjump', id: e.id, hit }); return true;
+}
+function ringJumpGo() { if (!me || !ringOn(me) || me.tank != null) return; if (mode === 'client') { if ((me.rjCd || 0) > clock) return; me.rjCd = clock + JUMP_CD; me.rjT = RJ_T; if (net) net.send({ t: 'rjump' }); return; } ringJump(me); }
+function tankFire(e) { // 방장·혼자: 눈덩이는 탱크 앞 칸 줄에서 날아가요
+  const t = tanks[e.tank]; if (!t || t.rider !== e.id || !ringOn(e) || !snowOk() || t.cd > clock || e.snowIce > 0) return false;
+  t.cd = clock + TANK_CD; e.snowCd = t.cd; const m = { a: [t.x, t.y], v: [t.fx, t.fy], by: e.id, i: ++snowSeq, tk: t.i }; snowSpawn(m, true);
+  if (mode === 'host' && net) net.all(Object.assign({ t: 'snow' }, m)); return true;
+}
+function tankMuzzle(t) { const m = tankMeshes[t.i], I = m && m.userData.info; if (I && I.muzzleWorld) { const S = m.userData.s, lx = I.muzzleWorld[0] * S, lz = I.muzzleWorld[2] * S; return [t.rx + lz * t.fx + lx * t.fy, I.muzzleWorld[1] * S, t.rz + lz * t.fy - lx * t.fx]; } return [t.rx + t.fx * 0.7, 0.5, t.rz + t.fy * 0.7]; } // 포구 자리(모델 기준 → 장면)
+function tankSnap() { return tanks.map(t => [t.x, t.y, t.rider]); }
+function tankFromSnap(v) { if (!Array.isArray(v)) return; if (tanks.length !== v.length) tankReset(); for (const e of ents) e.tank = null;
+  v.forEach((a, i) => { const t = tanks[i]; if (!t || !Array.isArray(a)) return; t.x = a[0] | 0; t.y = a[1] | 0; t.rider = a[2] == null ? -1 : a[2] | 0; const e = ents[t.rider]; if (e) e.tank = i; }); }
+function tankModel() { // 소품 스레드가 만든 3D 모델(props/snow-tank.glb). 아직 안 읽혔으면 null
+  const P = window.OXProps && OXProps.make('snow-tank'); if (!P || !P.nodes.lever || !P.nodes.cannon) return null; const g = new THREE.Group(); P.g.scale.setScalar(TANK_S); g.add(P.g);
+  g.userData = { lev: P.nodes.lever, can: P.nodes.cannon, can0: P.nodes.cannon.position.clone(), info: P.info, s: TANK_S, push: P.info.push || 0.45 }; return g;
+}
+function tankMesh() { // 그림(jeong 12-25)을 보고 만든 임시 모양: 초록 몸통, 크림 갑판, 갈색 바퀴띠, 주황·하늘 바퀴, 하늘 대포와 주황 나팔 입구, 줄무늬 레버와 주황 공. 3D 모델이 오면 바꿔요
+  const L = c => new THREE.MeshLambertMaterial({ color: c }), g = new THREE.Group(), add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+  add(new THREE.BoxGeometry(0.7, 0.3, 0.86), L('#7cc96b'), 0, 0.27, 0); add(new THREE.BoxGeometry(0.62, 0.05, 0.78), L('#f6e7c4'), 0, 0.44, 0);
+  add(new THREE.BoxGeometry(0.62, 0.12, 0.08), L('#f6e7c4'), 0, 0.2, 0.43);
+  for (const sx of [-1, 1]) { add(new THREE.BoxGeometry(0.16, 0.28, 0.94), L('#6b5a4e'), sx * 0.42, 0.16, 0);
+    for (const wz2 of [-0.28, 0, 0.28]) { const w = add(new THREE.CylinderGeometry(0.085, 0.085, 0.03, 16), L('#f28c28'), sx * 0.51, 0.16, wz2); w.rotation.z = Math.PI / 2; const w2 = add(new THREE.CylinderGeometry(0.045, 0.045, 0.035, 12), L('#7cc8ee'), sx * 0.515, 0.16, wz2); w2.rotation.z = Math.PI / 2; }
+    add(new THREE.SphereGeometry(0.08, 12, 8), L('#7cc8ee'), sx * 0.33, 0.44, 0.38); }
+  const can = new THREE.Group(); can.position.set(0, 0.5, 0.3); g.add(can); can.rotation.x = -0.25;
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.36, 16), L('#7cc8ee')); b.rotation.x = Math.PI / 2; b.position.z = 0.18; can.add(b);
+  const bell = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.05, 10, 20), L('#f28c28')); bell.position.z = 0.37; can.add(bell);
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.1, 16), L('#24408f')); hole.position.z = 0.365; can.add(hole);
+  add(new THREE.SphereGeometry(0.11, 12, 8), L('#7cc8ee'), 0, 0.47, 0.28);
+  const lev = new THREE.Group(); lev.position.set(0.24, 0.46, 0.12); g.add(lev);
+  for (let k = 0; k < 6; k++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.09, 10), L(k % 2 ? '#f28c28' : '#f6e7c4')); p.position.y = 0.045 + k * 0.09; lev.add(p); }
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10), L('#f28c28')); knob.position.y = 0.6; lev.add(knob);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 12), L('#7cc8ee')); lev.add(base);
+  const PH = 0.9; g.scale.setScalar(PH); g.userData = { can, lev, ph: true, can0: can.position.clone(), push: 0.75, s: PH, info: { deckY: 0.46, leverBase: [0.24, 0.46, 0.12], muzzleWorld: [0, 0.6, 0.68] } }; return g; // 임시 모양도 모델과 비슷한 크기로
+}
+function tankDraw(dt) {
+  const on = tanksOn(); for (let i = 0; i < Math.max(tanks.length, tankMeshes.length); i++) { const t = tanks[i]; let m = tankMeshes[i];
+    if (!t || !on) { if (m) m.visible = false; continue; } if (!m || (m.userData.ph && window.OXProps && OXProps.ready.includes('snow-tank'))) { const n = tankModel() || (m && m.userData.ph ? m : tankMesh()); if (m && n !== m) scene.remove(m); if (n !== m) { m = tankMeshes[i] = n; scene.add(m); } if (t.rx == null) { t.rx = wx(t.x); t.rz = wz(t.y); } }
+    m.visible = true; const k = Math.min(1, dt * 10); t.rx += (wx(t.x) - t.rx) * k; t.rz += (wz(t.y) - t.rz) * k; m.position.set(t.rx, 0, t.rz); m.rotation.y = Math.atan2(t.fx, t.fy);
+    if (t.lev > 0) t.lev = Math.max(0, t.lev - dt); const el = TANK_PUSH + 0.3 - t.lev, lk = t.lev <= 0 ? 0 : el < 0.2 ? 0 : el < TANK_PUSH ? (el - 0.2) / (TANK_PUSH - 0.2) : Math.max(0, 1 - (el - TANK_PUSH) / 0.3); m.userData.lev.rotation.x = lk * m.userData.push; // 머리가 닿는 순간(0.2초) 레버가 앞으로 눌리고, 0.3초에 대포가 쏘고, 천천히 돌아와요
+    if (t.rec > 0) t.rec = Math.max(0, t.rec - dt); const rc = Math.sin(t.rec / 0.25 * Math.PI), U = m.userData; if (U.info) U.can.position.set(U.can0.x, U.can0.y - (U.info.aim ? U.info.aim[1] : 0) * rc * 0.12, U.can0.z - (U.info.aim ? U.info.aim[2] : 1) * rc * 0.12); else U.can.position.z = U.can0.z - rc * 0.08; } // 쏠 때 대포가 뒤로 살짝 밀려요
+}
 const snows = [], snowGeo = new THREE.SphereGeometry(0.27, 12, 9), snowMat = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#3a4a5a' }); let snowSeq = 0;
 const snowOk = () => (phase === 'read' || phase === 'answer') && !hidden && !podium;
 function snowThrow(e) { // 방장·혼자: 보는 방향으로 곧게, 최대 13칸
+  if (e.tank != null) return tankFire(e); // 탱크 위에서는 박치기로 레버를 밀어 대포를 쏴요
   if (!ringOn(e) || !snowOk() || (e.snowCd || 0) > clock || e.snowIce > 0) return false;
   e.snowCd = clock + SNOW_CD + (e.human ? 0 : rnd(1, 4) + (ents.length > 40 ? 6 : 0)); e.throwT = 0.4;
   const m = { a: [e.ox, e.oy], v: [e.fx, e.fy], by: e.id, i: ++snowSeq }; snowSpawn(m, true);
@@ -3193,26 +3263,28 @@ function snowThrow(e) { // 방장·혼자: 보는 방향으로 곧게, 최대 13
 }
 function snowSpawn(m, host) {
   if (!m || !Array.isArray(m.a) || !Array.isArray(m.v)) return; const by = ents[m.by | 0], dx = Math.sign(m.v[0] | 0), dy = dx ? 0 : Math.sign(m.v[1] | 0); if (!dx && !dy) return;
-  const mesh = new THREE.Mesh(snowGeo, snowMat); mesh.scale.setScalar(0.8); scene.add(mesh);
-  const sn = { x0: m.a[0] | 0, y0: m.a[1] | 0, dx, dy, k: 0, t: 0, by: m.by | 0, i: m.i | 0, mesh, host: !!host, off: null }; snows.push(sn); snowPlace(sn);
-  if (by) { by.fx = dx; by.fy = dy; by.throwP = SNOW_HOLD + 0.27; } if (by === me) beep(880, 0.08, 'triangle', 0.04, 1200); // 캐릭터가 그 방향으로 돌아서서 몸을 젖혔다가 던져요
+  const tk = m.tk != null && tanks[m.tk | 0] ? tanks[m.tk | 0] : null, mesh = new THREE.Mesh(snowGeo, snowMat); mesh.scale.setScalar(tk ? 1.35 : 0.8); scene.add(mesh);
+  const sn = { x0: m.a[0] | 0, y0: m.a[1] | 0, dx, dy, k: 0, t: 0, by: m.by | 0, i: m.i | 0, mesh, host: !!host, off: null, tk: tk ? tk.i : null, hold: tk ? TANK_PUSH : SNOW_HOLD }; snows.push(sn); snowPlace(sn);
+  if (tk) { tk.lev = TANK_PUSH + 0.3; if (by) { by.fx = dx; by.fy = dy; by.headP = TANK_PUSH + 0.25; } } // 탱크: 박치기로 레버를 밀면 대포가 쏴요
+  else if (by) { by.fx = dx; by.fy = dy; by.throwP = SNOW_HOLD + 0.27; } if (by === me) beep(880, 0.08, 'triangle', 0.04, 1200); // 캐릭터가 그 방향으로 돌아서서 몸을 젖혔다가 던져요
 }
 function snowWho(x, y, by) { // 그 칸에 있는 캐릭터(경기장 안은 살아 있는, 밖은 탈락한)
   if (inGrid(x, y)) { const id = occ[y * W + x], t = id >= 0 ? ents[id] : null; if (t && t.alive && !t.jump && !t.fly && !t.under && t.id !== by) return t; if (chestAt(x, y)) return 'wall'; return null; }
-  const id = outOcc.get(okey(x, y)); const t = id != null ? ents[id] : null; return t && t.id !== by && !t.jump ? t : null;
+  const id = outOcc.get(okey(x, y)); const t = id != null ? ents[id] : null; if (t && t.id !== by && !t.jump) return t; const tk = tanksOn() ? tankAt(x, y) : null; if (!tk || tk.rider === by) return null; const r = ents[tk.rider]; return r && r.tank === tk.i && !r.jump ? r : 'wall'; // 탱크에 맞으면 탄 사람이 맞고, 빈 탱크는 막아요
 }
 const SNOW_HOLD = 0.18; // 손에 들고 몸을 젖히는 시간(초). 그동안은 날아가지 않아요
 function snowPlace(s) { // 눈덩이 그리는 자리: 들고 있을 땐 던지는 캐릭터 바로 앞, 날아가면 그 자리에서 곧게(칸 줄과 차이는 2칸 안에 사라져요)
   const by = ents[s.by], gx = wx(s.x0) + s.dx * s.k, gz = wz(s.y0) + s.dy * s.k;
-  if (s.t < SNOW_HOLD) { const bx = by && by.ox != null ? by.rx : wx(s.x0), bz = by && by.ox != null ? by.rz : wz(s.y0); s.mesh.position.set(bx + s.dx * 0.3, 0.55 + s.t * 1.2, bz + s.dy * 0.3); return; }
+  if (s.tk != null && tanks[s.tk]) { const t = tanks[s.tk]; if (s.t < s.hold) { const mz = tankMuzzle(t); s.mesh.visible = s.t > s.hold * 0.6; s.mesh.position.set(mz[0], mz[1], mz[2]); return; } if (!s.off) { s.mesh.visible = true; t.rec = 0.25; const mz = tankMuzzle(t); snowPuff(mz[0], mz[2]); } } // 대포 입구에서 나가요
+  if (s.t < s.hold) { const bx = by && by.ox != null ? by.rx : wx(s.x0), bz = by && by.ox != null ? by.rz : wz(s.y0); s.mesh.position.set(bx + s.dx * 0.3, 0.55 + s.t * 1.2, bz + s.dy * 0.3); return; }
   if (!s.off) { const p = s.mesh.position; s.off = [p.x - wx(s.x0), p.z - wz(s.y0), p.y]; if (Math.hypot(s.off[0], s.off[1]) > 2) s.off = [0, 0, p.y]; }
   const f = Math.max(0, 1 - s.k / 2); s.mesh.position.set(gx + s.off[0] * f, s.off[2] + (0.95 - s.off[2]) * Math.min(1, s.k / 1.5) - Math.max(0, s.k - SNOW_MAX + 3) * 0.2, gz + s.off[1] * f);
 }
 function snowTick(dt) {
-  for (let i = snows.length - 1; i >= 0; i--) { const s = snows[i]; s.t += dt; const k1 = Math.min(SNOW_MAX + 0.4, Math.max(0, s.t - SNOW_HOLD) * SNOW_SPEED);
+  for (let i = snows.length - 1; i >= 0; i--) { const s = snows[i]; s.t += dt; const k1 = Math.min(SNOW_MAX + 0.4, Math.max(0, s.t - s.hold) * SNOW_SPEED * (s.tk != null ? 1.3 : 1));
     if (s.host) for (let c = Math.floor(s.k) + 1; c <= Math.min(SNOW_MAX, Math.floor(k1)); c++) { const t = snowWho(s.x0 + s.dx * c, s.y0 + s.dy * c, s.by); if (t) { s.dead = true; s.k = c; if (t !== 'wall') snowHit(s, t); if (mode === 'host' && net) net.all({ t: 'snowx', i: s.i, k: c }); break; } }
     if (!s.dead) s.k = k1;
-    snowPlace(s); if (s.t >= SNOW_HOLD) s.mesh.rotation.x += dt * 8;
+    snowPlace(s); if (s.t >= s.hold) s.mesh.rotation.x += dt * 8;
     if (s.dead || s.k >= SNOW_MAX + 0.4) { scene.remove(s.mesh); snows.splice(i, 1); snowPuff(wx(s.x0) + s.dx * s.k, wz(s.y0) + s.dy * s.k); } }
   for (let i = puffs.length - 1; i >= 0; i--) { const p = puffs[i]; p.t += dt; const u = p.t / 0.45; if (u >= 1) { scene.remove(p.m); p.m.material.dispose(); puffs.splice(i, 1); continue; } p.m.scale.setScalar(0.4 + u * 1.4); p.m.material.opacity = 0.9 * (1 - u); }
 }
@@ -3230,8 +3302,9 @@ function snowHit(s, t) { // 방장·혼자: 처음 닿은 캐릭터가 맞아요
   beep(420, 0.12, 'square', 0.04, 200);
 }
 function trapTick(dt) { // 방장·혼자: 매 프레임
-  snowTick(dt);
+  snowTick(dt); tankDraw(dt);
   if (mode === 'client') return;
+  for (const t of tanks) if (t.rider >= 0) { const r = ents[t.rider]; if (!r || r.tank !== t.i || r.alive || r.left || r.ox !== t.x || r.oy !== t.y) { if (r && r.tank === t.i) r.tank = null; t.rider = -1; } } // 부활하거나 나간 사람은 탱크에서 내려요
   if (phase !== 'answer') for (const e of ents) if (e.snowIce > 0) { e.snowIce -= dt; if (e.snowIce <= 0) { e.snowIce = 0; if (!e.cardIce) e.frozen = false; } }
   if (holes.size && playPh()) for (const e of ents) if (e.alive && !e.jump && !e.fly && !e.under && !e.ghost && e.ride < 0 && !e.rideC && !e.onChest && onHole(e)) holeFall(e);
   if ((playPh() || phase === 'pick') && hidden !== 4) { const cap = ents.length > 40 ? 8 : 12; let nAI = ents.filter(x => !x.human && x.ox != null).length;
@@ -3249,13 +3322,13 @@ function snowsClear() { for (const x of snows) scene.remove(x.mesh); snows.lengt
 function snowGo() { // 내 눈덩이 버튼
   if (!me || !ringOn(me) || !snowOk()) return;
   if ((me.snowCd || 0) > clock) return;
-  if (mode === 'client') { me.snowCd = clock + SNOW_CD; if (net) net.send({ t: 'snow' }); return; }
+  if (mode === 'client') { me.snowCd = clock + (me.tank != null ? TANK_CD : SNOW_CD); if (net) net.send({ t: 'snow' }); return; }
   snowThrow(me);
 }
 function snowUi() {
   const b = $('snowB'); if (!b) return; const on = !!(me && ringOn(me) && snowOk());
   b.classList.toggle('hide', !on); if (!on) return; const left = Math.max(0, (me.snowCd || 0) - clock);
-  const txt = left > 0 ? `❄️<br>${Math.ceil(left)}` : '❄️<br>눈덩이'; if (b.innerHTML !== txt) b.innerHTML = txt; b.classList.toggle('cd', left > 0);
+  const tk = me.tank != null, txt = left > 0 ? `${tk ? '💥' : '❄️'}<br>${Math.ceil(left)}` : tk ? '💥<br>박치기' : '❄️<br>눈덩이'; if (b.innerHTML !== txt) b.innerHTML = txt; b.classList.toggle('cd', left > 0);
 }
 function freeRevives() { // 문제 사이: 눈덩이로 떨어뜨린 사람은 무료로 부활(코인 부활 횟수와 따로)
   for (const e of ents) if (e.freeRev) { e.freeRev = false; if (!e.alive && !e.left && reviveEnt(e)) { say(e, '눈덩이로 떨어뜨린 덕분에 무료로 부활했어요!', 2.2); sayAll(`${esc(e.name)}이(가) 눈덩이 덕분에 부활했어요!`, 1.8); } }
@@ -3323,7 +3396,16 @@ let myCard = false; // 내가 들고 있는 대상 카드 종류
 function showIceBtn(on) { myCard = CARDS[on] && CARDS[on].t ? on : false; $('iceBtn').classList.toggle('hide', !myCard); if (myCard) { $('iceBtn').textContent = CARDS[myCard].dead ? `${CARDS[myCard].n} 쓰기: 살릴 캐릭터 고르기` : `${CARDS[myCard].n} 쓰기: 알파카 누르기`; banner(CARDS[myCard].dead ? `<b>${CARDS[myCard].n}</b> 카드를 쓸 수 있어요!<br>버튼을 눌러 살릴 캐릭터를 골라 주세요` : `<b>${CARDS[myCard].n}</b> 카드를 쓸 수 있어요!<br>${CARDS[myCard].v} 알파카를 화면에서 눌러 주세요`, 2.4); } if (!on && !$('mTgt').classList.contains('hide') && iceChoosing) { $('mTgt').classList.add('hide'); clearInterval(pickTimer); iceChoosing = false; } }
 let iceChoosing = false;
 let lobbyAng = 0, lobbyDrag = null;
-canvas.addEventListener('wheel', ev => { if (phase !== 'lobby') return; ev.preventDefault(); lobbyAng += (ev.deltaY || ev.deltaX) * 0.004; }, { passive: false });
+canvas.addEventListener('wheel', ev => { if (phase === 'lobby') { ev.preventDefault(); lobbyAng += (ev.deltaY || ev.deltaX) * 0.004; return; } if (!zoomOn()) return; ev.preventDefault(); zoomSet(camZoom * Math.exp(Math.max(-60, Math.min(60, ev.deltaY)) * (ev.ctrlKey ? 0.012 : 0.0018))); }, { passive: false }); // 게임 중: 마우스 휠·터치패드 확대축소로 화면 확대·축소
+// ---------- 게임 화면 확대·축소 (jeong 12-25): 폰은 두 손가락, PC는 마우스 휠. 경기장 화면(캔버스)에 두 손가락이 다 닿아야 해요(조이스틱·버튼·목록은 그대로) ----------
+let camZoom = 1, zoomD0 = 0, zoomK0 = 1; const ZOOM_MIN = 0.45, ZOOM_MAX = 1.6, zoomPts = new Map(), _zv = new THREE.Vector3();
+function zoomOn() { return phase !== 'lobby' && phase !== 'loading' && !podium; }
+function zoomSet(k) { camZoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, k)); }
+function zoomGap() { const [a, b] = [...zoomPts.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+canvas.addEventListener('pointerdown', ev => { if (ev.pointerType !== 'touch' || !zoomOn()) return; zoomPts.set(ev.pointerId, [ev.clientX, ev.clientY]); if (zoomPts.size === 2) { zoomD0 = zoomGap(); zoomK0 = camZoom; } });
+canvas.addEventListener('pointermove', ev => { if (!zoomPts.has(ev.pointerId)) return; zoomPts.set(ev.pointerId, [ev.clientX, ev.clientY]); if (zoomPts.size === 2 && zoomD0 > 24 && zoomOn()) zoomSet(zoomK0 * zoomD0 / Math.max(24, zoomGap())); }); // 벌리면 가까이, 오므리면 멀리
+for (const t of ['pointerup', 'pointercancel', 'pointerleave']) canvas.addEventListener(t, ev => { zoomPts.delete(ev.pointerId); if (zoomPts.size < 2) zoomD0 = 0; });
+document.addEventListener('gesturestart', ev => { if (zoomOn()) ev.preventDefault(); }); // 아이폰: 화면 전체가 확대되지 않게
 canvas.addEventListener('pointerdown', ev => { if (phase === 'lobby') lobbyDrag = { x: ev.clientX, a: lobbyAng }; });
 addEventListener('pointermove', ev => { if (lobbyDrag && phase === 'lobby') lobbyAng = lobbyDrag.a - (ev.clientX - lobbyDrag.x) * 0.012; });
 for (const id of ['shopBig', 'bagBig']) $(id).addEventListener('pointerdown', ev => { if (phase === 'lobby') { lobbyDrag = { x: ev.clientX, a: lobbyAng }; ev.preventDefault(); } }); // 상점·가방: 좌우로 밀면 캐릭터를 360도 돌려 봐요
@@ -3858,7 +3940,7 @@ function newPreview() { // 대기실에서 보여줄 알파카들
   me = ents[0]; me.fx = 0; me.fy = 1; me.lv = myLv(); me.human = true; me.mesh.mat.color.set(myColor()); setHat(me, P.hat); lobbyClear();
   if (PZ && PZ.ok) { if (pzPos) { setOcc(me, -1); me.gx = pzPos[0]; me.gy = pzPos[1]; me.rx = wx(me.gx); me.rz = wz(me.gy); setOcc(me, me.id); } pzClearSlots(); for (const [id, q] of PZ.others) pzAdd(id, q.info, q.x, q.z, q.d); } // 캐릭터를 바꿔도 광장 사람들과 내 자리는 그대로
 }
-$('bots').addEventListener('input', ev => { P.bots = Math.max(0, Math.min(99, +ev.target.value | 0)); save(); renderRoom(); if (mode === 'host') sendRoster(); });
+$('bots').addEventListener('input', ev => { P.bots = Math.max(0, Math.min(PLAYERS - 1, +ev.target.value | 0)); save(); renderRoom(); if (mode === 'host') sendRoster(); });
 $('nm').addEventListener('input', ev => { P.name = ev.target.value.slice(0, 10); save(); if (me) me.name = myName(); renderRank(); if (mode === 'host' && roster[0]) { roster[0].name = myName(); sendRoster(); renderRoom(); } else if (mode === 'client' && net) net.send(helloMsg()); });
 $('start').onclick = () => {
   if (mode === 'client' || $('start').disabled) return;
@@ -3866,17 +3948,18 @@ $('start').onclick = () => {
   try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume && actx.resume(); } catch (e) {}
   newGame();
 };
-$('cam').onclick = () => { if (me && !me.alive) { specE = null; specUI(); return; } camMode = camMode === 'follow' ? 'over' : 'follow'; };
+$('cam').onclick = () => { camZoom = 1; if (me && !me.alive) { specE = null; specUI(); return; } camMode = camMode === 'follow' ? 'over' : 'follow'; };
 // 탈락 뒤 관전: 살아 있는 알파카를 골라 따라 보기
 function specList() { return ents.filter(e => e.alive && e !== me).sort((a, b) => (b.human - a.human) || a.id - b.id); }
 function specStep(d) { const L = specList(); if (!L.length) { specE = null; specUI(); return; } const i = specE ? L.indexOf(specE) : -1; specE = L[((i < 0 ? (d > 0 ? -1 : 0) : i) + d + L.length) % L.length]; specUI(); }
 let specKey = '';
+let specRoamTip = false;
 function specUI() {
   const on = !!me && !me.alive && phase !== 'lobby' && phase !== 'result' && phase !== 'intro';
   if (specE && !specE.alive) { const L = specList(); specE = L.length ? L[0] : null; }
   const roam = on && ringOn(me), why = on && !roam ? (hidden === 4 ? 'run' : 'wait') : ''; // 탈락해도 경기장 밖을 다닐 수 있으면 조이스틱·뒤로돌기·눈덩이 버튼을 그대로 보여 줘요
   const key = on + '|' + roam + '|' + why + '|' + (specE ? specE.id + specE.name : '-'); if (key === specKey) return; specKey = key;
-  $('specBar').classList.toggle('hide', !on); document.body.classList.toggle('spec', on); document.body.classList.toggle('roam', roam); if (!on) return;
+  $('specBar').classList.toggle('hide', !on || (roam && !specE)); if (roam && !specE && !specRoamTip && me) { specRoamTip = true; say(me, '조이스틱으로 다니고 ❄️ 로 던져요. 탱크에 타면 💥', 2.6); } if (!on) specRoamTip = false; document.body.classList.toggle('spec', on); document.body.classList.toggle('roam', roam); if (!on) return; // 밖을 다닐 땐 아래 안내 줄을 숨기고(버튼에 가려 잘렸어요) 한 번만 말풍선으로
   $('specName').textContent = specE ? `${specE.name} 따라 보는 중${roam ? ' · 조이스틱을 움직이면 내 캐릭터로 돌아와요' : ''}` : why === 'run' ? '장애물 달리기 중에는 관전만 해요. 끝나면 다시 경기장 밖을 다녀요' : why === 'wait' ? '떨어지는 중이에요. 곧 경기장 밖을 다닐 수 있어요' : roam ? '조이스틱으로 다니고 ❄️ 로 던져요' : '전체 보기 · 알파카를 누르면 따라 봐요';
 }
 $('snowB').onclick = () => snowGo(); $('revGo').onclick = () => revGo(); $('revNo').onclick = () => revNo();
@@ -4312,9 +4395,9 @@ function render(dt, now) {
     else if (!ringOn(e)) walkTo(e, tx, tz, dt); // 경기장 밖을 다니는 탈락한 캐릭터는 아래에서 밖 칸으로만 걸어요(예전엔 경기장 안 옛 자리로도 끌려가 제자리걸음처럼 보였어요)
     if (e.hop > 0) { e.hop = Math.max(0, e.hop - dt * 7); y += Math.sin((1 - e.hop) * Math.PI) * 0.08 * (ms.gait ? 1 - ms.gait.w : 1); }
     if (phase === 'lobby') { e.pzYr = (e.pzYr || 0) + ((pzOn() ? e.pzY || 0 : 0) - (e.pzYr || 0)) * Math.min(1, dt * 12); y += e.pzYr; } // 광장: 얼음 위에 올라탄 높이
-    if (ms.model) { const rg0 = ringOn(e), mv = (rg0 ? Math.hypot(wx(e.ox) - e.rx, wz(e.oy) - e.rz) : Math.hypot(tx - e.rx, tz - e.rz)) > 0.02 && !e.jump && !e.fly && !e.fall; ms.walk = mv ? (ms.walk || 0) + dt * 14 : 0; ms.bob = mv ? Math.abs(Math.sin(ms.walk)) * 0.09 : (ms.bob || 0) * 0.7; if (!ms.gait) y += ms.bob; } // 걷는 동안 몸 전체가 통통
+    if (ms.model) { const rg0 = ringOn(e), mv = (rg0 ? (e.tank != null ? 0 : Math.hypot(wx(e.ox) - e.rx, wz(e.oy) - e.rz)) : Math.hypot(tx - e.rx, tz - e.rz)) > 0.02 && !e.jump && !e.fly && !e.fall; ms.walk = mv ? (ms.walk || 0) + dt * 14 : 0; ms.bob = mv ? Math.abs(Math.sin(ms.walk)) * 0.09 : (ms.bob || 0) * 0.7; if (!ms.gait) y += ms.bob; } // 걷는 동안 몸 전체가 통통
     const rg = ringOn(e);
-    if (rg) { walkTo(e, wx(e.ox), wz(e.oy), dt); y = 0; ms.root.visible = true; if (e.throwT > 0) { e.throwT -= dt; y += Math.sin(Math.max(0, e.throwT) / 0.4 * Math.PI) * 0.25; } }
+    if (rg) { const st = e.tank != null && tanks[e.tank] ? tankSeat(tanks[e.tank]) : null; walkTo(e, st ? st[0] : wx(e.ox), st ? st[1] : wz(e.oy), dt); y = st ? st[2] : 0; ms.root.visible = true; if (e.throwT > 0) { e.throwT -= dt; y += Math.sin(Math.max(0, e.throwT) / 0.4 * Math.PI) * 0.25; } if (e.rjT > 0) { e.rjT = Math.max(0, e.rjT - dt); y += Math.sin((1 - e.rjT / RJ_T) * Math.PI) * 0.7; } }
     else if (e.fall && !e.jump) { e.fall.v += dt * 18; e.fall.y -= e.fall.v * dt; y = e.fall.y; if (e.fall.y < -8) { ms.root.visible = false; } }
     else ms.root.visible = true;
     if (podium && !pd) ms.root.visible = false;
@@ -4330,12 +4413,13 @@ function render(dt, now) {
     if (e.lride && e.lride.mesh && phase === 'lobby') { const t = e.lride; e.rx = t.rx; e.rz = t.rz; ms.root.position.set(t.rx, t.mesh.root.position.y + (t.mesh.G.top || 1) * 0.9, t.rz); }
     ms.pose.visible = !e.under && !e.lunder; // 땅속 두더지는 그림자만
     if ((e.under || e.lunder > 0) && e.alive) { if (!ms.hole) { ms.hole = new THREE.Mesh(holeGeo, holeMat); ms.hole.rotation.x = -Math.PI / 2; ms.hole.position.y = 0.03; ms.root.add(ms.hole); } ms.hole.visible = true; ms.hole.scale.setScalar(1 + Math.sin(now / 90) * 0.06); } else if (ms.hole) ms.hole.visible = false;
-    const sc = (s === 1 ? 1 : 2.7) * (rg ? 0.75 : 1); ms.root.scale.setScalar(sc + (ms.root.scale.x - sc) * 0.85);
+    const sc = (s === 1 ? 1 : 2.7) * (rg ? (e.tank != null && tanks[e.tank] ? TANK_RIDE : 0.75) : 1); ms.root.scale.setScalar(sc + (ms.root.scale.x - sc) * 0.85);
     const ang = Math.atan2(e.fx, e.fy), cur = ms.root.rotation.y, dA = Math.atan2(Math.sin(ang - cur), Math.cos(ang - cur)); ms.root.rotation.y = cur + dA * Math.min(1, dt * 14);
     if (ms.gait) OXWalk.track(e, ms, dt, !e.jump && !e.fly && !e.fall && !e.frozen && !e.under && !(e.ride >= 0));
     if (ms.snk) snakeCrawl(e, ms, dt);
     if (rg && e.throwP > 0) { e.throwP = Math.max(0, e.throwP - dt); const u = 1 - e.throwP / (SNOW_HOLD + 0.27); ms.pose.rotation.x = u < 0.4 ? -0.45 * (u / 0.4) : -0.45 + 0.95 * Math.sin((u - 0.4) / 0.6 * Math.PI); e.thrPose = true; } // 눈덩이 던지기: 뒤로 젖혔다가 앞으로
-    else if (e.thrPose) { e.thrPose = false; ms.pose.rotation.x = 0; }
+    else if (rg && e.headP > 0) { e.headP = Math.max(0, e.headP - dt); const u = 1 - e.headP / (TANK_PUSH + 0.25); ms.pose.rotation.x = u < 0.3 ? -0.3 * (u / 0.3) : -0.3 + 0.95 * Math.sin(Math.min(1, (u - 0.3) / 0.5) * Math.PI); ms.pose.position.z = Math.max(0, Math.sin(Math.min(1, (u - 0.3) / 0.5) * Math.PI)) * 0.3; e.thrPose = true; } // 박치기: 고개를 젖혔다가 앞으로 쿵
+    else if (e.thrPose) { e.thrPose = false; ms.pose.rotation.x = 0; ms.pose.position.z = 0; }
     if (e.kickT > 0) { e.kickT -= dt; const u = 1 - e.kickT / 0.35, a = Math.sin(u * Math.PI), sp = bsp(e.sp); // 기술1 동작
       if (e.sp === 'fox') { const u2 = 1 - e.kickT / 0.5; ms.pose.rotation.y = u2 * Math.PI * 2; } // 꼬리치기: 한 바퀴 돌기
       else if (e.sp === 'wolf') { ms.pose.rotation.x = 0.35 * a; ms.pose.position.z = 0.25 * a; } // 물어뜯기: 앞으로 덥석
@@ -4390,7 +4474,7 @@ function render(dt, now) {
     if (phase === 'lobby' && !e.isPlayer) ms.pose.rotation.y = Math.sin(now / 900 + e.id) * 0.25; else ms.pose.rotation.y = ms.danceY || 0;
   }
   for (const k2 of ['O', 'X']) { const f = fields[k2], g2 = f.grp.scale.x + (f.sc - f.grp.scale.x) * Math.min(1, dt * 3); f.grp.scale.set(g2, 1, g2); f.pit.scale.set(g2, 1, g2); if (f.drop > 0) { f.drop = Math.max(0, f.drop - dt * 0.45); f.grp.position.y = -Math.sin(Math.min(1, f.drop) * Math.PI) * 2.2; } else f.grp.position.y = 0; }
-  for (const c of clouds) { c.position.x += dt * 0.8; if (c.position.x > 100) c.position.x = -100; }
+  for (const c of clouds) { c.position.x += dt * 0.8; if (c.position.x > 100) c.position.x = -100; c.visible = cloudsOn && !tankView; }
   // 금색 1등 반짝임
   if (goldE && goldE.alive && goldE.mesh.root.visible && phase !== 'lobby') {
     const sz = goldE.size > 1 ? 2.7 : 1; sparkle.visible = true; sparkle.position.set(goldE.rx, goldE.mesh.root.position.y + 0.7 * sz, goldE.rz); sparkle.scale.setScalar(sz);
@@ -4428,7 +4512,7 @@ function render(dt, now) {
   let pi = 0; for (const p of puddles.values()) { let m = puddleMeshes[pi]; if (!m) { m = new THREE.Mesh(puddleGeo, puddleMat); m.rotation.x = -Math.PI / 2; m.position.y = 0.035; scene.add(m); puddleMeshes.push(m); } m.visible = phase !== 'lobby'; m.position.x = wx(p.x); m.position.z = wz(p.y); pi++; }
   for (; pi < puddleMeshes.length; pi++) puddleMeshes[pi].visible = false;
   // 카메라
-  const narrow = innerWidth / innerHeight < 0.8;
+  const narrow = innerWidth / innerHeight < 0.8; tankView = false;
   if (phase === 'lobby' || phase === 'loading') {
     const bv = bigRect(), a = lobbyAng, onLob = bv && $('mRoom').classList.contains('hide') && $('mShop').classList.contains('hide') && $('mBag').classList.contains('hide'); lobOnMain = !!onLob;
     if (onLob && phase === 'lobby') { // 로비 광장: 위에서 내려다보기. 가까이 보기는 맵 절반쯤과 내 캐릭터가 가운데, 전체 보기는 광장 전체를 고정 카메라로
@@ -4440,9 +4524,14 @@ function render(dt, now) {
     }
   } else if (podium) { const d = narrow ? 12.5 : 6.2; camPos.set(podium.c.x, 1.7 + d * 0.2, podium.c.z + d); camLook.set(podium.c.x, narrow ? 1.8 : 1.55, podium.c.z); podiumTick(dt); // 시상대를 앞에서
   } else if (hidden === 4 && W === RUN_W && me) { const f = me.alive ? me : (specE && specE.alive ? specE : runLead()) || me, cx = gOX + (f.rx - gOX) * (narrow ? 0.25 : 0.6); camPos.set(cx, narrow ? 24 : 10, f.rz + (narrow ? 17 : 10)); camLook.set(cx, 0, f.rz - (narrow ? 8 : 4)); // 폰 세로는 트랙 폭 20칸이 다 보이게 높이 // 장애물 달리기: 내 뒤에서 결승선 쪽을 바라봐요
+  } else if ((tankView = !!(me && !me.alive && me.tank != null && tanks[me.tank] && ringOn(me) && !specE))) { // 탱크에 타면 O·X 칸 전체가 보이게(jeong 12-25): 경기장과 양옆 탱크까지 화면 폭에 맞춰요
+    const a = Math.max(0.3, innerWidth / innerHeight), th = Math.tan(camera.fov * Math.PI / 360), hx = W / 2 + 2.2, hz = H / 2 + 1.5, el = 1.05;
+    const d = Math.max(hx / (th * a), hz / (th * (narrow ? 0.5 : 0.62))) * 1.04, up = (narrow ? 0.2 : 0.04) * 2 * th * d / Math.sin(el); camPos.set(0, Math.sin(el) * d, 0.3 + up + Math.cos(el) * d); camLook.set(0, 0, 0.3 + up); // 세로 화면은 문제 카드 아래, 오른쪽 버튼들 위에 경기장이 오게 조금 위로
   } else if ((camMode === 'follow' && me && me.alive) || (me && !me.alive && ringOn(me) && !specE) || (specE && specE.alive && me && !me.alive)) { // 탈락해서 밖을 다닐 땐 시야 버튼과 상관없이 내 캐릭터를 가운데에
     const f = me.alive || !specE ? me : specE, big = f.size > 1 ? 1.8 : 1, cxk = f === me && !me.alive ? 1 : 0.85; camPos.set(f.rx * cxk, (narrow ? 11 : 8) * big, f.rz + (narrow ? 9 : 8) * big); camLook.set(f.rx * (cxk === 1 ? 1 : 0.9), 0, f.rz - 1.5);
   } else { camPos.set(0, narrow ? 46 : 21, narrow ? 24 : 15); camLook.set(0, 0, 0.5); }
+  if (camZoom !== 1 && zoomOn()) { _zv.subVectors(camPos, camLook).multiplyScalar(camZoom); camPos.copy(camLook).add(_zv); } // 두 손가락·휠 확대·축소: 보는 곳은 그대로, 거리만
+  { const cd = camPos.distanceTo(camLook); scene.fog.near = Math.max(45, cd + 12); scene.fog.far = scene.fog.near + 75; } // 멀리서 볼 때(탱크 시야·축소) 경기장이 안개에 묻히지 않게
   const lob = phase === 'lobby' || phase === 'loading', vw = innerWidth, vh = innerHeight;
   const bvr = lob && bigRect();
   if (bvr) { const fc = lobOnMain && lobView !== 'all' ? lobFree(bvr) : null; camera.setViewOffset(vw, vh, vw / 2 - (fc ? fc[0] : bvr.left + bvr.width / 2), vh / 2 - (fc ? fc[1] : bvr.top + bvr.height * (lobOnMain ? 0.5 : 0.47)), vw, vh); } // 크게보기 칸 가운데에 내 캐릭터가 오게(발밑 이름표에 발이 가리지 않게 조금 위로)
@@ -4468,7 +4557,7 @@ const DIRN = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const dirCode = e => DIRN.findIndex(d => d[0] === e.fx && d[1] === e.fy);
 function snapshot() {
   return { t: 's', q: Q[round - 1] ? Q[round - 1].id : -1, ph: phase, pt: +pt.toFixed(2), r: round, js: judgeStage, g: goldE ? goldE.id : -1, f: lblFirst.visible && lblFirst.userData.e ? lblFirst.userData.e.id : -1, c: lblCard.visible && lblCard.userData.e ? lblCard.userData.e.id : -1,
-    e: ents.map(e => [e.gx, e.gy, Math.max(0, dirCode(e)), e.size, (e.alive ? 1 : 0) | (e.shield ? 2 : 0) | (e.frozen ? 4 : 0) | (e.ghost ? 8 : 0) | (e.fast ? 16 : 0) | (e.dance ? 32 : 0) | (e.stun > 0 ? 64 : 0) | (e.under ? 128 : 0) | (e.slow > 0 ? 256 : 0) | (e.shock > 0 ? 512 : 0) | (e.heart ? 1024 : 0) | (e.rideC ? 2048 : 0) | (e.poison > 0 ? 4096 : 0) | (e.shell > 0 ? 8192 : 0) | (e.stars > 0 ? 16384 : 0) | (e.charm > 0 ? 32768 : 0) | (e.mount ? 65536 : 0), e.score, e.kc % 1000, e.sc % 1000, Math.max(0, Math.round(e.spitBan * 10)), e.leashOn, e.flc % 1000, (e.jc || 0) % 1000, e.ride >= 0 ? e.ride : -1]), ...hidSnap(), pd: [...puddles.keys()], ch: chests.map(c => [c.x, c.y, c.snow ? 4 : c.open ? (c.taken ? 3 : 2) : c.hits, c.id]), ho: holeKey, ou: outSnap() };
+    e: ents.map(e => [e.gx, e.gy, Math.max(0, dirCode(e)), e.size, (e.alive ? 1 : 0) | (e.shield ? 2 : 0) | (e.frozen ? 4 : 0) | (e.ghost ? 8 : 0) | (e.fast ? 16 : 0) | (e.dance ? 32 : 0) | (e.stun > 0 ? 64 : 0) | (e.under ? 128 : 0) | (e.slow > 0 ? 256 : 0) | (e.shock > 0 ? 512 : 0) | (e.heart ? 1024 : 0) | (e.rideC ? 2048 : 0) | (e.poison > 0 ? 4096 : 0) | (e.shell > 0 ? 8192 : 0) | (e.stars > 0 ? 16384 : 0) | (e.charm > 0 ? 32768 : 0) | (e.mount ? 65536 : 0), e.score, e.kc % 1000, e.sc % 1000, Math.max(0, Math.round(e.spitBan * 10)), e.leashOn, e.flc % 1000, (e.jc || 0) % 1000, e.ride >= 0 ? e.ride : -1]), ...hidSnap(), pd: [...puddles.keys()], ch: chests.map(c => [c.x, c.y, c.snow ? 4 : c.open ? (c.taken ? 3 : 2) : c.hits, c.id]), ho: holeKey, ou: outSnap(), tk: tankSnap() };
 }
 function sendEmo(k) { // 내 알파카 머리 위에 감정 이모지
   if (me && EMOS[k] && phase === 'lobby') { const t = performance.now() / 1000; if ((me.emoCd || 0) > t) return; me.emoCd = t + 0.7; me.emoK = k; me.emoT = 3; if (PZ && PZ.emo && pzOn()) PZ.emo(String(k)); return; } // 로비: 광장 사람들에게도
@@ -4479,6 +4568,7 @@ function sendEmo(k) { // 내 알파카 머리 위에 감정 이모지
 }
 function act(kind) {
   if (me && !me.alive && (kind === 'kick' || kind === 'spit')) { snowGo(); return; } // 탈락해서 둘레에 있으면 기술 키가 눈덩이
+  if (me && !me.alive && kind === 'jump') { ringJumpGo(); return; } // 밖에서도 점프(탱크에 탄 사람에게 부딪히기)
   if (!me || phase !== 'answer') return;
   if (mode === 'client') { if (net) net.send({ t: kind }); return; }
   if (kind === 'kick') skillA(me); else if (kind === 'jump') jump(me); else if (kind === 'turn') turnAround(me); else skillB(me);
@@ -4494,7 +4584,7 @@ document.addEventListener('visibilitychange', () => { // 다른 앱에 갔다 �
 let wakeLock = null;
 function keepAwake(on) { try { if (on && navigator.wakeLock && !wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').then(w => { wakeLock = w; w.addEventListener('release', () => { wakeLock = null; }); }, () => {}); else if (!on && wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {} }
 const ROOM100 = () => !!(window.AoxRoom && AoxRoom.usable()); // Cloudflare 주소: 서버가 나눠 주는 100명 방, 깃허브 주소: 지금 연결(12명)
-const ROOM_CAP = () => ROOM100() ? 100 : 12;
+const ROOM_CAP = () => ROOM100() ? PLAYERS : 12; // 서버는 아직 100명까지 받아요(본판과 같이 써요). 51번째 사람은 방장이 '가득 찼어요'로 돌려보내요
 function transport() { if (window.__oxTransport) return window.__oxTransport(); if (ROOM100()) return AoxRoom.transport({ ns: 'aox1' + NET_TAG }); return peerTransport(); }
 // 아주 작은 MQTT(3.1.1) 웹소켓 클라이언트: 연결·구독·보내기(QoS 0)만
 function mqttLite(url, onReady, onFail) {
@@ -4619,7 +4709,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-25 11:45', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-25 21:50', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
@@ -4833,6 +4923,7 @@ function hostMsg(pid, m) {
   else if (m.t === 'spit') { if (phase === 'answer') skillB(e); }
   else if (m.t === 'useice') { const t = ents[m.target | 0], ok = useIce(e, t); if (!ok && e.ice) net.to(pid, { t: 'ice', on: e.ice }); }
   else if (m.t === 'jump') jump(e);
+  else if (m.t === 'rjump') ringJump(e);
   else if (m.t === 'turn') turnAround(e);
   else if (m.t === 'emo') emote(e, m.k | 0);
   else if (m.t === 'revive') revHost(e, m);
@@ -5294,6 +5385,7 @@ function clientMsg(m) {
   else if (m.t === 'grab') { const e = ents[m.i | 0]; if (e && (m.k === 'eagle' || m.k === 'claw')) e.fly = { fx: e.rx, fz: e.rz, t: 0, d: GRAB_D, c: m.k, tx: wx(Math.max(0, Math.min(W - 1, m.x | 0))), tz: wz(Math.max(0, Math.min(H - 1, m.y | 0))) }; }
   else if (m.t === 'ice') showIceBtn(m.on);
   else if (m.t === 'snow') snowSpawn(m);
+  else if (m.t === 'rjump') { const a = ents[m.id | 0], b = ents[m.hit | 0]; if (a && a !== me) a.rjT = RJ_T; if (m.hit >= 0 && b) { b.rjT = RJ_T; if (b === me) say(me, `${a ? a.name : '누군가'}이(가) 점프로 부딪혀 탱크에서 떨어졌어요!`, 1.6); } }
   else if (m.t === 'snowx') snowStop(m);
   else if (m.t === 'revno') banner('방장이 부활을 확인하지 못했어요', 2.4);
   else if (m.t === 'emo') { const e = ents[m.id | 0]; if (e && EMOS[m.k | 0] && e !== me) { e.emoK = m.k | 0; e.emoT = 3; } }
@@ -5336,7 +5428,7 @@ function applySnap(m) {
   if (mode !== 'client' || !Array.isArray(m.e) || !ents.length) return;
   const newRound = (m.r | 0) !== round; round = Math.max(0, Math.min(ROUNDS, m.r | 0)); judgeStage = m.js | 0; setShrink(Math.floor((Math.max(1, round) - 1) / SHR_EVERY)); if (newRound) { storms = []; af = afNew(); }
   if (round > 0 && Q[round - 1] && m.q !== Q[round - 1].id) { const nq = qs.find(x => x.id === m.q); if (nq) { Q[round - 1] = nq; if (phase === 'read' || phase === 'answer') showQuestion(nq); } }
-  hidFromSnap(m); holesFromSnap(m.ho); outFromSnap(m.ou); const gj = gridJust; gridJust = false;
+  hidFromSnap(m); holesFromSnap(m.ho); outFromSnap(m.ou); tankFromSnap(m.tk); const gj = gridJust; gridJust = false;
   if (m.ph !== phase || newRound) { const prev = phase; phase = String(m.ph); pt = +m.pt || 0; onClientPhase(prev); }
   else if (Math.abs(pt - m.pt) > 0.3) pt = +m.pt || 0;
   m.e.forEach((a, i) => {
@@ -5669,6 +5761,6 @@ function acctStart(force) { // 처음 화면: 로그인돼 있으면 바로 로�
   });
 }
 // 테스트·디버그용 훅
-window.__ox = { set runLen(v) { RUN_L = v[0]; RUN_T = v[1]; RUN_NW = Math.floor((RUN_L - 2) / RUN_GAP); }, get runWalls() { return runWalls; }, get runHits() { return runHitsA; }, get runFin() { return runFin; }, runH, get gridWH() { return [W, H, gOX]; }, runWallHit, runLanding, get occA() { return occ; }, pzBallSetT: (...a) => pzBallSet(...a), pzBallTickT: dt => { pzShowT = true; pzBallTick(dt); }, pzCanStepT: (x, y) => pzCanStep(x, y), get pzB() { return pzB; }, get pzGoals() { return pzGoals; }, get pzGoalFx() { return pzGoalFx; }, get fbScore() { return fbScore; }, lobBall, goalCell, pzActT: k => pzAct(k), get pzSnows() { return pzSnows; }, puddles, holes, snowSpawn, placeT: (e, x, y) => place(e, x, y), get snows() { return snows; }, snowThrow, ringOn, snowGo, outMove, get outOcc() { return outOcc; }, holesNew, onHole, tryMove, revPending, revDo, hostMsgT: (p, m) => hostMsg(p, m), get acctGid() { return acctGid; }, get revUntil() { return revUntil; }, get clockNow() { return clock; }, chestOnLand: c => !chestLost(c), get propsKit() { return { makeSun, makeSpout, makeOasis, makeHole, makeCarrier, chestObj, snowmanObj, stormObj }; }, get P() { return P; }, acctStart, save, get acctOn() { return ACCT_ON; }, pzOn, pzTick, pzAct, get camera() { return camera; }, get lobbyAngV() { return lobbyAng; }, set lobbyAngV(v) { lobbyAng = v; }, get pzObjs() { return pzObjs; }, get PZ() { return PZ; }, get pzRooms() { return pzRooms; }, lobbyHide, lobbyClear, get lobbyAng() { return lobbyAng; }, showResults, placeOrder, snap: () => snapshot(), hidFromSnap, get ball() { return ball; }, clearBall() { ball = null; for (const e of ents) e.fbt = null; }, kickBall, get hidBy() { return hidBy; }, set hidBy(v) { hidBy = v; }, nextStage, get FB() { return FB; }, get hidden() { return hidden; }, get giant() { return giant; }, get coins() { return coins; }, hidWhite, startHidden, useIce, get heartCards() { return heartCards; }, drawCard, CARDS, setPending2(p) { pending = p; }, startRound, get arena() { return arena; }, get af() { return af; }, applyArena, planArena, grabOne, pushChain, ARENAS, get chests() { return chests; }, silvers, chestNew, fearTick, jump, emerge, eliminate, get storms() { return storms; }, fieldBox, fields, lvOf, LV_NEED, get xp() { return P.xp; }, get model() { return alpacaModel; }, get models() { return models; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, get podium() { return podium; }, set ACHVT(v) { ACHV = v; renderAch(); }, questLoad, titleHtml, set pzRoomsT(v) { pzRooms = v; renderRoomList(); }, get roomTopic() { return roomTopic; }, medalOn, podiumEnd, podiumFinish, podXp, podLevelUp, occ: () => occ, W, H };
+window.__ox = { get camZoom() { return camZoom; }, tanks, tankAt, tankMount: (e, t) => tankMount(e, t), outMove: (e, dx, dy) => outMove(e, dx, dy), set runLen(v) { RUN_L = v[0]; RUN_T = v[1]; RUN_NW = Math.floor((RUN_L - 2) / RUN_GAP); }, get runWalls() { return runWalls; }, get runHits() { return runHitsA; }, get runFin() { return runFin; }, runH, get gridWH() { return [W, H, gOX]; }, runWallHit, runLanding, get occA() { return occ; }, pzBallSetT: (...a) => pzBallSet(...a), pzBallTickT: dt => { pzShowT = true; pzBallTick(dt); }, pzCanStepT: (x, y) => pzCanStep(x, y), get pzB() { return pzB; }, get pzGoals() { return pzGoals; }, get pzGoalFx() { return pzGoalFx; }, get fbScore() { return fbScore; }, lobBall, goalCell, pzActT: k => pzAct(k), get pzSnows() { return pzSnows; }, puddles, holes, snowSpawn, placeT: (e, x, y) => place(e, x, y), get snows() { return snows; }, snowThrow, ringOn, snowGo, outMove, get outOcc() { return outOcc; }, holesNew, onHole, tryMove, revPending, revDo, hostMsgT: (p, m) => hostMsg(p, m), get acctGid() { return acctGid; }, get revUntil() { return revUntil; }, get clockNow() { return clock; }, chestOnLand: c => !chestLost(c), get propsKit() { return { makeSun, makeSpout, makeOasis, makeHole, makeCarrier, chestObj, snowmanObj, stormObj }; }, get P() { return P; }, acctStart, save, get acctOn() { return ACCT_ON; }, pzOn, pzTick, pzAct, get camera() { return camera; }, get lobbyAngV() { return lobbyAng; }, set lobbyAngV(v) { lobbyAng = v; }, get pzObjs() { return pzObjs; }, get PZ() { return PZ; }, get pzRooms() { return pzRooms; }, lobbyHide, lobbyClear, get lobbyAng() { return lobbyAng; }, showResults, placeOrder, snap: () => snapshot(), hidFromSnap, get ball() { return ball; }, clearBall() { ball = null; for (const e of ents) e.fbt = null; }, kickBall, get hidBy() { return hidBy; }, set hidBy(v) { hidBy = v; }, nextStage, get FB() { return FB; }, get hidden() { return hidden; }, get giant() { return giant; }, get coins() { return coins; }, hidWhite, startHidden, useIce, get heartCards() { return heartCards; }, drawCard, CARDS, setPending2(p) { pending = p; }, startRound, get arena() { return arena; }, get af() { return af; }, applyArena, planArena, grabOne, pushChain, ARENAS, get chests() { return chests; }, silvers, chestNew, fearTick, jump, emerge, eliminate, get storms() { return storms; }, fieldBox, fields, lvOf, LV_NEED, get xp() { return P.xp; }, get model() { return alpacaModel; }, get models() { return models; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, get podium() { return podium; }, set ACHVT(v) { ACHV = v; renderAch(); }, questLoad, titleHtml, set pzRoomsT(v) { pzRooms = v; renderRoomList(); }, get roomTopic() { return roomTopic; }, medalOn, podiumEnd, podiumFinish, podXp, podLevelUp, occ: () => occ, W, H };
 boot();
 }
