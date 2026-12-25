@@ -275,7 +275,7 @@ const CARDS = {
   blank: { n: '꽝', d: '아무 일도 일어나지 않아요.', w: 20 },
 };
 const drawCard = (blankX = 1, no = '') => { const ks = Object.keys(CARDS).filter(k => k !== no), wt = k => CARDS[k].w * (k === 'blank' ? blankX : 1); let s = ks.reduce((a, k) => a + wt(k), 0) * Math.random(); for (const k of ks) { s -= wt(k); if (s <= 0) return k; } return 'blank'; }; // 하트 카드는 꽝 확률 2배(blankX 2)
-const CATS = ['역사', '수도', '과학', '수학', '상식', '넌센스', '영어', '속담·사자성어'];
+const CATS = ['역사', '수도', '과학', '수학', '상식', '넌센스', '영어', '속담·사자성어', '음악', '영화']; // 12-25 jeong: 음악·영화 500문제씩(맨 뒤에 더해요, 순서를 바꾸면 종목 카드 번호가 어긋나요)
 const KNOW = [0, 0.97, 0.93, 0.88, 0.8, 0.7]; // 봇이 별점별로 정답을 알 확률
 
 // ---------- 격자 ----------
@@ -1848,9 +1848,11 @@ function newGame() {
   occ.fill(-1); ents = []; clock = 0; round = 0; pending = null; heartCards = []; hidReset(); speed = 1; puddles.clear(); xpDone = false; coinDone = false; coinMap = null; revUntil = 0; revTk.clear(); acctGid = (roomCode || 'solo') + '-' + Date.now().toString(36);
   // 문제 20개: 최근에 나온 문제는 피해서 무작위
   const recent = new Set(store.seen.slice(-900));
-  const tq = roomTopic !== 'all' ? qs.filter(q => q.cat === roomTopic) : qs, src = tq.length >= ROUNDS ? tq : qs; // 고른 주제의 문제만
+  const oldG = mode === 'host' && roster.some(p => p.pid && p.pid !== 'host' && !(p.qv >= 2)), qs0 = oldG ? qs.filter(q => q.id <= 3000) : qs; // 옛 화면 손님이 있으면 그 화면에도 있는 문제(3,000개)만 내요
+  const tq = roomTopic !== 'all' ? qs0.filter(q => q.cat === roomTopic) : qs0, src = tq.length >= ROUNDS ? tq : qs0; // 고른 주제의 문제만(옛 화면 손님이 있어 음악·영화를 못 내면 모든 주제로)
   let pool = src.filter(q => !recent.has(q.id)); if (pool.length < ROUNDS) pool = src.slice();
   Q = shuffle(pool.slice()).slice(0, ROUNDS);
+  if (oldG && tq.length < ROUNDS && roomTopic !== 'all') try { netNote('예전 화면을 쓰는 손님이 있어 이번 판은 ' + topicName(roomTopic) + ' 대신 모든 주제로 내요. 모두 새로고침하면 돼요.', true); } catch (e) {}
   store.seen = store.seen.concat(Q.map(q => q.id)).slice(-1500); save();
   const neutral = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (regionAt(x, y) === 'N') neutral.push([x, y]);
   shuffle(neutral);
@@ -2543,7 +2545,8 @@ function startRound() {
   const catP = [pending, ...heartCards].find(p => p && p.type === 'cat' && ents[p.holder] && ents[p.holder].alive);
   if (catP) {
     const cat = CATS[catP.target] || pick(CATS), used = new Set(Q.map(x => x.id)), recent = new Set(store.seen.slice(-900));
-    let pool = qs.filter(x => x.cat === cat && !used.has(x.id) && !recent.has(x.id)); if (!pool.length) pool = qs.filter(x => x.cat === cat && !used.has(x.id));
+    const oq = mode === 'host' && roster.some(p => p.pid && p.pid !== 'host' && !(p.qv >= 2)) ? qs.filter(x => x.id <= 3000) : qs; // 옛 화면 손님이 있으면 음악·영화는 못 골라요(그 화면엔 없어서 문제가 어긋나요)
+    let pool = oq.filter(x => x.cat === cat && !used.has(x.id) && !recent.has(x.id)); if (!pool.length) pool = oq.filter(x => x.cat === cat && !used.has(x.id));
     if (pool.length) { Q[round - 1] = q = pick(pool); store.seen.push(q.id); }
   }
   // 봇 계획
@@ -3834,7 +3837,7 @@ function renderRank() {
   const show = list.slice(0, 15); if (mi >= 15) show.push(list[mi]);
   $('rank').innerHTML = `<ol>${show.map(x => `<li class="${x.me ? 'me' : ''}"><span class="n">${list.indexOf(x) + 1}</span><span>${x.me ? cloverImg(myLv()) : ''}${esc(x.name)}${x.me ? '' : '<span class="bot">AI</span>'}</span><span>${x.v.toLocaleString()}P</span></li>`).join('')}</ol><p class="cash">게임 ${store.games || 0}판 · 이 기기에만 저장돼요</p>`;
 }
-const helloMsg = () => ({ t: 'hello', ak: acctNick(), tt: P.tt || '', name: myName(), color: myColor(), hat: P.hat, gl: P.gl, ti: P.ti, gm: store.games | 0, sp: P.sp, lv: myLv(), u: P.uid, x: P.xp | 0, rp: myRep(), tm: P.team });
+const helloMsg = () => ({ t: 'hello', ak: acctNick(), tt: P.tt || '', name: myName(), color: myColor(), hat: P.hat, gl: P.gl, ti: P.ti, gm: store.games | 0, sp: P.sp, lv: myLv(), u: P.uid, x: P.xp | 0, rp: myRep(), tm: P.team, qv: 2 }); // qv 2: 음악·영화 문제(3001~4000)를 가진 화면
 const cleanRep = r => r && typeof r === 'object' ? { sp: cleanSp(r.sp), color: cleanColor(r.color), hat: cleanHat(r.hat), gl: cleanGl(r.gl), ti: cleanTi(r.ti) } : null;
 const cleanUid = u => String(u || '').replace(/[^a-z0-9]/gi, '').slice(0, 12);
 function roomProfile() { socTrack(); if (me && phase === 'lobby') me.mesh.mat.color.set(myColor()); if (mode === 'host' && roster[0]) { Object.assign(roster[0], { tt: P.tt || '', name: myName(), color: myColor(), hat: P.hat, gl: P.gl, ti: P.ti, gm: store.games | 0, sp: P.sp, lv: myLv(), uid: P.uid, xp: P.xp | 0, rep: myRep(), team: P.team }); sendRoster(); renderRoom(); } else if (mode === 'client' && net) net.send(helloMsg()); }
@@ -4713,7 +4716,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-25 22:35', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-25 22:45', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
@@ -4726,7 +4729,7 @@ function relayBoard() {
 }
 // ---------- 방 이름·공개/비공개: 암호는 방장만 알고(목록·방송에 안 실어요), 손님이 들어올 때 방장이 한 번 쓰는 질문으로 확인해요 ----------
 let roomKeyD = ''; // 이어받은 방장은 암호 대신 암호로 만든 열쇠만 알아요
-const TOPICS = [['all', '🎲', '전체'], ['역사', '📜', '역사'], ['수도', '🏙️', '수도'], ['과학', '🔬', '과학'], ['수학', '➗', '수학'], ['상식', '💡', '상식'], ['넌센스', '🤪', '넌센스'], ['영어', '🔤', '영어'], ['속담·사자성어', '📖', '속담·사자성어']]; // 12-24 jeong: 방을 만들 때 퀴즈 주제(문제의 cat)
+const TOPICS = [['all', '🎲', '전체'], ['역사', '📜', '역사'], ['수도', '🏙️', '수도'], ['과학', '🔬', '과학'], ['수학', '➗', '수학'], ['상식', '💡', '상식'], ['넌센스', '🤪', '넌센스'], ['영어', '🔤', '영어'], ['속담·사자성어', '📖', '속담·사자성어'], ['음악', '🎵', '음악'], ['영화', '🎬', '영화']]; // 12-24 jeong: 방을 만들 때 퀴즈 주제(문제의 cat)
 const cleanTopic = t => TOPICS.some(x => x[0] === t) ? t : 'all', topicName = t => (TOPICS.find(x => x[0] === t) || TOPICS[0])[2];
 var roomTopic = 'all', findTopic = 'all', roomListLast = [];
 let roomKind = 'make', roomName = '', roomPriv = false, roomKey = '', roomAuth = new Set(), roomChal = {}, joinKey = '', joinInfo = null;
@@ -4913,7 +4916,7 @@ function hostMsg(pid, m) {
     }
     if (roster.length >= ROOM_CAP() && !roster.some(p => p.pid === pid)) { net.to(pid, { t: 'full' }); return; }
     const p = roster.find(x => x.pid === pid) || (roster.push({ pid }), roster[roster.length - 1]);
-    p.name = uniqName(cleanName(m.name), pid); p.color = cleanColor(m.color); p.hat = cleanHat(m.hat); p.gl = cleanGl(m.gl); p.ti = cleanTi(m.ti); p.gm = Math.max(0, m.gm | 0); p.sp = cleanSp(m.sp); p.lv = cleanLv(m.lv); p.uid = cleanUid(m.u); p.ak = cleanAk(m.ak); p.tt = cleanTt(m.tt); p.xp = Math.max(0, +m.x || 0) | 0; p.rep = cleanRep(m.rp); p.team = m.tm === 'W' ? 'W' : 'B'; if (gameMode === 'team') p.color = TEAMS[p.team].c; touchFriends();
+    p.name = uniqName(cleanName(m.name), pid); p.color = cleanColor(m.color); p.hat = cleanHat(m.hat); p.gl = cleanGl(m.gl); p.ti = cleanTi(m.ti); p.gm = Math.max(0, m.gm | 0); p.sp = cleanSp(m.sp); p.lv = cleanLv(m.lv); p.uid = cleanUid(m.u); p.ak = cleanAk(m.ak); p.tt = cleanTt(m.tt); p.xp = Math.max(0, +m.x || 0) | 0; p.qv = m.qv | 0; p.rep = cleanRep(m.rp); p.team = m.tm === 'W' ? 'W' : 'B'; if (gameMode === 'team') p.color = TEAMS[p.team].c; touchFriends();
     sendRoster(); renderRoom(); return;
   }
   if (m.t === 'chat') { roomChatIn(pid, m.c); return; }
@@ -5653,7 +5656,7 @@ async function boot() {
   const modelP = firstP.then(() => Promise.all([0, 1, 2].map(async () => { while (rest.length) { const sp = rest.shift(); got(sp, await loadRetry(sp, MODEL_SPECS[sp])); } }))).then(() => { modelsAll = true; });
   allModelsP = modelP;
   try {
-    const res = await fetch('questions.json');
+    const res = await fetch('questions-v2.json'); // 4,000문제(음악·영화 포함). 본판의 옛 화면은 questions.json(3,000문제)을 그대로 읽어요
     qs = await res.json();
   } catch (e) { clearInterval(slowT); $('ltxt').textContent = '문제를 불러오지 못했어요. 새로고침해 주세요.'; return; }
   const acctP = acctProbe(), acctOn = await acctP; // 계정 서버가 있으면 가입·로그인부터
