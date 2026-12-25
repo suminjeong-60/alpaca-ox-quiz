@@ -416,7 +416,7 @@ const lobbyBG = (() => { // 멀리 도시와 하늘: 로비 그림의 계단 위
 // 구름
 const trunk = new THREE.CylinderGeometry(0.25, 0.35, 1.6, 7), leaf = new THREE.ConeGeometry(1.4, 3.2, 8), bush = new THREE.SphereGeometry(1.3, 10, 8);
 const tMat = lam('#8d5a3b'), lMats = [lam('#2f9e44'), lam('#40c057'), lam('#2b8a3e')];
-const clouds = []; const cMat = lam('#ffffff');
+const clouds = []; const cMat = lam('#ffffff'); let cloudsOn = false, tankView = false; // tankView: 탱크에 타서 넓게 보는 중이면 구름을 숨겨요(카메라 앞을 가려요)
 // ---------- 경기장 테마 ----------
 const ARENAS = {
   jungle: { n: '정글', sky: '#a9d98a', ground: '#e8b784', tip: '먹구름에서 번개가 떨어져요. 맞으면 3초 동안 못 움직여요' },
@@ -506,7 +506,7 @@ function applyArena(k) {
   propsWant(k);
   const A = ARENAS[k] || null; arena = A ? k : '';
   for (const o of decoL) o.visible = !A;
-  for (const c of clouds) c.visible = !!A && A.clouds !== false; // 로비는 위에서 내려다봐서 낮은 구름이 판을 가려요
+  cloudsOn = !!A && A.clouds !== false; for (const c of clouds) c.visible = cloudsOn; // 로비는 위에서 내려다봐서 낮은 구름이 판을 가려요
   { const gt = A ? arenaGround(k) : null, gm = groundM.material; gm.map = gt; gm.color.set(gt ? '#ffffff' : A ? A.ground : '#f1e4e3'); gm.needsUpdate = true; } // 12-24: 경기장 둘레 바닥은 배경 그림 아래쪽 땅을 이어 붙여요
   if (A) neutralG.color.set(new THREE.Color(A.ground).lerp(new THREE.Color('#2e2433'), 0.62)); // 테두리 안 빈 땅(떨어지는 곳·줄어 사라진 곳)은 어둡게
   scene.background.set(A ? A.sky : '#9fdcff'); scene.fog.color.set(A ? A.sky : '#9fdcff');
@@ -4465,7 +4465,7 @@ function render(dt, now) {
     if (phase === 'lobby' && !e.isPlayer) ms.pose.rotation.y = Math.sin(now / 900 + e.id) * 0.25; else ms.pose.rotation.y = ms.danceY || 0;
   }
   for (const k2 of ['O', 'X']) { const f = fields[k2], g2 = f.grp.scale.x + (f.sc - f.grp.scale.x) * Math.min(1, dt * 3); f.grp.scale.set(g2, 1, g2); f.pit.scale.set(g2, 1, g2); if (f.drop > 0) { f.drop = Math.max(0, f.drop - dt * 0.45); f.grp.position.y = -Math.sin(Math.min(1, f.drop) * Math.PI) * 2.2; } else f.grp.position.y = 0; }
-  for (const c of clouds) { c.position.x += dt * 0.8; if (c.position.x > 100) c.position.x = -100; }
+  for (const c of clouds) { c.position.x += dt * 0.8; if (c.position.x > 100) c.position.x = -100; c.visible = cloudsOn && !tankView; }
   // 금색 1등 반짝임
   if (goldE && goldE.alive && goldE.mesh.root.visible && phase !== 'lobby') {
     const sz = goldE.size > 1 ? 2.7 : 1; sparkle.visible = true; sparkle.position.set(goldE.rx, goldE.mesh.root.position.y + 0.7 * sz, goldE.rz); sparkle.scale.setScalar(sz);
@@ -4503,7 +4503,7 @@ function render(dt, now) {
   let pi = 0; for (const p of puddles.values()) { let m = puddleMeshes[pi]; if (!m) { m = new THREE.Mesh(puddleGeo, puddleMat); m.rotation.x = -Math.PI / 2; m.position.y = 0.035; scene.add(m); puddleMeshes.push(m); } m.visible = phase !== 'lobby'; m.position.x = wx(p.x); m.position.z = wz(p.y); pi++; }
   for (; pi < puddleMeshes.length; pi++) puddleMeshes[pi].visible = false;
   // 카메라
-  const narrow = innerWidth / innerHeight < 0.8;
+  const narrow = innerWidth / innerHeight < 0.8; tankView = false;
   if (phase === 'lobby' || phase === 'loading') {
     const bv = bigRect(), a = lobbyAng, onLob = bv && $('mRoom').classList.contains('hide') && $('mShop').classList.contains('hide') && $('mBag').classList.contains('hide'); lobOnMain = !!onLob;
     if (onLob && phase === 'lobby') { // 로비 광장: 위에서 내려다보기. 가까이 보기는 맵 절반쯤과 내 캐릭터가 가운데, 전체 보기는 광장 전체를 고정 카메라로
@@ -4515,7 +4515,7 @@ function render(dt, now) {
     }
   } else if (podium) { const d = narrow ? 12.5 : 6.2; camPos.set(podium.c.x, 1.7 + d * 0.2, podium.c.z + d); camLook.set(podium.c.x, narrow ? 1.8 : 1.55, podium.c.z); podiumTick(dt); // 시상대를 앞에서
   } else if (hidden === 4 && W === RUN_W && me) { const f = me.alive ? me : (specE && specE.alive ? specE : runLead()) || me, cx = gOX + (f.rx - gOX) * (narrow ? 0.25 : 0.6); camPos.set(cx, narrow ? 24 : 10, f.rz + (narrow ? 17 : 10)); camLook.set(cx, 0, f.rz - (narrow ? 8 : 4)); // 폰 세로는 트랙 폭 20칸이 다 보이게 높이 // 장애물 달리기: 내 뒤에서 결승선 쪽을 바라봐요
-  } else if (me && !me.alive && me.tank != null && tanks[me.tank] && ringOn(me) && !specE) { // 탱크에 타면 O·X 칸 전체가 보이게(jeong 12-25): 경기장과 양옆 탱크까지 화면 폭에 맞춰요
+  } else if ((tankView = !!(me && !me.alive && me.tank != null && tanks[me.tank] && ringOn(me) && !specE))) { // 탱크에 타면 O·X 칸 전체가 보이게(jeong 12-25): 경기장과 양옆 탱크까지 화면 폭에 맞춰요
     const a = Math.max(0.3, innerWidth / innerHeight), th = Math.tan(camera.fov * Math.PI / 360), hx = W / 2 + 2.2, hz = H / 2 + 1.5, el = 1.05;
     const d = Math.max(hx / (th * a), hz / (th * (narrow ? 0.5 : 0.62))) * 1.04, up = (narrow ? 0.2 : 0.04) * 2 * th * d / Math.sin(el); camPos.set(0, Math.sin(el) * d, 0.3 + up + Math.cos(el) * d); camLook.set(0, 0, 0.3 + up); // 세로 화면은 문제 카드 아래, 오른쪽 버튼들 위에 경기장이 오게 조금 위로
   } else if ((camMode === 'follow' && me && me.alive) || (me && !me.alive && ringOn(me) && !specE) || (specE && specE.alive && me && !me.alive)) { // 탈락해서 밖을 다닐 땐 시야 버튼과 상관없이 내 캐릭터를 가운데에
@@ -4698,7 +4698,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-25 17:15', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-25 17:25', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
