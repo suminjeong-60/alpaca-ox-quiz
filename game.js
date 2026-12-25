@@ -3185,11 +3185,11 @@ function outMove(e, dx, dy, turn) { // 밖에서 한 칸
 function outSnap() { return ents.filter(e => e.ox != null).map(e => e.id + '.' + e.ox + '.' + e.oy).join(','); }
 function outFromSnap(v) { if (typeof v !== 'string') return; const seen = new Set(); for (const p of v ? v.split(',') : []) { const [i, x, y] = p.split('.').map(n => parseInt(n, 10)); const e = ents[i]; if (!e || !Number.isFinite(x) || !Number.isFinite(y)) continue; seen.add(e); if (e.ox == null) { e.rx = wx(x); e.rz = wz(y); } e.ox = x; e.oy = y; } for (const e of ents) if (!seen.has(e)) e.ox = e.oy = null; }
 // ---------- 탱크 대포 (jeong 12-25): 탈락한 캐릭터가 탱크에 올라타 박치기로 레버를 밀면 대포에서 큰 눈덩이가 나가요 ----------
-// jeong 12-25: 1인용으로 작게, 왼쪽에 10대·오른쪽에 10대. 한 칸짜리. 대포는 늘 경기장 쪽. 올라탄 채 조이스틱을 옆으로 밀면 그 변을 따라 한 칸씩, 뒤로 밀면 내려요.
+// jeong 12-25: 1인용으로 작게, 한 칸짜리. 처음엔 왼쪽 10대·오른쪽 10대였다가 O 쪽 북·서·남, X 쪽 북·동·남 6대로 바뀜. 대포는 늘 경기장 쪽. 올라탄 채 조이스틱을 옆으로 밀면 그 변을 따라 한 칸씩, 뒤로 밀면 내려요.
 // 크기: 소품 스레드 모델(폭 3.12, 앞뒤 3.73)을 0.32배로(폭 한 칸). 탄 캐릭터는 0.45배로, 판 위 레버 바로 뒤에 서서 머리가 레버 공에 닿아요.
-const TANK_CD = 3, TANK_PUSH = 0.3, TANK_S = 0.32, TANK_RIDE = 0.45, TANK_ROWS = [0, 1, 3, 4, 6, 7, 9, 10, 12, 13], tanks = [], tankMeshes = [];
+const TANK_CD = 3, TANK_PUSH = 0.3, TANK_S = 0.32, TANK_RIDE = 0.45, tanks = [], tankMeshes = [];
 function tankSeat(t) { const m = tankMeshes[t.i], I = m && m.userData.info, S = m ? m.userData.s : TANK_S, lb = I && I.leverBase ? I.leverBase : [0.946, 1.277, 0.717], lx = lb[0] * S, lz = lb[2] * S - TANK_RIDE * 0.62, y = (I && I.deckY ? I.deckY : 1.223) * S, fx = t.fx, fz = t.fy; return [t.rx + lz * fx + lx * fz, t.rz + lz * fz - lx * fx, y]; } // 판 위, 레버 바로 뒤(박치기하면 머리가 레버에 닿아요)
-function tankSpots() { const out = [], k = H / BASE_H; for (const r of TANK_ROWS) out.push([-2, Math.round(r * k), 1, 0]); for (const r of TANK_ROWS) out.push([W + 1, Math.round(r * k), -1, 0]); return out; } // 왼쪽 10대(오른쪽을 봐요), 오른쪽 10대(왼쪽을 봐요)
+function tankSpots() { const ox = Math.round(5 * W / BASE_W), xx = W - 1 - ox, my = Math.floor(H / 2); return [[ox, -2, 0, 1], [-2, my, 1, 0], [ox, H + 1, 0, -1], [xx, -2, 0, 1], [W + 1, my - 1, -1, 0], [xx, H + 1, 0, -1]]; } // jeong 12-25: 왼쪽(O) 절반의 북·서·남, 오른쪽(X) 절반의 북·동·남에 한 대씩, 6대. 각 변 가운데쯤, 대포는 경기장 쪽
 function tankReset() { tanks.length = 0; tankSpots().forEach((p, i) => tanks.push({ i, x: p[0], y: p[1], fx: p[2], fy: p[3], rider: -1, cd: 0, lev: 0, rec: 0, rx: wx(p[0]), rz: wz(p[1]) })); }
 function tankAt(x, y) { for (const t of tanks) if (t.x === x && t.y === y) return t; return null; }
 function tanksOn() { return W === BASE_W && H === BASE_H && hidden !== 4 && !podium && phase !== 'lobby' && phase !== 'loading' && phase !== 'result'; }
@@ -4698,7 +4698,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-25 17:00', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-25 17:15', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
