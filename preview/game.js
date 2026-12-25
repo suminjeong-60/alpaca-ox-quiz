@@ -1,4 +1,4 @@
-// 알파카 OX 퀴즈 — Three.js 브라우저 게임 (봇 99마리 + 나)
+// 알파카 OX 퀴즈 — Three.js 브라우저 게임 (봇 49마리 + 나)
 { const L = document.getElementById('loading'); if (L && !L.style.backgroundImage) L.style.backgroundImage = 'url(load-' + (1 + Math.floor(Math.random() * 3)) + '.jpg)'; } // 불러오기 배경 그림(페이지 안 스크립트가 막힌 곳 대비)
 {
 let W = 24, H = 14, gOX = 0;     // 격자 크기 (칸). 장애물 달리기 동안만 20×200, gOX 는 그 트랙을 원래 경기장에서 떨어뜨려 그리는 x 거리
@@ -6,7 +6,7 @@ const BASE_W = 24, BASE_H = 14;
 const O_X0 = 1, X_X0 = 13, F_Y0 = 2, FS = 10; // O 땅: x 1~10, X 땅: x 13~22, y 2~11 (각 10×10 = 100칸)
 let SHR = 0; const SHR_MAX = 3, SHR_EVERY = 3; // 3라운드마다 O·X 땅이 위·아래·왼쪽·오른쪽에서 한 줄씩 줄어요(10×10 → 8×8 → 6×6 → 4×4, 4×4가 가장 작아요)
 const STORM_N = 5, SHOCK = 3; // 라운드마다 O·X 땅 위에 먹구름 5개씩, 번개 맞으면 3초 동안 못 움직여요
-const ROUNDS = 20, READ = 4, ANSWER = 10, PLAYERS = 100;
+const ROUNDS = 20, READ = 4, ANSWER = 10, PLAYERS = 50; // jeong 12-25: 한 방 최대 100명 → 50명
 const B_DUR = { alpaca: 0.4, cat: 0.8, bichon: 0.6, bird: 0.7, lizard: 0.65, mole: 0.4, fox: 0.8, wolf: 1.0, penguin: 0.5, turtle: 0.4, squirrel: 1.2, kangaroo: 0.6, snake: 0.55, rabbit: 0.45 }; // 기술 B 동작 길이(초)
 const cdMul = e => (e.fast ? 0.5 : 1) * (e.slow > 0 ? 2 : 1) * (e.rider >= 0 && typeof ents !== 'undefined' && ents[e.rider] && ents[e.rider].mount ? (e.sp === 'turtle' ? 0.5 : e.sp === 'camel' ? 2 : 1) : 1); // 이동 간격 배수: 속도 2배면 절반, 낼름에 핥이면 두 배
 const JUMP_CD = 1, KICK_CD = 3, MOVE_CD = 0.12, SPIT_CD = 2, SPIT_BAN = 2, SPIT_RANGE = 3, CC_CD = 3; // 마비·침묵은 2초로 고정, 마비·침묵 기술은 3초마다. 12-24 jeong: 미는 기술은 모든 캐릭터 3초마다(예전 1초, 다람쥐는 원래 3초)
@@ -24,7 +24,7 @@ let store = {};
 try { store = JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { store = {}; }
 let ACCT_ON = false, acctGid = ''; // 계정 서버에 붙었으면 내 기록을 서버에도 저장해요
 const save = () => { try { localStorage.setItem(LS, JSON.stringify(store)); } catch (e) {} if (ACCT_ON) acctDirty(); };
-store.profile = Object.assign({ name: '', color: '#f6ead7', hat: 'none', owned: ['none'], cash: 1000, bots: 99 }, store.profile || {});
+store.profile = Object.assign({ name: '', color: '#f6ead7', hat: 'none', owned: ['none'], cash: 1000, bots: 49 }, store.profile || {}); if (store.profile.bots > 49) store.profile.bots = 49; // 최대 50명(사람 1 + AI 49)
 store.rank = store.rank || {};
 store.seen = store.seen || [];
 const P = store.profile;
@@ -3187,7 +3187,7 @@ function outFromSnap(v) { if (typeof v !== 'string') return; const seen = new Se
 // ---------- 탱크 대포 (jeong 12-25): 탈락한 캐릭터가 탱크에 올라타 박치기로 레버를 밀면 대포에서 큰 눈덩이가 나가요 ----------
 // jeong 12-25: 1인용으로 작게, 한 칸짜리. 처음엔 왼쪽 10대·오른쪽 10대였다가 O 쪽 북·서·남, X 쪽 북·동·남 6대로 바뀜. 대포는 늘 경기장 쪽. 올라탄 채 조이스틱을 옆으로 밀면 그 변을 따라 한 칸씩, 뒤로 밀면 내려요.
 // 크기: 소품 스레드 모델(폭 3.12, 앞뒤 3.73)을 0.32배로(폭 한 칸). 탄 캐릭터는 0.45배로, 판 위 레버 바로 뒤에 서서 머리가 레버 공에 닿아요.
-const TANK_CD = 3, TANK_PUSH = 0.3, TANK_S = 0.32, TANK_RIDE = 0.45, tanks = [], tankMeshes = [];
+const TANK_CD = 2, TANK_PUSH = 0.3, TANK_S = 0.32, TANK_RIDE = 0.45, tanks = [], tankMeshes = [];
 function tankSeat(t) { const m = tankMeshes[t.i], I = m && m.userData.info, S = m ? m.userData.s : TANK_S, lb = I && I.leverBase ? I.leverBase : [0.946, 1.277, 0.717], lx = lb[0] * S, lz = lb[2] * S - TANK_RIDE * 0.62, y = (I && I.deckY ? I.deckY : 1.223) * S, fx = t.fx, fz = t.fy; return [t.rx + lz * fx + lx * fz, t.rz + lz * fz - lx * fx, y]; } // 판 위, 레버 바로 뒤(박치기하면 머리가 레버에 닿아요)
 function tankSpots() { const ox = Math.round(5 * W / BASE_W), xx = W - 1 - ox, my = Math.floor(H / 2); return [[ox, -2, 0, 1], [-2, my, 1, 0], [ox, H + 1, 0, -1], [xx, -2, 0, 1], [W + 1, my - 1, -1, 0], [xx, H + 1, 0, -1]]; } // jeong 12-25: 왼쪽(O) 절반의 북·서·남, 오른쪽(X) 절반의 북·동·남에 한 대씩, 6대. 각 변 가운데쯤, 대포는 경기장 쪽
 function tankReset() { tanks.length = 0; tankSpots().forEach((p, i) => tanks.push({ i, x: p[0], y: p[1], fx: p[2], fy: p[3], rider: -1, cd: 0, lev: 0, rec: 0, rx: wx(p[0]), rz: wz(p[1]) })); }
@@ -3396,7 +3396,16 @@ let myCard = false; // 내가 들고 있는 대상 카드 종류
 function showIceBtn(on) { myCard = CARDS[on] && CARDS[on].t ? on : false; $('iceBtn').classList.toggle('hide', !myCard); if (myCard) { $('iceBtn').textContent = CARDS[myCard].dead ? `${CARDS[myCard].n} 쓰기: 살릴 캐릭터 고르기` : `${CARDS[myCard].n} 쓰기: 알파카 누르기`; banner(CARDS[myCard].dead ? `<b>${CARDS[myCard].n}</b> 카드를 쓸 수 있어요!<br>버튼을 눌러 살릴 캐릭터를 골라 주세요` : `<b>${CARDS[myCard].n}</b> 카드를 쓸 수 있어요!<br>${CARDS[myCard].v} 알파카를 화면에서 눌러 주세요`, 2.4); } if (!on && !$('mTgt').classList.contains('hide') && iceChoosing) { $('mTgt').classList.add('hide'); clearInterval(pickTimer); iceChoosing = false; } }
 let iceChoosing = false;
 let lobbyAng = 0, lobbyDrag = null;
-canvas.addEventListener('wheel', ev => { if (phase !== 'lobby') return; ev.preventDefault(); lobbyAng += (ev.deltaY || ev.deltaX) * 0.004; }, { passive: false });
+canvas.addEventListener('wheel', ev => { if (phase === 'lobby') { ev.preventDefault(); lobbyAng += (ev.deltaY || ev.deltaX) * 0.004; return; } if (!zoomOn()) return; ev.preventDefault(); zoomSet(camZoom * Math.exp(Math.max(-60, Math.min(60, ev.deltaY)) * (ev.ctrlKey ? 0.012 : 0.0018))); }, { passive: false }); // 게임 중: 마우스 휠·터치패드 확대축소로 화면 확대·축소
+// ---------- 게임 화면 확대·축소 (jeong 12-25): 폰은 두 손가락, PC는 마우스 휠. 경기장 화면(캔버스)에 두 손가락이 다 닿아야 해요(조이스틱·버튼·목록은 그대로) ----------
+let camZoom = 1, zoomD0 = 0, zoomK0 = 1; const ZOOM_MIN = 0.45, ZOOM_MAX = 1.6, zoomPts = new Map(), _zv = new THREE.Vector3();
+function zoomOn() { return phase !== 'lobby' && phase !== 'loading' && !podium; }
+function zoomSet(k) { camZoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, k)); }
+function zoomGap() { const [a, b] = [...zoomPts.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+canvas.addEventListener('pointerdown', ev => { if (ev.pointerType !== 'touch' || !zoomOn()) return; zoomPts.set(ev.pointerId, [ev.clientX, ev.clientY]); if (zoomPts.size === 2) { zoomD0 = zoomGap(); zoomK0 = camZoom; } });
+canvas.addEventListener('pointermove', ev => { if (!zoomPts.has(ev.pointerId)) return; zoomPts.set(ev.pointerId, [ev.clientX, ev.clientY]); if (zoomPts.size === 2 && zoomD0 > 24 && zoomOn()) zoomSet(zoomK0 * zoomD0 / Math.max(24, zoomGap())); }); // 벌리면 가까이, 오므리면 멀리
+for (const t of ['pointerup', 'pointercancel', 'pointerleave']) canvas.addEventListener(t, ev => { zoomPts.delete(ev.pointerId); if (zoomPts.size < 2) zoomD0 = 0; });
+document.addEventListener('gesturestart', ev => { if (zoomOn()) ev.preventDefault(); }); // 아이폰: 화면 전체가 확대되지 않게
 canvas.addEventListener('pointerdown', ev => { if (phase === 'lobby') lobbyDrag = { x: ev.clientX, a: lobbyAng }; });
 addEventListener('pointermove', ev => { if (lobbyDrag && phase === 'lobby') lobbyAng = lobbyDrag.a - (ev.clientX - lobbyDrag.x) * 0.012; });
 for (const id of ['shopBig', 'bagBig']) $(id).addEventListener('pointerdown', ev => { if (phase === 'lobby') { lobbyDrag = { x: ev.clientX, a: lobbyAng }; ev.preventDefault(); } }); // 상점·가방: 좌우로 밀면 캐릭터를 360도 돌려 봐요
@@ -3931,7 +3940,7 @@ function newPreview() { // 대기실에서 보여줄 알파카들
   me = ents[0]; me.fx = 0; me.fy = 1; me.lv = myLv(); me.human = true; me.mesh.mat.color.set(myColor()); setHat(me, P.hat); lobbyClear();
   if (PZ && PZ.ok) { if (pzPos) { setOcc(me, -1); me.gx = pzPos[0]; me.gy = pzPos[1]; me.rx = wx(me.gx); me.rz = wz(me.gy); setOcc(me, me.id); } pzClearSlots(); for (const [id, q] of PZ.others) pzAdd(id, q.info, q.x, q.z, q.d); } // 캐릭터를 바꿔도 광장 사람들과 내 자리는 그대로
 }
-$('bots').addEventListener('input', ev => { P.bots = Math.max(0, Math.min(99, +ev.target.value | 0)); save(); renderRoom(); if (mode === 'host') sendRoster(); });
+$('bots').addEventListener('input', ev => { P.bots = Math.max(0, Math.min(PLAYERS - 1, +ev.target.value | 0)); save(); renderRoom(); if (mode === 'host') sendRoster(); });
 $('nm').addEventListener('input', ev => { P.name = ev.target.value.slice(0, 10); save(); if (me) me.name = myName(); renderRank(); if (mode === 'host' && roster[0]) { roster[0].name = myName(); sendRoster(); renderRoom(); } else if (mode === 'client' && net) net.send(helloMsg()); });
 $('start').onclick = () => {
   if (mode === 'client' || $('start').disabled) return;
@@ -3939,7 +3948,7 @@ $('start').onclick = () => {
   try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume && actx.resume(); } catch (e) {}
   newGame();
 };
-$('cam').onclick = () => { if (me && !me.alive) { specE = null; specUI(); return; } camMode = camMode === 'follow' ? 'over' : 'follow'; };
+$('cam').onclick = () => { camZoom = 1; if (me && !me.alive) { specE = null; specUI(); return; } camMode = camMode === 'follow' ? 'over' : 'follow'; };
 // 탈락 뒤 관전: 살아 있는 알파카를 골라 따라 보기
 function specList() { return ents.filter(e => e.alive && e !== me).sort((a, b) => (b.human - a.human) || a.id - b.id); }
 function specStep(d) { const L = specList(); if (!L.length) { specE = null; specUI(); return; } const i = specE ? L.indexOf(specE) : -1; specE = L[((i < 0 ? (d > 0 ? -1 : 0) : i) + d + L.length) % L.length]; specUI(); }
@@ -4521,6 +4530,8 @@ function render(dt, now) {
   } else if ((camMode === 'follow' && me && me.alive) || (me && !me.alive && ringOn(me) && !specE) || (specE && specE.alive && me && !me.alive)) { // 탈락해서 밖을 다닐 땐 시야 버튼과 상관없이 내 캐릭터를 가운데에
     const f = me.alive || !specE ? me : specE, big = f.size > 1 ? 1.8 : 1, cxk = f === me && !me.alive ? 1 : 0.85; camPos.set(f.rx * cxk, (narrow ? 11 : 8) * big, f.rz + (narrow ? 9 : 8) * big); camLook.set(f.rx * (cxk === 1 ? 1 : 0.9), 0, f.rz - 1.5);
   } else { camPos.set(0, narrow ? 46 : 21, narrow ? 24 : 15); camLook.set(0, 0, 0.5); }
+  if (camZoom !== 1 && zoomOn()) { _zv.subVectors(camPos, camLook).multiplyScalar(camZoom); camPos.copy(camLook).add(_zv); } // 두 손가락·휠 확대·축소: 보는 곳은 그대로, 거리만
+  { const cd = camPos.distanceTo(camLook); scene.fog.near = Math.max(45, cd + 12); scene.fog.far = scene.fog.near + 75; } // 멀리서 볼 때(탱크 시야·축소) 경기장이 안개에 묻히지 않게
   const lob = phase === 'lobby' || phase === 'loading', vw = innerWidth, vh = innerHeight;
   const bvr = lob && bigRect();
   if (bvr) { const fc = lobOnMain && lobView !== 'all' ? lobFree(bvr) : null; camera.setViewOffset(vw, vh, vw / 2 - (fc ? fc[0] : bvr.left + bvr.width / 2), vh / 2 - (fc ? fc[1] : bvr.top + bvr.height * (lobOnMain ? 0.5 : 0.47)), vw, vh); } // 크게보기 칸 가운데에 내 캐릭터가 오게(발밑 이름표에 발이 가리지 않게 조금 위로)
@@ -4573,7 +4584,7 @@ document.addEventListener('visibilitychange', () => { // 다른 앱에 갔다 �
 let wakeLock = null;
 function keepAwake(on) { try { if (on && navigator.wakeLock && !wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').then(w => { wakeLock = w; w.addEventListener('release', () => { wakeLock = null; }); }, () => {}); else if (!on && wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {} }
 const ROOM100 = () => !!(window.AoxRoom && AoxRoom.usable()); // Cloudflare 주소: 서버가 나눠 주는 100명 방, 깃허브 주소: 지금 연결(12명)
-const ROOM_CAP = () => ROOM100() ? 100 : 12;
+const ROOM_CAP = () => ROOM100() ? PLAYERS : 12; // 서버는 아직 100명까지 받아요(본판과 같이 써요). 51번째 사람은 방장이 '가득 찼어요'로 돌려보내요
 function transport() { if (window.__oxTransport) return window.__oxTransport(); if (ROOM100()) return AoxRoom.transport({ ns: 'aox1' + NET_TAG }); return peerTransport(); }
 // 아주 작은 MQTT(3.1.1) 웹소켓 클라이언트: 연결·구독·보내기(QoS 0)만
 function mqttLite(url, onReady, onFail) {
@@ -4698,7 +4709,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-25 17:25', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-25 21:50', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
@@ -5750,6 +5761,6 @@ function acctStart(force) { // 처음 화면: 로그인돼 있으면 바로 로�
   });
 }
 // 테스트·디버그용 훅
-window.__ox = { tanks, tankAt, tankMount: (e, t) => tankMount(e, t), outMove: (e, dx, dy) => outMove(e, dx, dy), set runLen(v) { RUN_L = v[0]; RUN_T = v[1]; RUN_NW = Math.floor((RUN_L - 2) / RUN_GAP); }, get runWalls() { return runWalls; }, get runHits() { return runHitsA; }, get runFin() { return runFin; }, runH, get gridWH() { return [W, H, gOX]; }, runWallHit, runLanding, get occA() { return occ; }, pzBallSetT: (...a) => pzBallSet(...a), pzBallTickT: dt => { pzShowT = true; pzBallTick(dt); }, pzCanStepT: (x, y) => pzCanStep(x, y), get pzB() { return pzB; }, get pzGoals() { return pzGoals; }, get pzGoalFx() { return pzGoalFx; }, get fbScore() { return fbScore; }, lobBall, goalCell, pzActT: k => pzAct(k), get pzSnows() { return pzSnows; }, puddles, holes, snowSpawn, placeT: (e, x, y) => place(e, x, y), get snows() { return snows; }, snowThrow, ringOn, snowGo, outMove, get outOcc() { return outOcc; }, holesNew, onHole, tryMove, revPending, revDo, hostMsgT: (p, m) => hostMsg(p, m), get acctGid() { return acctGid; }, get revUntil() { return revUntil; }, get clockNow() { return clock; }, chestOnLand: c => !chestLost(c), get propsKit() { return { makeSun, makeSpout, makeOasis, makeHole, makeCarrier, chestObj, snowmanObj, stormObj }; }, get P() { return P; }, acctStart, save, get acctOn() { return ACCT_ON; }, pzOn, pzTick, pzAct, get camera() { return camera; }, get lobbyAngV() { return lobbyAng; }, set lobbyAngV(v) { lobbyAng = v; }, get pzObjs() { return pzObjs; }, get PZ() { return PZ; }, get pzRooms() { return pzRooms; }, lobbyHide, lobbyClear, get lobbyAng() { return lobbyAng; }, showResults, placeOrder, snap: () => snapshot(), hidFromSnap, get ball() { return ball; }, clearBall() { ball = null; for (const e of ents) e.fbt = null; }, kickBall, get hidBy() { return hidBy; }, set hidBy(v) { hidBy = v; }, nextStage, get FB() { return FB; }, get hidden() { return hidden; }, get giant() { return giant; }, get coins() { return coins; }, hidWhite, startHidden, useIce, get heartCards() { return heartCards; }, drawCard, CARDS, setPending2(p) { pending = p; }, startRound, get arena() { return arena; }, get af() { return af; }, applyArena, planArena, grabOne, pushChain, ARENAS, get chests() { return chests; }, silvers, chestNew, fearTick, jump, emerge, eliminate, get storms() { return storms; }, fieldBox, fields, lvOf, LV_NEED, get xp() { return P.xp; }, get model() { return alpacaModel; }, get models() { return models; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, get podium() { return podium; }, set ACHVT(v) { ACHV = v; renderAch(); }, questLoad, titleHtml, set pzRoomsT(v) { pzRooms = v; renderRoomList(); }, get roomTopic() { return roomTopic; }, medalOn, podiumEnd, podiumFinish, podXp, podLevelUp, occ: () => occ, W, H };
+window.__ox = { get camZoom() { return camZoom; }, tanks, tankAt, tankMount: (e, t) => tankMount(e, t), outMove: (e, dx, dy) => outMove(e, dx, dy), set runLen(v) { RUN_L = v[0]; RUN_T = v[1]; RUN_NW = Math.floor((RUN_L - 2) / RUN_GAP); }, get runWalls() { return runWalls; }, get runHits() { return runHitsA; }, get runFin() { return runFin; }, runH, get gridWH() { return [W, H, gOX]; }, runWallHit, runLanding, get occA() { return occ; }, pzBallSetT: (...a) => pzBallSet(...a), pzBallTickT: dt => { pzShowT = true; pzBallTick(dt); }, pzCanStepT: (x, y) => pzCanStep(x, y), get pzB() { return pzB; }, get pzGoals() { return pzGoals; }, get pzGoalFx() { return pzGoalFx; }, get fbScore() { return fbScore; }, lobBall, goalCell, pzActT: k => pzAct(k), get pzSnows() { return pzSnows; }, puddles, holes, snowSpawn, placeT: (e, x, y) => place(e, x, y), get snows() { return snows; }, snowThrow, ringOn, snowGo, outMove, get outOcc() { return outOcc; }, holesNew, onHole, tryMove, revPending, revDo, hostMsgT: (p, m) => hostMsg(p, m), get acctGid() { return acctGid; }, get revUntil() { return revUntil; }, get clockNow() { return clock; }, chestOnLand: c => !chestLost(c), get propsKit() { return { makeSun, makeSpout, makeOasis, makeHole, makeCarrier, chestObj, snowmanObj, stormObj }; }, get P() { return P; }, acctStart, save, get acctOn() { return ACCT_ON; }, pzOn, pzTick, pzAct, get camera() { return camera; }, get lobbyAngV() { return lobbyAng; }, set lobbyAngV(v) { lobbyAng = v; }, get pzObjs() { return pzObjs; }, get PZ() { return PZ; }, get pzRooms() { return pzRooms; }, lobbyHide, lobbyClear, get lobbyAng() { return lobbyAng; }, showResults, placeOrder, snap: () => snapshot(), hidFromSnap, get ball() { return ball; }, clearBall() { ball = null; for (const e of ents) e.fbt = null; }, kickBall, get hidBy() { return hidBy; }, set hidBy(v) { hidBy = v; }, nextStage, get FB() { return FB; }, get hidden() { return hidden; }, get giant() { return giant; }, get coins() { return coins; }, hidWhite, startHidden, useIce, get heartCards() { return heartCards; }, drawCard, CARDS, setPending2(p) { pending = p; }, startRound, get arena() { return arena; }, get af() { return af; }, applyArena, planArena, grabOne, pushChain, ARENAS, get chests() { return chests; }, silvers, chestNew, fearTick, jump, emerge, eliminate, get storms() { return storms; }, fieldBox, fields, lvOf, LV_NEED, get xp() { return P.xp; }, get model() { return alpacaModel; }, get models() { return models; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, get podium() { return podium; }, set ACHVT(v) { ACHV = v; renderAch(); }, questLoad, titleHtml, set pzRoomsT(v) { pzRooms = v; renderRoomList(); }, get roomTopic() { return roomTopic; }, medalOn, podiumEnd, podiumFinish, podXp, podLevelUp, occ: () => occ, W, H };
 boot();
 }

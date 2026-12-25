@@ -16,7 +16,7 @@
 :root{color-scheme:light;--sky:#9fdcff;--ink:#2b2340;--card:#fffdf8;--o:#2f8cff;--x:#ff4d6d;--acc:#ffb703;--grass:#5cb85c}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--sky);color:var(--ink);font:16px/1.45 "Gowun Dodum",system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
-canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 h1,h2,h3,.jua,button{font-family:Jua,"Gowun Dodum",system-ui,sans-serif;font-weight:400}
 button{font-size:17px;border:0;border-radius:14px;padding:12px 18px;min-height:44px;cursor:pointer;background:#fff;color:var(--ink);box-shadow:0 3px 0 rgba(0,0,0,.18)}
 button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -685,7 +685,7 @@ body.podOn #hud{display:none}
   <h3>규칙</h3>
   <ul class="rules">
     <li>문제를 4초 읽고, 10초 안에 O 땅(왼쪽)이나 X 땅(오른쪽)으로 가요. 틀린 쪽이나 가운데 길에 있으면 떨어져요.</li>
-    <li>한 방은 100명이에요. 사람이 모자라면 AI가 채우고, AI는 15마리 중 무작위로 나와요. 이름표에는 레벨 대신 "AI"가 떠요.</li>
+    <li>한 방은 50명이에요. 사람이 모자라면 AI가 채우고, AI는 15마리 중 무작위로 나와요. 이름표에는 레벨 대신 "AI"가 떠요.</li>
     <li>캐릭터 15마리: 알파카·고양이·비숑·뱁새·도마뱀·두더지·펭귄·여우·늑대·토끼·캥거루·낙타·뱀·거북이·다람쥐. 마리마다 기술 두 개를 써요(PC는 Q·W, 폰은 오른쪽 아래 두 버튼). 설명은 캐릭터를 고르면 보여요.</li>
     <li>마비·침묵은 모두 2초예요. 다시 맞아도 2초를 넘지 않아요. 마비·침묵 기술은 3초마다 쓸 수 있어요. 밀기 기술도 모든 캐릭터 3초마다예요.</li>
     <li>스페이스(폰은 점프 버튼)로 바라보는 앞 칸에 점프해요. 앞에 캐릭터가 있으면 밟고 빈 칸까지 넘어가요. 그 끝이 벽 밖이면 떨어져 탈락이에요. 뱁새는 점프 중에 한 번 더 뛰어요.</li>
@@ -700,7 +700,7 @@ body.podOn #hud{display:none}
     <li>친구와 함께: 방을 만들고 방 코드나 링크를 보내면 친구가 들어와요. 공개 방은 방 찾기에서 바로, 비공개 방은 암호를 알아야 들어와요.</li>
     <li>폰에서는 조이스틱을 살짝 밀면 방향만 바뀌고, 끝까지 밀면 움직여요. 탈락하면 살아 있는 캐릭터를 골라 따라 볼 수 있어요.</li>
   </ul>
-  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-25 17:25</p>
+  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-25 21:50</p>
   </div>
 </div>
 
@@ -747,6 +747,6 @@ body.podOn #hud{display:none}
 <script src="square/room.js?v=1"></script>
 <script src="lod2.js?v=2" async></script>
 <script src="preview/walk.js?v=12-25-0050"></script>
-<script src="preview/game.js?v=12-25-1725"></script>
+<script src="preview/game.js?v=12-25-2150"></script>
 </body>
 </html>
