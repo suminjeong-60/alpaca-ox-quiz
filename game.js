@@ -3185,30 +3185,40 @@ function outMove(e, dx, dy, turn) { // 밖에서 한 칸
 function outSnap() { return ents.filter(e => e.ox != null).map(e => e.id + '.' + e.ox + '.' + e.oy).join(','); }
 function outFromSnap(v) { if (typeof v !== 'string') return; const seen = new Set(); for (const p of v ? v.split(',') : []) { const [i, x, y] = p.split('.').map(n => parseInt(n, 10)); const e = ents[i]; if (!e || !Number.isFinite(x) || !Number.isFinite(y)) continue; seen.add(e); if (e.ox == null) { e.rx = wx(x); e.rz = wz(y); } e.ox = x; e.oy = y; } for (const e of ents) if (!seen.has(e)) e.ox = e.oy = null; }
 // ---------- 탱크 대포 (jeong 12-25): 탈락한 캐릭터가 탱크에 올라타 박치기로 레버를 밀면 대포에서 큰 눈덩이가 나가요 ----------
-// 탱크는 3×3칸(가운데 칸이 기준). 경기장 네 변 가운데, 바깥 1~3째 칸에 하나씩. 대포는 늘 경기장 쪽. 올라탄 채 조이스틱을 옆으로 밀면 그 변을 따라 한 칸씩, 뒤로 밀면 내려요.
-// 크기: 소품 스레드 모델(폭 3.12, 앞뒤 3.73)을 0.75배로 → 탄 캐릭터(0.6배)의 머리가 레버 기둥에 닿아요(소품 스레드 비교 그림의 갈색 통 자리).
-const TANK_CD = 3, TANK_PUSH = 0.3, TANK_S = 0.75, TANK_RIDE = 0.6, tanks = [], tankMeshes = [];
-function tankSeat(t) { const m = tankMeshes[t.i], I = m && m.userData.info, S = m ? m.userData.s : TANK_S, lb = I && I.leverBase ? I.leverBase : [0.946, 1.277, 0.717], lx = lb[0] * S, lz = lb[2] * S - 0.4, y = (I && I.deckY ? I.deckY : 1.223) * S, fx = t.fx, fz = t.fy; return [t.rx + lz * fx + lx * fz, t.rz + lz * fz - lx * fx, y]; } // 판 위, 레버 바로 뒤(박치기하면 머리가 기둥에 닿아요)
-function tankSpots() { const mx = Math.floor(W / 2), my = Math.floor(H / 2); return [[mx, H + 2, 0, -1], [mx - 1, -3, 0, 1], [-3, my, 1, 0], [W + 2, my - 1, -1, 0]]; }
+// jeong 12-25: 1인용으로 작게, 왼쪽에 10대·오른쪽에 10대. 한 칸짜리. 대포는 늘 경기장 쪽. 올라탄 채 조이스틱을 옆으로 밀면 그 변을 따라 한 칸씩, 뒤로 밀면 내려요.
+// 크기: 소품 스레드 모델(폭 3.12, 앞뒤 3.73)을 0.32배로(폭 한 칸). 탄 캐릭터는 0.45배로, 판 위 레버 바로 뒤에 서서 머리가 레버 공에 닿아요.
+const TANK_CD = 3, TANK_PUSH = 0.3, TANK_S = 0.32, TANK_RIDE = 0.45, TANK_ROWS = [0, 1, 3, 4, 6, 7, 9, 10, 12, 13], tanks = [], tankMeshes = [];
+function tankSeat(t) { const m = tankMeshes[t.i], I = m && m.userData.info, S = m ? m.userData.s : TANK_S, lb = I && I.leverBase ? I.leverBase : [0.946, 1.277, 0.717], lx = lb[0] * S, lz = lb[2] * S - TANK_RIDE * 0.62, y = (I && I.deckY ? I.deckY : 1.223) * S, fx = t.fx, fz = t.fy; return [t.rx + lz * fx + lx * fz, t.rz + lz * fz - lx * fx, y]; } // 판 위, 레버 바로 뒤(박치기하면 머리가 레버에 닿아요)
+function tankSpots() { const out = [], k = H / BASE_H; for (const r of TANK_ROWS) out.push([-2, Math.round(r * k), 1, 0]); for (const r of TANK_ROWS) out.push([W + 1, Math.round(r * k), -1, 0]); return out; } // 왼쪽 10대(오른쪽을 봐요), 오른쪽 10대(왼쪽을 봐요)
 function tankReset() { tanks.length = 0; tankSpots().forEach((p, i) => tanks.push({ i, x: p[0], y: p[1], fx: p[2], fy: p[3], rider: -1, cd: 0, lev: 0, rec: 0, rx: wx(p[0]), rz: wz(p[1]) })); }
-function tankAt(x, y) { for (const t of tanks) if (Math.abs(x - t.x) <= 1 && Math.abs(y - t.y) <= 1) return t; return null; } // 3×3칸 어디든
-function tankFree(t, cx, cy) { for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) { if (!outOk(x, y)) return false; const o = outOcc.get(okey(x, y)); if (o != null && o !== t.rider) return false; for (const u of tanks) if (u !== t && Math.abs(x - u.x) <= 1 && Math.abs(y - u.y) <= 1) return false; } return true; }
+function tankAt(x, y) { for (const t of tanks) if (t.x === x && t.y === y) return t; return null; }
 function tanksOn() { return W === BASE_W && H === BASE_H && hidden !== 4 && !podium && phase !== 'lobby' && phase !== 'loading' && phase !== 'result'; }
 function tankOff(e) { if (e.tank != null) { const t = tanks[e.tank]; if (t && t.rider === e.id) t.rider = -1; } e.tank = null; }
 function tankMount(e, t) { outOcc.delete(okey(e.ox, e.oy)); e.ox = t.x; e.oy = t.y; outOcc.set(okey(t.x, t.y), e.id); t.rider = e.id; e.tank = t.i; e.fx = t.fx; e.fy = t.fy; e.throwT = 0.4; if (e === me) say(e, '탱크에 탔어요! 💥 박치기로 발사, 옆으로 밀면 이동, 뒤로 밀면 내려요', 2.2); return true; }
+function tankGetOff(e, t, dirs) { for (const [ax, ay] of dirs) { const gx = t.x + ax, gy = t.y + ay; if (outOk(gx, gy) && !outOcc.has(okey(gx, gy)) && !tankAt(gx, gy)) { outOcc.delete(okey(t.x, t.y)); t.rider = -1; e.tank = null; e.ox = gx; e.oy = gy; outOcc.set(okey(gx, gy), e.id); return true; } } return false; }
 function tankDrive(e, t, dx, dy, turn) { // 올라탄 채 조이스틱
   e.fx = t.fx; e.fy = t.fy; if (turn || (dx === t.fx && dy === t.fy)) return false; // 경기장 쪽은 그대로(대포는 늘 경기장을 봐요)
-  const side = dx !== -t.fx || dy !== -t.fy, nx = t.x + dx, ny = t.y + dy, inSide = t.fy ? nx >= 1 && nx < W - 1 : ny >= 1 && ny < H - 1;
-  if (side && inSide) { if (!tankFree(t, nx, ny)) return false; outOcc.delete(okey(t.x, t.y)); t.x = nx; t.y = ny; e.ox = nx; e.oy = ny; outOcc.set(okey(nx, ny), e.id); return true; }
-  let gx = 0, gy = 0, ok = false; for (const [ax, ay] of [[dx, dy], [t.fy, t.fx], [-t.fy, -t.fx], [t.fx, t.fy]]) { gx = t.x + ax * 2; gy = t.y + ay * 2; if (outOk(gx, gy) && !outOcc.has(okey(gx, gy)) && !tankAt(gx, gy)) { ok = true; break; } } if (!ok) return false; // 뒤로(또는 변 끝에서 옆으로) 밀면 내려요. 그쪽이 막혔으면 옆, 그다음 앞 칸으로
-  outOcc.delete(okey(t.x, t.y)); t.rider = -1; e.tank = null; e.ox = gx; e.oy = gy; outOcc.set(okey(gx, gy), e.id); e.fx = dx; e.fy = dy; e.throwT = 0.4; return true;
+  const side = dx !== -t.fx || dy !== -t.fy, nx = t.x + dx, ny = t.y + dy, inSide = t.fy ? nx >= 0 && nx < W : ny >= 0 && ny < H;
+  if (side && inSide) { if (!outOk(nx, ny) || outOcc.has(okey(nx, ny)) || tankAt(nx, ny)) return false; outOcc.delete(okey(t.x, t.y)); t.x = nx; t.y = ny; e.ox = nx; e.oy = ny; outOcc.set(okey(nx, ny), e.id); return true; }
+  if (!tankGetOff(e, t, [[dx, dy], [t.fy, t.fx], [-t.fy, -t.fx], [t.fx, t.fy]])) return false; e.fx = dx; e.fy = dy; e.throwT = 0.4; return true; // 뒤로(또는 변 끝에서 옆으로) 밀면 내려요. 막혔으면 옆, 그다음 앞 칸으로
 }
+const RJ_T = 0.45; // 탈락한 캐릭터의 점프(밖에서): 앞 칸으로 폴짝. 앞이 사람이 탄 탱크면 부딪혀 둘 다 떨어져요(jeong 12-25)
+function ringJump(e) { // 방장·혼자
+  if (!ringOn(e) || e.tank != null || (e.rjCd || 0) > clock || e.snowIce > 0) return false; e.rjCd = clock + JUMP_CD; e.rjT = RJ_T;
+  const fx = e.ox + e.fx, fy = e.oy + e.fy, t = tankAt(fx, fy), r = t && t.rider >= 0 ? ents[t.rider] : null; let hit = -1;
+  if (t && r && r !== e && r.tank === t.i) { // 부딪힘: 탄 사람은 탱크 옆 바닥으로 떨어지고, 점프한 사람도 튕겨 제자리에 떨어져요. 둘 다 1초 못 움직여요
+    tankGetOff(r, t, [[e.fx, e.fy], [e.fy, e.fx], [-e.fy, -e.fx], [-t.fx, -t.fy], [t.fx, t.fy]]); r.rjT = RJ_T; r.snowIce = Math.max(r.snowIce || 0, 1); e.snowIce = Math.max(e.snowIce || 0, 1); r.knock = 0.3; e.knock = 0.3; hit = r.id;
+    say(r, `${e.name}이(가) 점프로 부딪혀 탱크에서 떨어졌어요!`, 1.6); say(e, '탱크에 부딪혀 둘 다 떨어졌어요!', 1.4); beep(300, 0.15, 'square', 0.05, 120);
+  } else if (outOk(fx, fy) && !outOcc.has(okey(fx, fy)) && !t) { outOcc.delete(okey(e.ox, e.oy)); e.ox = fx; e.oy = fy; outOcc.set(okey(fx, fy), e.id); }
+  if (mode === 'host' && net) net.all({ t: 'rjump', id: e.id, hit }); return true;
+}
+function ringJumpGo() { if (!me || !ringOn(me) || me.tank != null) return; if (mode === 'client') { if ((me.rjCd || 0) > clock) return; me.rjCd = clock + JUMP_CD; me.rjT = RJ_T; if (net) net.send({ t: 'rjump' }); return; } ringJump(me); }
 function tankFire(e) { // 방장·혼자: 눈덩이는 탱크 앞 칸 줄에서 날아가요
   const t = tanks[e.tank]; if (!t || t.rider !== e.id || !ringOn(e) || !snowOk() || t.cd > clock || e.snowIce > 0) return false;
-  t.cd = clock + TANK_CD; e.snowCd = t.cd; const m = { a: [t.x + t.fx, t.y + t.fy], v: [t.fx, t.fy], by: e.id, i: ++snowSeq, tk: t.i }; snowSpawn(m, true);
+  t.cd = clock + TANK_CD; e.snowCd = t.cd; const m = { a: [t.x, t.y], v: [t.fx, t.fy], by: e.id, i: ++snowSeq, tk: t.i }; snowSpawn(m, true);
   if (mode === 'host' && net) net.all(Object.assign({ t: 'snow' }, m)); return true;
 }
-function tankMuzzle(t) { const m = tankMeshes[t.i], I = m && m.userData.info; if (I && I.muzzleWorld) { const S = m.userData.s, lx = I.muzzleWorld[0] * S, lz = I.muzzleWorld[2] * S; return [t.rx + lz * t.fx + lx * t.fy, I.muzzleWorld[1] * S, t.rz + lz * t.fy - lx * t.fx]; } return [t.rx + t.fx * 1.6, 1.2, t.rz + t.fy * 1.6]; } // 포구 자리(모델 기준 → 장면)
+function tankMuzzle(t) { const m = tankMeshes[t.i], I = m && m.userData.info; if (I && I.muzzleWorld) { const S = m.userData.s, lx = I.muzzleWorld[0] * S, lz = I.muzzleWorld[2] * S; return [t.rx + lz * t.fx + lx * t.fy, I.muzzleWorld[1] * S, t.rz + lz * t.fy - lx * t.fx]; } return [t.rx + t.fx * 0.7, 0.5, t.rz + t.fy * 0.7]; } // 포구 자리(모델 기준 → 장면)
 function tankSnap() { return tanks.map(t => [t.x, t.y, t.rider]); }
 function tankFromSnap(v) { if (!Array.isArray(v)) return; if (tanks.length !== v.length) tankReset(); for (const e of ents) e.tank = null;
   v.forEach((a, i) => { const t = tanks[i]; if (!t || !Array.isArray(a)) return; t.x = a[0] | 0; t.y = a[1] | 0; t.rider = a[2] == null ? -1 : a[2] | 0; const e = ents[t.rider]; if (e) e.tank = i; }); }
@@ -3232,7 +3242,7 @@ function tankMesh() { // 그림(jeong 12-25)을 보고 만든 임시 모양: 초
   for (let k = 0; k < 6; k++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.09, 10), L(k % 2 ? '#f28c28' : '#f6e7c4')); p.position.y = 0.045 + k * 0.09; lev.add(p); }
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10), L('#f28c28')); knob.position.y = 0.6; lev.add(knob);
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 12), L('#7cc8ee')); lev.add(base);
-  const PH = 2.1; g.scale.setScalar(PH); g.userData = { can, lev, ph: true, can0: can.position.clone(), push: 0.75, s: PH, info: { deckY: 0.46, leverBase: [0.24, 0.46, 0.12], muzzleWorld: [0, 0.6, 0.68] } }; return g; // 임시 모양도 모델과 비슷한 크기로
+  const PH = 0.9; g.scale.setScalar(PH); g.userData = { can, lev, ph: true, can0: can.position.clone(), push: 0.75, s: PH, info: { deckY: 0.46, leverBase: [0.24, 0.46, 0.12], muzzleWorld: [0, 0.6, 0.68] } }; return g; // 임시 모양도 모델과 비슷한 크기로
 }
 function tankDraw(dt) {
   const on = tanksOn(); for (let i = 0; i < Math.max(tanks.length, tankMeshes.length); i++) { const t = tanks[i]; let m = tankMeshes[i];
@@ -3934,12 +3944,13 @@ $('cam').onclick = () => { if (me && !me.alive) { specE = null; specUI(); return
 function specList() { return ents.filter(e => e.alive && e !== me).sort((a, b) => (b.human - a.human) || a.id - b.id); }
 function specStep(d) { const L = specList(); if (!L.length) { specE = null; specUI(); return; } const i = specE ? L.indexOf(specE) : -1; specE = L[((i < 0 ? (d > 0 ? -1 : 0) : i) + d + L.length) % L.length]; specUI(); }
 let specKey = '';
+let specRoamTip = false;
 function specUI() {
   const on = !!me && !me.alive && phase !== 'lobby' && phase !== 'result' && phase !== 'intro';
   if (specE && !specE.alive) { const L = specList(); specE = L.length ? L[0] : null; }
   const roam = on && ringOn(me), why = on && !roam ? (hidden === 4 ? 'run' : 'wait') : ''; // 탈락해도 경기장 밖을 다닐 수 있으면 조이스틱·뒤로돌기·눈덩이 버튼을 그대로 보여 줘요
   const key = on + '|' + roam + '|' + why + '|' + (specE ? specE.id + specE.name : '-'); if (key === specKey) return; specKey = key;
-  $('specBar').classList.toggle('hide', !on); document.body.classList.toggle('spec', on); document.body.classList.toggle('roam', roam); if (!on) return;
+  $('specBar').classList.toggle('hide', !on || (roam && !specE)); if (roam && !specE && !specRoamTip && me) { specRoamTip = true; say(me, '조이스틱으로 다니고 ❄️ 로 던져요. 탱크에 타면 💥', 2.6); } if (!on) specRoamTip = false; document.body.classList.toggle('spec', on); document.body.classList.toggle('roam', roam); if (!on) return; // 밖을 다닐 땐 아래 안내 줄을 숨기고(버튼에 가려 잘렸어요) 한 번만 말풍선으로
   $('specName').textContent = specE ? `${specE.name} 따라 보는 중${roam ? ' · 조이스틱을 움직이면 내 캐릭터로 돌아와요' : ''}` : why === 'run' ? '장애물 달리기 중에는 관전만 해요. 끝나면 다시 경기장 밖을 다녀요' : why === 'wait' ? '떨어지는 중이에요. 곧 경기장 밖을 다닐 수 있어요' : roam ? '조이스틱으로 다니고 ❄️ 로 던져요' : '전체 보기 · 알파카를 누르면 따라 봐요';
 }
 $('snowB').onclick = () => snowGo(); $('revGo').onclick = () => revGo(); $('revNo').onclick = () => revNo();
@@ -4377,7 +4388,7 @@ function render(dt, now) {
     if (phase === 'lobby') { e.pzYr = (e.pzYr || 0) + ((pzOn() ? e.pzY || 0 : 0) - (e.pzYr || 0)) * Math.min(1, dt * 12); y += e.pzYr; } // 광장: 얼음 위에 올라탄 높이
     if (ms.model) { const rg0 = ringOn(e), mv = (rg0 ? (e.tank != null ? 0 : Math.hypot(wx(e.ox) - e.rx, wz(e.oy) - e.rz)) : Math.hypot(tx - e.rx, tz - e.rz)) > 0.02 && !e.jump && !e.fly && !e.fall; ms.walk = mv ? (ms.walk || 0) + dt * 14 : 0; ms.bob = mv ? Math.abs(Math.sin(ms.walk)) * 0.09 : (ms.bob || 0) * 0.7; if (!ms.gait) y += ms.bob; } // 걷는 동안 몸 전체가 통통
     const rg = ringOn(e);
-    if (rg) { const st = e.tank != null && tanks[e.tank] ? tankSeat(tanks[e.tank]) : null; walkTo(e, st ? st[0] : wx(e.ox), st ? st[1] : wz(e.oy), dt); y = st ? st[2] : 0; ms.root.visible = true; if (e.throwT > 0) { e.throwT -= dt; y += Math.sin(Math.max(0, e.throwT) / 0.4 * Math.PI) * 0.25; } }
+    if (rg) { const st = e.tank != null && tanks[e.tank] ? tankSeat(tanks[e.tank]) : null; walkTo(e, st ? st[0] : wx(e.ox), st ? st[1] : wz(e.oy), dt); y = st ? st[2] : 0; ms.root.visible = true; if (e.throwT > 0) { e.throwT -= dt; y += Math.sin(Math.max(0, e.throwT) / 0.4 * Math.PI) * 0.25; } if (e.rjT > 0) { e.rjT = Math.max(0, e.rjT - dt); y += Math.sin((1 - e.rjT / RJ_T) * Math.PI) * 0.7; } }
     else if (e.fall && !e.jump) { e.fall.v += dt * 18; e.fall.y -= e.fall.v * dt; y = e.fall.y; if (e.fall.y < -8) { ms.root.visible = false; } }
     else ms.root.visible = true;
     if (podium && !pd) ms.root.visible = false;
@@ -4504,6 +4515,9 @@ function render(dt, now) {
     }
   } else if (podium) { const d = narrow ? 12.5 : 6.2; camPos.set(podium.c.x, 1.7 + d * 0.2, podium.c.z + d); camLook.set(podium.c.x, narrow ? 1.8 : 1.55, podium.c.z); podiumTick(dt); // 시상대를 앞에서
   } else if (hidden === 4 && W === RUN_W && me) { const f = me.alive ? me : (specE && specE.alive ? specE : runLead()) || me, cx = gOX + (f.rx - gOX) * (narrow ? 0.25 : 0.6); camPos.set(cx, narrow ? 24 : 10, f.rz + (narrow ? 17 : 10)); camLook.set(cx, 0, f.rz - (narrow ? 8 : 4)); // 폰 세로는 트랙 폭 20칸이 다 보이게 높이 // 장애물 달리기: 내 뒤에서 결승선 쪽을 바라봐요
+  } else if (me && !me.alive && me.tank != null && tanks[me.tank] && ringOn(me) && !specE) { // 탱크에 타면 O·X 칸 전체가 보이게(jeong 12-25): 경기장과 양옆 탱크까지 화면 폭에 맞춰요
+    const a = Math.max(0.3, innerWidth / innerHeight), th = Math.tan(camera.fov * Math.PI / 360), hx = W / 2 + 2.2, hz = H / 2 + 1.5, el = 1.05;
+    const d = Math.max(hx / (th * a), hz / (th * (narrow ? 0.5 : 0.62))) * 1.04, up = (narrow ? 0.2 : 0.04) * 2 * th * d / Math.sin(el); camPos.set(0, Math.sin(el) * d, 0.3 + up + Math.cos(el) * d); camLook.set(0, 0, 0.3 + up); // 세로 화면은 문제 카드 아래, 오른쪽 버튼들 위에 경기장이 오게 조금 위로
   } else if ((camMode === 'follow' && me && me.alive) || (me && !me.alive && ringOn(me) && !specE) || (specE && specE.alive && me && !me.alive)) { // 탈락해서 밖을 다닐 땐 시야 버튼과 상관없이 내 캐릭터를 가운데에
     const f = me.alive || !specE ? me : specE, big = f.size > 1 ? 1.8 : 1, cxk = f === me && !me.alive ? 1 : 0.85; camPos.set(f.rx * cxk, (narrow ? 11 : 8) * big, f.rz + (narrow ? 9 : 8) * big); camLook.set(f.rx * (cxk === 1 ? 1 : 0.9), 0, f.rz - 1.5);
   } else { camPos.set(0, narrow ? 46 : 21, narrow ? 24 : 15); camLook.set(0, 0, 0.5); }
@@ -4543,6 +4557,7 @@ function sendEmo(k) { // 내 알파카 머리 위에 감정 이모지
 }
 function act(kind) {
   if (me && !me.alive && (kind === 'kick' || kind === 'spit')) { snowGo(); return; } // 탈락해서 둘레에 있으면 기술 키가 눈덩이
+  if (me && !me.alive && kind === 'jump') { ringJumpGo(); return; } // 밖에서도 점프(탱크에 탄 사람에게 부딪히기)
   if (!me || phase !== 'answer') return;
   if (mode === 'client') { if (net) net.send({ t: kind }); return; }
   if (kind === 'kick') skillA(me); else if (kind === 'jump') jump(me); else if (kind === 'turn') turnAround(me); else skillB(me);
@@ -4683,7 +4698,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-25 12:10', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-25 17:00', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
@@ -4897,6 +4912,7 @@ function hostMsg(pid, m) {
   else if (m.t === 'spit') { if (phase === 'answer') skillB(e); }
   else if (m.t === 'useice') { const t = ents[m.target | 0], ok = useIce(e, t); if (!ok && e.ice) net.to(pid, { t: 'ice', on: e.ice }); }
   else if (m.t === 'jump') jump(e);
+  else if (m.t === 'rjump') ringJump(e);
   else if (m.t === 'turn') turnAround(e);
   else if (m.t === 'emo') emote(e, m.k | 0);
   else if (m.t === 'revive') revHost(e, m);
@@ -5358,6 +5374,7 @@ function clientMsg(m) {
   else if (m.t === 'grab') { const e = ents[m.i | 0]; if (e && (m.k === 'eagle' || m.k === 'claw')) e.fly = { fx: e.rx, fz: e.rz, t: 0, d: GRAB_D, c: m.k, tx: wx(Math.max(0, Math.min(W - 1, m.x | 0))), tz: wz(Math.max(0, Math.min(H - 1, m.y | 0))) }; }
   else if (m.t === 'ice') showIceBtn(m.on);
   else if (m.t === 'snow') snowSpawn(m);
+  else if (m.t === 'rjump') { const a = ents[m.id | 0], b = ents[m.hit | 0]; if (a && a !== me) a.rjT = RJ_T; if (m.hit >= 0 && b) { b.rjT = RJ_T; if (b === me) say(me, `${a ? a.name : '누군가'}이(가) 점프로 부딪혀 탱크에서 떨어졌어요!`, 1.6); } }
   else if (m.t === 'snowx') snowStop(m);
   else if (m.t === 'revno') banner('방장이 부활을 확인하지 못했어요', 2.4);
   else if (m.t === 'emo') { const e = ents[m.id | 0]; if (e && EMOS[m.k | 0] && e !== me) { e.emoK = m.k | 0; e.emoT = 3; } }
