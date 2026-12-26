@@ -502,7 +502,10 @@ function arenaGround(k) { // 경기장 둘레 바닥 타일: 그 장소 무늬�
 }
 const pm = n => (window.OXProps && OXProps.make(n)) || null; // 소품 3D 모델(아직 안 읽혔으면 null → 예전 도형)
 const ARENA_PROPS = { jungle: ['storm-cloud'], sea: ['waterspout'], desert: ['oasis'], cave: ['black-hole'], beach: ['sun'], gate: ['eagle'], cyber: ['claw'] };
-function propsWant(k) { if (!window.OXProps) return; for (const n of ['chest', 'snowman', 'coin-lo', 'giant-chest', 'ice', 'soccer-ball', 'snow-tank'].concat(ARENA_PROPS[k] || [])) OXProps.load(n).catch(() => {}); }
+function propsWant(k) { if (!window.OXProps) return; for (const n of ['chest', 'snowman', 'coin-lo', 'giant-chest', 'ice', 'soccer-ball', 'snow-tank'].concat(ARENA_PROPS[k] || [])) OXProps.load(n).catch(() => {});
+  for (let i = 1; i <= 4; i++) OXProps.load('cloud-' + i).then(() => cloudSwap(i)).catch(() => {}); }
+function cloudSwap(i) { clouds.forEach((c, j) => { if (j % 4 !== i - 1 || c.userData.m) return; const P = pm('cloud-' + i); if (!P) return; c.userData.m = true; c.clear(); P.g.scale.setScalar(0.85); P.g.position.x = 2.7; c.add(P.g); }); } // 하늘 구름 12개를 소품 구름 4가지로
+const pgeo = n => { const a = window.OXProps && OXProps.ready.includes(n) ? OXProps.geo(n) : null; return a && a[0]; }; // 여러 개 놓을 때 쓰는 모양·재료
 function applyArena(k) {
   propsWant(k);
   const A = ARENAS[k] || null; arena = A ? k : '';
@@ -2480,12 +2483,12 @@ function hidDraw(now, dt) {
   // 올라타자: 흰 바닥과 직사각형 얼음 덩이
   if (show && hidden === 1) {
     if (!hidTiles) { const G = new THREE.Group(), floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#f4f7fb' })); floor.position.y = 0.015; G.add(floor);
-      const ice = new THREE.InstancedMesh(new THREE.BoxGeometry(1, ICE_H, 1), new THREE.MeshLambertMaterial({ color: '#bfe9ff', emissive: '#2a5f80', emissiveIntensity: 0.25, transparent: true, opacity: 0.88 }), W * H); ice.frustumCulled = false; G.add(ice);
+      const IM = pgeo('ice'), ice = IM ? new THREE.InstancedMesh(IM.g, IM.m, W * H) : new THREE.InstancedMesh(new THREE.BoxGeometry(1, ICE_H, 1), new THREE.MeshLambertMaterial({ color: '#bfe9ff', emissive: '#2a5f80', emissiveIntensity: 0.25, transparent: true, opacity: 0.88 }), W * H); ice.userData.m = !!IM; ice.frustumCulled = false; G.add(ice);
       const top = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.98, 0.98).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#eaf8ff', transparent: true, opacity: 0.55 }), W * H); top.frustumCulled = false; G.add(top);
       G.userData = { ice, top }; hidTiles = G; scene.add(G); }
     const { ice, top } = hidTiles.userData; let n = 0;
-    for (const i of hidWhite) { const x = i % W, y = (i / W) | 0; _hm.makeTranslation(wx(x), ICE_H / 2 + 0.02, wz(y)); ice.setMatrixAt(n, _hm); _hm.makeTranslation(wx(x), ICE_H + 0.03, wz(y)); top.setMatrixAt(n, _hm); n++; }
-    ice.count = top.count = n; ice.instanceMatrix.needsUpdate = true; top.instanceMatrix.needsUpdate = true; hidTiles.visible = true;
+    for (const i of hidWhite) { const x = i % W, y = (i / W) | 0; _hm.makeTranslation(wx(x), (ice.userData.m ? 0 : ICE_H / 2) + 0.02, wz(y)); ice.setMatrixAt(n, _hm); _hm.makeTranslation(wx(x), ICE_H + 0.03, wz(y)); top.setMatrixAt(n, _hm); n++; }
+    ice.count = top.count = n; top.visible = !ice.userData.m; ice.instanceMatrix.needsUpdate = true; top.instanceMatrix.needsUpdate = true; hidTiles.visible = true;
   } else if (hidTiles) hidTiles.visible = false;
   if (show && hidden === 4 && W === RUN_W) runDraw(dt); else if (runObj) runObj.G.visible = false;
   // 축구: 이어 붙인 초록 경기장, 가운데 선, 공
@@ -2500,6 +2503,7 @@ function hidDraw(now, dt) {
         for (const a of [Math.PI / 4, -Math.PI / 4]) { const x = new THREE.Mesh(new THREE.PlaneGeometry(R * 2.3, R * 0.28).rotateX(-Math.PI / 2).rotateY(a), mk); x.position.set(rx, 0.028, turf.position.z); G.add(x); } }
       const ballG = new THREE.Group(), bm = new THREE.Mesh(new THREE.SphereGeometry(0.34, 20, 14), new THREE.MeshLambertMaterial({ color: '#ffffff' })); ballG.add(bm);
       const pm = new THREE.MeshLambertMaterial({ color: '#222222' }); for (let i = 0; i < 12; i++) { const ph = Math.acos(1 - 2 * (i + 0.5) / 12), th = i * 2.4, p = new THREE.Mesh(new THREE.CircleGeometry(0.1, 5), pm); p.position.setFromSphericalCoords(0.342, ph, th); p.lookAt(0, 0, 0); p.rotateY(Math.PI); ballG.add(p); }
+      { const P = window.OXProps && OXProps.make('soccer-ball'); if (P) { ballG.clear(); ballG.add(P.g); } }
       G.add(makeGoal(-1)); G.add(makeGoal(1)); scene.add(G); scene.add(ballG); fbObj = { G, ballG }; }
     fbObj.G.visible = true;
     if (ball) { const kk = Math.min(1, dt * (ball.hop > 0 && ball.lob ? 4.5 : 12)); if (ball.rx == null) { ball.rx = wx(ball.x); ball.rz = wz(ball.y); } const ox = ball.rx, oz = ball.rz; ball.rx += (wx(ball.x) - ball.rx) * kk; ball.rz += (wz(ball.y) - ball.rz) * kk;
@@ -2512,19 +2516,20 @@ function hidDraw(now, dt) {
       for (const x of [-2.6, 2.6]) { const band = new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.25, GS), chestGold); band.position.set(x, 1.1, 0); G.add(band); }
       const lidG = new THREE.Group(), lid = new THREE.Mesh(new THREE.CylinderGeometry(GS / 2 - 0.1, GS / 2 - 0.1, GS - 0.2, 24, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), chestWood); lid.scale.set(1, 0.45, 1); lid.position.z = GS / 2 - 0.1; lidG.add(lid);
       const lock = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.3, 0.3), chestGold); lock.position.set(0, -0.2, GS - 0.05); lidG.add(lock); lidG.position.set(0, 2.2, -GS / 2 + 0.1); G.add(lidG);
-      scene.add(G); giantObj = { G, lidG }; }
+      scene.add(G); giantObj = { G, lidG };
+      { const P = pm('giant-chest'); if (P && P.nodes.lid) { G.clear(); P.g.scale.set(0.97, 1, 1.56); G.add(P.g); giantObj.lidG = P.nodes.lid; } } }
     const o = giantObj, drop = Math.max(0, 1 - pt / 1.2); if (giant.shake > 0) giant.shake = Math.max(0, giant.shake - dt);
     o.G.visible = true; o.G.position.set(wx(giant.x) + (GS - 1) / 2 + Math.sin(now / 25) * 0.12 * (giant.shake / 0.3), 14 * drop * drop, wz(giant.y) + (GS - 1) / 2);
     const op = giant.open && giant.openT != null ? Math.min(1, (pt - giant.openT) / 0.6) : 0; o.lidG.rotation.x = -1.9 * op; o.G.scale.setScalar(1 - 0.6 * Math.max(0, (pt - (giant.openT || 0) - 0.6) / 0.6) * (giant.open ? 1 : 0));
   } else if (giantObj) giantObj.G.visible = false;
   // 코인
   if (show && hidden === 2 && coins && giant && giant.openT != null) {
-    if (!coinMesh) { coinMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 14).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#3a2a00' }), W * H); coinMesh.frustumCulled = false; scene.add(coinMesh); }
+    if (!coinMesh) { const CM = pgeo('coin-lo'); coinMesh = CM ? new THREE.InstancedMesh(CM.g, CM.m, W * H) : new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 14).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#3a2a00' }), W * H); coinMesh.frustumCulled = false; scene.add(coinMesh); }
     const cx = wx(giant.x) + (GS - 1) / 2, cz = wz(giant.y) + (GS - 1) / 2, a = pt - giant.openT;
     for (let i = 0; i < W * H; i++) { const c = coins[i], x = wx(i % W), z = wz((i / W) | 0), u = Math.max(0, Math.min(1, (a - 0.3 - ((i * 37) % 60) / 100) / 0.6));
       if (!c || u <= 0) { _hs.set(0, 0, 0); } else _hs.set(1, 1, 1);
       _hp.set(cx + (x - cx) * u, 0.3 + Math.sin(u * Math.PI) * 2.5, cz + (z - cz) * u); _hq.setFromAxisAngle(_up, now / 300 + i); _hm.compose(_hp, _hq, _hs); coinMesh.setMatrixAt(i, _hm);
-      coinMesh.setColorAt(i, _hc.set(c === 'g' ? '#ffcf3a' : c === 's' ? '#e3e9f2' : '#cd7f45')); }
+      coinMesh.setColorAt(i, _hc.set(c === 'g' ? '#efb32c' : c === 's' ? '#c3c2c6' : '#d98048')); }
     coinMesh.instanceMatrix.needsUpdate = true; if (coinMesh.instanceColor) coinMesh.instanceColor.needsUpdate = true; coinMesh.visible = true;
     if (hidden === 2 && giant) $('qans').textContent = '코인 위를 지나가면 주워요';
   } else { if (coinMesh) coinMesh.visible = false; if (show && hidden === 2 && giant && !giant.open) $('qans').textContent = `공격 ${giant.hits}/${GIANT_HITS}`; }
@@ -4716,7 +4721,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-25 22:45', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-27 09:00', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
