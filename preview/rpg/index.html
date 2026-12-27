@@ -11,7 +11,15 @@ canvas{display:block}
 .hide{display:none!important}
 #hud{position:fixed;left:10px;top:10px;display:flex;gap:8px;align-items:center;z-index:5}
 .pill{background:#fffaf0e8;border-radius:14px;padding:6px 12px;font-size:15px;box-shadow:0 2px 6px #0002}
-#quest{position:fixed;right:10px;top:10px;max-width:46vw;z-index:5;font-size:14px;line-height:1.35}
+.hpb{display:inline-block;width:64px;height:10px;border-radius:5px;background:#0002;vertical-align:middle;overflow:hidden}.hpb i{display:block;height:100%;border-radius:5px}
+#quest{position:fixed;right:10px;top:54px;max-width:calc(100vw - 150px);z-index:5;font-size:13px;line-height:1.3;background:#fffaf0eb;border-radius:14px;box-shadow:0 2px 6px #0002;padding:6px 10px;cursor:pointer;user-select:none}
+#qHead{font-weight:700;font-size:12px;color:#7a4b1c;display:flex;justify-content:space-between;gap:10px}
+#qFold{padding:0 4px}
+.qrow{padding:4px 0;border-top:1px dashed #e9c99a}.qrow:first-of-type{border-top:0}
+.qrow .qp{color:#1c7ed6;font-weight:700;margin-left:4px}.qrow .ok{color:#2b8a3e;font-weight:700}
+#quest.fold .qrow{display:none}
+#mini{position:fixed;left:10px;top:54px;width:108px;height:108px;border-radius:14px;z-index:5;box-shadow:0 2px 6px #0003;background:#7cc7ef}
+@media (orientation:landscape){#quest{left:10px;right:auto;top:170px;max-width:34vw}}
 #quest b{color:#e8590c}
 #hearts{font-size:18px;letter-spacing:1px}
 #party{position:fixed;right:12px;bottom:150px;display:flex;flex-direction:column;gap:8px;z-index:6}
@@ -52,7 +60,8 @@ canvas{display:block}
 </head><body>
 <div id="load">🦙 알파카 모험 불러오는 중…</div>
 <div id="hud" class="hide"><span class="pill">🪙 <b id="coin">0</b></span><span class="pill">🐚 <b id="shell">0</b></span><span class="pill" id="hearts"></span></div>
-<div id="quest" class="pill hide"></div>
+<div id="quest" class="hide"><div id="qHead"><span>📜 퀘스트</span><span id="qFold">▴</span></div><div id="qRows"></div></div>
+<canvas id="mini" class="hide" width="216" height="216"></canvas>
 <div id="party" class="hide"></div>
 <div id="joy" class="hide"><div id="joyK"></div></div>
 <div id="btns" class="hide"><button class="bt" id="bT">말걸기</button><button class="bt" id="bB">묶기</button><button class="bt" id="bA">밀기</button></div>
@@ -63,7 +72,8 @@ canvas{display:block}
 <div id="mTalk" class="modal hide"><div class="box"><h2 id="tkH"></h2><div id="tkB"></div><div id="tkBtns"></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="../walk.js?v=1224-1150"></script>
 <script src="../../props/props.js?v=1"></script>
 <script src="models/models.js?v=2"></script>
-<script src="rpg.js?v=12-27-9"></script>
+<script src="rpg.js?v=12-27-10"></script>
 </body></html>

@@ -33,7 +33,7 @@ const SP = {
 };
 const BEATS = { 힘: '단단', 단단: '재주', 재주: '날쌤', 날쌤: '힘' };
 const MH = { alpaca: 1.35, camel: 1.5, kangaroo: 1.4, turtle: 1.0, mole: 1.0, lizard: 0.95, snake: 1.1 };
-const HEARTS = 5;
+const HEARTS = 5, HPM = HEARTS * 20; // 체력은 숫자로(하트 1개 = 20). 꽃게 체력 = clawHp × 20
 
 // ---------- 숫자(설계서 기본값) ----------
 const N = {
@@ -112,8 +112,30 @@ function loadGlb(url) {
     try { new W3.GLTFLoader().load(ROOT + url, g => res(g.scene), undefined, () => res(null)); } catch (e) { res(null); }
   });
 }
+// 걷는 뼈대가 든 게임 모델(walk/*.glb)을 게임과 같은 방법으로 읽어요. 걷기는 ../walk.js(OXWalk)가 맡아요
+const WH = { alpaca: 1.35, cat: 1.2, bichon: 1.2, bird: 1.15, lizard: 0.95, mole: 1.0, penguin: 1.05, turtle: 0.92, squirrel: 1.15, fox: 1.15, wolf: 1.2, rabbit: 1.3, kangaroo: 1.45, camel: 1.4, snake: 1.2 };
+async function loadRig(k) {
+  const res = await fetch(ROOT + 'walk/' + k + '-game.glb?v=1224-1150'); if (!res.ok) throw new Error('walk ' + res.status);
+  const buf = await res.arrayBuffer(), dv = new DataView(buf); if (dv.getUint32(0, true) !== 0x46546C67) throw new Error('not glb');
+  const jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), bo = 20 + jl + 8;
+  const view = i => { const v = J.bufferViews[i], o = bo + (v.byteOffset || 0); return buf.slice(o, o + v.byteLength); };
+  const acc = i => { const a = J.accessors[i], TT = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[a.componentType], n = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type], v = J.bufferViews[a.bufferView], o = bo + (v.byteOffset || 0) + (a.byteOffset || 0); return new TT(buf.slice(o, o + a.count * n * TT.BYTES_PER_ELEMENT)); };
+  const geos = J.meshes.map(m => { const pr = m.primitives[0], A = pr.attributes, g = new W3.BufferGeometry();
+    g.setAttribute('position', new W3.BufferAttribute(acc(A.POSITION), 3)); if (A.TEXCOORD_0 != null) g.setAttribute('uv', new W3.BufferAttribute(acc(A.TEXCOORD_0), 2)); if (pr.indices != null) g.setIndex(new W3.BufferAttribute(acc(pr.indices), 1));
+    if (A.JOINTS_0 != null && A.WEIGHTS_0 != null) { g.setAttribute('skinIndex', new W3.BufferAttribute(acc(A.JOINTS_0), 4)); g.setAttribute('skinWeight', new W3.BufferAttribute(Float32Array.from(acc(A.WEIGHTS_0), v => v / 255), 4)); }
+    if (A.COLOR_0 != null) { const c = acc(A.COLOR_0), n = J.accessors[A.COLOR_0].type === 'VEC4' ? 4 : 3, d = c instanceof Uint8Array ? 255 : c instanceof Uint16Array ? 65535 : 1, f = new Float32Array(c.length / n * 3); for (let i = 0, j = 0; i < c.length; i += n) { f[j++] = c[i] / d; f[j++] = c[i + 1] / d; f[j++] = c[i + 2] / d; } g.setAttribute('color', new W3.BufferAttribute(f, 3)); }
+    if (A.NORMAL != null) g.setAttribute('normal', new W3.BufferAttribute(acc(A.NORMAL), 3)); else g.computeVertexNormals(); return g; });
+  geos[0].computeBoundingBox(); const bb = geos[0].boundingBox, H = WH[k] || 1.2, sc = H / (bb.max.y - bb.min.y), cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, y0 = bb.min.y;
+  for (const g of geos) { g.translate(-cx, -y0, -cz); g.scale(sc, sc, sc); g.computeBoundingSphere(); }
+  const im = J.images[0], url = URL.createObjectURL(new Blob([view(im.bufferView)], { type: im.mimeType || 'image/png' }));
+  const img = await new Promise((ok, no) => new W3.ImageLoader().load(url, ok, undefined, no)); URL.revokeObjectURL(url);
+  const tex = new W3.Texture(img); tex.flipY = false; tex.encoding = W3.sRGBEncoding; tex.needsUpdate = true;
+  const rig = J.asset && J.asset.extras && J.asset.extras.rig && geos[0].getAttribute('skinIndex') ? J.asset.extras.rig : null;
+  return { rigged: true, hi: geos[0], lo: k === 'bichon' ? geos[0] : (geos[1] || geos[0]), tex, rig, H };
+}
 async function loadSp(k) {
   if (models[k] !== undefined) return models[k];
+  if (window.OXWalk) { try { models[k] = await loadRig(k); return models[k]; } catch (e) {} }
   const g = await loadGlb('walk/' + k + '-game.glb?v=1224-1150');
   let m = null;
   if (g) { g.traverse(o => { if (o.isMesh && (o.name === 'lo' || !m)) m = o; }); }
@@ -121,7 +143,17 @@ async function loadSp(k) {
 }
 function makeChar(k, tint) {
   const grp = new W3.Group(), H = MH[k] || 1.2, src = models[k];
-  if (src) {
+  if (src && src.rigged) {
+    const mat = new W3.MeshLambertMaterial({ map: src.tex, skinning: !!src.rig, vertexColors: !!src.lo.getAttribute('color'), color: tint ? new W3.Color(tint) : 0xffffff }), pose = new W3.Group(), inner = new W3.Group();
+    let mesh, bones = null;
+    if (src.rig) { mesh = new W3.SkinnedMesh(src.hi, mat); bones = [new W3.Bone()]; const inv = [new W3.Matrix4()];
+      for (let i = 1; i < src.rig.pivots.length; i++) { const q = src.rig.pivots[i], b = new W3.Bone(); b.position.set(q[0], q[1], q[2]); b.userData.y0 = q[1]; bones[0].add(b); bones.push(b); inv.push(new W3.Matrix4().makeTranslation(-q[0], -q[1], -q[2])); }
+      const WB = OXWalk.bones(src.rig); if (WB) { bones = WB.bones; inv.length = 0; inv.push(...WB.inv); }
+      pose.add(bones[0]); mesh.bind(new W3.Skeleton(bones, inv), new W3.Matrix4()); }
+    else mesh = new W3.Mesh(src.hi, mat);
+    pose.add(mesh); inner.add(pose); inner.scale.setScalar(H / src.H); grp.add(inner);
+    const ms = { root: inner, pose, bones: bones || [], sp: k }; if (src.rig) OXWalk.setup(ms, src.rig); grp.userData.ms = ms;
+  } else if (src) {
     // 게임처럼 빛을 받는 무광 재질로(모델의 금속 재질은 빛이 없으면 까맣게 보여요)
     const sm = src.material || {}, mat = new W3.MeshLambertMaterial({ map: sm.map || null, vertexColors: !!(src.geometry.attributes.color), color: tint ? new W3.Color(tint) : 0xffffff });
     const m = new W3.Mesh(src.geometry, mat);
@@ -134,6 +166,34 @@ function makeChar(k, tint) {
   }
   return grp;
 }
+
+// ---------- 머리 위 데미지 숫자와 체력 막대(그림 판) ----------
+const pops = [];
+function popNum(x, y, z, n, kind) {
+  const big = kind === 'big', cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const c = cv.getContext('2d'), fs = big ? 84 : 64; if (!c || !c.createLinearGradient || !scene) return;
+  c.font = `900 ${fs}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  const col = kind === 'me' ? ['#e599f7', '#9c36b5', '#2b0a3d'] : big ? ['#ffe066', '#f03e3e', '#3b0a0a'] : ['#fff3bf', '#fd7e14', '#3d2300'];
+  const g = c.createLinearGradient(0, 64 - fs / 2, 0, 64 + fs / 2); if (!g) return; g.addColorStop(0, col[0]); g.addColorStop(1, col[1]);
+  const t = String(n); c.lineWidth = 12; c.strokeStyle = col[2]; c.strokeText(t, 128, 66); c.fillStyle = g; c.fillText(t, 128, 66);
+  if (big) { c.font = '900 30px system-ui, sans-serif'; c.lineWidth = 7; c.strokeText('×2', 210, 30); c.fillStyle = '#fff'; c.fillText('×2', 210, 30); }
+  const sp = new W3.Sprite(new W3.SpriteMaterial({ map: new W3.CanvasTexture(cv), depthTest: false, transparent: true })); sp.renderOrder = 999;
+  const k = big ? 0.78 : 0.56; sp.scale.set(k * 2, k, 1); sp.position.set(x + (Math.random() - 0.5) * 0.5, y, z); scene.add(sp); pops.push({ sp, t: 0, k, y });
+}
+function popStep(dt) {
+  for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.t += dt; const u = p.t;
+    p.sp.position.y = p.y + 1.3 * (1 - Math.pow(1 - Math.min(1, u / 0.8), 2)); const b = u < 0.12 ? 1.35 - u * 2.9 : 1; p.sp.scale.set(p.k * 2 * b, p.k * b, 1);
+    p.sp.material.opacity = u < 0.6 ? 1 : Math.max(0, 1 - (u - 0.6) / 0.35);
+    if (u > 0.95) { scene.remove(p.sp); p.sp.material.map.dispose(); p.sp.material.dispose(); pops.splice(i, 1); } }
+}
+function hpBar(w) {
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 20; const c = cv.getContext('2d'), tx = new W3.CanvasTexture(cv); if (!c || !c.fillRect) { const o = new W3.Object3D(); o.userData.set = () => {}; return o; }
+  const sp = new W3.Sprite(new W3.SpriteMaterial({ map: tx, depthTest: false, transparent: true })); sp.renderOrder = 998; sp.scale.set(w, w * 20 / 128, 1);
+  let last = -1; sp.userData.set = (f, col) => { f = Math.max(0, Math.min(1, f)); if (Math.abs(f - last) < 0.004) return; last = f;
+    c.clearRect(0, 0, 128, 20); c.fillStyle = '#2b2540'; c.fillRect(0, 0, 128, 20); c.fillStyle = '#ffffff33'; c.fillRect(3, 3, 122, 14);
+    c.fillStyle = col || (f > 0.5 ? '#51cf66' : f > 0.25 ? '#fcc419' : '#ff6b6b'); c.fillRect(3, 3, Math.round(122 * f), 14); c.fillStyle = '#ffffff55'; c.fillRect(3, 3, Math.round(122 * f), 5); tx.needsUpdate = true; };
+  return sp;
+}
+const myTop = () => (MH[curK()] || 1.2) * (mode === 'cave' ? (cave.big || 1) : 1) + 0.55;
 
 // ---------- 세계(햇살 해변) ----------
 const world = { group: null, claws: [], shells: [], boulder: null, chief: null, gate: null, deco: [] };
@@ -197,7 +257,8 @@ function buildField(clawModel, bushModel, treeModel, hillModels) {
     const p = randSpot(), m = (world.crabs || ART.crab) ? (ART.crab ? artObj(ART.crab, 1.3) : new W3.Group()) : clawModel ? clawModel.clone() : clawShape();
     if (clawModel && !ART.crab && !world.crabs) { m.scale.setScalar(1.1); }
     m.position.set(p.x, 0, p.z); g.add(m);
-    world.claws.push({ m, x: p.x, z: p.z, hx: p.x, hz: p.z, hp: N.clawHp, stun: 0, cd: 0, dead: 0, wt: rnd(0, 3), tx: p.x, tz: p.z, kb: null, flash: 0 });
+    const bar = hpBar(0.95); bar.visible = false; g.add(bar);
+    world.claws.push({ bar, shown: 0, m, x: p.x, z: p.z, hx: p.x, hz: p.z, hp: N.clawHp * 20, stun: 0, cd: 0, dead: 0, wt: rnd(0, 3), tx: p.x, tz: p.z, kb: null, flash: 0 });
   }
 }
 const MD = n => (window.OXProps && OXProps.make('models/' + n)) || null; // 모델 스레드의 모델(없으면 null → 예전 도형)
@@ -241,7 +302,7 @@ function buildMe() {
   if (me.grp) { me.grp.parent && me.grp.parent.remove(me.grp); }
   me.grp = makeChar(curK()); me.grp.position.set(me.x, 0, me.z); me.grp.rotation.y = me.ry; scene.add(me.grp);
 }
-function heal() { me.hp = S.party.map(() => HEARTS); }
+function heal() { me.hp = S.party.map(() => HPM); }
 function swapTo(i, auto) {
   if (i === me.act || i < 0 || i >= S.party.length) return;
   if (me.hp[i] <= 0) { if (!auto) toast(SP[S.party[i]][0] + '은(는) 기절해 있어요. 촌장님께 쉬어 가요'); return; }
@@ -251,8 +312,8 @@ function swapTo(i, auto) {
 }
 function hurt(n) {
   if (me.hurt > 0) return; me.hurt = 0.8;
-  if (curT() === '단단') n *= 0.5;
-  me.hp[me.act] = Math.max(0, me.hp[me.act] - n); hud(); party();
+  if (curT() === '단단') n *= 0.5; n = Math.round(n);
+  me.hp[me.act] = Math.max(0, me.hp[me.act] - n); hud(); party(); popNum(me.x, myTop(), me.z, n, 'me');
   if (me.hp[me.act] <= 0) faint();
 }
 function faint(why) {
@@ -292,6 +353,8 @@ function setupTouch() {
   J.addEventListener('pointermove', e => { if (e.pointerId === joy.id) mv(e); });
   const up = e => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.z = 0; K.style.left = '40px'; K.style.top = '40px'; };
   J.addEventListener('pointerup', up); J.addEventListener('pointercancel', up);
+  $('qFold').addEventListener('click', e => { e.stopPropagation(); const q = $('quest'); q.classList.toggle('fold'); $('qFold').textContent = q.classList.contains('fold') ? '▾' : '▴'; });
+  $('quest').addEventListener('click', e => { const r = e.target.closest && e.target.closest('.qrow'); if (r) questDetail(r.dataset.k); else if ($('quest').classList.contains('fold')) $('qFold').click(); else questDetail('main'); });
   $('bA').addEventListener('pointerdown', e => { e.preventDefault(); act('A'); });
   $('bB').addEventListener('pointerdown', e => { e.preventDefault(); act('B'); });
   $('bT').addEventListener('pointerdown', e => { e.preventDefault(); act('T'); });
@@ -317,9 +380,9 @@ function act(k) {
     let hit = 0;
     for (const c of world.claws) {
       if (c.dead || !inFront(c.x, c.z, 2.2, 0.9)) continue;
-      const dmg = BEATS[curT()] === '단단' ? 2 : 1; c.hp -= dmg; c.flash = 0.25; hit++;
+      const x2 = BEATS[curT()] === '단단', dmg = (20 + (Math.random() * 5 | 0)) * (x2 ? 2 : 1); c.hp -= dmg; c.flash = 0.25; hit++; c.shown = 4; popNum(c.x, 1.5, c.z, dmg, x2 ? 'big' : 'hit');
       const L = Math.hypot(c.x - me.x, c.z - me.z) || 1; c.kb = { x: (c.x - me.x) / L * 2.2, z: (c.z - me.z) / L * 2.2, t: 0.25 };
-      if (c.hp <= 0) clawDown(c); else if (dmg > 1) toast('효과가 굉장했어요! ×2', 0.9);
+      if (c.hp <= 0) clawDown(c); else if (x2) toast('효과가 굉장했어요! ×2', 0.9);
     }
     if (!hit) beep();
   }
@@ -362,7 +425,7 @@ function chiefTalk() {
   if (S.qi >= 3) body = '<p>고마워요! 동굴 안의 스핑크스가 문제 5개를 다 맞힌 손님에게 선물을 준대요.</p>';
   else if (!S.qa) { body = `<p><b>${q.t}</b></p><p>${q.d}</p><p>보상: 🪙 ${N.qReward[S.qi]}</p>`; btns.push(['퀘스트 받기', () => { S.qa = 1; if (S.qi === 0) S.qShell = 0; if (S.qi === 1) S.qKill = 0; save(); questHud(); toast('퀘스트: ' + q.t, 1.6); }, 'main']); }
   else { const done = qDone(); body = `<p><b>${q.t}</b> ${qProg()}</p><p>${done ? '다 했네요! 보상을 받아요.' : q.d}</p>`; if (done) btns.push(['보상 받기', () => qClaim(), 'main']); }
-  if (me.hp.some(h => h < HEARTS)) btns.push(['쉬어 가기(체력 회복)', () => { heal(); hud(); party(); toast('모두 기운을 차렸어요', 1.2); }]);
+  if (me.hp.some(h => h < HPM)) btns.push(['쉬어 가기(체력 회복)', () => { heal(); hud(); party(); toast('모두 기운을 차렸어요', 1.2); }]);
   btns.push(['닫기', null]);
   modal('🦙 촌장 알파카', body, btns);
 }
@@ -398,11 +461,45 @@ function qClaim() {
 }
 function questTick() { questHud(); }
 function questHud() {
-  const el = $('quest');
-  if (S.qi >= 3) el.innerHTML = S.caveClear ? '🏆 해변 동굴 클리어! 다시 도전하면 🪙 ' + N.caveAgain : '<b>스핑크스 동굴</b>: 북쪽 동굴에서 문제 5개 맞히기';
-  else if (!S.qa) el.innerHTML = '🦙 촌장 알파카에게 말을 걸어요';
-  else el.innerHTML = '<b>' + QUESTS[S.qi].t + '</b> ' + qProg() + (qDone() ? '<br>촌장님께 돌아가요' : '');
-  if (S.bd.cur) el.innerHTML += '<br>📋 ' + S.bd.cur.t + ' (' + Math.min(S.bd.n, S.bd.cur.need) + '/' + S.bd.cur.need + ')';
+  const rows = [];
+  if (S.qi >= 3) rows.push(['main', S.caveClear ? '🏆 스핑크스 동굴 다시 도전' : '스핑크스 동굴: 문제 5개', '']);
+  else if (!S.qa) rows.push(['main', '🦙 촌장 알파카에게 말 걸기', '']);
+  else rows.push(['main', QUESTS[S.qi].t, qDone() ? '<span class="ok">✓ 촌장님께</span>' : '<span class="qp">' + qProg().replace(/[()]/g, '') + '</span>']);
+  if (S.bd.cur) rows.push(['bd', '📋 ' + S.bd.cur.t, S.bd.n >= S.bd.cur.need ? '<span class="ok">✓ 의뢰판에</span>' : '<span class="qp">' + Math.min(S.bd.n, S.bd.cur.need) + '/' + S.bd.cur.need + '</span>']);
+  const R = $('qRows'); R.innerHTML = rows.map(r => `<div class="qrow" data-k="${r[0]}">${r[1]}${r[2]}</div>`).join('');
+}
+// 퀘스트 상세: 할 일, 어디로, 보상. 갈 곳은 미니맵에 별로 표시돼요
+function questDetail(k) {
+  const P = (w, wh, rw) => `<p><b>할 일</b> ${w}</p><p><b>어디로</b> ${wh} <small>(미니맵의 ★)</small></p><p><b>보상</b> ${rw}</p>`;
+  if (k === 'bd' && S.bd.cur) { const c = S.bd.cur, dn = S.bd.n >= c.need; return modal('📋 ' + c.t, P(dn ? '다 했어요! 의뢰판에 알려 주세요' : c.t + ' (' + Math.min(S.bd.n, c.need) + '/' + c.need + ')', dn ? '마을 의뢰판' : '모래밭 어디서나', '🪙 ' + N.boardReward), [['닫기', null, 'go']]); }
+  if (S.qi >= 3) return modal('🏛️ 스핑크스 동굴', P('동굴 안 스핑크스의 문제 ' + N.caveNeed + '개를 맞혀요. 답이 O면 파란 칸, X면 빨간 칸에 서요. 3번 틀리면 실패예요.', '북쪽 동굴', S.caveClear ? '🪙 ' + N.caveAgain + ' (한 시간에 한 번)' : '해변 소품 1개 + 🪙 ' + N.caveFirst), [['닫기', null, 'go']]);
+  if (!S.qa) return modal('🦙 촌장 알파카', P('촌장 알파카에게 가서 말을 걸면 퀘스트를 받아요', '마을 가운데', '퀘스트마다 코인'), [['닫기', null, 'go']]);
+  const q = QUESTS[S.qi], where = ['모래밭 곳곳의 분홍 부채 조개', '모래밭을 돌아다니는 꽃게', '북쪽 동굴 입구 앞 큰 바위'][S.qi];
+  modal('📜 ' + q.t, P(q.d + ' ' + qProg(), qDone() ? '마을의 촌장 알파카' : where, '🪙 ' + N.qReward[S.qi]), [['닫기', null, 'go']]);
+}
+function qTarget() {
+  if (S.bd.cur && S.bd.n >= S.bd.cur.need && (!S.qa || S.qi >= 3)) return BOARD;
+  if (S.qi >= 3) return GATE; if (!S.qa || qDone()) return CHIEF; if (S.qi === 2) return BOULDER0;
+  let best = null, bd = 1e9; const L = S.qi === 1 ? world.claws.filter(c => !c.dead) : world.shells.filter(s => s.gone <= 0 && s.k === 'fan');
+  for (const o of L) { const d = Math.hypot(o.x - me.x, o.z - me.z); if (d < bd) { bd = d; best = o; } } return best;
+}
+// 미니맵: 섬 전체(북쪽이 위). 나는 화살표, 꽃게 빨간 점, 마을(촌장·상점·의뢰판), 동굴, 갈 곳은 반짝이는 별
+let miniT = 0;
+function miniDraw(dt) {
+  const cv = $('mini'); if (!cv) return; const on = mode === 'field' && !$('hud').classList.contains('hide'); cv.classList.toggle('hide', !on); if (!on) return;
+  miniT -= dt; if (miniT > 0) return; miniT = 0.1; const c = cv.getContext('2d'); if (!c || !c.fillRect) return;
+  const Wd = cv.width, X0 = -46, Z0 = -48, SP = 92, k = Wd / SP, px = x => (x - X0) * k, pz = z => (z - Z0) * k, t = performance.now() / 1000;
+  c.clearRect(0, 0, Wd, Wd); c.fillStyle = '#e8c88a'; c.beginPath(); c.arc(px(0), pz(0), (R + 2) * k, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#74c0fc'; c.fillRect(0, pz(34.6), Wd, Wd); c.fillStyle = '#f5e0b5'; c.beginPath(); c.arc(px(CHIEF.x), pz(CHIEF.z - 1), 8 * k, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = '#f5e0b5'; c.lineWidth = 3 * k; c.beginPath(); c.moveTo(px(CHIEF.x), pz(CHIEF.z)); c.lineTo(px(GATE.x), pz(GATE.z + 4)); c.stroke();
+  c.fillStyle = '#a07a4c'; c.beginPath(); c.arc(px(GATE.x), pz(GATE.z), 6 * k, Math.PI, 0); c.fill(); c.fillStyle = S.boulder >= 3 ? '#ffd43b' : '#3b2a1a'; c.beginPath(); c.arc(px(GATE.x), pz(GATE.z), 2.2 * k, Math.PI, 0); c.fill();
+  if (S.boulder < 3 && world.boulder) { c.fillStyle = '#868e96'; c.beginPath(); c.arc(px(world.boulder.position.x), pz(world.boulder.position.z), 2 * k, 0, Math.PI * 2); c.fill(); }
+  const sq = (o, col) => { c.fillStyle = col; c.fillRect(px(o.x) - 2.4 * k, pz(o.z) - 2.4 * k, 4.8 * k, 4.8 * k); c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(px(o.x) - 2.4 * k, pz(o.z) - 2.4 * k, 4.8 * k, 4.8 * k); };
+  sq(SHOP, '#f03e3e'); sq(BOARD, '#a0642a'); c.fillStyle = '#fab005'; c.beginPath(); c.arc(px(CHIEF.x), pz(CHIEF.z), 2.4 * k, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke();
+  c.fillStyle = '#e03131'; for (const o of world.claws) if (!o.dead) { c.beginPath(); c.arc(px(o.x), pz(o.z), 1.5 * k, 0, Math.PI * 2); c.fill(); }
+  const tg = qTarget(); if (tg) { const r = (3.2 + Math.sin(t * 6) * 0.8) * k, cx = px(tg.x), cy = pz(tg.z); c.fillStyle = '#ffe066'; c.strokeStyle = '#7a4b1c'; c.lineWidth = 2; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; c.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } c.closePath(); c.fill(); c.stroke(); }
+  const mx = px(me.x), my = pz(me.z), fx = Math.sin(me.ry), fz = Math.cos(me.ry), L = 4.2 * k, Wg = 2.6 * k;
+  c.fillStyle = '#fff'; c.strokeStyle = '#1c3faa'; c.lineWidth = 3; c.beginPath(); c.moveTo(mx + fx * L, my + fz * L); c.lineTo(mx - fx * L * 0.6 + fz * Wg, my - fz * L * 0.6 - fx * Wg); c.lineTo(mx - fx * L * 0.25, my - fz * L * 0.25); c.lineTo(mx - fx * L * 0.6 - fz * Wg, my - fz * L * 0.6 + fx * Wg); c.closePath(); c.stroke(); c.fill();
 }
 
 // ---------- 스핑크스 동굴 ----------
@@ -507,6 +604,9 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 // ---------- 한 프레임 ----------
 function step(dt) {
   dt = Math.min(dt, 0.1);
+  popStep(dt); miniDraw(dt);
+  if (!me.bar && scene) { me.bar = hpBar(1.0); scene.add(me.bar); }
+  if (me.bar && me.grp) { me.bar.visible = me.grp.visible && !!curK(); me.bar.position.set(me.grp.position.x, myTop() - 0.15, me.grp.position.z); me.bar.userData.set((me.hp[me.act] || 0) / HPM); }
   me.aCd = Math.max(0, me.aCd - dt); me.bCd = Math.max(0, me.bCd - dt); me.swapCd = Math.max(0, me.swapCd - dt); me.hurt = Math.max(0, me.hurt - dt);
   $('bA').classList.toggle('cd', me.aCd > 0); $('bB').classList.toggle('cd', me.bCd > 0);
   if (!paused) {
@@ -530,7 +630,10 @@ function step(dt) {
   me.t += dt * (me.moving ? 1 : 0);
   if (me.grp) {
     me.grp.position.set(me.x, me.moving ? Math.abs(Math.sin(me.t * 11)) * 0.14 : 0, me.z);
-    me.grp.rotation.y = me.ry; me.grp.rotation.z = me.moving ? Math.sin(me.t * 11) * 0.05 : 0; me.grp.scale.setScalar(mode === 'cave' ? (cave.big || 1) : 1);
+    const ms = me.grp.userData.ms;
+    if (ms && ms.gait) { me.grp.position.y = 0; ms.bones.forEach(b => b.quaternion.identity()); me.rx = me.x; me.rz = me.z; ms.root.rotation.y = me.ry; OXWalk.track(me, ms, dt, me.moving); ms.root.rotation.y = 0; OXWalk.pose(me, ms, dt, performance.now(), me.lunge > 0); }
+    else if (ms) me.grp.position.y = 0;
+    me.grp.rotation.y = me.ry; me.grp.rotation.z = ms && ms.gait ? 0 : me.moving ? Math.sin(me.t * (ms ? 9 : 11)) * (ms ? 0.09 : 0.05) : 0; me.grp.scale.setScalar(mode === 'cave' ? (cave.big || 1) : 1);
     me.grp.visible = !(me.hurt > 0 && Math.floor(me.hurt * 12) % 2);
     if (me.lunge > 0) { me.lunge -= dt; me.grp.position.x += Math.sin(me.ry) * 0.35; me.grp.position.z += Math.cos(me.ry) * 0.35; }
   }
@@ -559,7 +662,7 @@ function fieldStep(dt) {
     }
   }
   for (const c of world.claws) {
-    if (c.dead > 0) { c.dead -= dt; if (c.dead <= 0) { c.dead = 0; c.hp = N.clawHp; c.x = c.hx; c.z = c.hz; c.m.visible = true; } continue; }
+    if (c.dead > 0) { c.dead -= dt; if (c.dead <= 0) { c.dead = 0; c.hp = N.clawHp * 20; c.x = c.hx; c.z = c.hz; c.m.visible = true; } continue; }
     c.cd = Math.max(0, c.cd - dt); c.flash = Math.max(0, c.flash - dt);
     if (c.kb) { c.x += c.kb.x * dt / 0.25; c.z += c.kb.z * dt / 0.25; c.kb.t -= dt; if (c.kb.t <= 0) c.kb = null; }
     else if (c.stun > 0) c.stun -= dt;
@@ -570,7 +673,7 @@ function fieldStep(dt) {
       else { c.wt -= dt; if (c.wt <= 0) { c.wt = rnd(2, 4); c.tx = c.hx + rnd(-4, 4); c.tz = c.hz + rnd(-4, 4); } }
       const dx = tx - c.x, dz = tz - c.z, L = Math.hypot(dx, dz);
       c.moving = L > 1.1; if (c.moving) { const sp = d < 7 ? 2.6 : 1.2; c.x += dx / L * sp * dt; c.z += dz / L * sp * dt; c.m.rotation.y = Math.atan2(dx, dz); faceArt(c.m, c.m.rotation.y); }
-      if (d < 1.3 && c.cd <= 0) { c.cd = 1.5; hurt(1); if (me.hp.every(h => h <= 0)) allDown(); }
+      if (d < 1.3 && c.cd <= 0) { c.cd = 1.5; hurt(18 + (Math.random() * 5 | 0)); if (me.hp.every(h => h <= 0)) allDown(); }
     }
     const r = Math.hypot(c.x, c.z); if (r > R) { c.x *= R / r; c.z *= R / r; }
     c.m.position.set(c.x, c.stun > 0 ? 0.05 : Math.abs(Math.sin(T * 8 + c.hx)) * 0.06, c.z);
@@ -578,6 +681,7 @@ function fieldStep(dt) {
     c.m.scale.setScalar((c.m.userData.s0 || (c.m.userData.s0 = c.m.scale.x)) * (c.flash > 0 ? 1.25 : 1));
   }
   if (world.crabs) { world.claws.forEach((c, i) => { const d = Math.hypot(me.x - c.x, me.z - c.z); world.crabs.set(i, { hide: c.dead > 0, x: c.x, y: 0, z: c.z, ry: c.m.rotation.y + Math.PI / 2, s: 1.25 * (c.flash > 0 ? 1.2 : 1), t: T + i, walk: c.stun > 0 || c.kb ? 0 : c.moving ? 1 : 0, claw: c.stun > 0 ? 0 : d < 3 ? 1 : 0.2, snap: c.cd > 1.2 ? 1 : 0 }); }); world.crabs.commit(); }
+  for (const c of world.claws) { const b = c.bar; if (!b) continue; c.shown = Math.max(0, c.shown - dt); const d = Math.hypot(me.x - c.x, me.z - c.z); b.visible = !c.dead && (c.shown > 0 || d < 6 || c.hp < N.clawHp * 20); if (b.visible) { b.position.set(c.x, 1.45, c.z); b.userData.set(c.hp / (N.clawHp * 20), '#ff6b6b'); } }
   if (world.sea) world.sea.position.z = 92 + Math.sin(T * 0.8) * 0.6;
 }
 
@@ -586,8 +690,8 @@ let toastT = 0;
 function toast(h, t = 1.6) { const m = $('msg'); m.innerHTML = h; m.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => m.classList.remove('on'), t * 1000); }
 function hud() {
   $('coin').textContent = S.coins.toLocaleString(); $('shell').textContent = bagN();
-  const h = me.hp[me.act] || 0; let s = ''; for (let i = 1; i <= HEARTS; i++) s += h >= i ? '❤️' : h >= i - 0.5 ? '💗' : '🤍';
-  $('hearts').textContent = (curK() ? SP[curK()][1] + ' ' : '') + s;
+  const h = me.hp[me.act] || 0, f = h / HPM;
+  $('hearts').innerHTML = (curK() ? SP[curK()][1] + ' ' : '') + `<i class="hpb"><i style="width:${Math.round(f * 100)}%;background:${f > 0.5 ? '#40c057' : f > 0.25 ? '#fab005' : '#fa5252'}"></i></i> <b>${h}</b>`;
 }
 function party() {
   const P = $('party'); P.innerHTML = '';
