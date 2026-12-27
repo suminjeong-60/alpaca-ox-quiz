@@ -215,6 +215,10 @@ const myLv = () => lvOf(P.xp);
 // 상점 코인: 레벨이 오를 때마다 COIN_PER_LV개. 물건값은 450~580이라 5레벨쯤 오르면 하나를 살 수 있어요
 const COIN_PER_LV = 100, BETA_FREE = true; // 베타 동안은 모두 무료
 // 상점 코인 버는 법(한곳에 모아 둬요): 한 판 끝(개인전 1·2·3등, 살아남음, 탈락 / 팀전 이긴 팀, 진 팀), 하트 상자, 거대 보물상자(금·은·동), 레벨 업
+const RW_XP = 20, RW_COIN = 1, RW_SX = [[10, 30], [5, 20], [3, 10]], RW_SC = [[10, 2], [5, 1]]; // 12-27 jeong '맞힌 만큼 보상': 맞힌 문제마다 경험치 20·코인 1, 3연속부터 경험치 +10, 5연속 +20·코인 +1, 10연속 +30·코인 +2
+const rwMax = k => { let t = 0; for (let s = 1; s <= ROUNDS; s++) t += rwOf(s)[k]; return t; };
+const rwOf = s => [RW_XP + ((RW_SX.find(([n]) => s >= n) || [0, 0])[1]), RW_COIN + ((RW_SC.find(([n]) => s >= n) || [0, 0])[1])];
+const RW_MAXX = rwMax(0), RW_MAXC = rwMax(1); // 한 판 최대(20문제 모두 연속): 경험치 850·코인 47
 const COIN_END = { place: [50, 40, 30], alive: 20, out: 10 }, COIN_TEAM = { win: 40, lose: 10 }, COIN_HEART = 10, COIN_GIANT = { g: 5, s: 3, b: 1 }, SP_COST = 1000;
 if (typeof P.coins !== 'number') P.coins = (myLv() - 1) * COIN_PER_LV; // 이미 오른 레벨만큼 처음에 넣어 줘요
 P.gl = P.gl || 'none'; P.ti = P.ti || 'none';
@@ -3475,6 +3479,7 @@ function judgeTick() {
     const losers = ents.filter(e => e.alive && e.region !== q.a);
     roundFirst = winners.reduce((b, e) => (!b || e.enter < b.enter) ? e : b, null);
     for (const e of winners) { e.score += 10 * q.stars; e.dance = true; e.correct = (e.correct || 0) + 1; } // 맞힌 알파카는 다음 문제까지 춤
+    const winSet = new Set(winners); for (const e of ents) { if (winSet.has(e)) { e.streak = (e.streak || 0) + 1; const [x, c] = rwOf(e.streak); e.rwXp = (e.rwXp || 0) + x; e.rwC = (e.rwC || 0) + c; e.rwN = (e.rwN || 0) + 1; e.rwLast = [e.streak, x, c, round]; } else e.streak = 0; } // 맞힌 만큼 보상: 틀리거나 떨어져 있으면 연속이 끊겨요(부활한 뒤 맞힌 것도 세요)
     if (roundFirst && roundFirst.team) for (const e of ents) if (e !== roundFirst && e.team === roundFirst.team) e.score += 10; // 팀전: 1등 팀 전원도 1등 점수
     if (roundFirst) { roundFirst.score += 10; roundFirst.firsts++; lblFirst.visible = true; lblFirst.userData.e = roundFirst; }
     setGold(roundFirst);
@@ -3494,7 +3499,7 @@ function judgeTick() {
       if (h.savedR === round) continue;
       if (!h.alive && h.outRound === round) say(h, `앗, 떨어졌어요!<br>${round}번 문제에서 탈락했어요`, 2.6);
       else if (roundFx.all) say(h, `전체 생존 카드! 이번 판은 아무도 떨어지지 않아요`, 2.2);
-      else if (h.alive && h.region === q.a) say(h, `정답! ${losers.length ? `${out}마리가 떨어졌어요` : '모두 맞혔어요'}${roundFirst === h ? '<br>내가 이번 판 1등!' : ''}`, 2.2);
+      else if (h.alive && h.region === q.a) say(h, `정답! ${losers.length ? `${out}마리가 떨어졌어요` : '모두 맞혔어요'}${roundFirst === h ? '<br>내가 이번 판 1등!' : ''}${h.rwLast && h.rwLast[3] === round ? `<br><small>${h.rwLast[0] >= 2 ? h.rwLast[0] + '연속 정답 · ' : ''}경험치 +${h.rwLast[1]} · 🪙 +${h.rwLast[2]}</small>` : ''}`, 2.2);
       else if (out) say(h, `${out}마리가 떨어졌어요`, 1.8);
     }
     judgeSounds(out);
@@ -3599,6 +3604,7 @@ function quickFinish() {
     const win = alive.filter(e => !e.isPlayer && Math.random() < KNOW[q.stars]);
     for (const e of alive) if (!win.includes(e)) { e.alive = false; e.outRound = r; }
     for (const e of win) { e.score += 10 * q.stars; e.correct = (e.correct || 0) + 1; }
+    for (const e of ents) { if (win.includes(e)) { e.streak = (e.streak || 0) + 1; const [x, c] = rwOf(e.streak); e.rwXp = (e.rwXp || 0) + x; e.rwC = (e.rwC || 0) + c; e.rwN = (e.rwN || 0) + 1; } else e.streak = 0; } // 맞힌 만큼 보상도 같은 규칙으로
     if (win.length) { const f = pick(win); f.score += 10; f.firsts++; }
     round = r;
   }
@@ -3612,12 +3618,12 @@ function finishGame() {
   holesClear(); snowsClear(); outClear();
   clearInterval(pickTimer); setPhase('result');
   const order = placeOrder(ents), earned = new Map(), xpm = new Map();
-  order.forEach((e, i) => { const v = (e.alive ? 100 : 0) + ([100, 50, 20][i] || 0); if (v) earned.set(e.id, v); xpm.set(e.id, (i < 3 ? XP_TOP[i] : XP_LAST) + (e.coinXp || 0)); }); // 거대 보물상자 코인 경험치는 탈락해도 더해요 // 살아남으면 100P, 1·2·3등은 100·50·20P 더
+  order.forEach((e, i) => { const v = (e.alive ? 100 : 0) + ([100, 50, 20][i] || 0); if (v) earned.set(e.id, v); xpm.set(e.id, (i < 3 ? XP_TOP[i] : XP_LAST) + (e.coinXp || 0) + (e.rwXp || 0)); }); // 거대 보물상자 코인 경험치는 탈락해도 더해요 // 살아남으면 100P, 1·2·3등은 100·50·20P 더
   if (gameMode === 'team') { const T = teamResult(); earned.clear(); for (const e of ents) earned.set(e.id, e.team === T.win ? 150 : e.alive ? 100 : 0); }
   const T2 = gameMode === 'team' ? teamResult() : null, cm = new Map(); // 이번 판 상점 코인: 판 끝 + 하트 상자 + 거대 보물상자(탈락해도 그대로)
-  order.forEach((e, i) => cm.set(e.id, (T2 ? (e.team === T2.win ? COIN_TEAM.win : COIN_TEAM.lose) : i < 3 ? COIN_END.place[i] : e.alive ? COIN_END.alive : COIN_END.out) + COIN_HEART * (e.hearts || 0) + (e.coinG || 0)));
+  order.forEach((e, i) => cm.set(e.id, (T2 ? (e.team === T2.win ? COIN_TEAM.win : COIN_TEAM.lose) : i < 3 ? COIN_END.place[i] : e.alive ? COIN_END.alive : COIN_END.out) + COIN_HEART * (e.hearts || 0) + (e.coinG || 0) + (e.rwC || 0)));
   coinMap = cm; // 팀전: 이긴 팀 전원 150P(개인전 2등과 같아요), 진 팀은 살아남으면 100P
-  if (mode === 'host' && net) net.all({ t: 'end', es: ents.map(e => [e.score, e.alive ? 1 : 0, e.outRound || 0, earned.get(e.id) || 0, xpm.get(e.id) || XP_LAST, e.correct || 0, e.hits || 0, e.coinXp || 0, cm.get(e.id) || 0]) });
+  if (mode === 'host' && net) net.all({ t: 'end', es: ents.map(e => [e.score, e.alive ? 1 : 0, e.outRound || 0, earned.get(e.id) || 0, xpm.get(e.id) || XP_LAST, e.correct || 0, e.hits || 0, e.coinXp || 0, cm.get(e.id) || 0, e.rwXp || 0, e.rwC || 0, e.rwN || 0]) });
   showResults(earned, xpm);
 }
 function teamResult() { // 팀 점수 합이 높은 팀이 우승, 같으면 마지막 1등의 팀
@@ -3638,8 +3644,8 @@ function showResults(earned, xpm) {
   if (!coinDone) { coinDone = true; gotCoin = gameCoin + coinUp; P.coins = (P.coins | 0) + gotCoin; } // 한 판에 한 번만 더해요
   store.games = (store.games || 0) + 1; save(); if (ACCT_ON) acctResult(gain); // 로그인했으면 서버가 경험치·코인을 다시 셈해 줘요
   roomProfile(); // 친구 방에도 새 클로버·경험치를 알려요
-  const xpLine = `<p class="xpres">${cloverImg(lv1)} 경험치 +${gain.toLocaleString()}${me.coinXp ? `(보물상자 경험치 +${me.coinXp})` : ''}${lv1 > lv0 ? ` · <b>레벨 업! ${lvName(lv1)}(Lv ${lv1})가 됐어요</b>` : ` · ${lvName(lv1)} Lv ${lv1}`}</p>
-    <p class="xpres">🪙 상점 코인 +${(gameCoin + coinUp).toLocaleString()}${me.hearts || me.coinG || coinUp ? ` (${[`판 끝 ${gameCoin - COIN_HEART * (me.hearts || 0) - (me.coinG || 0)}`, me.hearts ? `하트 상자 ${COIN_HEART * me.hearts}` : '', me.coinG ? `거대 보물상자 ${me.coinG}` : '', coinUp ? `레벨 업 ${coinUp}` : ''].filter(Boolean).join(' · ')})` : ''} · 가진 코인 ${(P.coins | 0).toLocaleString()}</p>`;
+  const xpLine = `<p class="xpres">${cloverImg(lv1)} 경험치 +${gain.toLocaleString()}${me.rwXp || me.coinXp ? `(${[me.rwXp ? `맞힌 문제 ${me.rwN || 0}개 +${me.rwXp}` : '', me.coinXp ? `보물상자 +${me.coinXp}` : ''].filter(Boolean).join(' · ')})` : ''}${lv1 > lv0 ? ` · <b>레벨 업! ${lvName(lv1)}(Lv ${lv1})가 됐어요</b>` : ` · ${lvName(lv1)} Lv ${lv1}`}</p>
+    <p class="xpres">🪙 상점 코인 +${(gameCoin + coinUp).toLocaleString()}${me.hearts || me.coinG || me.rwC || coinUp ? ` (${[`판 끝 ${gameCoin - COIN_HEART * (me.hearts || 0) - (me.coinG || 0) - (me.rwC || 0)}`, me.rwC ? `맞힌 문제 ${me.rwC}` : '', me.hearts ? `하트 상자 ${COIN_HEART * me.hearts}` : '', me.coinG ? `거대 보물상자 ${me.coinG}` : '', coinUp ? `레벨 업 ${coinUp}` : ''].filter(Boolean).join(' · ')})` : ''} · 가진 코인 ${(P.coins | 0).toLocaleString()}</p>`;
   const myRank = surv.indexOf(me), myE = earned.get(me.id) || 0;
   const all = placeOrder(ents), win = all[0];
   const title = !surv.length ? (win === me ? '모두 탈락! 가장 오래 버틴 내가 1등이에요' : `모두 탈락했어요. ${esc(win.name)}이(가) 1등이에요`) : me.alive ? (myRank === 0 ? '우승! 최고의 알파카예요' : `끝까지 살아남았어요 (${myRank + 1}등)`) : `${me.outRound}번 문제에서 탈락했어요`;
@@ -5404,7 +5410,7 @@ function clientMsg(m) {
   else if (m.t === 'cards' && Array.isArray(m.hand)) { const hand = m.hand.filter(k => CARDS[k]).slice(0, 3); if (hand.length === 3) openCards(hand, (type, target) => net && net.send({ t: 'pick', type, target })); }
   else if (m.t === 'end' && Array.isArray(m.es)) {
     const earned = new Map();
-    const xpm = new Map(); m.es.forEach((a, i) => { const e = ents[i]; if (!e || !Array.isArray(a)) return; e.score = a[0] | 0; if (!a[1] && e.alive) { e.alive = false; } e.outRound = a[2] | 0; earned.set(i, a[3] | 0); xpm.set(i, Math.max(0, Math.min(XP_TOP[0] + 5 * W * H, a[4] | 0)) || XP_LAST); e.correct = a[5] | 0; e.hits = a[6] | 0; e.coinXp = Math.max(0, Math.min(5 * W * H, a[7] | 0)); if (e === me) coinMap = new Map([[i, Math.max(0, Math.min(10000, a[8] | 0))]]); });
+    const xpm = new Map(); m.es.forEach((a, i) => { const e = ents[i]; if (!e || !Array.isArray(a)) return; e.score = a[0] | 0; if (!a[1] && e.alive) { e.alive = false; } e.outRound = a[2] | 0; earned.set(i, a[3] | 0); xpm.set(i, Math.max(0, Math.min(XP_TOP[0] + 5 * W * H + RW_MAXX, a[4] | 0)) || XP_LAST); e.correct = a[5] | 0; e.hits = a[6] | 0; e.coinXp = Math.max(0, Math.min(5 * W * H, a[7] | 0)); if (e === me) coinMap = new Map([[i, Math.max(0, Math.min(10000, a[8] | 0))]]); e.rwXp = Math.max(0, Math.min(RW_MAXX, a[9] | 0)); e.rwC = Math.max(0, Math.min(RW_MAXC, a[10] | 0)); e.rwN = Math.max(0, Math.min(ROUNDS, a[11] | 0)); });
     showResults(earned, xpm);
   }
 }
@@ -5707,7 +5713,7 @@ async function acctPush() {
 async function acctBuy(B) { const r = await acctCall('buy', 'POST', { kind: B.sp ? 'pet' : 'item', id: B.id }); if (r.me) acctApply(r.me); return r; } // 코인 확인·차감·잠금 해제는 서버가 한 번에
 function acctResult(gain) { // 판이 끝나면 결과를 서버에(같은 판 번호는 한 번만)
   if (!ACCT_ON || !ACCT_TOK || !me) return; const ord = placeOrder(ents), place = ord.indexOf(me) + 1, T2 = gameMode === 'team' ? teamResult() : null, cc = me.coinC || {};
-  const body = { gid: acctGid || ((roomCode || 'solo') + '-' + Date.now()), mode: gameMode === 'team' ? 'team' : 'solo', place, alive: !!me.alive, win: !!(T2 && me.team === T2.win), box: { h: me.hearts | 0, g: cc.g | 0, s: cc.s | 0, b: cc.b | 0 }, xp: gain | 0, qv: 1, st: { correct: me.correct | 0, push: me.hits | 0 } }; // qv: 퀘스트·업적도 세요(시험판)
+  const body = { gid: acctGid || ((roomCode || 'solo') + '-' + Date.now()), mode: gameMode === 'team' ? 'team' : 'solo', place, alive: !!me.alive, win: !!(T2 && me.team === T2.win), box: { h: me.hearts | 0, g: cc.g | 0, s: cc.s | 0, b: cc.b | 0 }, xp: gain | 0, qv: 1, st: { correct: me.correct | 0, push: me.hits | 0 }, rw: { n: me.rwN | 0, x: me.rwXp | 0, c: me.rwC | 0 } }; // rw: 맞힌 만큼 보상(12-27 시험판부터, 서버는 rw가 있을 때만 그만큼 더 받아요) // qv: 퀘스트·업적도 세요(시험판)
   acctCall('result', 'POST', body).then(r => { if (r.quest) { QST = Object.assign(QST || {}, { glow: !!r.quest.glow, ready: !!r.quest.ready }); questT = 0; questGlow(); if (r.quest.newAch && r.quest.newAch.length) setTimeout(() => achToast(r.quest.newAch), 6000); } if (r.me) { acctApply(r.me); if (phase === 'result') { const ct = document.querySelector('#coinTxt'); if (ct) ct.textContent = `🪙 ${(P.coins | 0).toLocaleString()}`; } } });
 }
 const PRIV_URL = () => NET_TAG ? 'preview/privacy.html' : 'privacy.html';
