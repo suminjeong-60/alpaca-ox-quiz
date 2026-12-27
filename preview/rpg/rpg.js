@@ -6,7 +6,9 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '12-27-1';
+const VER = '12-28-3'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+// 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
+const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
 // ---------- 그림 자리(아스트라 그림이 오면 여기만 바꿔요) ----------
 // 파일은 저장소 rpg/art/ 에 넣고 'rpg/art/이름.png' 처럼 적어요. 네 방향 그림은 { f: 정면, l: 왼쪽 보는 옆, r: 오른쪽 보는 옆, b: 뒤 }.
@@ -98,13 +100,13 @@ function setup3d() {
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
 }
 const texCache = {};
-function tex(url) { if (!url) return null; if (texCache[url]) return texCache[url]; const t = new W3.TextureLoader().load(ROOT + url + '?v=' + VER); texCache[url] = t; return t; }
+function tex(url) { if (!url) return null; if (texCache[url]) return texCache[url]; const t = new W3.TextureLoader().load(AP(url) + '?v=' + VER); texCache[url] = t; return t; }
 
 // 그림 자리: 그림이 있으면 화면을 보는 판(스프라이트), 네 방향이면 보는 쪽에 맞춰 바꿔요
 function artObj(slot, h) {
   const urls = typeof slot === 'string' ? { f: slot } : slot, mats = {};
   const g = new W3.Group(), spr = new W3.Sprite(); spr.center.set(0.5, 0); spr.scale.set(h, h, 1); g.add(spr);
-  for (const k in urls) if (urls[k]) mats[k] = new W3.SpriteMaterial({ map: new W3.TextureLoader().load(ROOT + urls[k], t => { if (spr.material === mats[k] && t.image) spr.scale.x = h * t.image.width / t.image.height; }), transparent: true });
+  for (const k in urls) if (urls[k]) mats[k] = new W3.SpriteMaterial({ map: new W3.TextureLoader().load(AP(urls[k]), t => { if (spr.material === mats[k] && t.image) spr.scale.x = h * t.image.width / t.image.height; }), transparent: true });
   spr.material = mats.f || Object.values(mats)[0]; g.userData.dir = mats; g.userData.spr = spr; g.userData.h = h; return g;
 }
 function faceArt(g, ry) {
@@ -236,20 +238,20 @@ function fadeStep(dt) {
 // 바닥 섞기: 그림 4장을 한 장의 큰 바닥 그림(2048칸)으로 합쳐요. 모래가 바탕, 마을 광장과 동굴 길은 돌길, 언덕·나무 둘레와 섬 가장자리는 풀밭, 바다 쪽은 젖은 모래. 경계는 부드러운 붓 자국처럼 섞어요
 function groundArt(mesh) {
   const G = ART.ground || {}; if (!G.sand) return; const names = ['sand', 'path', 'grass', 'wet'].filter(k => G[k]);
-  Promise.all(names.map(k => new Promise(ok => new W3.ImageLoader().load(ROOT + G[k] + '?v=' + VER, im => ok([k, im]), undefined, () => ok([k, null]))))).then(list => {
-    const IM = {}; for (const [k, im] of list) if (im) IM[k] = im; if (!IM.sand) return;
-    const SZ = 2048, W0 = -(R + 6), SPAN = (R + 6) * 2, px = x => (x - W0) / SPAN * SZ, cv = document.createElement('canvas'); cv.width = cv.height = SZ; const c = cv.getContext('2d'); if (!c || !c.createPattern) return;
+  Promise.all(names.map(k => new Promise(ok => new W3.ImageLoader().load(AP(G[k]) + '?v=' + VER, im => ok([k, im]), undefined, () => ok([k, null]))))).then(list => {
+    const IM = {}; for (const [k, im] of list) if (im) IM[k] = im; world.groundMiss = names.filter(k => !IM[k]); verTag(world.groundMiss.length ? '바닥 그림 ' + world.groundMiss.length + '장 못 읽음' : ''); if (!IM.sand) { console.warn('바닥 그림을 못 읽었어요', world.groundMiss); return; }
+    const fine = !(window.matchMedia && matchMedia('(pointer:coarse)').matches), SZ = fine ? 2048 : 1024, W0 = -(R + 6), SPAN = (R + 6) * 2, px = x => (x - W0) / SPAN * SZ, cv = document.createElement('canvas'); cv.width = cv.height = SZ; const c = cv.getContext('2d'); if (!c || !c.createPattern) return;
     const TILE = 7, tilePx = TILE / SPAN * SZ, pat = im => { const t = document.createElement('canvas'); t.width = t.height = Math.round(tilePx); t.getContext('2d').drawImage(im, 0, 0, t.width, t.height); return c.createPattern(t, 'repeat'); };
     c.fillStyle = pat(IM.sand); c.fillRect(0, 0, SZ, SZ);
     const layer = (im, paint, tile) => { if (!im) return; const tilePx = (tile || TILE) / SPAN * SZ; const L = document.createElement('canvas'); L.width = L.height = SZ; const l = L.getContext('2d'); l.fillStyle = l.createPattern((() => { const t = document.createElement('canvas'); t.width = t.height = Math.round(tilePx); t.getContext('2d').drawImage(im, 0, 0, t.width, t.height); return t; })(), 'repeat'); l.fillRect(0, 0, SZ, SZ);
-      const M = document.createElement('canvas'); M.width = M.height = SZ; const m = M.getContext('2d'); paint(m); l.globalCompositeOperation = 'destination-in'; l.drawImage(M, 0, 0); c.drawImage(L, 0, 0); };
+      const M = document.createElement('canvas'); M.width = M.height = SZ; const m = M.getContext('2d'); paint(m); l.globalCompositeOperation = 'destination-in'; l.drawImage(M, 0, 0); c.drawImage(L, 0, 0); L.width = L.height = M.width = M.height = 1; }; // 다 쓴 큰 캔버스는 바로 비워요(폰 메모리)
     const blob = (m, x, z, r, a) => { const g2 = m.createRadialGradient(px(x), px(z), 0, px(x), px(z), r / SPAN * SZ); g2.addColorStop(0, `rgba(0,0,0,${a || 1})`); g2.addColorStop(0.6, `rgba(0,0,0,${(a || 1) * 0.85})`); g2.addColorStop(1, 'rgba(0,0,0,0)'); m.fillStyle = g2; m.beginPath(); m.arc(px(x), px(z), r / SPAN * SZ, 0, Math.PI * 2); m.fill(); };
     layer(IM.grass, m => { for (const o of world.fade) blob(m, o.position.x, o.position.z, 6 + (o.scale.x || 1) * 2, 0.9); for (let a = 0; a < Math.PI * 2; a += 0.12) blob(m, Math.sin(a) * (R + 2), Math.cos(a) * (R + 2), 7, 0.8); });
     layer(IM.wet, m => { const g2 = m.createLinearGradient(0, px(27), 0, px(34)); g2.addColorStop(0, 'rgba(0,0,0,0)'); g2.addColorStop(1, 'rgba(0,0,0,1)'); m.fillStyle = g2; m.fillRect(0, px(27), SZ, SZ); });
     layer(IM.path, m => { blob(m, CHIEF.x - 0.5, CHIEF.z - 2, 8, 1); const A = { x: CHIEF.x, z: CHIEF.z }, B = { x: GATE.x, z: GATE.z + 5 }, n = 40; for (let i = 0; i <= n; i++) { const u = i / n; blob(m, A.x + (B.x - A.x) * u + Math.sin(u * 9) * 0.6, A.z + (B.z - A.z) * u, 2.1, 1); } blob(m, GATE.x, GATE.z + 5, 3.6, 1); }, 4);
     const t = new W3.CanvasTexture(cv); t.anisotropy = 4;
     const geo = mesh.geometry, pos = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - W0) / SPAN, 1 - (-pos.getY(i) - W0) / SPAN); uv.needsUpdate = true;
-    mesh.material.map = t; mesh.material.color.set(0xffffff); mesh.material.needsUpdate = true; world.groundOn = true; for (const f of world.flats) f.visible = false;
+    mesh.material.map = t; mesh.material.color.set(0xffffff); mesh.material.needsUpdate = true; world.groundOn = true; if (!world.groundMiss.length) verTag('바닥 ✓'); for (const f of world.flats) f.visible = false;
   });
 }
 
@@ -969,8 +971,9 @@ async function start() {
   if (S.down && me.hp.length) { me.hp = me.hp.map(() => 0); hud(); party(); allDown(); } else if (!S.tut) tutStart(); else toast(S.qi === 0 && !S.qa ? '🦙 촌장 알파카에게 가서 말을 걸어 봐요(E 또는 말걸기)' : '다시 왔어요!', 2.4);
 }
 // 모델(glb)을 고치면 boot 안의 MV를 올려요. 폰에 예전 파일이 남지 않게 주소 뒤에 붙어요
+function verTag(x) { const v = $('ver'); if (v) v.textContent = 'v' + VER + (x ? ' · ' + x : ''); }
 async function boot() {
-  setup3d(); setupTouch();
+  setup3d(); setupTouch(); verTag('');
   for (const f of ['questions-v2.json', 'questions.json']) { try { const r = await fetch(ROOT + f + '?v=' + VER); if (!r.ok) continue; QB = await r.json(); if (!Array.isArray(QB)) QB = QB.q || []; if (QB.length) break; } catch (e) { QB = []; } } // 4,000문제(음악·영화 포함), 없으면 3,000문제
   // 모델 스레드가 만든 스핑크스·꽃게(rpg/models/, props.js 로 읽어요)
   if (window.OXProps) { OXProps.cfg.base = ''; const MV = '12-27-8', f0 = window.fetch.bind(window); window.fetch = (u, o) => f0(typeof u === 'string' && /^models\/[\w-]+\.glb$/.test(u) ? u + '?v=' + MV : u, o); await Promise.all(['crab-lo', 'cave', 'boulder', 'shop', 'quest-board', 'pickups'].map(n => OXProps.load('models/' + n).catch(() => null))); OXProps.load('models/sphinx').catch(() => null); } // 스핑크스는 동굴에서만 쓰니 뒤에서 읽어요
