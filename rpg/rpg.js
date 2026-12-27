@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '12-28-9'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '12-28-10'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -360,6 +360,7 @@ const R = 42;
 // 카메라가 늘 북쪽(-z)을 보니 마을·동굴은 플레이어보다 북쪽에 두어야 잘 보여요
 const CHIEF = { x: -22, z: 2 }, SHOP = { x: -24.3, z: -2 }, BOARD = { x: -19.5, z: -1.5 }, GATE = { x: 0, z: -36 }, BOULDER0 = { x: 0, z: -32 };
 const rnd = (a, b) => a + Math.random() * (b - a);
+const SAFE = { x: CHIEF.x, z: CHIEF.z - 1, r: 13 }; // 마을 둘레는 안전 구역: 몬스터가 못 들어오고, 내가 안에 있으면 쫓다가 돌아가요
 const HILLS = [[-34, -22, 1.6], [-18, -38, 1.4], [20, -36, 1.5], [36, -18, 1.7], [38, 6, 1.3], [-40, 10, 1.4]]; // 둘레 큰 언덕(몬스터·물건은 언덕에서 떨어진 곳에만 나와요)
 function buildField(clawModel, bushModel, treeModel, hillModels) {
   const g = new W3.Group(); world.group = g; scene.add(g);
@@ -842,7 +843,7 @@ const GPICK = { // 광화문 줍는 물건(도형)
 };
 function randSpot() {
   for (;;) { const a = Math.random() * Math.PI * 2, r = rnd(6, R - 5), x = Math.sin(a) * r, z = Math.cos(a) * r;
-    if (Math.hypot(x - CHIEF.x, z - CHIEF.z) < 11 || Math.hypot(x - GATE.x, z - GATE.z) < 9 || z > 31 || HILLS.some(([hx, hz, hs]) => Math.hypot(x - hx, z - hz) < 7 * hs + 2)) continue; return { x, z }; }
+    if (Math.hypot(x - SAFE.x, z - SAFE.z) < SAFE.r + 2 || Math.hypot(x - GATE.x, z - GATE.z) < 9 || z > 31 || HILLS.some(([hx, hz, hs]) => Math.hypot(x - hx, z - hz) < 7 * hs + 2)) continue; return { x, z }; }
 }
 
 // ---------- 나와 파티 ----------
@@ -1388,19 +1389,21 @@ function fieldStep(dt) {
     else {
       const d = Math.hypot(me.x - c.x, me.z - c.z);
       let tx = c.tx, tz = c.tz;
-      const boss = c.K.boss, far = boss && Math.hypot(me.x - c.hx, me.z - c.hz) > 8; // 대장은 제자리(길막이 앞)를 지켜요
+      const boss = c.K.boss, far = (boss && Math.hypot(me.x - c.hx, me.z - c.hz) > 8) || Math.hypot(me.x - SAFE.x, me.z - SAFE.z) < SAFE.r + 0.5; // 대장은 제자리(길막이 앞)를 지켜요
       if (d < 7 && !far) { tx = me.x; tz = me.z; }
-      else if (boss) { tx = c.hx; tz = c.hz; }
+      else if (boss || far) { tx = c.hx; tz = c.hz; }
       else { c.wt -= dt; if (c.wt <= 0) { c.wt = rnd(2, 4); c.tx = c.hx + rnd(-4, 4); c.tz = c.hz + rnd(-4, 4); } }
       const dx = tx - c.x, dz = tz - c.z, L = Math.hypot(dx, dz);
       c.moving = L > c.rad + 0.05; if (c.moving) { const sp = (d < 7 ? 2.6 : 1.2) * (c.K.spd || 1) * (c.K.boss ? 0.8 : 1) * (c.slow > 0 || c.poi > 0 ? 0.5 : 1); c.x += dx / L * sp * dt; c.z += dz / L * sp * dt; c.m.rotation.y = Math.atan2(dx, dz); faceArt(c.m, c.m.rotation.y); }
-      if (d < c.rad + 0.25 && c.cd <= 0 && !(c.sil > 0) && !safe()) { c.cd = c.K.boss ? 1.8 : 1.5; hurt((c.K.dmg || 18) + (Math.random() * 5 | 0)); if (me.hp.every(h => h <= 0)) allDown(); }
+      if (d < c.rad + (c.K.fly ? 0.85 : 0.25) && c.cd <= 0 && !(c.sil > 0) && !safe() && Math.hypot(me.x - SAFE.x, me.z - SAFE.z) >= SAFE.r) { c.cd = c.K.boss ? 1.8 : 1.5; hurt((c.K.dmg || 18) + (Math.random() * 5 | 0)); if (me.hp.every(h => h <= 0)) allDown(); }
     }
     // 겹치지 않게: 꽃게끼리, 꽃게와 나, 눈사람
     for (const o of world.claws) if (o !== c && !o.dead) { const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz), rr = Math.max(c.rad, o.rad); if (d < rr && d > 1e-4) { const p = (rr - d) / 2; c.x += dx / d * p; c.z += dz / d * p; o.x -= dx / d * p; o.z -= dz / d * p; } }
     if (!airborne() && !(me.under > 0) && !(me.rideC === c)) { const dx = c.x - me.x, dz = c.z - me.z, d = Math.hypot(dx, dz) || 1e-4; const rr = c.rad + 0.05; if (d < rr) { c.x = me.x + dx / d * rr; c.z = me.z + dz / d * rr; } }
     for (const sn of world.snow) { const dx = c.x - sn.x, dz = c.z - sn.z, d = Math.hypot(dx, dz) || 1e-4; if (d < 1.1) { c.x = sn.x + dx / d * 1.1; c.z = sn.z + dz / d * 1.1; } }
     if (Math.hypot(c.x - GATE.x, (c.z - (GATE.z - 4)) / 0.8) < 9.8) { const a = Math.atan2((c.z - (GATE.z - 4)) / 0.8, c.x - GATE.x); c.x = GATE.x + Math.cos(a) * 9.8; c.z = GATE.z - 4 + Math.sin(a) * 9.8 * 0.8; }
+    { const dx = c.x - SAFE.x, dz = c.z - SAFE.z, d = Math.hypot(dx, dz) || 1e-4, rr = SAFE.r + c.rad; if (d < rr) { c.x = SAFE.x + dx / d * rr; c.z = SAFE.z + dz / d * rr; } }
+    if (c.K.fly) { const dx = c.x - me.x, dz = c.z - me.z, d = Math.hypot(dx, dz) || 1e-4; if (d < 1.7) { c.x = me.x + dx / d * 1.7; c.z = me.z + dz / d * 1.7; } if (d < 3 && c.z > me.z - 0.6) c.z -= Math.min(c.z - (me.z - 0.6), 4 * dt); } // 날아다니는 몬스터는 카메라와 나 사이로 오지 않고 내 앞쪽에 떠 있어요
     badge(c);
     const r = Math.hypot(c.x, c.z); if (r > R) { c.x *= R / r; c.z *= R / r; }
     c.m.position.set(c.x, c.stun > 0 ? 0.05 : Math.abs(Math.sin(T * 8 + c.hx)) * 0.06, c.z); monAnim(c, T, c.hx); if (c.tag) { c.tag.visible = true; c.tag.position.set(c.x, (c.m.userData.s0 || 1) * 3.4, c.z); }
@@ -1490,6 +1493,6 @@ async function boot() {
   if (S.tut == null && S.party.length === 3) { S.tut = 1; save(); } // 이미 하던 사람은 튜토리얼 없이 그대로
   if (S.party.length === 3 && S.party.every(k => SP[k])) await start(); else pickScreen();
 }
-window.__rpg = { REG, REGIONS, travel, regSwap, MON, BOSS, PK, nameTag, monShape, groundArt, allDown, revive, questHud, tutStart, tutEnd, ART, PICK, shopTalk, boardTalk, sellAll, get S() { return S; }, me, world, cave, step, act, talk, swapTo, get mode() { return mode; }, get paused() { return paused; }, set paused(v) { paused = v; }, N, QUESTS, chiefTalk, caveEnter, closeModal, keys, joy, CHIEF, GATE, BOARD, SHOP };
+window.__rpg = { SAFE, REG, REGIONS, travel, regSwap, MON, BOSS, PK, nameTag, monShape, groundArt, allDown, revive, questHud, tutStart, tutEnd, ART, PICK, shopTalk, boardTalk, sellAll, get S() { return S; }, me, world, cave, step, act, talk, swapTo, get mode() { return mode; }, get paused() { return paused; }, set paused(v) { paused = v; }, N, QUESTS, chiefTalk, caveEnter, closeModal, keys, joy, CHIEF, GATE, BOARD, SHOP };
 boot().catch(e => { const L = $('load'); L.classList.remove('hide'); L.textContent = '불러오다 멈췄어요: ' + (e && e.message || e); });
 })();
