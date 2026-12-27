@@ -267,7 +267,9 @@ export class Acct extends DurableObject {
       else { const pl = Math.floor(+b.place || 99); coins = pl >= 1 && pl <= 3 ? C.COIN_SOLO[pl - 1] : b.alive ? C.COIN_SURVIVE : C.COIN_OUT; win = pl === 1 ? 1 : 0; }
       const bx = b.box || {}; let box = 0; for (const k in C.COIN_BOX) box += Math.max(0, Math.min(50, Math.floor(+bx[k] || 0))) * C.COIN_BOX[k];
       coins += Math.min(C.COIN_BOX_MAX, box);
-      const xpGain = Math.max(0, Math.min(C.XP_MAX_GAME, Math.floor(+b.xp || 0)));
+      const rw = b.rw && typeof b.rw === 'object' ? b.rw : null; let rwX = 0; // 맞힌 만큼 보상: rw 를 보내는 판(12-27 시험판부터)만. 맞힌 수는 판의 맞힌 수(st.correct)를 넘을 수 없어요
+      if (rw) { const n = Math.max(0, Math.min(C.RW_ROUNDS, Math.floor(+rw.n || 0), Math.floor(+(b.st && b.st.correct) || 0))), [mx, mc] = C.rwMaxFor(n); rwX = Math.max(0, Math.min(mx, Math.floor(+rw.x || 0))); coins += Math.max(0, Math.min(mc, Math.floor(+rw.c || 0))); }
+      const xpGain = Math.max(0, Math.min(C.XP_MAX_GAME + rwX, Math.floor(+b.xp || 0)));
       const lv0 = C.lvOf(u.xp), lv1 = C.lvOf(u.xp + xpGain), lvCoins = Math.max(0, lv1 - lv0) * C.COIN_PER_LV;
       if (b.qv === 1) this.qs(u); // 퀘스트 기록이 처음이면 이번 판을 더하기 전 값으로 시작(안 그러면 첫 판의 판·1등이 두 번 세져요)
       this.sql.exec('UPDATE users SET xp = xp + ?, coins = coins + ?, games = games + 1, wins = wins + ?, last_result = ?, last_gid = ? WHERE id = ?', xpGain, coins + lvCoins, win, t, gid, u.id);

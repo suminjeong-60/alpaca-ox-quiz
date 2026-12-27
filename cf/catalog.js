@@ -17,6 +17,10 @@ export const COIN_SOLO = [50, 40, 30];         // 개인전 1·2·3등
 export const COIN_SURVIVE = 20, COIN_OUT = 10; // 개인전 생존·탈락
 export const COIN_TEAM_WIN = 40, COIN_TEAM_LOSE = 10;
 export const COIN_BOX = { h: 10, g: 5, s: 3, b: 1 }, COIN_BOX_MAX = 100; // 상자 하트·거대 상자 금·은·동, 한 판 최대
+// 맞힌 만큼 보상(12-27 jeong, 시험판부터): 맞힌 문제마다 경험치 20·코인 1, 3연속부터 경험치 +10, 5연속 +20·코인 +1, 10연속 +30·코인 +2. 게임의 RW_ 값과 같게
+export const RW_XP = 20, RW_COIN = 1, RW_SX = [[10, 30], [5, 20], [3, 10]], RW_SC = [[10, 2], [5, 1]], RW_ROUNDS = 20;
+const rwOf = s => [RW_XP + ((RW_SX.find(([n]) => s >= n) || [0, 0])[1]), RW_COIN + ((RW_SC.find(([n]) => s >= n) || [0, 0])[1])];
+export const rwMaxFor = n => { let x = 0, c = 0; for (let s = 1; s <= Math.min(RW_ROUNDS, n); s++) { const [a, b] = rwOf(s); x += a; c += b; } return [x, c]; }; // n문제를 모두 연속으로 맞혔을 때가 가장 많아요
 export const RESULT_GAP_SEC = 60;              // 판 결과는 60초에 한 번까지
 // 폰(기기)에 있던 기록을 가입할 때 한 번 옮길 때의 한도(기기 값은 고칠 수 있어서)
 // 계정 보관 기간: 마지막 접속 뒤 이 날수가 지나면 계정과 기록을 지워요. 바꿀 땐 여기 한 곳만(0이면 지우지 않아요. 지금은 시험이라 1년)
