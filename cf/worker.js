@@ -207,13 +207,23 @@ export class Hub extends DurableObject {
     const b = P.ball; if (!b || !b.goal || Date.now() - b.goal.at < OB.GOAL.resetMs) return; const cx = Math.floor((OB.MAP_W - 1) / 2), cz = Math.floor((OB.MAP_H - 1) / 2);
     P.ball = null; const [x, z] = this.cellFree(P, cx, cz, null) ? [cx, cz] : this.freeNear(P, cx, cz, null); P.ball = b; b.x = x; b.z = z; b.vx = 0; b.vz = 0; b.goal = null; b.lob = { end: Date.now() + OB.LOB.ms }; b.by = ''; P.ballDirty = true;
   }
+  ballStuck(P) { // 12-27 jeong: 공이 모서리나 어느 쪽에서도 밀어 꺼낼 수 없는 자리에 멈추면 1초 뒤 가운데(가까운 빈칸)로
+    const b = P.ball; if (!b || b.goal || b.vx || b.vz) return; const cx = Math.round(b.x), cz = Math.round(b.z);
+    const open = (x, z) => x >= 0 && z >= 0 && x <= OB.MAP_W - 1 && z <= OB.MAP_H - 1 && !P.objs.some(o => o.up === 1 && o.x === x && o.z === z);
+    const canPush = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([ux, uz]) => open(cx - ux, cz - uz) && open(cx + ux, cz + uz)); // 뒤에 설 자리와 굴러갈 자리가 둘 다 있으면 꺼낼 수 있어요
+    if (canPush) { b.stuckAt = 0; return; }
+    if (!b.stuckAt) { b.stuckAt = Date.now(); return; } if (Date.now() - b.stuckAt < OB.BALL.stuckMs) return;
+    const mx = Math.floor((OB.MAP_W - 1) / 2), mz = Math.floor((OB.MAP_H - 1) / 2);
+    P.ball = null; const [x, z] = this.cellFree(P, mx, mz, null) ? [mx, mz] : this.freeNear(P, mx, mz, null); P.ball = b;
+    b.x = x; b.z = z; b.vx = 0; b.vz = 0; b.stuckAt = 0; b.lob = { end: Date.now() + OB.LOB.ms }; b.by = ''; P.ballDirty = true; this.stat.ballReset = (this.stat.ballReset || 0) + 1;
+  }
   kickBall(P, p, speed, range) { // 사람이 공에 닿거나 찼을 때: 바라보는 쪽(공이 사람 앞에 있으면 사람→공 쪽)으로 굴려요
     const b = P.ball; if (!b || b.goal || (b.lob && b.lob.end > Date.now())) return false; const dx = b.x - p.x, dz = b.z - p.z, dd = Math.hypot(dx, dz); if (dd > range) return false;
     let ux = Math.sin(p.d), uz = Math.cos(p.d); if (dd > 0.05) { const fx = dx / dd, fz = dz / dd; ux = (ux + fx) / 2; uz = (uz + fz) / 2; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l; }
     b.vx = ux * speed; b.vz = uz * speed; b.by = p.id; b.kt = Date.now(); P.ballDirty = true; return true;
   }
   ballStep(P, dt) { // 0.2초를 0.05초씩 나눠 굴려요: 벽·상자·얼음에 튕기고 점점 느려져요
-    const b = P.ball, B = OB.BALL; if (!b) return; if (b.goal) { this.goalReset(P); return; } if (b.lob && b.lob.end > Date.now()) return; if (b.lob) { b.lob = null; this.goalCheck(P); if (b.goal) return; } if (!b.vx && !b.vz) return;
+    const b = P.ball, B = OB.BALL; if (!b) return; if (b.goal) { this.goalReset(P); return; } if (b.lob && b.lob.end > Date.now()) return; if (b.lob) { b.lob = null; this.goalCheck(P); if (b.goal) return; } if (!b.vx && !b.vz) { this.ballStuck(P); return; } b.stuckAt = 0;
     for (let k = 0; k < 4; k++) {
       const h = dt / 4; let nx = b.x + b.vx * h, nz = b.z + b.vz * h;
       if (nx < 0) { nx = -nx; b.vx = -b.vx * B.bounce; } if (nx > OB.MAP_W - 1) { nx = 2 * (OB.MAP_W - 1) - nx; b.vx = -b.vx * B.bounce; }

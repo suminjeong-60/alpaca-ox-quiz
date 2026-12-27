@@ -11,7 +11,7 @@ export const HP = { box: 3, ice: 3 };          // 몇 번 맞으면 열리거나
 export const BACK_SEC = { box: 30, ice: 20 };  // 열리거나 부서진 뒤 다시 생기기까지(초)
 export const HIT_RANGE = 2;                    // 이 거리(칸) 안에서만 때릴 수 있어요(서버가 확인)
 export const HIT_GAP_MS = 350;                 // 한 사람이 때리는 간격(이보다 빠른 건 버려요)
-export const BALL = { r: 0.35, push: 4, kick: 9, kickRange: 1.6, touch: 0.8, drag: 1.6, stop: 0.15, bounce: 0.7, maxSpeed: 12 }; // 칸/초
+export const BALL = { r: 0.35, push: 4, kick: 9, kickRange: 1.6, touch: 0.8, drag: 1.6, stop: 0.15, bounce: 0.7, maxSpeed: 12, stuckMs: 1000 }; // 칸/초
 export const ACTIONS = ['jump', 'push', 'kick', 'spit', 'skill', 'dash', 'shell', 'snow', 'dig', 'fly']; // 다른 사람에게 보여 줄 동작 이름
 export const KICKS = ['push', 'kick', 'skill', 'dash']; // 공을 차는 동작
 // 축구 골대: 왼쪽 끝(x=0)과 오른쪽 끝(x=MAP_W-1)의 가운데 4줄(z GOAL.z0~z1). 사람은 못 들어가고 공만 들어가요.
