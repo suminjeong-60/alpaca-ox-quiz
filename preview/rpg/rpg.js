@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '12-28-13'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '12-28-14'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -446,6 +446,7 @@ const MD = n => (window.OXProps && OXProps.make('models/' + n)) || null; // 모�
 // 지역별 3D 모델(모델 스레드, 12-28): rpg/<dir>/*.glb. 없거나 못 읽으면 예전 도형 그대로
 const RM = {
   sea: { dir: 'sea', files: ['puffer-lo', 'gate', 'block', 'pickups', 'decor'], mon: { puffer: ['mob', 'puffer', 1.45, 0.9] }, gate: 'mob', gs: 1.15, dz: 0.6, bs: 1.9, pick: { wpearl: 'pearl', coral: 'coral', kelp: 'glowweed', ostar: 'starfish' }, lamp: ['decor', 'kelp', 2.6], small: [['decor', 'coral', 1.4], ['decor', 'clam', 1.3], ['decor', 'pillar', 1.5], ['decor', 'coral', 1.6]] },
+  cave: { dir: 'crystal', files: ['hedgehog-lo', 'gate', 'block', 'pickups', 'decor'], mon: { hedge: ['mob', 'hedgehog', 1.5, 0] }, gate: 'mob', gs: 1.1, dz: 0.7, bs: 1.8, pick: { pcrys: 'purple', scrys: 'cyan', gmush: 'mushroom', gold: 'gold' }, lamp: ['decor', 'lantern', 1.9], small: [['decor', 'crystals', 1.4], ['decor', 'mushrooms', 1.3], ['decor', 'spires', 1.5], ['decor', 'crystals', 1.6]] },
   cyber: { dir: 'cyber', files: ['drone-lo', 'gate', 'block', 'pickups', 'lamp', 'tree', 'bench', 'vending'], mon: { drone: ['maps', 'drone', 1.5, 0] }, gate: 'maps', gs: 1.1, dz: 0.96, bs: 2.0, pick: { battery: 'battery', gear: 'gear', orb: 'orb', chip: 'chip' }, lamp: ['lamp', null, 1.45], small: [['tree', null, 1.1], ['bench', null, 1.1], ['vending', null, 1.0], ['tree', null, 1.25]] },
 };
 const RMR = () => (window.OXProps && RM[S.reg]) || null;
@@ -796,9 +797,11 @@ function crockShape() { // 길막이(수정 동굴): 수정이 박힌 둥근 바
   q.userData.slide = 1; return q;
 }
 function buildCrystalGate(g) { // 스핑크스 방 입구(수정 동굴): 보랏빛 바위 언덕, 둘레 큰 수정, 아치 문, 양옆 스핑크스 석상과 따뜻한 등불
-  for (const [x, z, r] of [[0, -6, 8.5], [-6.5, -4, 5], [6.5, -4, 5]]) { const m = mesh(new W3.DodecahedronGeometry(r, 1), LM(0x5f4b8b), GATE.x + x, 0, GATE.z + z, g); m.scale.y = 0.75; }
-  archGate(g, 0x6741d9, 0x74c0fc, 0xffa94d, GATE.z + 2.4);
-  for (const [x, z, c, h] of [[-4.2, 1.5, 0x9775fa, 3.4], [4.2, 1.5, 0x74c0fc, 3.0], [-6.5, -1.5, 0x74c0fc, 4], [6.5, -1.5, 0x9775fa, 4.4], [0, -3.2, 0x9775fa, 3.2]]) { const k = crystal(c, h); k.position.set(GATE.x + x, z > 0 ? 0 : 3.5, GATE.z + z); g.add(k); }
+  const mg = modelGate(g, GATE.z + 2.4); // 입구 모델이 있으면 뒤 바위는 작고 옅게 뒤로 물리고, 문 앞 큰 수정 둘만 남겨요
+  for (const [x, z, r] of [[0, -6, 8.5], [-6.5, -4, 5], [6.5, -4, 5]]) { const m = mesh(new W3.DodecahedronGeometry(mg ? r * 0.7 : r, 1), LM(mg ? 0x9c8ccf : 0x5f4b8b), GATE.x + x, 0, GATE.z + z - (mg ? 6 : 0), g); m.scale.y = mg ? 0.6 : 0.75; }
+  if (!mg) archGate(g, 0x6741d9, 0x74c0fc, 0xffa94d, GATE.z + 2.4);
+  for (const [x, z, c, h] of [[-4.2, 1.5, 0x9775fa, 3.4], [4.2, 1.5, 0x74c0fc, 3.0], [-6.5, -1.5, 0x74c0fc, 4], [6.5, -1.5, 0x9775fa, 4.4], [0, -3.2, 0x9775fa, 3.2]]) { if (mg && z < 0) continue; const k = crystal(c, h); k.position.set(GATE.x + x, z > 0 ? 0 : 3.5, GATE.z + z); g.add(k); }
+  if (mg) return;
   for (const sx of [-1, 1]) { const s2 = new W3.Group(); s2.position.set(GATE.x + sx * 4.6, 0, GATE.z + 4.0); mesh(new W3.BoxGeometry(1.3, 0.7, 1.6), LM(0xadb5bd), 0, 0.35, 0, s2); mesh(new W3.SphereGeometry(0.45, 12, 10), LM(0xced4da), 0, 1.1, 0.35, s2); mesh(new W3.BoxGeometry(0.9, 0.6, 1.2), LM(0xced4da), 0, 0.95, -0.15, s2); g.add(s2); const l = lanternPost(); l.position.set(GATE.x + sx * 6.4, 0, GATE.z + 3.8); g.add(l); }
 }
 function lanternPost() { const q = new W3.Group(); mesh(new W3.CylinderGeometry(0.1, 0.13, 2.6, 8), LM(0x8a5a2b), 0, 1.3, 0, q); mesh(new W3.BoxGeometry(0.7, 0.08, 0.08), LM(0x8a5a2b), 0.3, 2.55, 0, q); mesh(new W3.BoxGeometry(0.32, 0.42, 0.32), new W3.MeshBasicMaterial({ color: 0xffc078 }), 0.6, 2.25, 0, q); return q; }
@@ -1505,7 +1508,7 @@ async function boot() {
   verTag(''); setup3d(); setupTouch();
   for (const f of ['questions-v2.json', 'questions.json']) { try { const r = await fetch(ROOT + f + '?v=' + VER); if (!r.ok) continue; QB = await r.json(); if (!Array.isArray(QB)) QB = QB.q || []; if (QB.length) break; } catch (e) { QB = []; } } // 4,000문제(음악·영화 포함), 없으면 3,000문제
   // 모델 스레드가 만든 스핑크스·꽃게(rpg/models/, props.js 로 읽어요)
-  if (window.OXProps) { OXProps.cfg.base = ''; const MV = '12-27-8', f0 = window.fetch.bind(window); window.fetch = (u, o) => f0(typeof u === 'string' && /^(models|sea|cyber)\/[\w-]+\.glb$/.test(u) ? u + '?v=' + MV : u, o); await Promise.all(['crab-lo', 'cave', 'boulder', 'shop', 'quest-board', 'pickups'].map(n => OXProps.load('models/' + n).catch(() => null)).concat(RM[S.reg] ? RM[S.reg].files.map(n => OXProps.load(RM[S.reg].dir + '/' + n).catch(() => null)) : [])); OXProps.load('models/sphinx').catch(() => null); } // 스핑크스는 동굴에서만 쓰니 뒤에서 읽어요
+  if (window.OXProps) { OXProps.cfg.base = ''; const MV = '12-27-8', f0 = window.fetch.bind(window); window.fetch = (u, o) => f0(typeof u === 'string' && /^(models|sea|cyber|crystal|jungle|desert|palace)\/[\w-]+\.glb$/.test(u) ? u + '?v=' + MV : u, o); await Promise.all(['crab-lo', 'cave', 'boulder', 'shop', 'quest-board', 'pickups'].map(n => OXProps.load('models/' + n).catch(() => null)).concat(RM[S.reg] ? RM[S.reg].files.map(n => OXProps.load(RM[S.reg].dir + '/' + n).catch(() => null)) : [])); OXProps.load('models/sphinx').catch(() => null); } // 스핑크스는 동굴에서만 쓰니 뒤에서 읽어요
   const [claw, bush, tree, h1, h2, h3] = await Promise.all([loadGlb('props/claw.glb'), loadGlb('props/bush.glb'), loadGlb('props/tree-pine.glb'), loadGlb('props/hill-1.glb'), loadGlb('props/hill-2.glb'), loadGlb('props/hill-3.glb'), loadSp('alpaca'), loadSp('cat'), loadSp(REG.chief.sp), loadSp(REG.keeper.sp), loadSp(REG.client.sp)]);
   buildField(claw, bush, tree, [h1, h2, h3]);
   $('load').classList.add('hide');
