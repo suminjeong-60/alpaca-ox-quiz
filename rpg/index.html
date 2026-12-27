@@ -37,7 +37,7 @@ canvas{display:block}
 .pc .ty{position:absolute;top:-6px;right:-8px;font-size:10px;background:#2b2540;color:#fff;border-radius:8px;padding:1px 5px}
 #btns{position:fixed;right:14px;bottom:18px;display:flex;gap:12px;z-index:6}
 .bt{width:72px;height:72px;border-radius:50%;border:0;font-family:inherit;font-size:15px;color:#fff;box-shadow:0 3px 8px #0004;line-height:1.1}
-#bA{background:#f76707}#bB{background:#7048e8}#bT{background:#2f9e44;width:60px;height:60px;align-self:flex-end}
+#bA{background:#f76707}#bB{background:#7048e8}#bJ{background:#1c7ed6;width:60px;height:60px;align-self:flex-end}.bt{font-size:13px;line-height:1.1;word-break:keep-all}
 .bt.cd{opacity:.45}
 #joy{position:fixed;left:20px;bottom:20px;width:130px;height:130px;border-radius:50%;background:#ffffff55;border:2px solid #fff8;z-index:6;touch-action:none}
 #joyK{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:#fffd;box-shadow:0 2px 6px #0003}
@@ -73,10 +73,10 @@ canvas{display:block}
 <canvas id="mini" class="hide" width="216" height="216"></canvas>
 <div id="party" class="hide"></div>
 <div id="joy" class="hide"><div id="joyK"></div></div>
-<div id="btns" class="hide"><button class="bt" id="bT">말걸기</button><button class="bt" id="bB">묶기</button><button class="bt" id="bA">밀기</button></div>
+<div id="btns" class="hide"><button class="bt" id="bJ">점프</button><button class="bt" id="bB">기술2</button><button class="bt" id="bA">기술1</button></div>
 <div id="cave" class="hide"><div class="meta" id="cvMeta"></div><div class="q" id="cvQ"></div><div class="tm"><i id="cvT"></i></div></div>
 <div id="msg"></div>
-<div id="tip" class="hide">PC: 방향키·WASD 이동 · Space 밀기 · J 묶기 · E 말걸기 · 1·2·3 교체</div>
+<div id="tip" class="hide">PC: 방향키 이동 · Space 점프 · Q 기술1 · W 기술2 · 1·2·3 교체</div>
 <div id="mPick" class="modal hide"><div class="box"><h2>🦙 알파카 모험</h2><p>함께 떠날 대표 캐릭터 <b>3마리</b>를 골라요. 모험 중에 1·2·3으로 언제든 바꿀 수 있어요.</p><p style="font-size:13px;color:#666">힘 → 단단 → 재주 → 날쌤 → 힘: 화살표 쪽에게 2배로 세요. 해변의 집게는 <b>단단</b>이라 <b>힘</b> 캐릭터가 세요.</p><div class="grid" id="pickG"></div><button class="main" id="pickGo" disabled>모험 시작 (0/3)</button></div></div>
 <div id="mTalk" class="modal hide"><div class="box"><h2 id="tkH"></h2><div id="tkB"></div><div id="tkBtns"></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -85,5 +85,5 @@ canvas{display:block}
 <script src="snake.js?v=1"></script>
 <script src="../../props/props.js?v=1"></script>
 <script src="models/models.js?v=2"></script>
-<script src="rpg.js?v=12-27-12"></script>
+<script src="rpg.js?v=12-28-1"></script>
 </body></html>

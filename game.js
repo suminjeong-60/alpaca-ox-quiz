@@ -1852,7 +1852,7 @@ function newGame() {
   waitRoom = false; $('mWait').classList.add('hide');
   for (const e of ents) scene.remove(e.mesh.root);
   goldE = null; spits.length = 0; spitPool.forEach(m => m.visible = false); fxClear(); holesClear(); snowsClear(); outClear(); setShrink(0); storms = []; chests = []; clearSilver();
-  occ.fill(-1); ents = []; clock = 0; round = 0; pending = null; heartCards = []; hidReset(); speed = 1; puddles.clear(); xpDone = false; coinDone = false; rankDone = false; coinMap = null; revUntil = 0; revTk.clear(); acctGid = (roomCode || 'solo') + '-' + Date.now().toString(36);
+  occ.fill(-1); ents = []; clock = 0; round = 0; pending = null; heartCards = []; hidReset(); speed = 1; puddles.clear(); xpDone = false; coinDone = false; rankDone = false; potDone = false; coinMap = null; revUntil = 0; revTk.clear(); acctGid = (roomCode || 'solo') + '-' + Date.now().toString(36);
   // 문제 20개: 최근에 나온 문제는 피해서 무작위
   const recent = new Set(store.seen.slice(-900));
   const oldG = mode === 'host' && roster.some(p => p.pid && p.pid !== 'host' && !(p.qv >= 2)), qs0 = oldG ? qs.filter(q => q.id <= 3000) : qs; // 옛 화면 손님이 있으면 그 화면에도 있는 문제(3,000개)만 내요
@@ -3538,7 +3538,9 @@ function endRound() {
     else { const type = pick(hand); pending = { holder: h.id, type, target: CARDS[type].cat ? Math.floor(Math.random() * CATS.length) : CARDS[type].map ? ARENA_KEYS.indexOf(pick(ARENA_KEYS.filter(x => x !== arena))) : CARDS[type].t && others.length ? pick(others).id : null }; sayAll(`이번 판 1등 ${esc(h.name)}이(가) 카드를 뽑았어요<br>다음 판에 공개돼요`, 1.6); pickWait = 1.8; }
   } else { setPhase('pick'); pickWait = 0.6; }
 }
-let pickWait = 0, pickTimer = null, xpDone = false, coinDone = false, coinMap = null, rankDone = false;
+let pickWait = 0, pickTimer = null, xpDone = false, coinDone = false, coinMap = null, rankDone = false, potDone = false;
+// 리셋물약(12-28 jeong): 퀴즈 1·2·3등이 한 판마다 1개씩 받아 가방에 쌓여요. 알파카 모험에서 모두 쓰러지면 1개로 부활해요. 같은 기기의 두 화면이 같이 써요(가입 계정 서버 저장은 아직)
+const POT_KEY = 'aoxPotion.v1', potN = () => { try { return Math.max(0, +localStorage.getItem(POT_KEY) || 0); } catch (e) { return 0; } }, potAdd = n => { try { localStorage.setItem(POT_KEY, String(potN() + n)); } catch (e) {} };
 function fitCard(b) { // 설명이 카드 밖으로 넘치지 않게 글씨를 줄여요
   const sm = b.querySelector('small'); let f = 20, g = 13;
   b.style.fontSize = f + 'px'; if (sm) sm.style.fontSize = g + 'px';
@@ -3653,13 +3655,15 @@ function showResults(earned, xpm) {
   const xpLine = `<p class="xpres">${cloverImg(lv1)} 경험치 +${gain.toLocaleString()}${me.rwXp || me.coinXp ? `(${[me.rwXp ? `맞힌 문제 ${me.rwN || 0}개 +${me.rwXp}` : '', me.coinXp ? `보물상자 +${me.coinXp}` : ''].filter(Boolean).join(' · ')})` : ''}${lv1 > lv0 ? ` · <b>레벨 업! ${lvName(lv1)}(Lv ${lv1})가 됐어요</b>` : ` · ${lvName(lv1)} Lv ${lv1}`}</p>
     <p class="xpres">🪙 상점 코인 +${(gameCoin + coinUp).toLocaleString()}${me.hearts || me.coinG || me.rwC || coinUp ? ` (${[`판 끝 ${gameCoin - COIN_HEART * (me.hearts || 0) - (me.coinG || 0) - (me.rwC || 0)}`, me.rwC ? `맞힌 문제 ${me.rwC}` : '', me.hearts ? `하트 상자 ${COIN_HEART * me.hearts}` : '', me.coinG ? `거대 보물상자 ${me.coinG}` : '', coinUp ? `레벨 업 ${coinUp}` : ''].filter(Boolean).join(' · ')})` : ''} · 가진 코인 ${(P.coins | 0).toLocaleString()}</p>`;
   const myRank = surv.indexOf(me), xpOf = e => (xpm && xpm.get(e.id)) || XP_LAST;
-  const all = placeOrder(ents), win = all[0];
+  const all = placeOrder(ents), win = all[0], myPlace = all.indexOf(me), potGot = myPlace >= 0 && myPlace < 3;
+  if (potGot && !potDone) { potDone = true; potAdd(1); }
+  const potLine = potGot ? `<p class="xpres">🧪 리셋물약 +1 (가방에 ${potN()}개 · 알파카 모험에서 부활할 때 써요)</p>` : '';
   const title = !surv.length ? (win === me ? '모두 탈락! 가장 오래 버틴 내가 1등이에요' : `모두 탈락했어요. ${esc(win.name)}이(가) 1등이에요`) : me.alive ? (myRank === 0 ? '우승! 최고의 알파카예요' : `끝까지 살아남았어요 (${myRank + 1}등)`) : `${me.outRound}번 문제에서 탈락했어요`;
   const rows = all.slice(0, 10).map((e, i) => `<tr class="${e === me ? 'me' : ''}"><td>${i + 1}</td><td>${e.human ? cloverImg(e.lv) + titleHtml(e.tt) : '<span class="ai">AI</span>'}${esc(e.name)}${e.team ? ` <small>${TEAMS[e.team].n}</small>` : ''}${e.alive ? '' : ` <small class="nw">(${e.outRound}번 탈락)</small>`}</td><td class="nw">${e.correct || 0}개 맞힘 · 적중 ${e.hits || 0}</td><td>+${xpOf(e).toLocaleString()}</td></tr>`).join('');
   const meRow = all.indexOf(me) >= 10 ? `<tr class="me"><td>${all.indexOf(me) + 1}</td><td>${cloverImg(me.lv)}${esc(me.name)}</td><td class="nw">${me.correct || 0}개 맞힘 · 적중 ${me.hits || 0}</td><td>+${xpOf(me).toLocaleString()}</td></tr>` : '';
   const T = gameMode === 'team' ? teamResult() : null, title2 = T ? `${TEAMS[T.win].n}팀 우승! ${me.team === T.win ? '우리 팀이 이겼어요' : '아쉽게 졌어요'}` : title;
   const teamLine = T ? `<p class="big">흑팀 ${T.tot.B.toLocaleString()}점 : 백팀 ${T.tot.W.toLocaleString()}점</p>` : '';
-  $('res').innerHTML = `<h2>${title2}</h2>${teamLine}<p class="big">생존 ${surv.length}마리 · 내 점수 ${me.score}점</p>${xpLine}<p class="cash">${T ? `팀전은 팀원 점수를 합해 많은 팀이 이겨요. 표 오른쪽은 받은 경험치(순위 경험치 + 맞힌 문제마다 ${RW_XP}, 연속이면 더)예요.` : surv.length ? `순위는 끝까지 살아남은 순서, 같으면 맞힌 문제 수, 그다음 공격 적중 수예요. 표 오른쪽은 받은 경험치: 1등 ${XP_TOP[0]}·2등 ${XP_TOP[1]}·3등 ${XP_TOP[2]}·4등부터 ${XP_LAST}에 맞힌 문제마다 ${RW_XP}(3·5·10연속부터 더)을 더해요.` : `모두 탈락하면 가장 늦게 탈락한 순서(같으면 맞힌 문제 수, 그다음 적중 수)로 순위를 정해요. 표 오른쪽은 받은 경험치(1등 ${XP_TOP[0]}·2등 ${XP_TOP[1]}·3등 ${XP_TOP[2]}·4등부터 ${XP_LAST}, 맞힌 문제마다 ${RW_XP}, 연속이면 더)예요.`}</p><table>${rows}${meRow}</table><button class="main" id="toLobby">대기방으로</button><button id="toMain">로비로</button>`;
+  $('res').innerHTML = `<h2>${title2}</h2>${teamLine}<p class="big">생존 ${surv.length}마리 · 내 점수 ${me.score}점</p>${xpLine}${potLine}<p class="cash">${T ? `팀전은 팀원 점수를 합해 많은 팀이 이겨요. 표 오른쪽은 받은 경험치(순위 경험치 + 맞힌 문제마다 ${RW_XP}, 연속이면 더)예요.` : surv.length ? `순위는 끝까지 살아남은 순서, 같으면 맞힌 문제 수, 그다음 공격 적중 수예요. 표 오른쪽은 받은 경험치: 1등 ${XP_TOP[0]}·2등 ${XP_TOP[1]}·3등 ${XP_TOP[2]}·4등부터 ${XP_LAST}에 맞힌 문제마다 ${RW_XP}(3·5·10연속부터 더)을 더해요.` : `모두 탈락하면 가장 늦게 탈락한 순서(같으면 맞힌 문제 수, 그다음 적중 수)로 순위를 정해요. 표 오른쪽은 받은 경험치(1등 ${XP_TOP[0]}·2등 ${XP_TOP[1]}·3등 ${XP_TOP[2]}·4등부터 ${XP_LAST}, 맞힌 문제마다 ${RW_XP}, 연속이면 더)예요.`}</p><table>${rows}${meRow}</table><button class="main" id="toLobby">대기방으로</button><button id="toMain">로비로</button>`;
   if (waitRoom || forcing) { setTimeout(() => backFromWait(mode === 'client'), 0); }
   else if (!podium || podium.gid !== acctGid) { const info = { top: all.slice(0, 3), xp0: P.xp - gain, xp1: P.xp, coinUp, team: T ? TEAMS[T.win].n + '팀' : '' }; podiumStart(info, () => { if (phase === 'result') $('mRes').classList.remove('hide'); }); if (podium) podium.gid = acctGid; } // 12-24 시상대를 먼저 보여 주고 결과 창
   $('toLobby').onclick = () => { $('mRes').classList.add('hide'); openLobby(); };
@@ -3894,6 +3898,7 @@ function renderBag() { // 가방: 고른 캐릭터·색 변경·보유 캐릭터
     const on = P[S.key] === it.id, ic = itemIc(it.id), nm = it.id === 'none' ? '안 쓰기' : it.name;
     return `<button data-i="${it.id}" class="${on ? 'on' : ''}" title="${nm}" aria-label="${nm}${on ? ' (착용 중)' : ''}">${ic}</button>`; }).join('');
   [...$('bagL').querySelectorAll('button[data-i]')].forEach(b => b.onclick = () => { if (b.dataset.i !== 'none' && !P.owned.includes(b.dataset.i)) return; P[S.key] = b.dataset.i; if (P.rep) Object.assign(P.rep, { hat: P.hat, gl: P.gl, ti: P.ti }); save(); if (me && phase === 'lobby') setHat(me, P.hat); roomProfile(); renderBag(); renderFriends(); });
+  if (!$('bagPot')) { const d = document.createElement('div'); d.id = 'bagPot'; d.style.cssText = 'margin:6px 0;font-size:14px;font-weight:700;color:#7a4b1c'; $('bagSeg').after(d); } $('bagPot').textContent = `🧪 리셋물약 ${potN()}개 (퀴즈 1·2·3등 보상 · 알파카 모험 부활용)`;
   $('bagPg').textContent = `${bagPg + 1} / ${pages}`; $('bagPrev').disabled = bagPg <= 0; $('bagNext').disabled = bagPg >= pages - 1;
 }
 $('bagPrev').onclick = () => { bagPg = Math.max(0, bagPg - 1); renderBag(); }; $('bagNext').onclick = () => { bagPg++; renderBag(); };
@@ -4733,7 +4738,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-27 16:00', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-28 00:30', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
@@ -5433,7 +5438,7 @@ function clientStart(m) {
 function clientStart2(m) {
   for (const e of ents) scene.remove(e.mesh.root);
   goldE = null; spits.length = 0; spitPool.forEach(x => x.visible = false); fxClear(); holesClear(); snowsClear(); outClear(); setShrink(0); storms = []; chests = []; clearSilver();
-  occ.fill(-1); ents = []; clock = 0; round = 0; speed = 1; puddles.clear(); xpDone = false; coinDone = false; rankDone = false; coinMap = null; acctGid = typeof m.gd === 'string' && m.gd && m.gd.length <= 40 ? m.gd : (roomCode || 'solo') + '-' + Date.now().toString(36); revUntil = 0; revTk.clear();
+  occ.fill(-1); ents = []; clock = 0; round = 0; speed = 1; puddles.clear(); xpDone = false; coinDone = false; rankDone = false; potDone = false; coinMap = null; acctGid = typeof m.gd === 'string' && m.gd && m.gd.length <= 40 ? m.gd : (roomCode || 'solo') + '-' + Date.now().toString(36); revUntil = 0; revTk.clear();
   const byId = new Map(qs.map(q => [q.id, q]));
   Q = m.qids.slice(0, ROUNDS).map(id => byId.get(id)).filter(Boolean); gameMode = m.gm === 'team' ? 'team' : 'solo'; applyArena(ARENAS[m.ar] ? m.ar : 'jungle'); af = afNew(); hidReset();
   m.seats.slice(0, PLAYERS).forEach((st, i) => {
