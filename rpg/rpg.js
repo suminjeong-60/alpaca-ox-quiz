@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '12-28-16'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '12-28-17'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -449,6 +449,7 @@ const RM = {
   cave: { dir: 'crystal', files: ['hedgehog-lo', 'gate', 'block', 'pickups', 'decor'], mon: { hedge: ['mob', 'hedgehog', 1.5, 0] }, gate: 'mob', gs: 1.1, dz: 0.7, bs: 1.8, pick: { pcrys: 'purple', scrys: 'cyan', gmush: 'mushroom', gold: 'gold' }, lamp: ['decor', 'lantern', 1.9], small: [['decor', 'crystals', 1.4], ['decor', 'mushrooms', 1.3], ['decor', 'spires', 1.5], ['decor', 'crystals', 1.6]] },
   jungle: { dir: 'jungle', files: ['bushling-lo', 'gate', 'log', 'pickups', 'palm', 'fern', 'ruin', 'bromeliad'], mon: { bush: ['maps', 'bushling', 1.4, 0] }, gate: 'maps', gs: 1.15, dz: 0.51, bs: 1.9, pick: { berry: 'berry', banana: 'banana', bflower: 'bloom', mush: 'mushroom' }, block: 'log' },
   gate: { dir: 'palace', files: ['wisp-lo', 'gate', 'block', 'pickups', 'decor'], mon: { wisp: ['mob', 'wisp', 1.4, 0.9] }, gate: 'mob', gs: 1.15, dz: 0.6, bs: 1.6, pick: { pouch: 'pouch', yeop: 'coin', pine: 'pinecone', mugung: 'mugunghwa' } },
+  desert: { dir: 'desert', files: ['scorpion-lo', 'gate', 'block', 'pickups', 'cactus', 'rocks', 'tent', 'columns'], mon: { scorp: ['maps', 'scorpion', 1.4, 0] }, gate: 'maps', gs: 1.1, dz: 1.16, bs: 2.0, pick: { rose: 'rose', cfruit: 'fruit', gpot: 'urn', sgem: 'gem' }, lamp: ['cactus', null, 1.3], small: [['rocks', null, 1.0], ['tent', null, 1.0], ['columns', null, 1.0], ['rocks', null, 1.2]] },
   cyber: { dir: 'cyber', files: ['drone-lo', 'gate', 'block', 'pickups', 'lamp', 'tree', 'bench', 'vending'], mon: { drone: ['maps', 'drone', 1.5, 0] }, gate: 'maps', gs: 1.1, dz: 0.96, bs: 2.0, pick: { battery: 'battery', gear: 'gear', orb: 'orb', chip: 'chip' }, lamp: ['lamp', null, 1.45], small: [['tree', null, 1.1], ['bench', null, 1.1], ['vending', null, 1.0], ['tree', null, 1.25]] },
 };
 const RMR = () => (window.OXProps && RM[S.reg]) || null;
@@ -731,8 +732,11 @@ function sandShape() { // 길막이(사막): 모서리가 둥근 사암 덩어�
   q.userData.slide = 1; return q;
 }
 function buildPyramid(g) { // 스핑크스 방 입구(사막): 주황 사암 계단 피라미드, 금색·남색 띠, 네모 문, 양옆 스핑크스 석상과 선인장. 문은 덩어리를 다 밀면 위로 올라가요
-  const sm = LM(0xe0a060); for (let i = 0; i < 6; i++) { const w = 22 - i * 3.6; mesh(new W3.BoxGeometry(w, 1.9, w * 0.62), sm, GATE.x, 0.95 + i * 1.9, GATE.z - 5, g); if (i === 1 || i === 3) { mesh(new W3.BoxGeometry(w + 0.04, 0.3, w * 0.62 + 0.04), LM(0xfcc419), GATE.x, 1.75 + i * 1.9, GATE.z - 5, g); mesh(new W3.BoxGeometry(w + 0.06, 0.18, w * 0.62 + 0.06), LM(0x1c3faa), GATE.x, 1.45 + i * 1.9, GATE.z - 5, g); } }
+  const mg = modelGate(g, GATE.z + 2.2); // 입구 모델이 있으면 뒤 피라미드는 0.6배로 줄여 옅게 뒤로 물려요(문 안쪽 금빛이 보이게)
+  if (mg) { const k = 0.6, q = new W3.Group(); q.scale.setScalar(k); q.position.set(GATE.x * (1 - k), 0, (GATE.z - 5) * (1 - k) - 7); g.add(q); g = q; }
+  const sm = LM(mg ? 0xf2c28e : 0xe0a060); for (let i = 0; i < 6; i++) { const w = 22 - i * 3.6; mesh(new W3.BoxGeometry(w, 1.9, w * 0.62), sm, GATE.x, 0.95 + i * 1.9, GATE.z - 5, g); if (i === 1 || i === 3) { mesh(new W3.BoxGeometry(w + 0.04, 0.3, w * 0.62 + 0.04), LM(0xfcc419), GATE.x, 1.75 + i * 1.9, GATE.z - 5, g); mesh(new W3.BoxGeometry(w + 0.06, 0.18, w * 0.62 + 0.06), LM(0x1c3faa), GATE.x, 1.45 + i * 1.9, GATE.z - 5, g); } }
   mesh(new W3.ConeGeometry(1.4, 1.6, 4), LM(0xfcc419), GATE.x, 12.2, GATE.z - 5, g).rotation.y = Math.PI / 4;
+  if (mg) return;
   const fz = GATE.z + 2.2; mesh(new W3.BoxGeometry(6.4, 5.4, 1.6), LM(0xd08a4c), GATE.x, 2.7, fz - 0.5, g); mesh(new W3.BoxGeometry(6.6, 0.45, 1.7), LM(0xfcc419), GATE.x, 5.2, fz - 0.45, g); mesh(new W3.BoxGeometry(6.6, 0.25, 1.72), LM(0x1c3faa), GATE.x, 4.85, fz - 0.45, g);
   mesh(new W3.PlaneGeometry(3.6, 4.0), BM(0x2b1a0e), GATE.x, 2.0, fz + 0.31, g); for (const sx of [-1, 1]) mesh(new W3.BoxGeometry(0.3, 4.2, 0.2), LM(0xfcc419), GATE.x + sx * 1.95, 2.1, fz + 0.33, g);
   const door = mesh(new W3.PlaneGeometry(3.6, 4.0), LM(0xc9894f), GATE.x, 2.0, fz + 0.36, g); world.domeDoor = door; door.userData.box = 1;
@@ -1444,7 +1448,7 @@ function fieldStep(dt) {
     c.m.rotation.z = c.stun > 0 ? Math.sin(T * 20) * 0.2 : 0;
     c.m.scale.setScalar((c.m.userData.s0 || (c.m.userData.s0 = c.m.scale.x)) * (c.flash > 0 ? 1.25 : 1));
   }
-  if (world.herds) { for (const look in world.herds) { const W = world.herds[look]; world.claws.forEach(c => { if (c.herd !== look) return; const d = Math.hypot(me.x - c.x, me.z - c.z); c.dist = (c.dist || 0) + Math.hypot(c.x - (c.px ?? c.x), c.z - (c.pz ?? c.z)); c.px = c.x; c.pz = c.z; W.H.set(c.inst, { hide: c.dead > 0, x: c.x, y: W.y + (c.K.fly ? Math.sin(T * 2 + c.hx) * 0.12 : 0), z: c.z, ry: c.m.rotation.y, s: W.s * (c.flash > 0 ? 1.2 : 1), t: T + c.inst, walk: c.stun > 0 || c.kb ? 0 : c.moving ? 1 : 0.2, dist: c.dist, hit: c.stun > 0 ? 0 : c.cd > 1.2 ? 1 : d < 2.2 ? 0.4 : 0 }); }); W.H.commit(); } }
+  if (world.herds) { for (const look in world.herds) { const W = world.herds[look]; world.claws.forEach(c => { if (c.herd !== look) return; const d = Math.hypot(me.x - c.x, me.z - c.z); c.dist = (c.dist || 0) + Math.hypot(c.x - (c.px ?? c.x), c.z - (c.pz ?? c.z)); c.px = c.x; c.pz = c.z; W.H.set(c.inst, { hide: c.dead > 0, x: c.x, y: W.y + (c.K.fly ? Math.sin(T * 2 + c.hx) * 0.12 : 0), z: c.z, ry: c.m.rotation.y, s: W.s * (c.flash > 0 ? 1.2 : 1), t: T + c.inst, walk: c.stun > 0 || c.kb ? 0 : c.moving ? 1 : 0.2, dist: c.dist, hit: c.stun > 0 ? 0 : c.cd > 1.2 ? 1 : d < 2.2 ? 0.4 : 0, claw: c.stun > 0 ? 0 : d < 3 ? 1 : 0.2, snap: c.cd > 1.2 ? 1 : 0, sting: c.cd > 1.2 ? Math.sin((c.cd - 1.2) / 0.3 * Math.PI) : 0 }); }); W.H.commit(); } }
   if (world.crabs) { world.claws.forEach(c => { if (c.inst < 0 || c.herd) return; const i = c.inst, d = Math.hypot(me.x - c.x, me.z - c.z); world.crabs.set(i, { hide: c.dead > 0, x: c.x, y: 0, z: c.z, ry: c.m.rotation.y + Math.PI / 2, s: 1.25 * (c.flash > 0 ? 1.2 : 1), t: T + i, walk: c.stun > 0 || c.kb ? 0 : c.moving ? 1 : 0, claw: c.stun > 0 ? 0 : d < 3 ? 1 : 0.2, snap: c.cd > 1.2 ? 1 : 0 }); }); world.crabs.commit(); }
   for (const c of world.claws) { const b = c.bar; if (!b) continue; c.shown = Math.max(0, c.shown - dt); const d = Math.hypot(me.x - c.x, me.z - c.z); b.visible = !c.dead && (c.shown > 0 || d < 6 || c.hp < c.max); if (b.visible) { b.position.set(c.x, c.K.boss ? 0.12 : c.K.fly ? 0.12 : 1.45, c.z + (c.K.boss ? 1.6 : 0)); b.userData.set(c.hp / c.max, '#ff6b6b'); } }
   if (world.sea) world.sea.position.z = 92 + Math.sin(T * 0.8) * 0.6;
