@@ -151,8 +151,9 @@ function makeChar(k, tint) {
       const WB = OXWalk.bones(src.rig); if (WB) { bones = WB.bones; inv.length = 0; inv.push(...WB.inv); }
       pose.add(bones[0]); mesh.bind(new W3.Skeleton(bones, inv), new W3.Matrix4()); }
     else mesh = new W3.Mesh(src.hi, mat);
-    pose.add(mesh); inner.add(pose); inner.scale.setScalar(H / src.H); grp.add(inner);
-    const ms = { root: inner, pose, bones: bones || [], sp: k }; if (src.rig) OXWalk.setup(ms, src.rig); grp.userData.ms = ms;
+    pose.add(mesh); inner.add(pose); inner.scale.setScalar(k === 'snake' ? 1 : H / src.H); grp.add(inner);
+    const ms = { root: inner, pose, bones: bones || [], sp: k, mat, hi: mesh }; if (src.rig) OXWalk.setup(ms, src.rig); grp.userData.ms = ms;
+    if (k === 'snake' && src.rig && window.OXSnake) { const lo = new W3.SkinnedMesh(src.lo, mat); lo.bind(mesh.skeleton, new W3.Matrix4()); lo.visible = false; pose.add(lo); ms.lo = lo; ms.root = grp; OXSnake.setup(ms, src); }
   } else if (src) {
     // 게임처럼 빛을 받는 무광 재질로(모델의 금속 재질은 빛이 없으면 까맣게 보여요)
     const sm = src.material || {}, mat = new W3.MeshLambertMaterial({ map: sm.map || null, vertexColors: !!(src.geometry.attributes.color), color: tint ? new W3.Color(tint) : 0xffffff });
@@ -195,8 +196,22 @@ function hpBar(w) {
 }
 const myTop = () => (MH[curK()] || 1.2) * (mode === 'cave' ? (cave.big || 1) : 1) + 0.55;
 
+// 카메라와 내 캐릭터 사이를 가리는 나무·언덕·덤불은 반투명하게(가린 동안만)
+const ray = new W3.Raycaster(), _fv = new W3.Vector3(); let fadeT = 0;
+function fadeStep(dt) {
+  if (!world.fade.length || !me.grp || !cam) return;
+  fadeT -= dt; if (fadeT <= 0 && mode === 'field') { fadeT = 0.12; const hit = new Set();
+    for (const hy of [0.4, 1.1]) { _fv.set(me.grp.position.x, hy, me.grp.position.z).sub(cam.position); const d = _fv.length(); ray.set(cam.position, _fv.normalize()); ray.far = d - 0.5;
+      for (const h of ray.intersectObjects(world.fade, true)) { let o = h.object; while (o && !world.fade.includes(o)) o = o.parent; if (o) hit.add(o); } }
+    for (const o of world.fade) o.userData.fadeTo = hit.has(o) ? 0.3 : 1; }
+  for (const o of world.fade) { const to = mode === 'field' ? (o.userData.fadeTo || 1) : 1, cur = o.userData.op == null ? 1 : o.userData.op; if (Math.abs(to - cur) < 0.01 && (cur === 1 || cur === to)) continue;
+    const nv = cur + (to - cur) * Math.min(1, dt * 8), v = Math.abs(nv - to) < 0.01 ? to : nv; o.userData.op = v;
+    if (!o.userData.own) { o.userData.own = 1; o.traverse(m => { if (m.isMesh) m.material = Array.isArray(m.material) ? m.material.map(x => x.clone()) : m.material.clone(); }); }
+    o.traverse(m => { if (!m.isMesh) return; for (const x of [].concat(m.material)) { x.transparent = v < 1; x.opacity = v; x.depthWrite = v >= 1; } }); }
+}
+
 // ---------- 세계(햇살 해변) ----------
-const world = { group: null, claws: [], shells: [], boulder: null, chief: null, gate: null, deco: [] };
+const world = { fade: [], group: null, claws: [], shells: [], boulder: null, chief: null, gate: null, deco: [] };
 const R = 42;
 // 카메라가 늘 북쪽(-z)을 보니 마을·동굴은 플레이어보다 북쪽에 두어야 잘 보여요
 const CHIEF = { x: -22, z: 2 }, SHOP = { x: -24.3, z: -2 }, BOARD = { x: -19.5, z: -1.5 }, GATE = { x: 0, z: -36 }, BOULDER0 = { x: 0, z: -32 };
@@ -240,7 +255,7 @@ function buildField(clawModel, bushModel, treeModel, hillModels) {
   const pathLen = Math.hypot(GATE.x - CHIEF.x, GATE.z + 4 - CHIEF.z); flat(new W3.PlaneGeometry(3, pathLen), 0xecd09a, (CHIEF.x + GATE.x) / 2, (CHIEF.z + GATE.z + 4) / 2, 0.012, Math.atan2(GATE.x - CHIEF.x, GATE.z + 4 - CHIEF.z));
   flat(new W3.PlaneGeometry(300, 0.6), 0xffffff, 0, 34.6, 0.03);
   // 장식: 지금 있는 모델(언덕·나무·덤불)만. 폰에서 느려지지 않게 개수를 줄여요
-  const put = (src, x, z, s, ry) => { if (!src) return; const o = src.clone(); o.position.set(x, 0, z); o.scale.setScalar(s); o.rotation.y = ry || 0; g.add(o); };
+  const put = (src, x, z, s, ry) => { if (!src) return; const o = src.clone(); o.position.set(x, 0, z); o.scale.setScalar(s); o.rotation.y = ry || 0; g.add(o); world.fade.push(o); };
   const hills = (hillModels || []).filter(Boolean);
   [[-34, -22, 1.6], [-18, -38, 1.4], [20, -36, 1.5], [36, -18, 1.7], [38, 6, 1.3], [-40, 10, 1.4]].forEach(([x, z, s], i) => put(hills[i % hills.length], x, z, s, i));
   [[-30, 8], [-14, 9], [-31, -8], [-12, -9], [-26, -12], [8, 18], [24, 14], [30, -4], [12, -20], [-8, -24], [26, -26], [-36, -4]].forEach(([x, z], i) => put(treeModel, x, z, 0.8 + (i % 3) * 0.15, i));
@@ -308,7 +323,7 @@ function swapTo(i, auto) {
   if (me.hp[i] <= 0) { if (!auto) toast(SP[S.party[i]][0] + '은(는) 기절해 있어요. 촌장님께 쉬어 가요'); return; }
   if (!auto && me.swapCd > 0) return;
   me.act = i; me.swapCd = 1; buildMe(); party(); hud();
-  if (!auto) toast(SP[curK()][1] + ' ' + SP[curK()][0] + ' 차례! (' + curT() + ')', 1.2);
+  if (!auto) { toast(SP[curK()][1] + ' ' + SP[curK()][0] + ' 차례! (' + curT() + ')', 1.2); tutEv('swap'); }
 }
 function hurt(n) {
   if (me.hurt > 0) return; me.hurt = 0.8;
@@ -353,6 +368,7 @@ function setupTouch() {
   J.addEventListener('pointermove', e => { if (e.pointerId === joy.id) mv(e); });
   const up = e => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.z = 0; K.style.left = '40px'; K.style.top = '40px'; };
   J.addEventListener('pointerup', up); J.addEventListener('pointercancel', up);
+  $('tutNext').addEventListener('click', () => tutEv('next')); $('tutSkip').addEventListener('click', tutEnd); $('help').addEventListener('click', () => { if (mode === 'field' && !paused) tutStart(); });
   $('qFold').addEventListener('click', e => { e.stopPropagation(); const q = $('quest'); q.classList.toggle('fold'); $('qFold').textContent = q.classList.contains('fold') ? '▾' : '▴'; });
   $('quest').addEventListener('click', e => { const r = e.target.closest && e.target.closest('.qrow'); if (r) questDetail(r.dataset.k); else if ($('quest').classList.contains('fold')) $('qFold').click(); else questDetail('main'); });
   $('bA').addEventListener('pointerdown', e => { e.preventDefault(); act('A'); });
@@ -367,6 +383,7 @@ function inFront(x, z, range, arc) {
   const fx = Math.sin(me.ry), fz = Math.cos(me.ry); return (dx * fx + dz * fz) / d > Math.cos(arc);
 }
 function act(k) {
+  tutEv(k);
   if (paused) return;
   if (k === 'T') { talk(); return; }
   if (mode === 'cave') return;
@@ -470,6 +487,7 @@ function questHud() {
 }
 // 퀘스트 상세: 할 일, 어디로, 보상. 갈 곳은 미니맵에 별로 표시돼요
 function questDetail(k) {
+  tutEv('quest');
   const P = (w, wh, rw) => `<p><b>할 일</b> ${w}</p><p><b>어디로</b> ${wh} <small>(미니맵의 ★)</small></p><p><b>보상</b> ${rw}</p>`;
   if (k === 'bd' && S.bd.cur) { const c = S.bd.cur, dn = S.bd.n >= c.need; return modal('📋 ' + c.t, P(dn ? '다 했어요! 의뢰판에 알려 주세요' : c.t + ' (' + Math.min(S.bd.n, c.need) + '/' + c.need + ')', dn ? '마을 의뢰판' : '모래밭 어디서나', '🪙 ' + N.boardReward), [['닫기', null, 'go']]); }
   if (S.qi >= 3) return modal('🏛️ 스핑크스 동굴', P('동굴 안 스핑크스의 문제 ' + N.caveNeed + '개를 맞혀요. 답이 O면 파란 칸, X면 빨간 칸에 서요. 3번 틀리면 실패예요.', '북쪽 동굴', S.caveClear ? '🪙 ' + N.caveAgain + ' (한 시간에 한 번)' : '해변 소품 1개 + 🪙 ' + N.caveFirst), [['닫기', null, 'go']]);
@@ -604,9 +622,10 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 // ---------- 한 프레임 ----------
 function step(dt) {
   dt = Math.min(dt, 0.1);
-  popStep(dt); miniDraw(dt);
+  popStep(dt); miniDraw(dt); fadeStep(dt);
+  if (tut.on && TUT[tut.i].ev === 'move' && Math.hypot(me.x - tut.x, me.z - tut.z) > 2.5) tutEv('move');
   if (!me.bar && scene) { me.bar = hpBar(1.0); scene.add(me.bar); }
-  if (me.bar && me.grp) { me.bar.visible = me.grp.visible && !!curK(); me.bar.position.set(me.grp.position.x, myTop() - 0.15, me.grp.position.z); me.bar.userData.set((me.hp[me.act] || 0) / HPM); }
+  if (me.bar && me.grp) { me.bar.visible = me.grp.visible && !!curK(); me.bar.position.set(me.grp.position.x, 0.1, me.grp.position.z + 0.8 * (mode === 'cave' ? (cave.big || 1) : 1)); me.bar.userData.set((me.hp[me.act] || 0) / HPM); }
   me.aCd = Math.max(0, me.aCd - dt); me.bCd = Math.max(0, me.bCd - dt); me.swapCd = Math.max(0, me.swapCd - dt); me.hurt = Math.max(0, me.hurt - dt);
   $('bA').classList.toggle('cd', me.aCd > 0); $('bB').classList.toggle('cd', me.bCd > 0);
   if (!paused) {
@@ -632,8 +651,9 @@ function step(dt) {
     me.grp.position.set(me.x, me.moving ? Math.abs(Math.sin(me.t * 11)) * 0.14 : 0, me.z);
     const ms = me.grp.userData.ms;
     if (ms && ms.gait) { me.grp.position.y = 0; ms.bones.forEach(b => b.quaternion.identity()); me.rx = me.x; me.rz = me.z; ms.root.rotation.y = me.ry; OXWalk.track(me, ms, dt, me.moving); ms.root.rotation.y = 0; OXWalk.pose(me, ms, dt, performance.now(), me.lunge > 0); }
+    else if (ms && ms.snk) { me.grp.position.y = 0; me.alive = true; me.ride = -1; ms.walk = me.moving ? 1 : 0; me.grp.rotation.y = me.ry; me.grp.updateMatrix(); OXSnake.crawl(me, ms, dt); const hb = ms.bones[1]; hb.position.y = hb.userData.y0 / (ms.snk.kc || 1); }
     else if (ms) me.grp.position.y = 0;
-    me.grp.rotation.y = me.ry; me.grp.rotation.z = ms && ms.gait ? 0 : me.moving ? Math.sin(me.t * (ms ? 9 : 11)) * (ms ? 0.09 : 0.05) : 0; me.grp.scale.setScalar(mode === 'cave' ? (cave.big || 1) : 1);
+    me.grp.rotation.y = me.ry; me.grp.rotation.z = ms && (ms.gait || ms.snk) ? 0 : me.moving ? Math.sin(me.t * (ms ? 9 : 11)) * (ms ? 0.09 : 0.05) : 0; me.grp.scale.setScalar(mode === 'cave' ? (cave.big || 1) : 1);
     me.grp.visible = !(me.hurt > 0 && Math.floor(me.hurt * 12) % 2);
     if (me.lunge > 0) { me.lunge -= dt; me.grp.position.x += Math.sin(me.ry) * 0.35; me.grp.position.z += Math.cos(me.ry) * 0.35; }
   }
@@ -710,6 +730,29 @@ function pickScreen() {
   upd(); $('mPick').classList.remove('hide');
   go.onclick = async () => { S.party = sel.slice(); save(); $('mPick').classList.add('hide'); await start(); };
 }
+// ---------- 튜토리얼: 3마리를 고른 직후 한 번. 건너뛰기는 늘 보여요. ❓로 다시 볼 수 있어요 ----------
+const TUT = [
+  { t: '안녕하세요! 해변 모험을 시작하기 전에 하나씩 직접 해 봐요. 왼쪽 아래 <b>조이스틱</b>을 밀어 걸어 보세요. (PC는 방향키·WASD)', el: 'joy', ev: 'move' },
+  { t: '<b>밀기</b> 버튼은 공격이에요. 눌러 보세요. 꽃게를 때리면 머리 위에 데미지 숫자가 떠요. (PC는 Space)', el: 'bA', ev: 'A' },
+  { t: '<b>묶기</b>는 앞의 꽃게를 2초 동안 못 움직이게 해요. 눌러 보세요. (PC는 J)', el: 'bB', ev: 'B' },
+  { t: '오른쪽 동그라미 <b>1·2·3</b>을 눌러 캐릭터를 바꿔요. 바꿔 보세요. 힘 → 단단 → 재주 → 날쌤 → 힘 순서로 강해요. 꽃게는 단단이라 힘 캐릭터가 2배로 세요.', el: 'party', ev: 'swap' },
+  { t: '체력은 머리 위·발밑 막대와 위쪽 숫자로 보여요. 0이 되면 기절하고 다음 캐릭터로 바뀌어요. 촌장님께 가면 다시 기운을 차려요.', el: 'hearts', ev: 'next' },
+  { t: '모래밭의 조개·소라·불가사리·진주 조개는 지나가기만 해도 주워요. 마을 <b>상점</b>에서 코인으로 바꿔요.', el: null, ev: 'next' },
+  { t: '오른쪽 위 <b>퀘스트 칸</b>에 할 일과 진행 수가 늘 보여요. 눌러서 자세히 보세요.', el: 'quest', ev: 'quest' },
+  { t: '왼쪽 위 <b>미니맵</b>이에요. 흰 화살표가 나, 빨간 점이 꽃게, 반짝이는 별이 지금 갈 곳이에요.', el: 'mini', ev: 'next' },
+  { t: '마을 <b>의뢰판</b>에서는 하루 의뢰를 받아 코인을 더 벌어요. 다 하면 북쪽 <b>동굴</b>의 바위를 밀고, 스핑크스 문제 5개를 맞히면 보상을 받아요.', el: null, ev: 'next' },
+  { t: '준비 끝! 먼저 <b>촌장 알파카</b>에게 가서 말을 걸어 보세요. 다시 보고 싶으면 위쪽 ❓를 누르면 돼요.', el: null, ev: 'next', last: 1 },
+];
+const tut = { on: false, i: 0, x: 0, z: 0 };
+function tutShow() {
+  document.querySelectorAll('.tutHi').forEach(e => e.classList.remove('tutHi'));
+  const st = TUT[tut.i]; $('tutN').textContent = '튜토리얼 ' + (tut.i + 1) + '/' + TUT.length; $('tutT').innerHTML = st.t;
+  $('tutNext').classList.toggle('hide', st.ev !== 'next'); $('tutNext').textContent = st.last ? '시작하기' : '다음';
+  if (st.el && $(st.el)) $(st.el).classList.add('tutHi'); tut.x = me.x; tut.z = me.z;
+}
+function tutStart() { tut.on = true; tut.i = 0; $('tut').classList.remove('hide'); tutShow(); }
+function tutEnd() { tut.on = false; $('tut').classList.add('hide'); document.querySelectorAll('.tutHi').forEach(e => e.classList.remove('tutHi')); S.tut = 1; save(); }
+function tutEv(ev) { if (!tut.on) return; const st = TUT[tut.i]; if (st.ev !== ev) return; if (st.last) return tutEnd(); tut.i++; setTimeout(tutShow, ev === 'quest' ? 50 : 350); }
 async function start() {
   $('load').classList.remove('hide');
   await Promise.all(S.party.map(loadSp));
@@ -717,7 +760,7 @@ async function start() {
   for (const id of ['hud', 'quest', 'party', 'joy', 'btns', 'tip']) $(id).classList.remove('hide');
   if (matchMedia && matchMedia('(pointer:fine)').matches) $('joy').classList.add('hide');
   hud(); party(); questHud(); $('load').classList.add('hide');
-  toast(S.qi === 0 && !S.qa ? '🦙 촌장 알파카에게 가서 말을 걸어 봐요(E 또는 말걸기)' : '다시 왔어요!', 2.4);
+  if (!S.tut) tutStart(); else toast(S.qi === 0 && !S.qa ? '🦙 촌장 알파카에게 가서 말을 걸어 봐요(E 또는 말걸기)' : '다시 왔어요!', 2.4);
 }
 // 모델(glb)을 고치면 boot 안의 MV를 올려요. 폰에 예전 파일이 남지 않게 주소 뒤에 붙어요
 async function boot() {
@@ -732,8 +775,9 @@ async function boot() {
   const loop = now => { step((now - last) / 1000); last = now; renderer.render(scene, cam); requestAnimationFrame(loop); };
   window.__rpgRender = () => renderer.render(scene, cam);
   requestAnimationFrame(loop);
+  if (S.tut == null && S.party.length === 3) { S.tut = 1; save(); } // 이미 하던 사람은 튜토리얼 없이 그대로
   if (S.party.length === 3 && S.party.every(k => SP[k])) await start(); else pickScreen();
 }
-window.__rpg = { ART, PICK, shopTalk, boardTalk, sellAll, get S() { return S; }, me, world, cave, step, act, talk, swapTo, get mode() { return mode; }, get paused() { return paused; }, set paused(v) { paused = v; }, N, QUESTS, chiefTalk, caveEnter, closeModal, keys, joy, CHIEF, GATE, BOARD, SHOP };
+window.__rpg = { tutStart, tutEnd, ART, PICK, shopTalk, boardTalk, sellAll, get S() { return S; }, me, world, cave, step, act, talk, swapTo, get mode() { return mode; }, get paused() { return paused; }, set paused(v) { paused = v; }, N, QUESTS, chiefTalk, caveEnter, closeModal, keys, joy, CHIEF, GATE, BOARD, SHOP };
 boot().catch(e => { const L = $('load'); L.classList.remove('hide'); L.textContent = '불러오다 멈췄어요: ' + (e && e.message || e); });
 })();
