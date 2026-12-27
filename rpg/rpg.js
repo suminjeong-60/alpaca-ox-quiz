@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '12-28-10'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '12-28-11'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -60,7 +60,7 @@ const N = {
 // 스핑크스 문제 카테고리는 지역마다 하나(jeong 12-28). 스포츠 문제는 없어서 있는 카테고리로 정했어요
 // 보상 소품: 게임 소품 78개 중 지역 느낌. [id, 이름, 묶음 그림, 칸, 칸 수]
 const REGIONS = {
-  beach: { deco: 'beach', name: '햇살 해변', short: '해변', cat: '상식', next: 'cyber', bg: 'arena-beach.jpg', caveBg: 'rpg/art/cave-interior.jpg', gate: 'cave', gateN: '피라미드', block: { n: '큰 바위', look: 'boulder' },
+  beach: { deco: 'beach', name: '햇살 해변', short: '해변', cat: '상식', next: 'cyber', bg: 'arena-beach.jpg', caveBg: 'rpg/art/cave-interior.jpg', roomFloor: 'rpg/art/room-floor-beach.jpg', gate: 'cave', gateN: '피라미드', block: { n: '큰 바위', look: 'boulder' },
     chief: { n: '촌장 알파카', i: '🦙', sp: 'alpaca', tint: '#fff3bf' }, keeper: { n: '상점 주인 펠리컨', i: '🐦', sp: 'bird', tint: '#ffffff', s: 1.25 }, client: { n: '의뢰인 아기 물범', i: '🦭', sp: 'mole', tint: '#dee2e6' }, shopN: '해변 상점',
     mons: [{ k: 'crab', n: '꽃게', look: 'crab', hp: 60, coin: [1, 2], dmg: 18, n0: 6 }, { k: 'hermit', n: '소라게', look: 'hermit', hp: 80, coin: [2, 3], dmg: 20, n0: 3, spd: 0.85 }, { k: 'octo', n: '왕 문어', look: 'octo', hp: 360, coin: [15, 20], dmg: 28, boss: 1, s: 1 }],
     picks: { fan: ['부채 조개', 0xffa8c5, 2, 0.5, '🐚'], conch: ['소라', 0xffa94d, 3, 0.25, '🐌'], star: ['불가사리', 0xffd43b, 4, 0.18, '⭐'], pearl: ['진주조개', 0xf8f9fa, 8, 0.07, '🦪'] },
@@ -73,7 +73,7 @@ const REGIONS = {
       ['gw4', '빨간 고양이눈 선글라스', 'items/glasses.jpg', 18, 33], ['tb4', '하늘 별 나비넥타이', 'items/ties.jpg', 3, 15]],
     col: { base: 0xe2bf7e, plaza: 0xebcf98, path: 0xecd09a, sea: 0x4dabf7, wet: 0xc9a466, foam: 0xffffff, sky: 0x9fdcff, mLand: '#e8c88a', mSea: '#74c0fc', mPlaza: '#f5e0b5', mGate: '#a07a4c' },
     room: null },
-  cyber: { deco: 'city', name: '네온 사이버 시티', short: '사이버펑크', cat: '과학', next: 'jungle', bg: 'arena-cyber.jpg', caveBg: null, gate: 'dome', gateN: '사이버 신전', block: { n: '네온 화물 상자', look: 'crate' },
+  cyber: { deco: 'city', name: '네온 사이버 시티', short: '사이버펑크', cat: '과학', next: 'jungle', bg: 'arena-cyber.jpg', caveBg: 'rpg/art/room-cyber.jpg', altarY: 0.37, ground: { sand: 'rpg/art/ground-cyber.jpg', path: 'rpg/art/path-cyber.jpg', tile: 8, ptile: 6 }, gate: 'dome', gateN: '사이버 신전', block: { n: '네온 화물 상자', look: 'crate' },
     chief: { n: '촌장 할머니 너구리', i: '🦝', sp: 'fox', tint: '#ced4da' }, keeper: { n: '상점 주인 햄스터', i: '🐹', sp: 'squirrel', tint: '#ffc078' }, client: { n: '의뢰인 부엉이 배달원', i: '🦉', sp: 'bird', tint: '#5c7cfa', s: 1.2 }, shopN: '네온 상점',
     mons: [{ k: 'drone', n: '꼬마 로봇 드론', look: 'drone', hp: 80, coin: [2, 3], dmg: 20, n0: 6 }, { k: 'bat', n: '해킹 박쥐 로봇', look: 'bat', hp: 60, coin: [2, 3], dmg: 22, n0: 4, fly: 1, spd: 1.25 }, { k: 'cleaner', n: '대장 청소 로봇', look: 'cleaner', hp: 420, coin: [18, 24], dmg: 30, boss: 1 }],
     picks: { battery: ['파란 배터리', 0x4dabf7, 3, 0.5, '🔋'], gear: ['금색 톱니바퀴', 0xfcc419, 4, 0.25, '⚙️'], orb: ['분홍 에너지 구슬', 0xff6bcb, 5, 0.18, '🔮'], chip: ['민트 칩', 0x38d9a9, 10, 0.07, '💾'] },
@@ -86,7 +86,7 @@ const REGIONS = {
       ['tb13', '은하수 나비넥타이', 'items/ties.jpg', 12, 15], ['tb5', '보라 하트 나비넥타이', 'items/ties.jpg', 4, 15]],
     col: { base: 0x6d64b8, plaza: 0x8c84d6, path: 0x2b2f5e, sea: 0x3b2f7a, wet: 0x63e6be, foam: 0xff8cc6, sky: 0x8c9ad6, mLand: '#7d74c4', mSea: '#3b2f7a', mPlaza: '#a59ce0', mGate: '#4c3f91' },
     room: { floorA: '#3d3577', floorB: '#4a418f', seam: '#63e6be', mark: '#ff8cc6', rugA: '#ff8cc6', rugB: '#2b2f5e', edge: '#63e6be', gold: 0x63e6be, goldE: 0x0b4f3f, stone: 0x4c3f91, band: 0xff8cc6, flameO: 0x63e6be, flameI: 0xe6fcf5, spark: 0xff8cc6, ray: 0xc5f6fa, bg: 'arena-cyber.jpg' } },
-  jungle: { deco: 'jungle', name: '초록 정글', short: '정글', cat: '수도', next: 'desert', bg: 'arena-jungle.jpg', caveBg: null, gate: 'ruin', gateN: '정글 유적', block: { n: '이끼 낀 통나무', look: 'log' },
+  jungle: { deco: 'jungle', name: '초록 정글', short: '정글', cat: '수도', next: 'desert', bg: 'arena-jungle.jpg', caveBg: 'rpg/art/room-jungle.jpg', altarY: 0.31, ground: { sand: 'rpg/art/ground-jungle.jpg', path: 'rpg/art/path-jungle.jpg', tile: 8, ptile: 6 }, gate: 'ruin', gateN: '정글 유적', block: { n: '이끼 낀 통나무', look: 'log' },
     chief: { n: '촌장 할아버지 나무늘보', i: '🦥', sp: 'mole', tint: '#d9b38c' }, keeper: { n: '상점 주인 큰부리새', i: '🐦', sp: 'bird', tint: '#5c5f66', s: 1.25 }, client: { n: '의뢰인 아기 원숭이', i: '🐒', sp: 'squirrel', tint: '#c08a5a' }, shopN: '정글 상점',
     mons: [{ k: 'bush', n: '덤불 몬스터', look: 'bush', hp: 90, coin: [2, 3], dmg: 21, n0: 6, spd: 0.9 }, { k: 'shroom', n: '독버섯 병정', look: 'shroom', hp: 70, coin: [2, 4], dmg: 23, n0: 4, spd: 1.15 }, { k: 'gorilla', n: '덩굴 고릴라', look: 'gorilla', hp: 480, coin: [20, 26], dmg: 32, boss: 1 }],
     picks: { berry: ['빨간 열매 송이', 0xe03131, 3, 0.5, '🍒'], banana: ['노란 바나나 송이', 0xffd43b, 4, 0.25, '🍌'], bflower: ['파란 꽃', 0x4dabf7, 6, 0.18, '🌼'], mush: ['주황 버섯', 0xff922b, 12, 0.07, '🍄'] },
@@ -99,7 +99,7 @@ const REGIONS = {
       ['tb8', '데이지 나비넥타이', 'items/ties.jpg', 7, 15], ['tb10', '초록 벨벳 금 매듭 나비넥타이', 'items/ties.jpg', 9, 15]],
     col: { base: 0x5c9e4a, plaza: 0xa47e52, path: 0x8a6a45, sea: 0x38b2ac, wet: 0x4a7a3a, foam: 0xd3f9d8, sky: 0xa9d98a, mLand: '#6aae57', mSea: '#38b2ac', mPlaza: '#b08a5c', mGate: '#7d8a7a' },
     room: { floorA: '#7d8a7a', floorB: '#6c7a69', seam: '#4f6b3f', mark: '#e03131', rugA: '#2f9e44', rugB: '#a47e52', edge: '#4f6b3f', gold: 0x94d82d, goldE: 0x1f4010, stone: 0x8d978b, band: 0x2f9e44, flameO: 0xff922b, flameI: 0xfff3bf, spark: 0xc0eb75, ray: 0xd8f5a2, bg: 'arena-jungle.jpg' } },
-  desert: { deco: 'desert', name: '노을 사막', short: '사막', cat: '역사', next: 'sea', bg: 'arena-desert.jpg', caveBg: null, gate: 'pyramid', gateN: '모래 피라미드', block: { n: '사암 덩어리', look: 'sandstone' },
+  desert: { deco: 'desert', name: '노을 사막', short: '사막', cat: '역사', next: 'sea', bg: 'arena-desert.jpg', caveBg: 'rpg/art/room-desert.jpg', altarY: 0.32, ground: { sand: 'rpg/art/ground-desert.jpg', path: 'rpg/art/path-desert.jpg', tile: 9, ptile: 5 }, gate: 'pyramid', gateN: '모래 피라미드', block: { n: '사암 덩어리', look: 'sandstone' },
     chief: { n: '촌장 할머니 미어캣', i: '🐿️', sp: 'squirrel', tint: '#f1d3a0' }, keeper: { n: '상점 주인 아르마딜로', i: '🐢', sp: 'turtle', tint: '#d8b48a' }, client: { n: '의뢰인 타조', i: '🐦', sp: 'bird', tint: '#ced4da', s: 1.45 }, shopN: '사막 시장',
     mons: [{ k: 'scorp', n: '꼬마 전갈', look: 'scorp', hp: 100, coin: [3, 4], dmg: 23, n0: 6 }, { k: 'ghost', n: '모래 유령', look: 'ghost', hp: 80, coin: [3, 4], dmg: 24, n0: 4, fly: 1, spd: 1.2 }, { k: 'hippo', n: '붕대 하마', look: 'hippo', hp: 540, coin: [22, 28], dmg: 34, boss: 1 }],
     picks: { rose: ['모래 장미 보석', 0xe8a598, 3, 0.5, '🌹'], cfruit: ['분홍 선인장 열매', 0xf06595, 4, 0.25, '🌵'], gpot: ['금색 항아리', 0xfcc419, 7, 0.18, '🏺'], sgem: ['하늘색 보석', 0x74c0fc, 14, 0.07, '💎'] },
@@ -112,7 +112,7 @@ const REGIONS = {
       ['tb12', '주황 물방울 나비넥타이', 'items/ties.jpg', 11, 15], ['tb6', '갈색 체크 나비넥타이', 'items/ties.jpg', 5, 15]],
     col: { base: 0xf0b176, plaza: 0xc9784a, path: 0xc46a3c, sea: 0xe9a35f, wet: 0xdc9a5c, foam: 0xf5c89a, sky: 0xf4b19a, mLand: '#f0b176', mSea: '#e09a58', mPlaza: '#c9784a', mGate: '#d9925b' },
     room: { bg: 'arena-desert.jpg' } },
-  sea: { deco: 'sea', name: '깊은 바다', short: '깊은 바다', cat: '영화', next: 'cave', bg: 'arena-sea.jpg', caveBg: null, gate: 'coral', gateN: '바닷속 신전', block: { n: '따개비 닻돌', look: 'anchor' },
+  sea: { deco: 'sea', name: '깊은 바다', short: '깊은 바다', cat: '영화', next: 'cave', bg: 'arena-sea.jpg', caveBg: 'rpg/art/room-sea.jpg', altarY: 0.37, ground: { sand: 'rpg/art/ground-sea.jpg', path: 'rpg/art/path-sea.jpg', tile: 8, ptile: 6 }, gate: 'coral', gateN: '바닷속 신전', block: { n: '따개비 닻돌', look: 'anchor' },
     chief: { n: '촌장 할아버지 듀공', i: '🦭', sp: 'penguin', tint: '#a5b4c8' }, keeper: { n: '상점 주인 문어', i: '🐙', sp: 'cat', tint: '#b197fc' }, client: { n: '의뢰인 해마 우체부', i: '🐴', sp: 'lizard', tint: '#ffe066' }, shopN: '소라 상점',
     mons: [{ k: 'puffer', n: '가시 복어', look: 'puffer', hp: 110, coin: [3, 5], dmg: 25, n0: 6, fly: 1, spd: 0.9 }, { k: 'jelly', n: '전기 해파리', look: 'jelly', hp: 90, coin: [3, 5], dmg: 27, n0: 4, fly: 1, spd: 1.1 }, { k: 'shark', n: '해적 상어', look: 'shark', hp: 600, coin: [24, 30], dmg: 36, boss: 1 }],
     picks: { wpearl: ['흰 진주', 0xf8f9fa, 4, 0.5, '🫧'], coral: ['빨간 산호 가지', 0xe03131, 5, 0.25, '🪸'], kelp: ['빛나는 해초', 0x63e6be, 8, 0.18, '🌿'], ostar: ['주황 불가사리', 0xff922b, 15, 0.07, '⭐'] },
@@ -125,7 +125,7 @@ const REGIONS = {
       ['tb11', '검정 진주 나비넥타이', 'items/ties.jpg', 10, 15], ['tb14', '빨강 하양 사선 나비넥타이', 'items/ties.jpg', 13, 15]],
     col: { base: 0x7fd1c4, plaza: 0x9ad8e8, path: 0xf3a9c0, sea: 0x1864ab, wet: 0x4fb0b0, foam: 0xc5f6fa, sky: 0x52ced7, mLand: '#7fd1c4', mSea: '#1864ab', mPlaza: '#9ad8e8', mGate: '#3b5bdb' },
     room: { floorA: '#3b6e9e', floorB: '#33618c', seam: '#63e6be', mark: '#ff8787', rugA: '#ff8787', rugB: '#1c4f7c', edge: '#63e6be', gold: 0x63e6be, goldE: 0x0b4f3f, stone: 0x4c6ef5, band: 0xff8787, flameO: 0x63e6be, flameI: 0xe6fcf5, spark: 0xc5f6fa, ray: 0xc5f6fa, bg: 'arena-sea.jpg' } },
-  cave: { deco: 'crystal', name: '수정 동굴', short: '수정 동굴', cat: '음악', next: 'gate', bg: 'arena-cave.jpg', caveBg: null, gate: 'crystal', gateN: '수정 신전', block: { n: '수정 박힌 바위', look: 'crock' },
+  cave: { deco: 'crystal', name: '수정 동굴', short: '수정 동굴', cat: '음악', next: 'gate', bg: 'arena-cave.jpg', caveBg: 'rpg/art/room-crystal.jpg', altarY: 0.35, ground: { sand: 'rpg/art/ground-crystal.jpg', path: 'rpg/art/path-crystal.jpg', tile: 9, ptile: 5 }, gate: 'crystal', gateN: '수정 신전', block: { n: '수정 박힌 바위', look: 'crock' },
     chief: { n: '촌장 할아버지 오소리', i: '🦡', sp: 'wolf', tint: '#dee2e6' }, keeper: { n: '상점 주인 판다 광부', i: '🐼', sp: 'bichon', tint: '#ffffff' }, client: { n: '의뢰인 반딧불이', i: '🪲', sp: 'bird', tint: '#ffe066' }, shopN: '광산 상점',
     mons: [{ k: 'hedge', n: '수정 고슴도치', look: 'hedge', hp: 120, coin: [4, 5], dmg: 27, n0: 6 }, { k: 'cbat', n: '동굴 박쥐', look: 'cbat', hp: 95, coin: [4, 5], dmg: 28, n0: 4, fly: 1, spd: 1.3 }, { k: 'golem', n: '수정 골렘', look: 'golem', hp: 660, coin: [26, 32], dmg: 38, boss: 1 }],
     picks: { pcrys: ['보라 수정', 0x9775fa, 4, 0.5, '💜'], scrys: ['하늘색 수정', 0x74c0fc, 6, 0.25, '💎'], gmush: ['빛나는 주황 버섯', 0xff922b, 9, 0.18, '🍄'], gold: ['금 원석', 0xfcc419, 16, 0.07, '🪙'] },
@@ -138,7 +138,7 @@ const REGIONS = {
       ['tb15', '무지개 나비넥타이', 'items/ties.jpg', 14, 15], ['tb1', '빨간 벨벳 나비넥타이', 'items/ties.jpg', 0, 15]],
     col: { base: 0x4c3f7a, plaza: 0xb197fc, path: 0xb197fc, sea: 0x1b1640, wet: 0x3b2f6b, foam: 0x74c0fc, sky: 0x6f6796, mLand: '#5a4b8a', mSea: '#1b1640', mPlaza: '#b197fc', mGate: '#6741d9' },
     room: { floorA: '#4c3f7a', floorB: '#5a4b8a', seam: '#74c0fc', mark: '#b197fc', rugA: '#9775fa', rugB: '#2b2045', edge: '#74c0fc', gold: 0x74c0fc, goldE: 0x0b3a66, stone: 0x6741d9, band: 0xb197fc, flameO: 0xff922b, flameI: 0xfff3bf, spark: 0xd0bfff, ray: 0xd0ebff, bg: 'arena-cave.jpg' } },
-  gate: { deco: 'palace', name: '광화문', short: '광화문', cat: '속담·사자성어', next: null, last: 1, bg: 'arena-gate.jpg', caveBg: null, gate: 'palace', gateN: '궁궐 문', block: { n: '큰 전통 북', look: 'drum' },
+  gate: { deco: 'palace', name: '광화문', short: '광화문', cat: '속담·사자성어', next: null, last: 1, bg: 'arena-gate.jpg', caveBg: 'rpg/art/room-gate.jpg', altarY: 0.3, ground: { sand: 'rpg/art/ground-gate.jpg', path: 'rpg/art/path-gate.jpg', tile: 8, ptile: 5 }, gate: 'palace', gateN: '궁궐 문', block: { n: '큰 전통 북', look: 'drum' },
     chief: { n: '촌장 할아버지 호랑이', i: '🐯', sp: 'cat', tint: '#ffc078' }, keeper: { n: '상점 주인 까치', i: '🐦', sp: 'penguin', tint: '#ffffff' }, client: { n: '의뢰인 두루미 선비', i: '🕊️', sp: 'bird', tint: '#ffffff', s: 1.4 }, shopN: '한옥 가게',
     mons: [{ k: 'wisp', n: '꼬마 도깨비불', look: 'wisp', hp: 110, coin: [4, 6], dmg: 29, n0: 4, fly: 1, spd: 1.3 }, { k: 'goblin', n: '장난꾸러기 도깨비', look: 'goblin', hp: 140, coin: [4, 6], dmg: 30, n0: 6 }, { k: 'haetae', n: '돌 해태 대장', look: 'haetae', hp: 720, coin: [30, 36], dmg: 40, boss: 1 }],
     picks: { pouch: ['복주머니', 0xe64980, 5, 0.5, '👛'], yeop: ['금색 엽전', 0xfcc419, 6, 0.25, '🪙'], pine: ['솔방울', 0x8a5a2b, 9, 0.18, '🌰'], mugung: ['분홍 무궁화', 0xf783ac, 18, 0.07, '🌸'] },
@@ -340,14 +340,14 @@ function groundArt(mesh) {
   Promise.all(names.map(k => new Promise(ok => new W3.ImageLoader().load(AP(G[k]) + '?v=' + VER, im => ok([k, im]), undefined, () => ok([k, null]))))).then(list => {
     const IM = {}; for (const [k, im] of list) if (im) IM[k] = im; world.groundMiss = names.filter(k => !IM[k]); verTag(world.groundMiss.length ? '바닥 그림 ' + world.groundMiss.length + '장 못 읽음' : ''); if (!IM.sand) { console.warn('바닥 그림을 못 읽었어요', world.groundMiss); return; }
     const fine = !(window.matchMedia && matchMedia('(pointer:coarse)').matches), SZ = fine ? 2048 : 1024, W0 = -(R + 6), SPAN = (R + 6) * 2, px = x => (x - W0) / SPAN * SZ, cv = document.createElement('canvas'); cv.width = cv.height = SZ; const c = cv.getContext('2d'); if (!c || !c.createPattern) return;
-    const TILE = 7, tilePx = TILE / SPAN * SZ, pat = im => { const t = document.createElement('canvas'); t.width = t.height = Math.round(tilePx); t.getContext('2d').drawImage(im, 0, 0, t.width, t.height); return c.createPattern(t, 'repeat'); };
+    const TILE = G.tile || 7, tilePx = TILE / SPAN * SZ, pat = im => { const t = document.createElement('canvas'); t.width = t.height = Math.round(tilePx); t.getContext('2d').drawImage(im, 0, 0, t.width, t.height); return c.createPattern(t, 'repeat'); };
     c.fillStyle = pat(IM.sand); c.fillRect(0, 0, SZ, SZ);
     const layer = (im, paint, tile) => { if (!im) return; const tilePx = (tile || TILE) / SPAN * SZ; const L = document.createElement('canvas'); L.width = L.height = SZ; const l = L.getContext('2d'); l.fillStyle = l.createPattern((() => { const t = document.createElement('canvas'); t.width = t.height = Math.round(tilePx); t.getContext('2d').drawImage(im, 0, 0, t.width, t.height); return t; })(), 'repeat'); l.fillRect(0, 0, SZ, SZ);
       const M = document.createElement('canvas'); M.width = M.height = SZ; const m = M.getContext('2d'); paint(m); l.globalCompositeOperation = 'destination-in'; l.drawImage(M, 0, 0); c.drawImage(L, 0, 0); L.width = L.height = M.width = M.height = 1; }; // 다 쓴 큰 캔버스는 바로 비워요(폰 메모리)
     const blob = (m, x, z, r, a) => { const g2 = m.createRadialGradient(px(x), px(z), 0, px(x), px(z), r / SPAN * SZ); g2.addColorStop(0, `rgba(0,0,0,${a || 1})`); g2.addColorStop(0.6, `rgba(0,0,0,${(a || 1) * 0.85})`); g2.addColorStop(1, 'rgba(0,0,0,0)'); m.fillStyle = g2; m.beginPath(); m.arc(px(x), px(z), r / SPAN * SZ, 0, Math.PI * 2); m.fill(); };
     layer(IM.grass, m => { for (const o of world.fade) blob(m, o.position.x, o.position.z, 6 + (o.scale.x || 1) * 2, 0.9); for (let a = 0; a < Math.PI * 2; a += 0.12) blob(m, Math.sin(a) * (R + 2), Math.cos(a) * (R + 2), 7, 0.8); });
     layer(IM.wet, m => { const g2 = m.createLinearGradient(0, px(27), 0, px(34)); g2.addColorStop(0, 'rgba(0,0,0,0)'); g2.addColorStop(1, 'rgba(0,0,0,1)'); m.fillStyle = g2; m.fillRect(0, px(27), SZ, SZ); });
-    layer(IM.path, m => { blob(m, CHIEF.x - 0.5, CHIEF.z - 2, 8, 1); const A = { x: CHIEF.x, z: CHIEF.z }, B = { x: GATE.x, z: GATE.z + 5 }, n = 40; for (let i = 0; i <= n; i++) { const u = i / n; blob(m, A.x + (B.x - A.x) * u + Math.sin(u * 9) * 0.6, A.z + (B.z - A.z) * u, 2.1, 1); } blob(m, GATE.x, GATE.z + 5, 3.6, 1); }, 4);
+    layer(IM.path, m => { blob(m, CHIEF.x - 0.5, CHIEF.z - 2, 8, 1); const A = { x: CHIEF.x, z: CHIEF.z }, B = { x: GATE.x, z: GATE.z + 5 }, n = 40; for (let i = 0; i <= n; i++) { const u = i / n; blob(m, A.x + (B.x - A.x) * u + Math.sin(u * 9) * 0.6, A.z + (B.z - A.z) * u, 2.1, 1); } blob(m, GATE.x, GATE.z + 5, 3.6, 1); }, G.ptile || 4);
     const t = new W3.CanvasTexture(cv); t.anisotropy = 4;
     const geo = mesh.geometry, pos = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - W0) / SPAN, 1 - (-pos.getY(i) - W0) / SPAN); uv.needsUpdate = true;
     mesh.material.map = t; mesh.material.color.set(0xffffff); mesh.material.needsUpdate = true; world.groundOn = true; if (!world.groundMiss.length) verTag('바닥 ✓'); for (const f of world.flats) f.visible = false;
@@ -1195,7 +1195,7 @@ function caveEnter() {
     // 동굴 안 배경 그림: 뒤쪽 벽으로 세워요. 그림의 제단(아래쪽 32% 높이, 가운데)에 스핑크스를 앉혀요
     const BW = 52, BH = BW * 720 / 1280, BZ = -13, BY = -BH * 0.15; // 그림 아래 15%(바닥)는 3D 바닥 밑으로, 화면 양옆·위에 가장자리가 안 보이게 크게
     if (REG.caveBg) { const bg = new W3.Mesh(new W3.PlaneGeometry(BW, BH), new W3.MeshBasicMaterial({ map: tex(REG.caveBg) })); bg.position.set(0, BY + BH / 2, BZ); g.add(bg); }
-    cave.altar = { x: 0, y: REG.caveBg ? BY + BH * 0.33 : 1.2, z: REG.caveBg ? BZ + 0.8 : -8 };
+    cave.altar = { x: 0, y: REG.caveBg ? BY + BH * (REG.altarY || 0.33) : 1.2, z: REG.caveBg ? BZ + 0.8 : -8 };
     const pad = (x, c, txt) => {
       const p = new W3.Mesh(new W3.PlaneGeometry(7, 7), new W3.MeshLambertMaterial({ color: c, transparent: true, opacity: 0.85 })); p.rotation.x = -Math.PI / 2; p.position.set(x, 0.02, 0); g.add(p);
       const cv = document.createElement('canvas'); cv.width = cv.height = 128; const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.font = 'bold 110px sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(txt, 64, 70);
@@ -1207,11 +1207,12 @@ function caveEnter() {
     { const cv = document.createElement('canvas'); cv.width = 64; cv.height = 256; const c = cv.getContext('2d'); for (let i = 0; i < 16; i++) { c.fillStyle = i % 2 ? RM.rugA : RM.rugB; c.fillRect(0, i * 16, 64, 16); } c.fillStyle = RM.edge; c.fillRect(0, 0, 6, 256); c.fillRect(58, 0, 6, 256);
       const rug = new W3.Mesh(new W3.PlaneGeometry(2.2, 11), new W3.MeshBasicMaterial({ map: new W3.CanvasTexture(cv) })); rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.015, -7.5); g.add(rug);
       const stone = new W3.MeshLambertMaterial({ color: RM.stone }); for (const sx of [-1, 1]) for (let k = 0; k < 5; k++) { const b = new W3.Mesh(new W3.CylinderGeometry(0.45, 0.55, 0.5 + (k % 2) * 0.3, 8), stone); b.position.set(sx * (6 + k * 0.8), 0.3, 4 - k * 3.4); g.add(b); } }
+    // 해변 방 바닥은 아스트라 그림(REG.roomFloor, 12-28)
     // 더 근사하게(jeong 12-28): 무늬 바닥, 금 테두리 O·X, 금빛 기둥과 횃불(불꽃이 일렁여요), 떠다니는 금가루, 위에서 내리는 빛
     cave.fx = [];
     { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d');
       if (c && c.fillRect) { c.fillStyle = RM.floorA; c.fillRect(0, 0, 128, 128); c.fillStyle = RM.floorB; c.fillRect(0, 0, 64, 64); c.fillRect(64, 64, 64, 64); c.strokeStyle = RM.seam; c.lineWidth = 3; c.strokeRect(1.5, 1.5, 125, 125); c.strokeRect(64, 0, 0.1, 128); c.beginPath(); c.moveTo(0, 64); c.lineTo(128, 64); c.stroke(); c.fillStyle = RM.mark; for (const [x, y] of [[32, 32], [96, 96]]) { c.beginPath(); c.moveTo(x, y - 9); c.lineTo(x + 9, y); c.lineTo(x, y + 9); c.lineTo(x - 9, y); c.fill(); } }
-      const t = new W3.CanvasTexture(cv); t.wrapS = t.wrapT = W3.RepeatWrapping; t.repeat.set(15, 10); fl.material.map = t; fl.material.color.set(0xffffff); fl.material.needsUpdate = true; }
+      const t = REG.roomFloor ? tex(REG.roomFloor) : new W3.CanvasTexture(cv); t.wrapS = t.wrapT = W3.RepeatWrapping; t.repeat.set(REG.roomFloor ? 12 : 15, REG.roomFloor ? 8 : 10); fl.material.map = t; fl.material.color.set(0xffffff); fl.material.needsUpdate = true; }
     const gold = new W3.MeshLambertMaterial({ color: RM.gold, emissive: RM.goldE }), sand = new W3.MeshLambertMaterial({ color: RM.stone }), navy = new W3.MeshLambertMaterial({ color: RM.band });
     cave.frames = [];
     for (const sx of [-1, 1]) { const fr = new W3.Group(); for (const [w, h, x, z] of [[7.4, 0.25, 0, -3.6], [7.4, 0.25, 0, 3.6], [0.25, 7.4, -3.6, 0], [0.25, 7.4, 3.6, 0]]) { const b = new W3.Mesh(new W3.BoxGeometry(w, 0.12, h), gold); b.position.set(x, 0.06, z); fr.add(b); } fr.position.set(sx * 4.5, 0, 0); g.add(fr); cave.frames.push(fr); }
