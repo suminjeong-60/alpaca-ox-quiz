@@ -139,9 +139,9 @@ function makeChar(k, tint) {
 const world = { group: null, claws: [], shells: [], boulder: null, chief: null, gate: null, deco: [] };
 const R = 42;
 // 카메라가 늘 북쪽(-z)을 보니 마을·동굴은 플레이어보다 북쪽에 두어야 잘 보여요
-const CHIEF = { x: -22, z: 2 }, SHOP = { x: -29, z: -1 }, BOARD = { x: -15, z: -1 }, GATE = { x: 0, z: -36 }, BOULDER0 = { x: 0, z: -32 };
+const CHIEF = { x: -22, z: 2 }, SHOP = { x: -27, z: -2 }, BOARD = { x: -17, z: -1.5 }, GATE = { x: 0, z: -36 }, BOULDER0 = { x: 0, z: -32 };
 const rnd = (a, b) => a + Math.random() * (b - a);
-function buildField(clawModel, bushModel) {
+function buildField(clawModel, bushModel, treeModel, hillModels) {
   const g = new W3.Group(); world.group = g; scene.add(g);
   scene.background = tex(ART.field) || new W3.Color(0x9fdcff);
   const sand = new W3.Mesh(new W3.CircleGeometry(R + 6, 48), new W3.MeshLambertMaterial({ color: 0xe2bf7e }));
@@ -153,11 +153,14 @@ function buildField(clawModel, bushModel) {
   // 마을: 상점(왼쪽)과 의뢰판(오른쪽). ART.shop·ART.board 가 오면 그림으로
   const shop = artOr(ART.shop, 4.5, () => { const q = new W3.Group();
     const hut = new W3.Mesh(new W3.CylinderGeometry(2.2, 2.2, 2, 10), new W3.MeshLambertMaterial({ color: 0xfff3d6 })); hut.position.y = 1; q.add(hut);
-    const roof = new W3.Mesh(new W3.ConeGeometry(3, 1.8, 10), new W3.MeshLambertMaterial({ color: 0xff8787 })); roof.position.y = 2.9; q.add(roof); return q; });
+    const roof = new W3.Mesh(new W3.ConeGeometry(3, 1.8, 10), new W3.MeshLambertMaterial({ color: 0xff8787 })); roof.position.y = 2.9; q.add(roof);
+    const door = new W3.Mesh(new W3.PlaneGeometry(1, 1.4), new W3.MeshLambertMaterial({ color: 0x8a5a2b })); door.position.set(0, 0.7, 2.21); q.add(door);
+    const sg = signTex('상점', '#c92a2a', '#fff5f5'); sg.position.set(0, 1.75, 2.24); q.add(sg); return q; });
   shop.position.set(SHOP.x, 0, SHOP.z - 2.5); g.add(shop); faceArt(shop, 0);
   const board = artOr(ART.board, 2.6, () => { const q = new W3.Group(), wood = new W3.MeshLambertMaterial({ color: 0xa9743b });
     for (const sx of [-0.8, 0.8]) { const leg = new W3.Mesh(new W3.BoxGeometry(0.18, 2, 0.18), wood); leg.position.set(sx, 1, 0); q.add(leg); }
-    const pl = new W3.Mesh(new W3.BoxGeometry(2.2, 1.3, 0.15), new W3.MeshLambertMaterial({ color: 0xe8c48a })); pl.position.y = 1.8; q.add(pl); return q; });
+    const pl = new W3.Mesh(new W3.BoxGeometry(2.2, 1.3, 0.15), new W3.MeshLambertMaterial({ color: 0xe8c48a })); pl.position.y = 1.8; q.add(pl);
+    const face = signTex('의뢰판', '#7a4b1c', '#fff4dc', true); face.position.set(0, 1.8, 0.09); q.add(face); return q; });
   board.position.set(BOARD.x, 0, BOARD.z - 1.2); g.add(board); faceArt(board, 0);
   // 동굴 입구(도형, ART.caveGate 가 오면 그림으로)
   const rock = new W3.MeshLambertMaterial({ color: 0x9c8461 });
@@ -166,13 +169,18 @@ function buildField(clawModel, bushModel) {
   if (ART.gateClosed || ART.gateOpen) { hill.visible = hole.visible = false; for (const k of ['gateClosed', 'gateOpen']) { if (!ART[k]) continue; const a = artObj(ART[k], 9); a.position.set(GATE.x, 0, GATE.z - 2); g.add(a); world[k] = a; } }
   const boulder = artOr(ART.boulder, 3.6, () => { const q = new W3.Group(), m = new W3.Mesh(new W3.DodecahedronGeometry(2, 1), new W3.MeshLambertMaterial({ color: 0x868e96, flatShading: true })); m.position.y = 1.8; q.add(m); return q; });
   boulder.position.set(BOULDER0.x + Math.min(3, S.boulder) * 1.2, 0, BOULDER0.z); g.add(boulder); world.boulder = boulder;
-  // 장식: 덤불(있는 모델), 없으면 초록 공
-  for (let i = 0; i < 10; i++) {
-    const a = i / 10 * Math.PI * 2 + 0.3, r = R - 2 + rnd(-1, 1);
-    if (Math.abs(Math.sin(a)) > 0.8 && Math.cos(a) > 0) continue;
-    const d = bushModel ? bushModel.clone() : new W3.Mesh(new W3.SphereGeometry(1, 10, 8), new W3.MeshLambertMaterial({ color: 0x51cf66 }));
-    d.position.set(Math.sin(a) * r, bushModel ? 0 : 0.7, -Math.cos(a) * r * 0.9); if (bushModel) d.scale.setScalar(1.6); g.add(d);
-  }
+  // 바닥 색: 마을 광장(밝은 모래), 마을→동굴 길, 바다 쪽 젖은 모래와 파도 거품
+  const flat = (geo, c, x, z, y, rot) => { const m = new W3.Mesh(geo, new W3.MeshLambertMaterial({ color: c })); m.rotation.x = -Math.PI / 2; if (rot) m.rotation.z = rot; m.position.set(x, y || 0.01, z); g.add(m); return m; };
+  flat(new W3.CircleGeometry(11, 32), 0xebcf98, -22, 0);
+  const pathLen = Math.hypot(GATE.x - CHIEF.x, GATE.z + 4 - CHIEF.z); flat(new W3.PlaneGeometry(3, pathLen), 0xecd09a, (CHIEF.x + GATE.x) / 2, (CHIEF.z + GATE.z + 4) / 2, 0.012, Math.atan2(GATE.x - CHIEF.x, GATE.z + 4 - CHIEF.z));
+  flat(new W3.PlaneGeometry(300, 0.6), 0xffffff, 0, 34.6, 0.03);
+  // 장식: 지금 있는 모델(언덕·나무·덤불)만. 폰에서 느려지지 않게 개수를 줄여요
+  const put = (src, x, z, s, ry) => { if (!src) return; const o = src.clone(); o.position.set(x, 0, z); o.scale.setScalar(s); o.rotation.y = ry || 0; g.add(o); };
+  const hills = (hillModels || []).filter(Boolean);
+  [[-34, -22, 1.6], [-18, -38, 1.4], [20, -36, 1.5], [36, -18, 1.7], [38, 6, 1.3], [-40, 10, 1.4]].forEach(([x, z, s], i) => put(hills[i % hills.length], x, z, s, i));
+  [[-30, 8], [-14, 9], [-31, -8], [-12, -9], [-26, -12], [8, 18], [24, 14], [30, -4], [12, -20], [-8, -24], [26, -26], [-36, -4]].forEach(([x, z], i) => put(treeModel, x, z, 0.8 + (i % 3) * 0.15, i));
+  [[-18, 6], [-27, 6], [4, 10], [16, 4], [-6, -12], [18, -12], [6, -28], [-20, -24], [32, 8], [-38, 18], [36, 20], [0, 24]].forEach(([x, z], i) => put(bushModel, x, z, 0.55 + (i % 2) * 0.2, i));
+  if (!treeModel && !bushModel) for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + 0.3, b = new W3.Mesh(new W3.SphereGeometry(1, 10, 8), new W3.MeshLambertMaterial({ color: 0x51cf66 })); b.position.set(Math.sin(a) * (R - 2), 0.7, -Math.cos(a) * (R - 2) * 0.9); g.add(b); }
   // 촌장 알파카
   const chief = makeChar('alpaca', '#fff3bf'); chief.position.set(CHIEF.x, 0, CHIEF.z); chief.rotation.y = 0; g.add(chief); world.chief = chief;
   const sign = new W3.Mesh(new W3.ConeGeometry(0.25, 0.5, 4), new W3.MeshBasicMaterial({ color: 0xfcc419 })); sign.rotation.x = Math.PI; sign.position.set(CHIEF.x, 2.6, CHIEF.z); g.add(sign); world.sign = sign;
@@ -198,6 +206,12 @@ function pickShape(k) {
 }
 function placePick(s) {
   if (s.m) world.group.remove(s.m); s.k = pickKind(); s.m = pickShape(s.k); const p = randSpot(); s.x = p.x; s.z = p.z; s.m.position.set(p.x, 0.05, p.z); world.group.add(s.m); s.gone = 0;
+}
+function signTex(txt, fg, bg, notes) { // 앞면 글씨 판(도형 자리용)
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = notes ? 150 : 72; const c = cv.getContext('2d');
+  c.fillStyle = bg; c.fillRect(0, 0, cv.width, cv.height); c.fillStyle = fg; c.font = 'bold 40px Jua, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, 128, notes ? 32 : 38);
+  if (notes) { for (let i = 0; i < 3; i++) { c.fillStyle = ['#fff9db', '#e7f5ff', '#fff0f6'][i]; c.fillRect(20 + i * 78, 66, 64, 70); c.fillStyle = '#868e96'; for (let k = 0; k < 4; k++) c.fillRect(28 + i * 78, 80 + k * 13, 48, 4); } }
+  const m = new W3.Mesh(new W3.PlaneGeometry(notes ? 2.05 : 1.7, notes ? 1.2 : 0.48), new W3.MeshBasicMaterial({ map: new W3.CanvasTexture(cv) })); return m;
 }
 function clawShape() {
   const g = new W3.Group(), mat = new W3.MeshLambertMaterial({ color: 0xfa5252 });
@@ -245,6 +259,7 @@ function allDown() {
 }
 
 // ---------- 입력 ----------
+let zoom = 1;
 const keys = {};
 const joy = { x: 0, z: 0, id: null };
 addEventListener('keydown', e => {
@@ -256,6 +271,12 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[e.code] = 0; });
 function setupTouch() {
+  const cv = renderer.domElement, pts = new Map(); let d0 = 0, z0 = 1;
+  const pd = () => { const a = [...pts.values()]; return a.length < 2 ? 0 : Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); };
+  cv.addEventListener('pointerdown', e => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) { d0 = pd(); z0 = zoom; } });
+  cv.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2 && d0) zoom = Math.max(0.6, Math.min(1.8, z0 * d0 / (pd() || d0))); });
+  const pu = e => { pts.delete(e.pointerId); if (pts.size < 2) d0 = 0; }; cv.addEventListener('pointerup', pu); cv.addEventListener('pointercancel', pu);
+  addEventListener('wheel', e => { zoom = Math.max(0.6, Math.min(1.8, zoom * (e.deltaY > 0 ? 1.1 : 1 / 1.1))); }, { passive: true });
   const J = $('joy'), K = $('joyK');
   const mv = t => { const r = J.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; let dx = t.clientX - cx, dy = t.clientY - cy; const L = Math.hypot(dx, dy), M = r.width / 2 - 20; if (L > M) { dx *= M / L; dy *= M / L; } K.style.left = (40 + dx) + 'px'; K.style.top = (40 + dy) + 'px'; joy.x = dx / M; joy.z = dy / M; };
   J.addEventListener('pointerdown', e => { joy.id = e.pointerId; J.setPointerCapture(e.pointerId); mv(e); });
@@ -394,25 +415,28 @@ function caveEnter() {
   heal(); mode = 'cave'; world.group.visible = false; if (me.grp) me.grp.visible = true;
   if (!cave.group) {
     const g = new W3.Group(); cave.group = g; scene.add(g);
-    const fl = new W3.Mesh(new W3.PlaneGeometry(40, 30), new W3.MeshBasicMaterial({ color: 0xeec27f })); fl.rotation.x = -Math.PI / 2; fl.position.z = -2; g.add(fl);
+    const fl = new W3.Mesh(new W3.PlaneGeometry(60, 40), new W3.MeshBasicMaterial({ color: 0xf5c887 })); fl.rotation.x = -Math.PI / 2; fl.position.z = -2; g.add(fl);
     // 동굴 안 배경 그림: 뒤쪽 벽으로 세워요. 그림의 제단(아래쪽 32% 높이, 가운데)에 스핑크스를 앉혀요
-    const BW = 34, BH = BW * 720 / 1280, BZ = -13, BY = -0.6;
+    const BW = 52, BH = BW * 720 / 1280, BZ = -13, BY = -BH * 0.15; // 그림 아래 15%(바닥)는 3D 바닥 밑으로, 화면 양옆·위에 가장자리가 안 보이게 크게
     if (ART.caveBg) { const bg = new W3.Mesh(new W3.PlaneGeometry(BW, BH), new W3.MeshBasicMaterial({ map: tex(ART.caveBg) })); bg.position.set(0, BY + BH / 2, BZ); g.add(bg); }
-    cave.altar = { x: 0, y: ART.caveBg ? BY + BH * 0.315 : 0, z: ART.caveBg ? BZ + 0.6 : -8 };
+    cave.altar = { x: 0, y: ART.caveBg ? BY + BH * 0.33 : 0, z: ART.caveBg ? BZ + 0.8 : -8 };
     const pad = (x, c, txt) => {
       const p = new W3.Mesh(new W3.PlaneGeometry(7, 7), new W3.MeshLambertMaterial({ color: c, transparent: true, opacity: 0.85 })); p.rotation.x = -Math.PI / 2; p.position.set(x, 0.02, 0); g.add(p);
       const cv = document.createElement('canvas'); cv.width = cv.height = 128; const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.font = 'bold 110px sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(txt, 64, 70);
       const lb = new W3.Mesh(new W3.PlaneGeometry(3, 3), new W3.MeshBasicMaterial({ map: new W3.CanvasTexture(cv), transparent: true })); lb.rotation.x = -Math.PI / 2; lb.position.set(x, 0.04, 0); g.add(lb);
-      return p;
+      return [p, lb];
     };
     cave.oPad = pad(-4.5, 0x1c7ed6, 'O'); cave.xPad = pad(4.5, 0xe03131, 'X');
     // 스핑크스(임시): 고양이 모델을 크게, 금빛으로. ART.sphinx 가 오면 바꿔요
     const A = cave.altar;
     if (ART.sphinx) { const sp = artObj(ART.sphinx, 5); sp.position.set(A.x, A.y, A.z); g.add(sp); faceArt(sp, 0); cave.sph = null; }
-    else { const sp = makeChar('cat', '#f2c14e'); sp.scale.setScalar(2.6); sp.position.set(A.x, A.y, A.z); g.add(sp); cave.sph = sp;
-      const crown = new W3.Mesh(new W3.CylinderGeometry(0.9, 1.1, 0.8, 6), new W3.MeshLambertMaterial({ color: 0x1c3faa })); crown.position.set(A.x, A.y + (MH.cat || 1.2) * 2.6 + 0.3, A.z); g.add(crown); }
+    else { const sp = makeChar('cat', '#f2c14e'); sp.scale.setScalar(3.2); sp.position.set(A.x, A.y, A.z); g.add(sp); cave.sph = sp;
+      const crown = new W3.Mesh(new W3.CylinderGeometry(0.9, 1.1, 0.8, 6), new W3.MeshLambertMaterial({ color: 0x1c3faa })); crown.position.set(A.x, A.y + (MH.cat || 1.2) * 3.2 + 0.3, A.z); g.add(crown); }
   }
-  cave.group.visible = true; scene.background = new W3.Color(0xe0b066);
+  cave.group.visible = true; scene.background = new W3.Color(0xe39a4c);
+  // 폰 세로면 O·X 바닥을 가운데로 모으고 작게(화면 양옆에 잘리지 않게)
+  const port = innerWidth < innerHeight; cave.half = port ? 1.75 : 3.5; const px = port ? 2.25 : 4.5, ps = port ? 0.5 : 1;
+  for (const [pd, sx] of [[cave.oPad, -1], [cave.xPad, 1]]) for (const m of pd) { m.position.x = sx * px; m.scale.set(ps, ps, 1); }
   cave.n = 0; cave.wrong = 0; cave.list = pickQs(); cave.i = 0; me.x = 0; me.z = 6; me.ry = Math.PI; cave.ph = 'read'; cave.t = N.readT;
   $('cave').classList.remove('hide'); caveShow(); hud(); party();
 }
@@ -428,7 +452,7 @@ function caveStep(dt) {
   if (cave.t > 0) return;
   if (cave.ph === 'read') { cave.ph = 'ans'; cave.t = N.ansT; return; }
   if (cave.ph === 'ans') {
-    const q = cave.list[cave.i], pick = me.x < -1 && Math.abs(me.z) < 4 ? 'O' : me.x > 1 && Math.abs(me.z) < 4 ? 'X' : '';
+    const q = cave.list[cave.i], zin = Math.abs(me.z) < (cave.half || 3.5) + 0.5, pick = me.x < -0.8 && zin ? 'O' : me.x > 0.8 && zin ? 'X' : '';
     if (pick === q.a) { cave.n++; toast('정답! ' + (q.note ? '<br><small>' + esc(q.note) + '</small>' : ''), 1.8); }
     else {
       cave.wrong++; toast((pick ? '틀렸어요. ' : '바닥을 고르지 않았어요. ') + '정답은 ' + q.a + (q.note ? '<br><small>' + esc(q.note) + '</small>' : ''), 2.2);
@@ -492,8 +516,10 @@ function step(dt) {
     if (me.lunge > 0) { me.lunge -= dt; me.grp.position.x += Math.sin(me.ry) * 0.35; me.grp.position.z += Math.cos(me.ry) * 0.35; }
   }
   if (cam) {
-    if (mode === 'cave') { cam.position.lerp(new W3.Vector3(0, 9, 15), Math.min(1, dt * 6)); cam.lookAt(0, 2.2, -4); }
-    else { const tx = me.x, tz = me.z; cam.position.lerp(new W3.Vector3(tx, 7.5, tz + 9), Math.min(1, dt * 6)); cam.lookAt(tx, 1, tz - 1.5); }
+    const port = innerWidth < innerHeight;
+    if (mode === 'cave') { const cp = port ? [0, 10.5, 17] : [0, 9, 15]; cam.position.lerp(new W3.Vector3(cp[0], cp[1], cp[2]), Math.min(1, dt * 6)); cam.lookAt(0, port ? 1.6 : 2.2, -4); }
+    else { // 12-27: 캐릭터가 폰 세로 화면 높이의 6분의 1쯤 보이게 가까이·조금 낮게. 두 손가락·휠로 0.6~1.8배
+      const tx = me.x, tz = me.z, k = zoom * (port ? 1 : 1.15); cam.position.lerp(new W3.Vector3(tx, 4.4 * k, tz + 6.6 * k), Math.min(1, dt * 6)); cam.lookAt(tx, 0.9, tz - 1); }
   }
 }
 function fieldStep(dt) {
@@ -570,8 +596,8 @@ async function start() {
 async function boot() {
   setup3d(); setupTouch();
   try { const r = await fetch(ROOT + 'questions.json?v=' + VER); QB = await r.json(); if (!Array.isArray(QB)) QB = QB.q || []; } catch (e) { QB = []; }
-  const [claw, bush] = await Promise.all([loadGlb('props/claw.glb'), loadGlb('props/bush.glb'), loadSp('alpaca'), loadSp('cat')]);
-  buildField(claw, bush);
+  const [claw, bush, tree, h1, h2, h3] = await Promise.all([loadGlb('props/claw.glb'), loadGlb('props/bush.glb'), loadGlb('props/tree-pine.glb'), loadGlb('props/hill-1.glb'), loadGlb('props/hill-2.glb'), loadGlb('props/hill-3.glb'), loadSp('alpaca'), loadSp('cat')]);
+  buildField(claw, bush, tree, [h1, h2, h3]);
   $('load').classList.add('hide');
   let last = performance.now();
   const loop = now => { step((now - last) / 1000); last = now; renderer.render(scene, cam); requestAnimationFrame(loop); };
