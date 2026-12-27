@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '12-28-15'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '12-28-16'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -448,6 +448,7 @@ const RM = {
   sea: { dir: 'sea', files: ['puffer-lo', 'gate', 'block', 'pickups', 'decor'], mon: { puffer: ['mob', 'puffer', 1.45, 0.9] }, gate: 'mob', gs: 1.15, dz: 0.6, bs: 1.9, pick: { wpearl: 'pearl', coral: 'coral', kelp: 'glowweed', ostar: 'starfish' }, lamp: ['decor', 'kelp', 2.6], small: [['decor', 'coral', 1.4], ['decor', 'clam', 1.3], ['decor', 'pillar', 1.5], ['decor', 'coral', 1.6]] },
   cave: { dir: 'crystal', files: ['hedgehog-lo', 'gate', 'block', 'pickups', 'decor'], mon: { hedge: ['mob', 'hedgehog', 1.5, 0] }, gate: 'mob', gs: 1.1, dz: 0.7, bs: 1.8, pick: { pcrys: 'purple', scrys: 'cyan', gmush: 'mushroom', gold: 'gold' }, lamp: ['decor', 'lantern', 1.9], small: [['decor', 'crystals', 1.4], ['decor', 'mushrooms', 1.3], ['decor', 'spires', 1.5], ['decor', 'crystals', 1.6]] },
   jungle: { dir: 'jungle', files: ['bushling-lo', 'gate', 'log', 'pickups', 'palm', 'fern', 'ruin', 'bromeliad'], mon: { bush: ['maps', 'bushling', 1.4, 0] }, gate: 'maps', gs: 1.15, dz: 0.51, bs: 1.9, pick: { berry: 'berry', banana: 'banana', bflower: 'bloom', mush: 'mushroom' }, block: 'log' },
+  gate: { dir: 'palace', files: ['wisp-lo', 'gate', 'block', 'pickups', 'decor'], mon: { wisp: ['mob', 'wisp', 1.4, 0.9] }, gate: 'mob', gs: 1.15, dz: 0.6, bs: 1.6, pick: { pouch: 'pouch', yeop: 'coin', pine: 'pinecone', mugung: 'mugunghwa' } },
   cyber: { dir: 'cyber', files: ['drone-lo', 'gate', 'block', 'pickups', 'lamp', 'tree', 'bench', 'vending'], mon: { drone: ['maps', 'drone', 1.5, 0] }, gate: 'maps', gs: 1.1, dz: 0.96, bs: 2.0, pick: { battery: 'battery', gear: 'gear', orb: 'orb', chip: 'chip' }, lamp: ['lamp', null, 1.45], small: [['tree', null, 1.1], ['bench', null, 1.1], ['vending', null, 1.0], ['tree', null, 1.25]] },
 };
 const RMR = () => (window.OXProps && RM[S.reg]) || null;
@@ -838,11 +839,14 @@ function drumShape() { // 길막이(광화문): 큰 전통 북(붉은 몸통, �
 }
 function giwa(w, d, c) { const q = new W3.Group(); const r = mesh(new W3.CylinderGeometry(0.01, w * 0.62, 1.4, 4, 1), LM(c || 0x495057), 0, 0.7, 0, q); r.rotation.y = Math.PI / 4; r.scale.set(1, 1, d / w); for (const sx of [-1, 1]) { const e = mesh(new W3.ConeGeometry(0.25, 0.7, 4), LM(c || 0x495057), sx * w * 0.47, 0.1, 0, q); e.rotation.z = sx * 2.0; } return q; }
 function buildPalace(g) { // 스핑크스 방 입구(광화문): 돌 기단, 붉은 기둥, 단청 띠, 기와지붕, 붉은 문짝(현판은 글자 없이), 양옆 스핑크스 석상과 석등
+  const mg = modelGate(g, GATE.z + 1.5); // 입구 모델이 있으면 뒤 궁궐 건물은 0.65배로 줄여 뒤로 물려요(문 안쪽 금빛이 보이게)
+  if (mg) { const k = 0.65, q = new W3.Group(); q.scale.setScalar(k); q.position.set(GATE.x * (1 - k), 0, (GATE.z - 3) * (1 - k) - 7); g.add(q); g = q; }
   const fz = GATE.z + 1.5; mesh(new W3.BoxGeometry(22, 2.2, 9), LM(0xbfbab0), GATE.x, 1.1, GATE.z - 3, g); for (let k = 0; k < 11; k++) mesh(new W3.BoxGeometry(1.9, 0.05, 0.05), LM(0x8d877b), GATE.x - 10 + k * 2, 0.6 + (k % 2) * 0.7, GATE.z + 1.52, g);
   mesh(new W3.BoxGeometry(14, 4.2, 5), LM(0xf8f0e3), GATE.x, 4.3, GATE.z - 3, g); for (const sx of [-6.6, -3.3, 3.3, 6.6]) mesh(new W3.CylinderGeometry(0.28, 0.3, 4.2, 10), LM(0xc92a2a), GATE.x + sx, 4.3, GATE.z - 0.4, g);
   mesh(new W3.BoxGeometry(14.4, 0.5, 5.4), LM(0x2f9e44), GATE.x, 6.55, GATE.z - 3, g); mesh(new W3.BoxGeometry(14.5, 0.15, 5.5), LM(0xc92a2a), GATE.x, 6.85, GATE.z - 3, g);
   const rf = giwa(18, 8); rf.position.set(GATE.x, 6.9, GATE.z - 3); g.add(rf);
   mesh(new W3.BoxGeometry(2.6, 0.9, 0.12), LM(0x1c3faa), GATE.x, 5.4, GATE.z - 0.38, g);
+  if (mg) return;
   mesh(new W3.BoxGeometry(7, 4.4, 1.2), LM(0xbfbab0), GATE.x, 2.2 + 0, fz - 0.6, g); mesh(new W3.PlaneGeometry(3.4, 3.4), BM(0x2b1a0e), GATE.x, 1.7, fz + 0.01, g);
   const door = mesh(new W3.PlaneGeometry(3.4, 3.4), LM(0xc92a2a), GATE.x, 1.7, fz + 0.05, g); door.userData.box = 1; door.userData.base = 1.7; world.domeDoor = door; mesh(new W3.BoxGeometry(0.06, 3.4, 0.02), BM(0xfcc419), 0, 0, 0.01, door);
   for (const sx of [-1, 1]) { const s2 = new W3.Group(); s2.position.set(GATE.x + sx * 4.6, 0, fz + 1.6); mesh(new W3.BoxGeometry(1.3, 0.7, 1.6), LM(0xfcc419), 0, 0.35, 0, s2); mesh(new W3.SphereGeometry(0.45, 12, 10), LM(0xfcc419), 0, 1.1, 0.35, s2); mesh(new W3.BoxGeometry(0.9, 0.6, 1.2), LM(0x1c3faa), 0, 0.95, -0.15, s2); g.add(s2); const l = stoneLamp(); l.position.set(GATE.x + sx * 6.6, 0, fz + 1.6); g.add(l); }
@@ -853,9 +857,10 @@ function palaceDeco(g) { // 광화문: 있는 언덕·소나무·덤불 위에 �
   const P = [], put = (q, x, z, ry, fade) => { q.position.set(x, 0, z); q.rotation.y = ry || 0; g.add(q); if (fade !== false) world.fade.push(q); P.push(q); return q; };
   const haetae = () => { const q = new W3.Group(), st = LM(0xced4da); mesh(new W3.BoxGeometry(1.1, 0.5, 1.4), LM(0xadb5bd), 0, 0.25, 0, q); const b = mesh(new W3.SphereGeometry(0.5, 12, 10), st, 0, 0.95, -0.1, q); b.scale.set(0.9, 1, 1.2); mesh(new W3.SphereGeometry(0.42, 12, 10), st, 0, 1.5, 0.35, q); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; mesh(new W3.SphereGeometry(0.15, 8, 6), LM(0xadb5bd), Math.cos(a) * 0.42, 1.5 + Math.sin(a) * 0.42, 0.2, q); } return q; };
   const wall = () => { const q = new W3.Group(); mesh(new W3.BoxGeometry(3.4, 1.1, 0.6), LM(0xd9cbb2), 0, 0.55, 0, q); for (let k = 0; k < 5; k++) mesh(new W3.BoxGeometry(0.5, 0.25, 0.25), LM(0xa8a091), -1.4 + k * 0.7, 0.4, 0.31, q); const r = giwa(3.8, 1.2); r.position.y = 1.05; r.scale.y = 0.4; q.add(r); return q; };
-  [[-14, -30], [16, -30], [26, -14], [-26, 16]].forEach(([x, z], i) => put(haetae(), x, z, i));
-  [[-8, 16], [22, 22], [34, -10], [10, -24]].forEach(([x, z], i) => put(stoneLamp(), x, z, i, false));
-  [[-36, 0, 1.4], [-4, 30, 0], [28, 2, 1.8], [-30, -26, 0.8]].forEach(([x, z, r]) => put(wall(), x, z, r));
+  const md = (n, sc, fb) => rmObj('decor', n, sc) || fb(); // 광화문 모델(돌 해태·석등·담장)이 있으면 그걸로
+  [[-14, -30], [16, -30], [26, -14], [-26, 16]].forEach(([x, z], i) => put(md('haetae', 1.3, haetae), x, z, i));
+  [[-8, 16], [22, 22], [34, -10], [10, -24]].forEach(([x, z], i) => put(md('lantern', 1.5, stoneLamp), x, z, i, false));
+  [[-36, 0, 1.4], [-4, 30, 0], [28, 2, 1.8], [-30, -26, 0.8]].forEach(([x, z, r]) => put(md('wall', 1.8, wall), x, z, r));
   { const q = new W3.Group(); for (const [x, s2] of [[-0.6, 1], [0.15, 0.85], [0.8, 0.7]]) { const b = mesh(new W3.SphereGeometry(0.4 * s2, 12, 10), LM(0x6b4423), x, 0.45 * s2, 0, q); b.scale.y = 1.15; mesh(new W3.CylinderGeometry(0.28 * s2, 0.32 * s2, 0.12, 12), LM(0x4a2f17), x, 0.92 * s2, 0, q); } put(q, -15.5, 4.5, 0); }
   { const q = new W3.Group(); mesh(new W3.CylinderGeometry(0.09, 0.11, 2.6, 8), LM(0x8a5a2b), 0, 1.3, 0, q); const lt = mesh(new W3.CylinderGeometry(0.28, 0.28, 0.5, 10), new W3.MeshBasicMaterial({ color: 0xff8787 }), 0, 2.3, 0, q); mesh(new W3.CylinderGeometry(0.3, 0.3, 0.06, 10), LM(0x1c3faa), 0, 2.58, 0, q); world.fire = lt; put(q, -13.5, 7.5, -0.5); }
   { const q = new W3.Group(); mesh(new W3.BoxGeometry(1.0, 1.0, 1.2), LM(0xc92a2a), 0, 0.85, 0, q); const r = giwa(1.5, 1.6, 0x1c3faa); r.position.y = 1.35; r.scale.y = 0.35; q.add(r); for (const sx of [-0.35, 0.35]) mesh(new W3.BoxGeometry(0.08, 0.08, 2.6), LM(0x8a5a2b), sx, 0.45, 0, q); put(q, -16.5, -4.5, -0.4); }
