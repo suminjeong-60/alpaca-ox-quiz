@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '12-28-19'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '12-28-20'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -190,8 +190,8 @@ function setup3d() {
   document.body.prepend(renderer.domElement);
   scene = new W3.Scene();
   cam = new W3.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 400);
-  scene.add(new W3.HemisphereLight(0xffffff, 0xb89a62, 0.62));
-  const sun = new W3.DirectionalLight(0xffffff, 0.55); sun.position.set(20, 40, 15); scene.add(sun);
+  scene.add(new W3.HemisphereLight(0xffffff, 0xbdb6aa, 0.85)); // 12-28: 퀴즈게임과 같은 빛. 땅 색(갈색)이 털에 묻어 붉게 보이지 않게 무채색으로
+  const sun = new W3.DirectionalLight(0xffffff, 0.32); sun.position.set(20, 40, 15); scene.add(sun);
   clock = new W3.Clock();
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
 }
@@ -242,9 +242,11 @@ async function loadRig(k) {
   for (const g of geos) { g.translate(-cx, -y0, -cz); g.scale(sc, sc, sc); g.computeBoundingSphere(); }
   const im = J.images[0], url = URL.createObjectURL(new Blob([view(im.bufferView)], { type: im.mimeType || 'image/png' }));
   const img = await new Promise((ok, no) => new W3.ImageLoader().load(url, ok, undefined, no)); URL.revokeObjectURL(url);
-  const tex = new W3.Texture(img); tex.flipY = false; tex.encoding = W3.sRGBEncoding; tex.needsUpdate = true;
+  const tex = new W3.Texture(img); tex.flipY = false; tex.needsUpdate = true; // 12-28: 바닥·배경 그림처럼 그림 색 그대로(sRGB로 풀면 화면이 이를 되돌리지 않아 털이 진하고 붉게 보였어요)
   const rig = J.asset && J.asset.extras && J.asset.extras.rig && geos[0].getAttribute('skinIndex') ? J.asset.extras.rig : null;
-  return { rigged: true, hi: geos[0], lo: k === 'bichon' ? geos[0] : (geos[1] || geos[0]), tex, rig, H };
+  let tintMap = null; // 게임과 같이: 1 = 고른 색이 입혀지는 곳, 0 = 눈·코처럼 원래 색 그대로
+  if (J.images[1]) { try { const u2 = URL.createObjectURL(new Blob([view(J.images[1].bufferView)], { type: J.images[1].mimeType || 'image/png' })), i2 = await new Promise((ok, no) => new W3.ImageLoader().load(u2, ok, undefined, no)); URL.revokeObjectURL(u2); tintMap = new W3.Texture(i2); tintMap.flipY = false; tintMap.needsUpdate = true; } catch (e) { tintMap = null; } }
+  return { rigged: true, hi: geos[0], lo: k === 'bichon' ? geos[0] : (geos[1] || geos[0]), tex, rig, H, tintMap };
 }
 async function loadSp(k) {
   if (models[k] !== undefined) return models[k];
@@ -257,7 +259,8 @@ async function loadSp(k) {
 function makeChar(k, tint) {
   const grp = new W3.Group(), H = MH[k] || 1.2, src = models[k];
   if (src && src.rigged) {
-    const mat = new W3.MeshLambertMaterial({ map: src.tex, skinning: !!src.rig, vertexColors: !!src.lo.getAttribute('color'), color: tint ? new W3.Color(tint) : 0xffffff }), pose = new W3.Group(), inner = new W3.Group();
+    const mat = new W3.MeshLambertMaterial({ map: src.tex, skinning: !!src.rig, color: tint ? new W3.Color(tint) : 0xffffff }), pose = new W3.Group(), inner = new W3.Group();
+    if (tint && src.tintMap) { const TM = { value: src.tintMap }; mat.onBeforeCompile = sh => { sh.uniforms.tintMap = TM; sh.fragmentShader = 'uniform sampler2D tintMap;\n' + sh.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( mix( vec3( 1.0 ), diffuse, texture2D( tintMap, vUv ).r ), opacity );'); }; mat.customProgramCacheKey = () => 'tintEyes'; } // 마을 사람 물들이기는 몸에만(눈·코는 원래 색). 대표 캐릭터는 물들이지 않아 원래 털색 그대로
     let mesh, bones = null;
     if (src.rig) { mesh = new W3.SkinnedMesh(src.hi, mat); bones = [new W3.Bone()]; const inv = [new W3.Matrix4()];
       for (let i = 1; i < src.rig.pivots.length; i++) { const q = src.rig.pivots[i], b = new W3.Bone(); b.position.set(q[0], q[1], q[2]); b.userData.y0 = q[1]; bones[0].add(b); bones.push(b); inv.push(new W3.Matrix4().makeTranslation(-q[0], -q[1], -q[2])); }
