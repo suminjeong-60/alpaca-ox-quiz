@@ -3,6 +3,7 @@
 // 그림은 새로 만들지 않아요(jeong 12-27). 지금 있는 모델·배경과 도형으로 만들고, 그림이 오면 ART 만 바꿔요.
 (() => {
 'use strict';
+window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
 const VER = '12-27-1';
@@ -106,6 +107,7 @@ const artOr = (slot, h, fb) => slot ? artObj(slot, h) : fb();
 const models = {};
 function loadGlb(url) {
   return new Promise(res => {
+    setTimeout(() => res(null), 15000);
     if (!W3.GLTFLoader) return res(null);
     try { new W3.GLTFLoader().load(ROOT + url, g => res(g.scene), undefined, () => res(null)); } catch (e) { res(null); }
   });
@@ -570,5 +572,5 @@ async function boot() {
   if (S.party.length === 3 && S.party.every(k => SP[k])) await start(); else pickScreen();
 }
 window.__rpg = { ART, PICK, shopTalk, boardTalk, sellAll, get S() { return S; }, me, world, cave, step, act, talk, swapTo, get mode() { return mode; }, get paused() { return paused; }, set paused(v) { paused = v; }, N, QUESTS, chiefTalk, caveEnter, closeModal, keys, joy, CHIEF, GATE };
-boot();
+boot().catch(e => { const L = $('load'); L.classList.remove('hide'); L.textContent = '불러오다 멈췄어요: ' + (e && e.message || e); });
 })();
