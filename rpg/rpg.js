@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '12-28-12'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '12-28-13'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -628,8 +628,8 @@ function crateShape() { // 길막이: 네온 화물 상자(남보라 몸 + 민�
   q.userData.slide = 1; return q;
 }
 function buildDome(g) { // 스핑크스 방 입구(사이버): 둥근 미래형 건물, 네온 테두리 아치 문, 양옆 작은 스핑크스 석상과 화분. 문은 상자를 다 밀면 위로 열려요
-  const dome = mesh(new W3.SphereGeometry(9, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), LM(0x4c3f91), GATE.x, 0, GATE.z - 4, g); dome.scale.set(1.3, 0.78, 0.8);
-  const mg = modelGate(g, GATE.z + 2.4); // 입구 모델이 있으면 둘레 네온 고리는 문을 가려서 빼요
+  const mg = modelGate(g, GATE.z + 2.4); // 입구 모델이 있으면 둘레 네온 고리는 빼고, 뒤 건물은 작고 옅게 뒤로 물려서 문 안쪽을 뚫고 나오지 않게 해요
+  const dome = mesh(new W3.SphereGeometry(9, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), LM(mg ? 0x9d8fe0 : 0x4c3f91), GATE.x, 0, GATE.z - (mg ? 9.5 : 4), g); if (mg) dome.scale.set(0.95, 0.5, 0.5); else dome.scale.set(1.3, 0.78, 0.8);
   if (!mg) for (const [r, y, c] of [[11.4, 0.3, 0xff8cc6], [10.6, 2.4, 0x63e6be], [8.2, 4.6, 0xff8cc6]]) { const t = mesh(new W3.TorusGeometry(r, 0.12, 8, 48), BM(c), GATE.x, y, GATE.z - 4, g); t.rotation.x = Math.PI / 2; t.scale.set(1, 0.8 * (r === 11.4 ? 1 : 1), 1); }
   const fz = GATE.z + 2.4; if (mg) return; archGate(g, 0x5f3dc4, 0x63e6be, 0xff8cc6, fz);
   for (const sx of [-1, 1]) { const st = new W3.Group(); st.position.set(GATE.x + sx * 4.3, 0, fz + 1.2); mesh(new W3.BoxGeometry(1.3, 0.7, 1.6), LM(0xadb5bd), 0, 0.35, 0, st); mesh(new W3.SphereGeometry(0.45, 12, 10), LM(0xced4da), 0, 1.1, 0.35, st); mesh(new W3.BoxGeometry(0.9, 0.6, 1.2), LM(0xced4da), 0, 0.95, -0.15, st); g.add(st);
@@ -668,7 +668,8 @@ function cityDeco(g, pathLen) { // 타일 바닥(연보라 큰 타일 + 민트 �
   const t = new W3.CanvasTexture(cv); t.wrapS = t.wrapT = W3.RepeatWrapping; t.repeat.set(16, 16); world.sand.material.map = t; world.sand.material.color.set(0xffffff); world.sand.material.needsUpdate = true;
   patOn(world.flats[0], patTex(PAT.cityPlaza, 6, 6)); if (world.flats[1]) patOn(world.flats[1], patTex(PAT.cityPath, 1, Math.round(world.flats[1].geometry.parameters.height / 3)));
   const ang = Math.atan2(GATE.x - CHIEF.x, GATE.z + 4 - CHIEF.z), mx = (CHIEF.x + GATE.x) / 2, mz = (CHIEF.z + GATE.z + 4) / 2;
-  for (const [off, col] of [[-1.6, 0xff6bcb], [1.6, 0x74c0fc]]) { const ln = mesh(new W3.PlaneGeometry(0.22, pathLen), BM(col), mx + Math.cos(ang) * off, 0.02, mz - Math.sin(ang) * off, g); ln.rotation.x = -Math.PI / 2; ln.rotation.z = ang; }
+  if (!REG.ground) for (const [off, col] of [[-1.6, 0xff6bcb], [1.6, 0x74c0fc]]) { const ln = mesh(new W3.PlaneGeometry(0.22, pathLen), BM(col), mx + Math.cos(ang) * off, 0.02, mz - Math.sin(ang) * off, g); ln.rotation.x = -Math.PI / 2; ln.rotation.z = ang; }
+  // 길 그림(REG.ground)이 있으면 위의 예전 네온 직선은 빼요
   const ring = mesh(new W3.RingGeometry(10.6, 11, 48), BM(0x63e6be), -22, 0.02, 0, g); ring.rotation.x = -Math.PI / 2;
   const P = [];
   { const q = new W3.Group(); mesh(new W3.BoxGeometry(0.9, 0.25, 0.9), LM(0xf8f9fa), 0, 0, 0, q); for (const [x, z] of [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55]]) mesh(new W3.CylinderGeometry(0.28, 0.28, 0.04, 12), BM(0x63e6be, 0.7), x, 0.15, z, q); mesh(new W3.BoxGeometry(0.5, 0.4, 0.5), LM(0xffd43b), 0, -0.35, 0, q); q.position.set(-15, 2.6, 4); q.userData.hover = 1; P.push(q); }
@@ -759,8 +760,9 @@ function anchorShape() { // 길막이(바다): 따개비 붙은 둥근 닻돌(�
   q.userData.slide = 1; return q;
 }
 function buildCoral(g) { // 스핑크스 방 입구(바다): 푸른 바위 언덕과 산호, 아치 문(조개 모양 문판), 양옆 스핑크스 석상, 빛나는 해초
-  for (const [x, z, r] of [[0, -6, 8], [-6, -4, 5], [6, -4, 5], [-3, -9, 6], [4, -10, 6]]) { const m = mesh(new W3.SphereGeometry(r, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), LM(0x3b5bdb), GATE.x + x, 0, GATE.z + z, g); m.scale.y = 0.85; }
-  if (modelGate(g, GATE.z + 2.4)) return; archGate(g, 0x4c6ef5, 0x63e6be, 0xff8787, GATE.z + 2.4); const door = world.domeDoor; door.material.color.set(0xffc9c9);
+  const mg = modelGate(g, GATE.z + 2.4); // 입구 모델이 있으면 뒤 바위 언덕은 작고 옅게, 뒤로 물려서 문 안쪽을 뚫고 나오지 않게 해요
+  for (const [x, z, r] of [[0, -6, 8], [-6, -4, 5], [6, -4, 5], [-3, -9, 6], [4, -10, 6]]) { const m = mesh(new W3.SphereGeometry(mg ? r * 0.7 : r, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), LM(mg ? 0x91a7ff : 0x3b5bdb), GATE.x + x, 0, GATE.z + z - (mg ? 6 : 0), g); m.scale.y = mg ? 0.7 : 0.85; }
+  if (mg) return; archGate(g, 0x4c6ef5, 0x63e6be, 0xff8787, GATE.z + 2.4); const door = world.domeDoor; door.material.color.set(0xffc9c9);
   for (let k = 0; k < 7; k++) { const r = mesh(new W3.TorusGeometry(0.35 + k * 0.28, 0.03, 4, 16, Math.PI), BM(0xff8787), 0, 0.05, 0.01, door); }
   for (const sx of [-1, 1]) { const s2 = new W3.Group(); s2.position.set(GATE.x + sx * 4.6, 0, GATE.z + 3.8); mesh(new W3.BoxGeometry(1.3, 0.7, 1.6), LM(0xadb5bd), 0, 0.35, 0, s2); mesh(new W3.SphereGeometry(0.45, 12, 10), LM(0xced4da), 0, 1.1, 0.35, s2); mesh(new W3.BoxGeometry(0.9, 0.6, 1.2), LM(0xced4da), 0, 0.95, -0.15, s2); g.add(s2); const kp = kelp(); kp.position.set(GATE.x + sx * 6.5, 0, GATE.z + 3.6); g.add(kp); }
 }
