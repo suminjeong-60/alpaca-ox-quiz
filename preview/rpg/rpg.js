@@ -22,6 +22,8 @@ const ART = {
   shop: null,
   board: null,
   pickup: { fan: null, conch: null, star: null, pearl: null },
+  // 바닥 그림 4장(jeong이 아스트라로 뽑아 줄 이어 붙는 그림). 파일을 rpg/art/에 넣고 이름을 적으면 모래밭·길·풀밭·물가가 부드럽게 섞여요. 하나도 없으면 지금처럼 색으로
+  ground: { sand: null, path: null, grass: null, wet: null }, // 예: 'rpg/art/ground-sand.jpg'
 };
 
 // ---------- 캐릭터와 상성 ----------
@@ -32,6 +34,15 @@ const SP = {
   bird: ['뱁새', '🐦', '날쌤'], squirrel: ['다람쥐', '🐿️', '날쌤'],
 };
 const BEATS = { 힘: '단단', 단단: '재주', 재주: '날쌤', 날쌤: '힘' };
+// 캐릭터마다 본게임(퀴즈)의 기술 두 개를 그대로: [기술1 이름, 기술2 이름, 기술1 종류, 기술2 종류]. 시간은 게임 값(기술1 3초마다, 마비·침묵 2초, 점프 1초)
+const SKL = {
+  alpaca: ['뒷발차기', '침뱉기', 'back', 'spit'], camel: ['뒷발차기', '침뱉기', 'back', 'spit'], cat: ['냥냥펀치', '하악질', 'front', 'hiss'],
+  bichon: ['오줌싸기', '짖기', 'pee', 'bark'], bird: ['날개치기', '부리쪼기', 'wings', 'peck'], lizard: ['올라타기', '낼름', 'ride', 'lick'],
+  mole: ['땅속으로', '나오기', 'burrow', 'emerge'], penguin: ['박치기', '눈사람', 'front', 'snowman'], fox: ['꼬리치기', '유혹하기', 'front', 'lure'],
+  wolf: ['물어뜯기', '공포', 'front', 'fear'], rabbit: ['앞발차기', '박치기', 'front', 'bonk'], kangaroo: ['꼬리 발차기', '더블펀치', 'front2', 'punch'],
+  snake: ['올라타기', '맹독감염', 'ride', 'poison'], turtle: ['박치기', '등껍질 숨기', 'front', 'shell'], squirrel: ['점프 박치기', '귀여운 춤', 'hop', 'dance'],
+};
+const SK_T = { kick: 3, cc: 3, ban: 2, jump: 1, ride: 3, rideCd: 5, under: 3, shell: 3, shellCd: 1.5, poison: 5, snow: 10, pee: 12 };
 const MH = { alpaca: 1.35, camel: 1.5, kangaroo: 1.4, turtle: 1.0, mole: 1.0, lizard: 0.95, snake: 1.1 };
 const HEARTS = 5, HPM = HEARTS * 20; // 체력은 숫자로(하트 1개 = 20). 꽃게 체력 = clawHp × 20
 
@@ -180,9 +191,14 @@ function popNum(x, y, z, n, kind) {
   const sp = new W3.Sprite(new W3.SpriteMaterial({ map: new W3.CanvasTexture(cv), depthTest: false, transparent: true })); sp.renderOrder = 999;
   const k = big ? 0.78 : 0.56; sp.scale.set(k * 2, k, 1); sp.position.set(x + (Math.random() - 0.5) * 0.5, y, z); scene.add(sp); pops.push({ sp, t: 0, k, y });
 }
+function popWord(x, y, z, t) { // 기술 이름을 머리 위에 잠깐(본게임의 말풍선처럼)
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const c = cv.getContext('2d'); if (!c || !c.strokeText || !scene) return;
+  c.font = '900 34px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 8; c.strokeStyle = '#2b2540'; c.strokeText(t, 128, 34); c.fillStyle = '#ffffff'; c.fillText(t, 128, 34);
+  const sp = new W3.Sprite(new W3.SpriteMaterial({ map: new W3.CanvasTexture(cv), depthTest: false, transparent: true })); sp.renderOrder = 999; sp.scale.set(2.2, 0.55, 1); sp.position.set(x, y, z); scene.add(sp); pops.push({ sp, t: 0.1, k: 0.55, y, w: 4 });
+}
 function popStep(dt) {
   for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.t += dt; const u = p.t;
-    p.sp.position.y = p.y + 1.3 * (1 - Math.pow(1 - Math.min(1, u / 0.8), 2)); const b = u < 0.12 ? 1.35 - u * 2.9 : 1; p.sp.scale.set(p.k * 2 * b, p.k * b, 1);
+    p.sp.position.y = p.y + (p.w ? 0.4 : 1.3) * (1 - Math.pow(1 - Math.min(1, u / 0.8), 2)); const b = u < 0.12 ? 1.35 - u * 2.9 : 1; p.sp.scale.set(p.k * (p.w || 2) * b, p.k * b, 1);
     p.sp.material.opacity = u < 0.6 ? 1 : Math.max(0, 1 - (u - 0.6) / 0.35);
     if (u > 0.95) { scene.remove(p.sp); p.sp.material.map.dispose(); p.sp.material.dispose(); pops.splice(i, 1); } }
 }
@@ -193,6 +209,13 @@ function hpBar(w) {
     c.clearRect(0, 0, 128, 20); c.fillStyle = '#2b2540'; c.fillRect(0, 0, 128, 20); c.fillStyle = '#ffffff33'; c.fillRect(3, 3, 122, 14);
     c.fillStyle = col || (f > 0.5 ? '#51cf66' : f > 0.25 ? '#fcc419' : '#ff6b6b'); c.fillRect(3, 3, Math.round(122 * f), 14); c.fillStyle = '#ffffff55'; c.fillRect(3, 3, Math.round(122 * f), 5); tx.needsUpdate = true; };
   return sp;
+}
+function badge(c) { // 꽃게 머리 위 상태: 마비·침묵·느림·독·유혹
+  const k = c.lure > 0 ? '유혹' : c.stun > 0 ? (c.fear > 0 ? '공포' : '마비') : c.poi > 0 ? '독' : c.sil > 0 ? '침묵' : c.slow > 0 ? '느림' : '';
+  if (!c.bd) { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 48; const g = cv.getContext('2d'); if (!g || !g.fillText) return; const sp = new W3.Sprite(new W3.SpriteMaterial({ map: new W3.CanvasTexture(cv), depthTest: false, transparent: true })); sp.renderOrder = 998; sp.scale.set(1.0, 0.375, 1); c.bd = { sp, g, cv, k: '' }; world.group.add(sp); }
+  const B = c.bd; B.sp.visible = !!k && !c.dead; if (!k) return; B.sp.position.set(c.x, 1.85, c.z); if (B.k === k) return; B.k = k;
+  const col = { 마비: '#fab005', 공포: '#7048e8', 침묵: '#868e96', 느림: '#4dabf7', 독: '#9c36b5', 유혹: '#f06595' }[k], g = B.g; g.clearRect(0, 0, 128, 48); g.fillStyle = col; g.beginPath(); if (g.roundRect) g.roundRect(4, 4, 120, 40, 18); else g.rect(4, 4, 120, 40); g.fill();
+  g.font = '900 26px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(k, 64, 25); B.sp.material.map.needsUpdate = true;
 }
 const myTop = () => (MH[curK()] || 1.2) * (mode === 'cave' ? (cave.big || 1) : 1) + 0.55;
 
@@ -210,8 +233,28 @@ function fadeStep(dt) {
     o.traverse(m => { if (!m.isMesh) return; for (const x of [].concat(m.material)) { x.transparent = v < 1; x.opacity = v; x.depthWrite = v >= 1; } }); }
 }
 
+// 바닥 섞기: 그림 4장을 한 장의 큰 바닥 그림(2048칸)으로 합쳐요. 모래가 바탕, 마을 광장과 동굴 길은 돌길, 언덕·나무 둘레와 섬 가장자리는 풀밭, 바다 쪽은 젖은 모래. 경계는 부드러운 붓 자국처럼 섞어요
+function groundArt(mesh) {
+  const G = ART.ground || {}; if (!G.sand) return; const names = ['sand', 'path', 'grass', 'wet'].filter(k => G[k]);
+  Promise.all(names.map(k => new Promise(ok => new W3.ImageLoader().load(ROOT + G[k] + '?v=' + VER, im => ok([k, im]), undefined, () => ok([k, null]))))).then(list => {
+    const IM = {}; for (const [k, im] of list) if (im) IM[k] = im; if (!IM.sand) return;
+    const SZ = 2048, W0 = -(R + 6), SPAN = (R + 6) * 2, px = x => (x - W0) / SPAN * SZ, cv = document.createElement('canvas'); cv.width = cv.height = SZ; const c = cv.getContext('2d'); if (!c || !c.createPattern) return;
+    const TILE = 6, tilePx = TILE / SPAN * SZ, pat = im => { const t = document.createElement('canvas'); t.width = t.height = Math.round(tilePx); t.getContext('2d').drawImage(im, 0, 0, t.width, t.height); return c.createPattern(t, 'repeat'); };
+    c.fillStyle = pat(IM.sand); c.fillRect(0, 0, SZ, SZ);
+    const layer = (im, paint) => { if (!im) return; const L = document.createElement('canvas'); L.width = L.height = SZ; const l = L.getContext('2d'); l.fillStyle = l.createPattern((() => { const t = document.createElement('canvas'); t.width = t.height = Math.round(tilePx); t.getContext('2d').drawImage(im, 0, 0, t.width, t.height); return t; })(), 'repeat'); l.fillRect(0, 0, SZ, SZ);
+      const M = document.createElement('canvas'); M.width = M.height = SZ; const m = M.getContext('2d'); paint(m); l.globalCompositeOperation = 'destination-in'; l.drawImage(M, 0, 0); c.drawImage(L, 0, 0); };
+    const blob = (m, x, z, r, a) => { const g2 = m.createRadialGradient(px(x), px(z), 0, px(x), px(z), r / SPAN * SZ); g2.addColorStop(0, `rgba(0,0,0,${a || 1})`); g2.addColorStop(0.6, `rgba(0,0,0,${(a || 1) * 0.85})`); g2.addColorStop(1, 'rgba(0,0,0,0)'); m.fillStyle = g2; m.beginPath(); m.arc(px(x), px(z), r / SPAN * SZ, 0, Math.PI * 2); m.fill(); };
+    layer(IM.grass, m => { for (const o of world.fade) blob(m, o.position.x, o.position.z, 6 + (o.scale.x || 1) * 2, 0.9); for (let a = 0; a < Math.PI * 2; a += 0.12) blob(m, Math.sin(a) * (R + 2), Math.cos(a) * (R + 2), 7, 0.8); });
+    layer(IM.wet, m => { const g2 = m.createLinearGradient(0, px(27), 0, px(34)); g2.addColorStop(0, 'rgba(0,0,0,0)'); g2.addColorStop(1, 'rgba(0,0,0,1)'); m.fillStyle = g2; m.fillRect(0, px(27), SZ, SZ); });
+    layer(IM.path, m => { blob(m, CHIEF.x, CHIEF.z - 1, 11, 1); const A = { x: CHIEF.x, z: CHIEF.z }, B = { x: GATE.x, z: GATE.z + 5 }, n = 40; for (let i = 0; i <= n; i++) { const u = i / n; blob(m, A.x + (B.x - A.x) * u + Math.sin(u * 9) * 0.6, A.z + (B.z - A.z) * u, 2.6, 1); } blob(m, GATE.x, GATE.z + 5, 4.5, 1); });
+    const t = new W3.CanvasTexture(cv); t.encoding = W3.sRGBEncoding; t.anisotropy = 4;
+    const geo = mesh.geometry, pos = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - W0) / SPAN, 1 - (-pos.getY(i) - W0) / SPAN); uv.needsUpdate = true;
+    mesh.material.map = t; mesh.material.color.set(0xffffff); mesh.material.needsUpdate = true; world.groundOn = true; for (const f of world.flats) f.visible = false;
+  });
+}
+
 // ---------- 세계(햇살 해변) ----------
-const world = { fade: [], group: null, claws: [], shells: [], boulder: null, chief: null, gate: null, deco: [] };
+const world = { flats: [], fade: [], pee: [], snow: [], group: null, claws: [], shells: [], boulder: null, chief: null, gate: null, deco: [] };
 const R = 42;
 // 카메라가 늘 북쪽(-z)을 보니 마을·동굴은 플레이어보다 북쪽에 두어야 잘 보여요
 const CHIEF = { x: -22, z: 2 }, SHOP = { x: -24.3, z: -2 }, BOARD = { x: -19.5, z: -1.5 }, GATE = { x: 0, z: -36 }, BOULDER0 = { x: 0, z: -32 };
@@ -220,7 +263,7 @@ function buildField(clawModel, bushModel, treeModel, hillModels) {
   const g = new W3.Group(); world.group = g; scene.add(g);
   scene.background = tex(ART.field) || new W3.Color(0x9fdcff);
   const sand = new W3.Mesh(new W3.CircleGeometry(R + 6, 48), new W3.MeshLambertMaterial({ color: 0xe2bf7e }));
-  sand.rotation.x = -Math.PI / 2; g.add(sand);
+  sand.rotation.x = -Math.PI / 2; g.add(sand); world.sand = sand; groundArt(sand);
   const sea = new W3.Mesh(new W3.PlaneGeometry(300, 120), new W3.MeshLambertMaterial({ color: 0x4dabf7, transparent: true, opacity: 0.92 }));
   sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0.02, 92); g.add(sea); world.sea = sea;
   const wet = new W3.Mesh(new W3.PlaneGeometry(300, 6), new W3.MeshLambertMaterial({ color: 0xc9a466 }));
@@ -250,7 +293,7 @@ function buildField(clawModel, bushModel, treeModel, hillModels) {
   const boulder = BOM ? BOM.g : artOr(ART.boulder, 3.6, () => { const q = new W3.Group(), m = new W3.Mesh(new W3.DodecahedronGeometry(2, 1), new W3.MeshLambertMaterial({ color: 0x868e96, flatShading: true })); m.position.y = 1.8; q.add(m); return q; });
   boulder.position.set(BOULDER0.x + Math.min(3, S.boulder) * 1.2, 0, BOULDER0.z); g.add(boulder); world.boulder = boulder;
   // 바닥 색: 마을 광장(밝은 모래), 마을→동굴 길, 바다 쪽 젖은 모래와 파도 거품
-  const flat = (geo, c, x, z, y, rot) => { const m = new W3.Mesh(geo, new W3.MeshLambertMaterial({ color: c })); m.rotation.x = -Math.PI / 2; if (rot) m.rotation.z = rot; m.position.set(x, y || 0.01, z); g.add(m); return m; };
+  const flat = (geo, c, x, z, y, rot) => { const m = new W3.Mesh(geo, new W3.MeshLambertMaterial({ color: c })); m.rotation.x = -Math.PI / 2; if (rot) m.rotation.z = rot; m.position.set(x, y || 0.01, z); g.add(m); world.flats.push(m); if (world.groundOn) m.visible = false; return m; };
   flat(new W3.CircleGeometry(11, 32), 0xebcf98, -22, 0);
   const pathLen = Math.hypot(GATE.x - CHIEF.x, GATE.z + 4 - CHIEF.z); flat(new W3.PlaneGeometry(3, pathLen), 0xecd09a, (CHIEF.x + GATE.x) / 2, (CHIEF.z + GATE.z + 4) / 2, 0.012, Math.atan2(GATE.x - CHIEF.x, GATE.z + 4 - CHIEF.z));
   flat(new W3.PlaneGeometry(300, 0.6), 0xffffff, 0, 34.6, 0.03);
@@ -337,10 +380,16 @@ function faint(why) {
   if (nx >= 0) { swapTo(nx, true); return true; }
   return false;
 }
+// 모두 쓰러지면(12-28 jeong): 코인 100으로 부활, 또는 퀴즈게임 1·2·3등 보상인 리셋물약 1개로 부활. 둘 다 없으면 퀴즈게임에서 물약을 받아 와요(진행은 저장돼 있어요)
+const POT_KEY = 'aoxPotion.v1', REV_COIN = 100, potN = () => { try { return Math.max(0, +localStorage.getItem(POT_KEY) || 0); } catch (e) { return 0; } }, potUse = () => { const n = potN(); if (n < 1) return false; try { localStorage.setItem(POT_KEY, String(n - 1)); } catch (e) { return false; } return true; };
+function revive(how) { heal(); me.act = 0; buildMe(); hud(); party(); S.down = 0; save(); for (const c of world.claws) if (!c.dead && Math.hypot(c.x - me.x, c.z - me.z) < 4) { const L = Math.hypot(c.x - me.x, c.z - me.z) || 1; c.kb = { x: (c.x - me.x) / L * 3, z: (c.z - me.z) / L * 3, t: 0.25 }; cc(c, 'stun', 1.5); } me.hurt = 1.5; toast(how + ' 3마리 모두 기운을 차렸어요!', 2); }
 function allDown() {
-  let lost = 0; for (const k in S.bag) { const l = Math.floor(S.bag[k] / 2); S.bag[k] -= l; lost += l; } save();
-  toast('모두 기절해서 마을로 돌아왔어요' + (lost ? '. 주운 물건 ' + lost + '개를 잃었어요' : ''), 2.6);
-  heal(); me.act = 0; me.x = CHIEF.x; me.z = CHIEF.z + 4; buildMe(); hud(); party();
+  S.down = 1; save(); const pots = potN(), btns = [];
+  if (S.coins >= REV_COIN) btns.push(['🪙 ' + REV_COIN + '코인으로 부활', () => { S.coins -= REV_COIN; save(); revive('코인으로'); }, 'go']);
+  if (pots > 0) btns.push(['🧪 리셋물약으로 부활', () => { if (potUse()) revive('리셋물약으로'); else allDown(); }, 'go']);
+  if (!btns.length) btns.push(['퀴즈게임에서 물약 받기', () => { location.href = '../'; }, 'go']);
+  modal('😵 모두 쓰러졌어요', `<p>코인 ${REV_COIN}개나 리셋물약 1개로 그 자리에서 다시 일어날 수 있어요.</p><p>지금 🪙 ${S.coins.toLocaleString()}개 · 🧪 ${pots}개</p>${btns[0][0].startsWith('퀴즈') ? '<p>둘 다 없어요. 퀴즈게임에서 1·2·3등을 하면 리셋물약을 받아요. 진행은 저장돼 있어서 받아 오면 이어서 해요.</p>' : ''}`, btns);
+  const B = $('tkBtns'); if (B) B.dataset.lock = '1';
 }
 
 // ---------- 입력 ----------
@@ -349,8 +398,9 @@ const keys = {};
 const joy = { x: 0, z: 0, id: null };
 addEventListener('keydown', e => {
   keys[e.code] = 1;
-  if (e.code === 'Space') { act('A'); e.preventDefault(); }
-  if (e.code === 'KeyJ') act('B');
+  if (e.code === 'Space') { act('J'); e.preventDefault(); } // 본게임과 같게: 스페이스 점프, Q 기술1, W 기술2(J도 기술2)
+  if (e.code === 'KeyQ') act('A');
+  if (e.code === 'KeyW' || e.code === 'KeyJ') act('B');
   if (e.code === 'KeyE' || e.code === 'Enter') act('T');
   if (e.code === 'Digit1') swapTo(0); if (e.code === 'Digit2') swapTo(1); if (e.code === 'Digit3') swapTo(2);
 });
@@ -373,7 +423,7 @@ function setupTouch() {
   $('quest').addEventListener('click', e => { const r = e.target.closest && e.target.closest('.qrow'); if (r) questDetail(r.dataset.k); else if ($('quest').classList.contains('fold')) $('qFold').click(); else questDetail('main'); });
   $('bA').addEventListener('pointerdown', e => { e.preventDefault(); act('A'); });
   $('bB').addEventListener('pointerdown', e => { e.preventDefault(); act('B'); });
-  $('bT').addEventListener('pointerdown', e => { e.preventDefault(); act('T'); });
+  $('bJ').addEventListener('pointerdown', e => { e.preventDefault(); act('J'); });
 }
 
 // ---------- 기술 ----------
@@ -387,29 +437,79 @@ function act(k) {
   if (paused) return;
   if (k === 'T') { talk(); return; }
   if (mode === 'cave') return;
-  if (k === 'A') {
-    if (me.aCd > 0) return; me.aCd = N.aCd; me.lunge = 0.2;
-    const bo = world.boulder;
-    if (S.boulder < 3 && Math.hypot(bo.position.x - me.x, bo.position.z - me.z) < 3.2) {
-      if (curT() !== '힘') { toast('이 바위는 힘 캐릭터만 밀 수 있어요(알파카·낙타·캥거루·토끼)', 2); return; }
-      S.boulder++; save(); toast(S.boulder < 3 ? '쿵! 바위가 조금 밀렸어요 (' + S.boulder + '/3)' : '바위가 굴러가서 동굴 입구가 열렸어요!', 1.8); questTick(); return;
-    }
-    let hit = 0;
-    for (const c of world.claws) {
-      if (c.dead || !inFront(c.x, c.z, 2.2, 0.9)) continue;
-      const x2 = BEATS[curT()] === '단단', dmg = (20 + (Math.random() * 5 | 0)) * (x2 ? 2 : 1); c.hp -= dmg; c.flash = 0.25; hit++; c.shown = 4; popNum(c.x, 1.5, c.z, dmg, x2 ? 'big' : 'hit');
-      const L = Math.hypot(c.x - me.x, c.z - me.z) || 1; c.kb = { x: (c.x - me.x) / L * 2.2, z: (c.z - me.z) / L * 2.2, t: 0.25 };
-      if (c.hp <= 0) clawDown(c); else if (x2) toast('효과가 굉장했어요! ×2', 0.9);
-    }
-    if (!hit) beep();
-  }
-  if (k === 'B') {
-    if (me.bCd > 0) return; me.bCd = N.bCd;
-    const all = curT() === '재주', t = N.stunT * (all ? 1.5 : 1); let n = 0;
-    for (const c of world.claws) { if (c.dead) continue; if (all ? Math.hypot(c.x - me.x, c.z - me.z) < 4 : inFront(c.x, c.z, 3.5, 0.7)) { c.stun = t; n++; } }
-    toast(n ? n + '마리를 ' + t + '초 묶었어요' : '묶을 꽃게가 없어요', 1);
-  }
+  if (k === 'J') return jump();
+  if (k === 'A') return skillA();
+  if (k === 'B') return skillB();
 }
+// ---------- 기술(본게임 그대로)·점프 ----------
+const airborne = () => !!me.jump && (me.jump.y || 0) > 0.25, safe = () => airborne() || me.under > 0 || me.shell > 0 || me.rideT > 0; // 점프 중·땅속·등껍질·올라탄 동안은 꽃게에게 안 맞아요
+const fwd = () => [Math.sin(me.ry), Math.cos(me.ry)];
+function inDir(c, dx, dz, range, arc) { const x = c.x - me.x, z = c.z - me.z, d = Math.hypot(x, z); if (d > range) return false; if (d < 0.5) return true; return (x * dx + z * dz) / d > Math.cos(arc); }
+const liveC = () => world.claws.filter(c => !c.dead);
+const busy = () => me.under > 0 || me.shell > 0 || me.rideT > 0;
+function hitC(c, mul, push, dir) { // 꽃게 때리기: 데미지(상성 2배) + 밀기
+  const x2 = BEATS[curT()] === '단단', dmg = Math.round((20 + (Math.random() * 5 | 0)) * (mul || 1)) * (x2 ? 2 : 1); c.hp -= dmg; c.flash = 0.25; c.shown = 4; popNum(c.x, 1.5, c.z, dmg, x2 ? 'big' : 'hit');
+  if (push) { let [dx, dz] = dir || [c.x - me.x, c.z - me.z]; const L = Math.hypot(dx, dz) || 1; c.kb = { x: dx / L * push, z: dz / L * push, t: 0.25 }; }
+  if (c.hp <= 0) clawDown(c); else if (x2 && !hitC.told) { hitC.told = 1; setTimeout(() => { hitC.told = 0; }, 1500); toast('효과가 굉장했어요! ×2', 0.9); } return 1;
+}
+function cc(c, kind, t) { if (kind === 'stun') c.stun = Math.max(c.stun || 0, t); else if (kind === 'sil') c.sil = Math.max(c.sil || 0, t); else if (kind === 'slow') c.slow = Math.max(c.slow || 0, t); else if (kind === 'poi') { c.poi = Math.max(c.poi || 0, t); } else if (kind === 'lure') c.lure = Math.max(c.lure || 0, t); c.shown = Math.max(c.shown || 0, t); }
+function say(t) { popWord(me.x, myTop() + 0.3, me.z, t); }
+function boulderPush() {
+  const bo = world.boulder; if (S.boulder >= 3 || Math.hypot(bo.position.x - me.x, bo.position.z - me.z) >= 3.2) return false;
+  if (curT() !== '힘') { toast('이 바위는 힘 캐릭터만 밀 수 있어요(알파카·낙타·캥거루·토끼)', 2); return true; }
+  S.boulder++; save(); toast(S.boulder < 3 ? '쿵! 바위가 조금 밀렸어요 (' + S.boulder + '/3)' : '바위가 비켜나서 동굴 입구가 열렸어요!', 1.8); questTick(); return true;
+}
+function skillA() {
+  if (mode === 'cave' || paused) return; const k = curK(), K = SKL[k]; if (!K) return;
+  if (K[2] === 'burrow' && me.under > 0) return emerge();
+  if (me.aCd > 0 || me.shell > 0 || me.under > 0) return; me.lunge = 0.2;
+  if (boulderPush()) { me.aCd = 0.8; return; }
+  const [fx, fz] = fwd(); let n = 0; me.aCd = SK_T.kick;
+  if (K[2] === 'back') { say(K[0]); for (const c of liveC()) if (inDir(c, -fx, -fz, 2.6, 0.9)) n += hitC(c, 1, 3.4, [-fx, -fz]); me.lunge = 0; }
+  else if (K[2] === 'front' || K[2] === 'front2') { say(K[0]); for (const c of liveC()) if (inDir(c, fx, fz, 2.3, 0.8)) n += hitC(c, 1, K[2] === 'front2' ? 3.4 : 2.2, [fx, fz]); }
+  else if (K[2] === 'wings') { say(K[0]); for (const [sx, sz] of [[fz, -fx], [-fz, fx]]) for (const c of liveC()) if (inDir(c, sx, sz, 2.3, 0.8)) n += hitC(c, 1, 2.2, [sx, sz]); }
+  else if (K[2] === 'hop') { say(K[0]); jump(true); for (const c of liveC()) if (inDir(c, fx, fz, 2.4, 0.8)) { n += hitC(c, 1, 2.2, [fx, fz]); cc(c, 'sil', SK_T.ban); } }
+  else if (K[2] === 'pee') { say(K[0]); const x = me.x - fx * 1.2, z = me.z - fz * 1.2; addPuddle(x, z); n = 1; }
+  else if (K[2] === 'ride') { const c = liveC().filter(c => inDir(c, fx, fz, 2.8, 0.9)).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
+    if (c) { say(K[0]); me.rideC = c; me.rideT = SK_T.ride; cc(c, 'stun', SK_T.ride); hitC(c, 1, 0); me.aCd = SK_T.ride + SK_T.rideCd; n = 1; } else { me.aCd = 0.5; toast('앞에 올라탈 꽃게가 없어요', 1); } }
+  else if (K[2] === 'burrow') { say(K[0]); me.under = SK_T.under; n = 1; }
+  if (!n) beep();
+}
+function emerge() { me.under = 0; me.aCd = SK_T.kick; say('뿅!'); for (const c of liveC()) if (Math.hypot(c.x - me.x, c.z - me.z) < 1.8) { hitC(c, 1, 3.4); cc(c, 'stun', 1); } }
+function skillB() {
+  if (mode === 'cave' || paused) return; const k = curK(), K = SKL[k]; if (!K) return;
+  if (K[3] === 'emerge') { if (me.under > 0) emerge(); return; }
+  if (me.bCd > 0 || me.shell > 0 || me.under > 0) return; const [fx, fz] = fwd(); let n = 0; me.bCd = SK_T.cc; say(K[1]);
+  const front = (r, a) => liveC().filter(c => inDir(c, fx, fz, r, a)), ring = r => liveC().filter(c => Math.hypot(c.x - me.x, c.z - me.z) < r);
+  if (K[3] === 'spit') for (const c of front(3.4, 0.35)) { cc(c, 'sil', SK_T.ban); n++; }
+  else if (K[3] === 'hiss') for (const c of ring(2.4)) { cc(c, 'sil', SK_T.ban); n++; }
+  else if (K[3] === 'bark') for (const c of front(3.6, 0.7)) { cc(c, 'sil', SK_T.ban); n++; }
+  else if (K[3] === 'peck') for (const c of front(1.9, 0.7)) { hitC(c, 0.4, 0); hitC(c, 0.4, 0); cc(c, 'sil', SK_T.ban); n++; }
+  else if (K[3] === 'lick') for (const c of front(2.2, 0.6)) { cc(c, 'sil', SK_T.ban); cc(c, 'slow', SK_T.ban); n++; }
+  else if (K[3] === 'bonk') for (const c of front(1.9, 0.7)) { cc(c, 'sil', SK_T.ban); n++; }
+  else if (K[3] === 'fear') for (const c of front(3.6, 0.7)) { cc(c, 'stun', SK_T.ban); c.fear = SK_T.ban; n++; }
+  else if (K[3] === 'punch') for (const c of front(1.9, 0.7)) { hitC(c, 0.5, 0); hitC(c, 0.5, 0); cc(c, 'stun', SK_T.ban); n++; }
+  else if (K[3] === 'poison') for (const c of front(1.9, 0.7)) { cc(c, 'poi', SK_T.poison); n++; }
+  else if (K[3] === 'dance') for (const c of ring(2.4)) { cc(c, 'stun', SK_T.ban); cc(c, 'sil', SK_T.ban); n++; }
+  else if (K[3] === 'lure') { const c = front(3, 0.5)[0]; if (c) { cc(c, 'lure', SK_T.ban); cc(c, 'sil', SK_T.ban); n = 1; } }
+  else if (K[3] === 'snowman') { addSnowman(me.x + fx * 1.6, me.z + fz * 1.6); n = 1; }
+  else if (K[3] === 'shell') { me.shell = SK_T.shell; me.bCd = SK_T.shell + SK_T.shellCd; n = 1; }
+  if (!n) beep();
+}
+function jump(free) {
+  if (mode === 'cave' || paused || me.under > 0 || me.shell > 0) return;
+  if (me.jump) { if (curK() === 'bird' && !me.jump.two && !free) { me.jump.two = 1; me.jump.t = 0; me.jump.y0 = me.jump.y || 0; say('파닥!'); } return; } // 뱁새는 2단 점프
+  if (!free && me.jCd > 0) return; if (me.rideT > 0) { me.rideT = 0; me.rideC = null; }
+  me.jump = { t: 0, d: 0.45, h: 0.9, y: 0, y0: 0 }; if (!free) me.jCd = SK_T.jump;
+}
+function addPuddle(x, z) { const m = new W3.Mesh(new W3.CircleGeometry(0.75, 18), new W3.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.75 })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.03, z); world.group.add(m); world.pee.push({ x, z, t: SK_T.pee, m }); if (world.pee.length > 3) { const o = world.pee.shift(); world.group.remove(o.m); } }
+function addSnowman(x, z) {
+  const g = new W3.Group(), wm = new W3.MeshLambertMaterial({ color: 0xffffff }), b1 = new W3.Mesh(new W3.SphereGeometry(0.55, 14, 10), wm), b2 = new W3.Mesh(new W3.SphereGeometry(0.38, 14, 10), wm);
+  b1.position.y = 0.5; b2.position.y = 1.15; g.add(b1, b2); const ey = new W3.MeshBasicMaterial({ color: 0x222222 }); for (const sx of [-0.12, 0.12]) { const e = new W3.Mesh(new W3.SphereGeometry(0.05, 8, 6), ey); e.position.set(sx, 1.22, 0.34); g.add(e); }
+  const nose = new W3.Mesh(new W3.ConeGeometry(0.06, 0.3, 8), new W3.MeshLambertMaterial({ color: 0xff922b })); nose.rotation.x = Math.PI / 2; nose.position.set(0, 1.14, 0.45); g.add(nose);
+  g.position.set(x, 0, z); g.rotation.y = me.ry; world.group.add(g); world.snow.push({ x, z, t: SK_T.snow, m: g }); if (world.snow.length > 2) { const o = world.snow.shift(); world.group.remove(o.m); }
+}
+
 function clawDown(c) {
   c.dead = N.clawRespawn; c.m.visible = false;
   const got = addCoin(Math.round(rnd(N.clawCoin[0], N.clawCoin[1])), true);
@@ -424,10 +524,10 @@ function beep() { try { beepCtx = beepCtx || new (window.AudioContext || window.
 function near(p, r) { return Math.hypot(p.x - me.x, p.z - me.z) < r; }
 function talk() {
   if (mode === 'cave') return;
-  if (near(CHIEF, 3.5)) return chiefTalk();
-  if (near(SHOP, 4)) return shopTalk();
-  if (near(BOARD, 3.5)) return boardTalk();
-  if (near(GATE, 4.5)) { if (S.boulder >= 3) return caveAsk(); toast('큰 바위가 입구를 막고 있어요', 1.4); return; }
+  if (near(CHIEF, 3.5)) { npcIn.chief = 1; return chiefTalk(); } // 직접 말 걸었으면 자동 말걸기가 또 뜨지 않게
+  if (near(SHOP, 4)) { npcIn.shop = 1; return shopTalk(); }
+  if (near(BOARD, 3.5)) { npcIn.board = 1; return boardTalk(); }
+  if (near(GATE, 4.5)) { npcIn.gate = 1; if (S.boulder >= 3) return caveAsk(); toast('큰 바위가 입구를 막고 있어요', 1.4); return; }
   toast('가까이에 말 걸 사람이 없어요', 1);
 }
 function modal(h, body, btns) {
@@ -490,7 +590,7 @@ function questDetail(k) {
   tutEv('quest');
   const P = (w, wh, rw) => `<p><b>할 일</b> ${w}</p><p><b>어디로</b> ${wh} <small>(미니맵의 ★)</small></p><p><b>보상</b> ${rw}</p>`;
   if (k === 'bd' && S.bd.cur) { const c = S.bd.cur, dn = S.bd.n >= c.need; return modal('📋 ' + c.t, P(dn ? '다 했어요! 의뢰판에 알려 주세요' : c.t + ' (' + Math.min(S.bd.n, c.need) + '/' + c.need + ')', dn ? '마을 의뢰판' : '모래밭 어디서나', '🪙 ' + N.boardReward), [['닫기', null, 'go']]); }
-  if (S.qi >= 3) return modal('🏛️ 스핑크스 동굴', P('동굴 안 스핑크스의 문제 ' + N.caveNeed + '개를 맞혀요. 답이 O면 파란 칸, X면 빨간 칸에 서요. 3번 틀리면 실패예요.', '북쪽 동굴', S.caveClear ? '🪙 ' + N.caveAgain + ' (한 시간에 한 번)' : '해변 소품 1개 + 🪙 ' + N.caveFirst), [['닫기', null, 'go']]);
+  if (S.qi >= 3) return modal('🏛️ 스핑크스 동굴', P('동굴 안 스핑크스의 문제 ' + N.caveNeed + '개를 맞혀요. 답이 O면 파란 칸, X면 빨간 칸에 서요. 3번 틀리면 실패예요.', '북쪽 동굴', S.caveClear ? '🪙 ' + N.caveAgain + ' (소품은 처음 한 번만)' : '해변 소품 1개 + 🪙 ' + N.caveFirst), [['닫기', null, 'go']]);
   if (!S.qa) return modal('🦙 촌장 알파카', P('촌장 알파카에게 가서 말을 걸면 퀘스트를 받아요', '마을 가운데', '퀘스트마다 코인'), [['닫기', null, 'go']]);
   const q = QUESTS[S.qi], where = ['모래밭 곳곳의 분홍 부채 조개', '모래밭을 돌아다니는 꽃게', '북쪽 동굴 입구 앞 큰 바위'][S.qi];
   modal('📜 ' + q.t, P(q.d + ' ' + qProg(), qDone() ? '마을의 촌장 알파카' : where, '🪙 ' + N.qReward[S.qi]), [['닫기', null, 'go']]);
@@ -505,7 +605,7 @@ function navTarget() { // 꽃게·조개는 가장 가까운 것으로, 다른 �
 const GX0 = -46, GZ0 = -46, GW = 93, GH = 84;
 function navGrid() { // 1칸 격자: 바다·섬 밖, 바위, 동굴 언덕, 나무·언덕·덤불·상점·의뢰판은 막힘
   const g = new Uint8Array(GW * GH), blk = (x, z, r) => { for (let i = Math.floor(x - r - GX0); i <= Math.ceil(x + r - GX0); i++) for (let j = Math.floor(z - r - GZ0); j <= Math.ceil(z + r - GZ0); j++) if (i >= 0 && j >= 0 && i < GW && j < GH && Math.hypot(i + GX0 - x, j + GZ0 - z) <= r) g[j * GW + i] = 1; };
-  for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const x = i + GX0, z = j + GZ0; if (Math.hypot(x, z) > R - 1 || z > 33 || (Math.hypot(x - GATE.x, (z - (GATE.z - 4)) / 0.8) < 10 && !(S.boulder >= 3 && Math.abs(x - GATE.x) < 1.6 && z > GATE.z + 1))) g[j * GW + i] = 1; }
+  for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const x = i + GX0, z = j + GZ0; if (Math.hypot(x, z) > R - 1 || z > 33 || (Math.hypot(x - GATE.x, (z - (GATE.z - 4)) / 0.8) < 10)) g[j * GW + i] = 1; }
   const bb = new W3.Box3(), sz = new W3.Vector3();
   for (const o of world.fade.concat([world.shop, world.board].filter(Boolean))) { bb.setFromObject(o); bb.getSize(sz); blk(o.position.x, o.position.z, Math.min(6, Math.max(sz.x, sz.z) / 2 * 0.75) + 0.4); }
   if (S.boulder < 3 && world.boulder) blk(world.boulder.position.x, world.boulder.position.z, 2.8);
@@ -550,7 +650,7 @@ function navStep(dt) {
 }
 function qTarget() {
   if (S.bd.cur && S.bd.n >= S.bd.cur.need && (!S.qa || S.qi >= 3)) return BOARD;
-  if (S.qi >= 3) return GATE; if (!S.qa || qDone()) return CHIEF; if (S.qi === 2) return BOULDER0;
+  if (S.qi >= 3) return { x: GATE.x, z: GATE.z + 4.4 }; if (!S.qa || qDone()) return CHIEF; if (S.qi === 2) return BOULDER0;
   let best = null, bd = 1e9; const L = S.qi === 1 ? world.claws.filter(c => !c.dead) : world.shells.filter(s => s.gone <= 0 && s.k === 'fan');
   for (const o of L) { const d = Math.hypot(o.x - me.x, o.z - me.z); if (d < bd) { bd = d; best = o; } } return best;
 }
@@ -577,14 +677,15 @@ function miniDraw(dt) {
 let QB = [];
 const cave = { group: null, n: 0, wrong: 0, list: [], i: 0, ph: '', t: 0, sph: null, oPad: null, xPad: null, back: null };
 function caveAsk() {
-  const again = S.caveClear, wait = again ? Math.max(0, N.caveAgainGap - (Date.now() / 1000 - S.caveLast)) : 0;
-  if (wait > 0) { toast('스핑크스가 쉬고 있어요. ' + Math.ceil(wait / 60) + '분 뒤에 다시 와요', 2); return; }
-  modal('🗿 스핑크스 동굴', `<p>스핑크스가 OX 문제를 내요. 10초 안에 <b>O 바닥</b>이나 <b>X 바닥</b>으로 걸어가요.</p><p><b>${N.caveNeed}문제</b>를 맞히면 클리어! 틀리면 지금 나온 캐릭터가 기절하고 다음 캐릭터가 나와요.</p><p>${again ? '다시 도전 보상: 🪙 ' + N.caveAgain : '처음 클리어 보상: 해변 소품 1개 + 🪙 ' + N.caveFirst}</p>`, [['들어가기', caveEnter, 'main'], ['나중에', null]]);
+  const again = S.caveClear;
+  modal('🗿 스핑크스 동굴', `<p>스핑크스가 OX 문제를 내요. 10초 안에 <b>O 바닥</b>이나 <b>X 바닥</b>으로 걸어가요.</p><p><b>${N.caveNeed}문제</b>를 맞히면 클리어! 틀리면 지금 나온 캐릭터가 기절하고 다음 캐릭터가 나와요.</p><p>${again ? '다시 도전 보상: 🪙 ' + N.caveAgain + ' (소품은 처음 한 번만)' : '처음 클리어 보상: 해변 소품 1개 + 🪙 ' + N.caveFirst}</p>`, [['들어가기', caveEnter, 'main'], ['나중에', null]]);
 }
+// 스핑크스 문제: 지역(라운드)마다 카테고리 하나로 고정(jeong 12-28). 해변 = 상식(설계서 3번 표). 다음 지역은 REGION.cat만 바꾸면 돼요
+const REGION = { name: '햇살 해변', cat: '상식' };
 function pickQs() {
-  const pool = QB.filter(q => q.cat === '상식' && q.stars <= 2 && (q.a === 'O' || q.a === 'X'));
-  const src = pool.length >= 10 ? pool : QB.filter(q => q.stars <= 2);
-  const out = []; const used = new Set();
+  const ok = q => q.stars <= 2 && (q.a === 'O' || q.a === 'X');
+  let src = QB.filter(q => ok(q) && q.cat === REGION.cat); if (src.length < 12) src = QB.filter(q => q.cat === REGION.cat && (q.a === 'O' || q.a === 'X')); if (src.length < 12) src = QB.filter(ok);
+  const out = [], used = new Set(); cave.cat = REGION.cat;
   while (out.length < 12 && used.size < src.length) { const k = Math.floor(Math.random() * src.length); if (used.has(k)) continue; used.add(k); out.push(src[k]); }
   return out;
 }
@@ -608,6 +709,25 @@ function caveEnter() {
     { const cv = document.createElement('canvas'); cv.width = 64; cv.height = 256; const c = cv.getContext('2d'); for (let i = 0; i < 16; i++) { c.fillStyle = i % 2 ? '#2f3e6e' : '#f2b530'; c.fillRect(0, i * 16, 64, 16); } c.fillStyle = '#d99a3a'; c.fillRect(0, 0, 6, 256); c.fillRect(58, 0, 6, 256);
       const rug = new W3.Mesh(new W3.PlaneGeometry(2.2, 11), new W3.MeshBasicMaterial({ map: new W3.CanvasTexture(cv) })); rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.015, -7.5); g.add(rug);
       const stone = new W3.MeshLambertMaterial({ color: 0xd8a35a }); for (const sx of [-1, 1]) for (let k = 0; k < 5; k++) { const b = new W3.Mesh(new W3.CylinderGeometry(0.45, 0.55, 0.5 + (k % 2) * 0.3, 8), stone); b.position.set(sx * (6 + k * 0.8), 0.3, 4 - k * 3.4); g.add(b); } }
+    // 더 근사하게(jeong 12-28): 무늬 바닥, 금 테두리 O·X, 금빛 기둥과 횃불(불꽃이 일렁여요), 떠다니는 금가루, 위에서 내리는 빛
+    cave.fx = [];
+    { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d');
+      if (c && c.fillRect) { c.fillStyle = '#efc27f'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#e4b06a'; c.fillRect(0, 0, 64, 64); c.fillRect(64, 64, 64, 64); c.strokeStyle = '#c98f45'; c.lineWidth = 3; c.strokeRect(1.5, 1.5, 125, 125); c.strokeRect(64, 0, 0.1, 128); c.beginPath(); c.moveTo(0, 64); c.lineTo(128, 64); c.stroke(); c.fillStyle = '#d79a4c'; for (const [x, y] of [[32, 32], [96, 96]]) { c.beginPath(); c.moveTo(x, y - 9); c.lineTo(x + 9, y); c.lineTo(x, y + 9); c.lineTo(x - 9, y); c.fill(); } }
+      const t = new W3.CanvasTexture(cv); t.wrapS = t.wrapT = W3.RepeatWrapping; t.repeat.set(15, 10); fl.material.map = t; fl.material.color.set(0xffffff); fl.material.needsUpdate = true; }
+    const gold = new W3.MeshLambertMaterial({ color: 0xf2b530, emissive: 0x5a3a00 }), sand = new W3.MeshLambertMaterial({ color: 0xe0b170 }), navy = new W3.MeshLambertMaterial({ color: 0x2f3e6e });
+    cave.frames = [];
+    for (const sx of [-1, 1]) { const fr = new W3.Group(); for (const [w, h, x, z] of [[7.4, 0.25, 0, -3.6], [7.4, 0.25, 0, 3.6], [0.25, 7.4, -3.6, 0], [0.25, 7.4, 3.6, 0]]) { const b = new W3.Mesh(new W3.BoxGeometry(w, 0.12, h), gold); b.position.set(x, 0.06, z); fr.add(b); } fr.position.set(sx * 4.5, 0, 0); g.add(fr); cave.frames.push(fr); }
+    for (const sx of [-1, 1]) for (const z of [-9, -4, 1]) { const col = new W3.Group(), base = new W3.Mesh(new W3.BoxGeometry(1.3, 0.4, 1.3), sand), sh = new W3.Mesh(new W3.CylinderGeometry(0.45, 0.5, 4.2, 12), sand), band = new W3.Mesh(new W3.CylinderGeometry(0.52, 0.52, 0.3, 12), navy), cap = new W3.Mesh(new W3.BoxGeometry(1.4, 0.35, 1.4), gold);
+      base.position.y = 0.2; sh.position.y = 2.5; band.position.y = 3.6; cap.position.y = 4.75; col.add(base, sh, band, cap);
+      const bowl = new W3.Mesh(new W3.CylinderGeometry(0.42, 0.22, 0.35, 12), gold); bowl.position.y = 5.1; col.add(bowl);
+      const fo = new W3.Mesh(new W3.ConeGeometry(0.32, 0.95, 10), new W3.MeshBasicMaterial({ color: 0xff922b, transparent: true, opacity: 0.9 })), fi = new W3.Mesh(new W3.ConeGeometry(0.17, 0.6, 10), new W3.MeshBasicMaterial({ color: 0xfff3bf }));
+      fo.position.y = 5.7; fi.position.y = 5.6; col.add(fo, fi); col.position.set(sx * 8.5, 0, z); g.add(col); const ph = Math.random() * 6;
+      cave.fx.push(t => { const k = 1 + Math.sin(t * 13 + ph) * 0.12 + Math.sin(t * 7.3 + ph) * 0.08; fo.scale.set(1, k, 1); fi.scale.set(1, 2 - k, 1); fo.rotation.y = t * 2; }); }
+    { const N2 = 90, pos = new Float32Array(N2 * 3), sp = []; for (let i = 0; i < N2; i++) { pos[i * 3] = rnd(-11, 11); pos[i * 3 + 1] = rnd(0.3, 7); pos[i * 3 + 2] = rnd(-11, 8); sp.push(rnd(0.15, 0.45)); }
+      const geo = new W3.BufferGeometry(); geo.setAttribute('position', new W3.BufferAttribute(pos, 3));
+      const pts = new W3.Points(geo, new W3.PointsMaterial({ color: 0xffe066, size: 0.13, transparent: true, opacity: 0.85, depthWrite: false })); g.add(pts);
+      cave.fx.push((t, dt) => { const a = geo.attributes.position.array; for (let i = 0; i < N2; i++) { a[i * 3 + 1] += sp[i] * dt; a[i * 3] += Math.sin(t + i) * 0.003; if (a[i * 3 + 1] > 7.5) a[i * 3 + 1] = 0.3; } geo.attributes.position.needsUpdate = true; pts.material.opacity = 0.65 + Math.sin(t * 2) * 0.2; }); }
+    for (const sx of [-1, 1]) { const ray = new W3.Mesh(new W3.PlaneGeometry(3.2, 16), new W3.MeshBasicMaterial({ color: 0xfff3bf, transparent: true, opacity: 0.12, depthWrite: false, side: W3.DoubleSide })); ray.position.set(sx * 4.5, 7, -1); ray.rotation.z = sx * 0.35; g.add(ray); cave.fx.push(t => { ray.material.opacity = 0.09 + Math.sin(t * 0.8 + sx) * 0.04; }); }
     // 스핑크스(임시): 고양이 모델을 크게, 금빛으로. ART.sphinx 가 오면 바꿔요
     const A = cave.altar;
     const SPX = window.OXProps && OXProps.make('models/sphinx');
@@ -622,8 +742,9 @@ function caveEnter() {
   // 폰 세로면 O·X 바닥을 가운데로 모으고 작게(화면 양옆에 잘리지 않게)
   const port = innerWidth < innerHeight; cave.half = port ? 1.45 : 3.5; const px = port ? 1.75 : 4.5, ps = port ? 0.41 : 1;
   for (const [pd, sx] of [[cave.oPad, -1], [cave.xPad, 1]]) for (const m of pd) { m.position.x = sx * px; m.scale.set(ps, ps, 1); }
+  (cave.frames || []).forEach((fr, i) => { fr.position.x = (i ? 1 : -1) * px; fr.scale.set(ps, 1, ps); });
   cave.big = port ? 1.6 : 1; // 폰 세로에서는 내 캐릭터를 조금 크게
-  cave.n = 0; cave.wrong = 0; cave.list = pickQs(); cave.i = 0; me.x = 0; me.z = 6; me.ry = Math.PI; cave.ph = 'read'; cave.t = N.readT;
+  cave.n = 0; cave.wrong = 0; cave.list = pickQs(); toast(REGION.name + ' 스핑크스 문제: <b>' + esc(cave.cat || '') + '</b>', 2.4); cave.i = 0; me.x = 0; me.z = 6; me.ry = Math.PI; cave.ph = 'read'; cave.t = N.readT;
   $('cave').classList.remove('hide'); caveShow(); hud(); party();
 }
 function caveShow() {
@@ -632,6 +753,7 @@ function caveShow() {
   $('cvQ').textContent = q ? q.q : '';
 }
 function caveStep(dt) {
+  if (cave.fx) { const t = clock ? clock.elapsedTime : 0; for (const f of cave.fx) f(t, dt); }
   cave.t -= dt;
   $('cvT').style.width = (cave.ph === 'ans' ? Math.max(0, cave.t / N.ansT) * 100 : 100) + '%';
   if (cave.sph) cave.sph.rotation.y = Math.sin(clock.elapsedTime * 0.7) * 0.15;
@@ -658,7 +780,7 @@ function caveStep(dt) {
 function allDownQuiet() { heal(); me.act = 0; me.x = CHIEF.x; me.z = CHIEF.z + 4; buildMe(); hud(); party(); }
 function caveExit() {
   mode = 'field'; cave.group.visible = false; world.group.visible = true; scene.background = tex(ART.field) || new W3.Color(0x9fdcff);
-  $('cave').classList.add('hide'); me.x = GATE.x; me.z = GATE.z + 6; me.ry = 0;
+  $('cave').classList.add('hide'); me.x = GATE.x; me.z = GATE.z + 6.5; me.ry = 0; npcIn.gate = 1; // 나오자마자 다시 묻지 않게
 }
 function caveWin() {
   S.caveLast = Math.floor(Date.now() / 1000);
@@ -666,7 +788,7 @@ function caveWin() {
     S.caveClear = 1; const pool = BEACH_ITEMS.filter(it => !S.items.includes(it[0])), it = pool[Math.floor(Math.random() * pool.length)] || BEACH_ITEMS[0];
     S.items.push(it[0]); addCoin(N.caveFirst, false); save();
     modal('🏆 해변 동굴 클리어!', `<p>스핑크스가 선물을 줬어요.</p><p>${itemIc(it)}</p><p><b>${it[1]}</b></p><p>🪙 +${N.caveFirst}</p><p style="font-size:12px;color:#888">시험판이라 아직 게임 가방과 따로 저장돼요. 합치면 게임 가방으로 옮겨요.</p>`, [['좋아요', null, 'main']]);
-  } else { const got = addCoin(N.caveAgain, true); save(); modal('🏆 다시 클리어!', `<p>🪙 +${got}</p><p>1시간 뒤에 다시 도전할 수 있어요.</p>`, [['좋아요', null, 'main']]); }
+  } else { const got = addCoin(N.caveAgain, true); save(); modal('🏆 다시 클리어!', `<p>🪙 +${got}</p><p>${got ? '소품은 처음 한 번만 받고, 다시 깨면 코인을 받아요.' : '오늘 모을 수 있는 코인을 다 모았어요.'}</p>`, [['좋아요', null, 'main']]); }
   questHud();
 }
 function itemIc(it) { const rows = Math.ceil(it[4] / 8), c = it[3] % 8, r = Math.floor(it[3] / 8); return `<i class="itI" style="background-image:url('${ROOT}${it[2]}');background-size:800% ${rows * 100}%;background-position:${c / 7 * 100}% ${rows > 1 ? r / (rows - 1) * 100 : 0}%"></i>`; }
@@ -679,13 +801,16 @@ function step(dt) {
   if (tut.on && TUT[tut.i].ev === 'move' && Math.hypot(me.x - tut.x, me.z - tut.z) > 2.5) tutEv('move');
   if (!me.bar && scene) { me.bar = hpBar(1.0); scene.add(me.bar); }
   if (me.bar && me.grp) { me.bar.visible = me.grp.visible && !!curK(); me.bar.position.set(me.grp.position.x, 0.1, me.grp.position.z + 0.8 * (mode === 'cave' ? (cave.big || 1) : 1)); me.bar.userData.set((me.hp[me.act] || 0) / HPM); }
-  me.aCd = Math.max(0, me.aCd - dt); me.bCd = Math.max(0, me.bCd - dt); me.swapCd = Math.max(0, me.swapCd - dt); me.hurt = Math.max(0, me.hurt - dt);
-  $('bA').classList.toggle('cd', me.aCd > 0); $('bB').classList.toggle('cd', me.bCd > 0);
+  me.aCd = Math.max(0, me.aCd - dt); me.bCd = Math.max(0, me.bCd - dt); me.jCd = Math.max(0, (me.jCd || 0) - dt); me.under = Math.max(0, (me.under || 0) - dt); me.shell = Math.max(0, (me.shell || 0) - dt);
+  if (me.rideT > 0) { me.rideT -= dt; const rc = me.rideC; if (!rc || rc.dead || me.rideT <= 0) { me.rideT = 0; me.rideC = null; } else { me.x = rc.x; me.z = rc.z; } }
+  if (me.jump) { const J = me.jump; J.t += dt; const u = Math.min(1, J.t / J.d); J.y = J.y0 * (1 - u) + 4 * J.h * u * (1 - u); if (u >= 1) me.jump = null; } me.swapCd = Math.max(0, me.swapCd - dt); me.hurt = Math.max(0, me.hurt - dt);
+  $('bA').classList.toggle('cd', me.aCd > 0); $('bB').classList.toggle('cd', me.bCd > 0 && !(curK() === 'mole' && me.under > 0)); $('bJ').classList.toggle('cd', me.jCd > 0);
   if (!paused) {
     let mx = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0) + joy.x;
-    let mz = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0) + joy.z;
+    let mz = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp ? 1 : 0) + joy.z;
     const L = Math.hypot(mx, mz); if (L > 1) { mx /= L; mz /= L; }
-    me.moving = L > 0.1;
+    me.moving = L > 0.1 && !(me.shell > 0);
+    if (me.moving && me.rideT > 0) { me.rideT = 0; me.rideC = null; }
     if (me.moving) {
       const sp = N.speed * (curT() === '날쌤' ? 1.2 : 1);
       let nx = me.x + mx * sp * dt, nz = me.z + mz * sp * dt;
@@ -693,7 +818,9 @@ function step(dt) {
       else {
         const d = Math.hypot(nx, nz); if (d > R) { nx *= R / d; nz *= R / d; }
         const bo = world.boulder; if (S.boulder < 3 && Math.hypot(nx - bo.position.x, nz - bo.position.z) < 2.4) { nx = me.x; nz = me.z; }
-        if (Math.hypot(nx - GATE.x, (nz - (GATE.z - 4)) / 0.8) < 9.5 && !(S.boulder >= 3 && Math.abs(nx - GATE.x) < 2.2)) { nx = me.x; nz = me.z; }
+        if (Math.hypot(nx - GATE.x, (nz - (GATE.z - 4)) / 0.8) < 9.5) { nx = me.x; nz = me.z; } // 피라미드(동굴) 건물 속으로는 못 들어가요. 입구 앞에 서면 저절로 말걸기
+        for (const sn of world.snow) if (Math.hypot(nx - sn.x, nz - sn.z) < 1.0) { nx = me.x; nz = me.z; }
+        if (!airborne() && !(me.under > 0)) for (const c of world.claws) if (!c.dead && Math.hypot(nx - c.x, nz - c.z) < 1.1 && Math.hypot(nx - c.x, nz - c.z) < Math.hypot(me.x - c.x, me.z - c.z)) { nx = me.x; nz = me.z; }
       }
       me.x = nx; me.z = nz; me.ry = Math.atan2(mx, mz);
     }
@@ -706,7 +833,12 @@ function step(dt) {
     if (ms && ms.gait) { me.grp.position.y = 0; ms.bones.forEach(b => b.quaternion.identity()); me.rx = me.x; me.rz = me.z; ms.root.rotation.y = me.ry; OXWalk.track(me, ms, dt, me.moving); ms.root.rotation.y = 0; OXWalk.pose(me, ms, dt, performance.now(), me.lunge > 0); }
     else if (ms && ms.snk) { me.grp.position.y = 0; me.alive = true; me.ride = -1; ms.walk = me.moving ? 1 : 0; me.grp.rotation.y = me.ry; me.grp.updateMatrix(); OXSnake.crawl(me, ms, dt); const hb = ms.bones[1]; hb.position.y = hb.userData.y0 / (ms.snk.kc || 1); }
     else if (ms) me.grp.position.y = 0;
-    me.grp.rotation.y = me.ry; me.grp.rotation.z = ms && (ms.gait || ms.snk) ? 0 : me.moving ? Math.sin(me.t * (ms ? 9 : 11)) * (ms ? 0.09 : 0.05) : 0; me.grp.scale.setScalar(mode === 'cave' ? (cave.big || 1) : 1);
+    if (me.jump) me.grp.position.y += me.jump.y || 0; if (me.rideT > 0) me.grp.position.y += 0.55;
+    me.grp.visible = !(me.under > 0) || mode !== 'field'; if (me.bar) me.bar.visible = me.bar.visible && me.grp.visible;
+    if (me.under > 0 && mode === 'field') { if (!me.mound) { me.mound = new W3.Mesh(new W3.SphereGeometry(0.6, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), new W3.MeshLambertMaterial({ color: 0x9c7a4c })); me.mound.scale.y = 0.45; scene.add(me.mound); } me.mound.visible = true; me.mound.position.set(me.x, 0, me.z); } else if (me.mound) me.mound.visible = false;
+    if (!me.shellM && scene) { me.shellM = new W3.Mesh(new W3.SphereGeometry(0.75, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new W3.MeshLambertMaterial({ color: 0x5c940d })); me.shellM.scale.y = 0.75; scene.add(me.shellM); }
+    if (me.shellM) { me.shellM.visible = me.shell > 0 && mode === 'field'; if (me.shell > 0) me.shellM.position.set(me.x, 0.02, me.z); }
+    me.grp.rotation.y = me.ry; me.grp.rotation.z = ms && (ms.gait || ms.snk) ? 0 : me.moving ? Math.sin(me.t * (ms ? 9 : 11)) * (ms ? 0.09 : 0.05) : 0; me.grp.scale.setScalar((mode === 'cave' ? (cave.big || 1) : 1) * (me.shell > 0 && mode === 'field' ? 0.45 : 1));
     me.grp.visible = !(me.hurt > 0 && Math.floor(me.hurt * 12) % 2);
     if (me.lunge > 0) { me.lunge -= dt; me.grp.position.x += Math.sin(me.ry) * 0.35; me.grp.position.z += Math.cos(me.ry) * 0.35; }
   }
@@ -718,7 +850,14 @@ function step(dt) {
       const tx = me.x + (GATE.x - me.x) * (camGate - 1) * 0.6, tz = me.z, k = zoom * camGate * (port ? 1 : 1.15); cam.position.lerp(new W3.Vector3(tx, 4.4 * k, tz + 6.6 * k), Math.min(1, dt * 6)); cam.lookAt(tx, 0.9, tz - 1 - (camGate - 1) * 4); }
   }
 }
+const npcIn = {};
+function npcAuto() { // NPC 근처에만 가도 말걸기가 저절로 떠요. 한 번 뜬 뒤에는 멀어졌다 다시 와야 또 떠요
+  if (paused || mode !== 'field') return;
+  const E = { x: GATE.x, z: GATE.z + 4.4 }, L = [['chief', CHIEF, 2.1, chiefTalk], ['shop', SHOP, 2.1, shopTalk], ['board', BOARD, 2.1, boardTalk], ['gate', E, 2.8, () => (S.boulder >= 3 ? caveAsk() : toast('큰 바위가 입구를 막고 있어요. 힘 캐릭터로 바위를 밀어요', 1.8))]];
+  for (const [k, p, r, f] of L) { const d = Math.hypot(p.x - me.x, p.z - me.z); if (d < r && !npcIn[k]) { npcIn[k] = 1; f(); return; } if (d > r + 1.5) npcIn[k] = 0; }
+}
 function fieldStep(dt) {
+  npcAuto();
   const T = clock ? clock.elapsedTime : 0;
   if (world.sign) { world.sign.position.y = 2.6 + Math.sin(T * 3) * 0.15; world.sign.visible = !S.qa || qDone() || S.qi >= 3; }
   const bo = world.boulder, bx = BOULDER0.x + (S.boulder >= 3 ? 7 : S.boulder * 1.2);
@@ -734,10 +873,14 @@ function fieldStep(dt) {
       save(); hud(); questHud(); toast(PICK_I[s.k] + ' ' + PICK[s.k][0] + '을(를) 주웠어요', 0.8);
     }
   }
+  for (const L of [world.pee, world.snow]) for (let i = L.length - 1; i >= 0; i--) { L[i].t -= dt; if (L[i].t <= 0) { world.group.remove(L[i].m); L.splice(i, 1); } }
   for (const c of world.claws) {
-    if (c.dead > 0) { c.dead -= dt; if (c.dead <= 0) { c.dead = 0; c.hp = N.clawHp * 20; c.x = c.hx; c.z = c.hz; c.m.visible = true; } continue; }
-    c.cd = Math.max(0, c.cd - dt); c.flash = Math.max(0, c.flash - dt);
-    if (c.kb) { c.x += c.kb.x * dt / 0.25; c.z += c.kb.z * dt / 0.25; c.kb.t -= dt; if (c.kb.t <= 0) c.kb = null; }
+    if (c.dead > 0) { if (c.bd) c.bd.sp.visible = false; c.dead -= dt; if (c.dead <= 0) { c.dead = 0; c.hp = N.clawHp * 20; c.x = c.hx; c.z = c.hz; c.m.visible = true; } continue; }
+    c.cd = Math.max(0, c.cd - dt); c.flash = Math.max(0, c.flash - dt); for (const q of ['sil', 'slow', 'poi', 'lure', 'fear']) if (c[q] > 0) c[q] = Math.max(0, c[q] - dt);
+    for (const pd of world.pee) if (pd.t > 0 && !c.kb && Math.hypot(pd.x - c.x, pd.z - c.z) < 0.9) { pd.t = 0; const a = c.m.rotation.y; hitC(c, 1, 2.6, [Math.sin(a), Math.cos(a)]); cc(c, 'stun', 0.6); popWord(c.x, 2.1, c.z, '미끌!'); }
+    if (c.dead) continue;
+    if (c.lure > 0) { const [fx, fz] = fwd(), tx = me.x - fx * 1.3, tz = me.z - fz * 1.3, L = Math.hypot(tx - c.x, tz - c.z); if (L > 0.1) { const v = Math.min(L, 6 * dt); c.x += (tx - c.x) / L * v; c.z += (tz - c.z) / L * v; c.m.rotation.y = Math.atan2(me.x - c.x, me.z - c.z); } }
+    else if (c.kb) { c.x += c.kb.x * dt / 0.25; c.z += c.kb.z * dt / 0.25; c.kb.t -= dt; if (c.kb.t <= 0) c.kb = null; }
     else if (c.stun > 0) c.stun -= dt;
     else {
       const d = Math.hypot(me.x - c.x, me.z - c.z);
@@ -745,9 +888,15 @@ function fieldStep(dt) {
       if (d < 7) { tx = me.x; tz = me.z; }
       else { c.wt -= dt; if (c.wt <= 0) { c.wt = rnd(2, 4); c.tx = c.hx + rnd(-4, 4); c.tz = c.hz + rnd(-4, 4); } }
       const dx = tx - c.x, dz = tz - c.z, L = Math.hypot(dx, dz);
-      c.moving = L > 1.1; if (c.moving) { const sp = d < 7 ? 2.6 : 1.2; c.x += dx / L * sp * dt; c.z += dz / L * sp * dt; c.m.rotation.y = Math.atan2(dx, dz); faceArt(c.m, c.m.rotation.y); }
-      if (d < 1.3 && c.cd <= 0) { c.cd = 1.5; hurt(18 + (Math.random() * 5 | 0)); if (me.hp.every(h => h <= 0)) allDown(); }
+      c.moving = L > 1.15; if (c.moving) { const sp = (d < 7 ? 2.6 : 1.2) * (c.slow > 0 || c.poi > 0 ? 0.5 : 1); c.x += dx / L * sp * dt; c.z += dz / L * sp * dt; c.m.rotation.y = Math.atan2(dx, dz); faceArt(c.m, c.m.rotation.y); }
+      if (d < 1.35 && c.cd <= 0 && !(c.sil > 0) && !safe()) { c.cd = 1.5; hurt(18 + (Math.random() * 5 | 0)); if (me.hp.every(h => h <= 0)) allDown(); }
     }
+    // 겹치지 않게: 꽃게끼리, 꽃게와 나, 눈사람
+    for (const o of world.claws) if (o !== c && !o.dead) { const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz); if (d < 1.1 && d > 1e-4) { const p = (1.1 - d) / 2; c.x += dx / d * p; c.z += dz / d * p; o.x -= dx / d * p; o.z -= dz / d * p; } }
+    if (!airborne() && !(me.under > 0) && !(me.rideC === c)) { const dx = c.x - me.x, dz = c.z - me.z, d = Math.hypot(dx, dz) || 1e-4; if (d < 1.15) { c.x = me.x + dx / d * 1.15; c.z = me.z + dz / d * 1.15; } }
+    for (const sn of world.snow) { const dx = c.x - sn.x, dz = c.z - sn.z, d = Math.hypot(dx, dz) || 1e-4; if (d < 1.1) { c.x = sn.x + dx / d * 1.1; c.z = sn.z + dz / d * 1.1; } }
+    if (Math.hypot(c.x - GATE.x, (c.z - (GATE.z - 4)) / 0.8) < 9.8) { const a = Math.atan2((c.z - (GATE.z - 4)) / 0.8, c.x - GATE.x); c.x = GATE.x + Math.cos(a) * 9.8; c.z = GATE.z - 4 + Math.sin(a) * 9.8 * 0.8; }
+    badge(c);
     const r = Math.hypot(c.x, c.z); if (r > R) { c.x *= R / r; c.z *= R / r; }
     c.m.position.set(c.x, c.stun > 0 ? 0.05 : Math.abs(Math.sin(T * 8 + c.hx)) * 0.06, c.z);
     c.m.rotation.z = c.stun > 0 ? Math.sin(T * 20) * 0.2 : 0;
@@ -766,7 +915,9 @@ function hud() {
   const h = me.hp[me.act] || 0, f = h / HPM;
   $('hearts').innerHTML = (curK() ? SP[curK()][1] + ' ' : '') + `<i class="hpb"><i style="width:${Math.round(f * 100)}%;background:${f > 0.5 ? '#40c057' : f > 0.25 ? '#fab005' : '#fa5252'}"></i></i> <b>${h}</b>`;
 }
+function skLabels() { const K = SKL[curK()]; if (!K) return; $('bA').textContent = K[0]; $('bB').textContent = K[1]; }
 function party() {
+  skLabels();
   const P = $('party'); P.innerHTML = '';
   S.party.forEach((k, i) => { const d = document.createElement('div'); d.className = 'pc' + (i === me.act ? ' on' : '') + (me.hp[i] <= 0 ? ' ko' : ''); d.innerHTML = `<span class="ty">${SP[k][2]}</span>${SP[k][1]}<small>${i + 1} ${SP[k][0]}</small>`; d.onpointerdown = e => { e.preventDefault(); swapTo(i); }; P.appendChild(d); });
 }
@@ -784,22 +935,24 @@ function pickScreen() {
   go.onclick = async () => { S.party = sel.slice(); save(); $('mPick').classList.add('hide'); await start(); };
 }
 // ---------- 튜토리얼: 3마리를 고른 직후 한 번. 건너뛰기는 늘 보여요. ❓로 다시 볼 수 있어요 ----------
+const skN = i => { const K = SKL[curK()]; return K ? K[i] : ''; };
 const TUT = [
-  { t: '안녕하세요! 해변 모험을 시작하기 전에 하나씩 직접 해 봐요. 왼쪽 아래 <b>조이스틱</b>을 밀어 걸어 보세요. (PC는 방향키·WASD)', el: 'joy', ev: 'move' },
-  { t: '<b>밀기</b> 버튼은 공격이에요. 눌러 보세요. 꽃게를 때리면 머리 위에 데미지 숫자가 떠요. (PC는 Space)', el: 'bA', ev: 'A' },
-  { t: '<b>묶기</b>는 앞의 꽃게를 2초 동안 못 움직이게 해요. 눌러 보세요. (PC는 J)', el: 'bB', ev: 'B' },
+  { t: () => '안녕하세요! 해변 모험을 시작하기 전에 하나씩 직접 해 봐요. 왼쪽 아래 <b>조이스틱</b>을 밀어 걸어 보세요. (PC는 방향키)', el: 'joy', ev: 'move' },
+  { t: () => '오른쪽 아래 첫째 버튼은 <b>' + skN(0) + '</b>(기술1)이에요. 퀴즈게임의 기술 그대로, 캐릭터마다 달라요. 눌러 보세요. 꽃게를 맞히면 머리 위에 데미지 숫자가 떠요. (PC는 Q)', el: 'bA', ev: 'A' },
+  { t: () => '둘째 버튼은 <b>' + skN(1) + '</b>(기술2)예요. 꽃게를 마비·침묵시키거나 몸을 지켜요. 눌러 보세요. (PC는 W)', el: 'bB', ev: 'B' },
+  { t: '파란 <b>점프</b> 버튼을 눌러 보세요. 점프하는 동안은 꽃게에게 맞지 않고, 뱁새는 2단 점프를 해요. (PC는 Space)', el: 'bJ', ev: 'J' },
   { t: '오른쪽 동그라미 <b>1·2·3</b>을 눌러 캐릭터를 바꿔요. 바꿔 보세요. 힘 → 단단 → 재주 → 날쌤 → 힘 순서로 강해요. 꽃게는 단단이라 힘 캐릭터가 2배로 세요.', el: 'party', ev: 'swap' },
-  { t: '체력은 머리 위·발밑 막대와 위쪽 숫자로 보여요. 0이 되면 기절하고 다음 캐릭터로 바뀌어요. 촌장님께 가면 다시 기운을 차려요.', el: 'hearts', ev: 'next' },
+  { t: '체력은 위쪽 숫자와 발밑 막대로 보여요. 0이 되면 기절하고 다음 캐릭터로 바뀌어요. 촌장님께 가면 다시 기운을 차려요.', el: 'hearts', ev: 'next' },
   { t: '모래밭의 조개·소라·불가사리·진주 조개는 지나가기만 해도 주워요. 마을 <b>상점</b>에서 코인으로 바꿔요.', el: null, ev: 'next' },
   { t: '오른쪽 위 <b>퀘스트 칸</b>에 할 일과 진행 수가 늘 보여요. 눌러서 자세히 보세요.', el: 'quest', ev: 'quest' },
   { t: '왼쪽 위 <b>미니맵</b>이에요. 흰 화살표가 나, 빨간 점이 꽃게, 반짝이는 별이 지금 갈 곳이에요. 바닥의 <b>금색 화살표</b>를 따라가면 그곳까지 길을 알려 줘요.', el: 'mini', ev: 'next' },
-  { t: '마을 <b>의뢰판</b>에서는 하루 의뢰를 받아 코인을 더 벌어요. 다 하면 북쪽 <b>동굴</b>의 바위를 밀고, 스핑크스 문제 5개를 맞히면 보상을 받아요.', el: null, ev: 'next' },
-  { t: '준비 끝! 먼저 <b>촌장 알파카</b>에게 가서 말을 걸어 보세요. 다시 보고 싶으면 위쪽 ❓를 누르면 돼요.', el: null, ev: 'next', last: 1 },
+  { t: '촌장님·상점·의뢰판은 <b>가까이 가기만 해도</b> 말을 걸어요. 퀘스트를 다 하면 북쪽 <b>피라미드</b>의 바위를 밀고 입구 앞에 서요. 스핑크스 문제 5개를 맞히면 보상을 받아요.', el: null, ev: 'next' },
+  { t: '준비 끝! 먼저 <b>촌장 알파카</b>에게 가 보세요. 다시 보고 싶으면 위쪽 ❓를 누르면 돼요.', el: null, ev: 'next', last: 1 },
 ];
 const tut = { on: false, i: 0, x: 0, z: 0 };
 function tutShow() {
   document.querySelectorAll('.tutHi').forEach(e => e.classList.remove('tutHi'));
-  const st = TUT[tut.i]; $('tutN').textContent = '튜토리얼 ' + (tut.i + 1) + '/' + TUT.length; $('tutT').innerHTML = st.t;
+  const st = TUT[tut.i]; $('tutN').textContent = '튜토리얼 ' + (tut.i + 1) + '/' + TUT.length; $('tutT').innerHTML = typeof st.t === 'function' ? st.t() : st.t;
   $('tutNext').classList.toggle('hide', st.ev !== 'next'); $('tutNext').textContent = st.last ? '시작하기' : '다음';
   if (st.el && $(st.el)) $(st.el).classList.add('tutHi'); tut.x = me.x; tut.z = me.z;
 }
@@ -813,12 +966,12 @@ async function start() {
   for (const id of ['hud', 'quest', 'party', 'joy', 'btns', 'tip']) $(id).classList.remove('hide');
   if (matchMedia && matchMedia('(pointer:fine)').matches) $('joy').classList.add('hide');
   hud(); party(); questHud(); $('load').classList.add('hide');
-  if (!S.tut) tutStart(); else toast(S.qi === 0 && !S.qa ? '🦙 촌장 알파카에게 가서 말을 걸어 봐요(E 또는 말걸기)' : '다시 왔어요!', 2.4);
+  if (S.down && me.hp.length) { me.hp = me.hp.map(() => 0); hud(); party(); allDown(); } else if (!S.tut) tutStart(); else toast(S.qi === 0 && !S.qa ? '🦙 촌장 알파카에게 가서 말을 걸어 봐요(E 또는 말걸기)' : '다시 왔어요!', 2.4);
 }
 // 모델(glb)을 고치면 boot 안의 MV를 올려요. 폰에 예전 파일이 남지 않게 주소 뒤에 붙어요
 async function boot() {
   setup3d(); setupTouch();
-  try { const r = await fetch(ROOT + 'questions.json?v=' + VER); QB = await r.json(); if (!Array.isArray(QB)) QB = QB.q || []; } catch (e) { QB = []; }
+  for (const f of ['questions-v2.json', 'questions.json']) { try { const r = await fetch(ROOT + f + '?v=' + VER); if (!r.ok) continue; QB = await r.json(); if (!Array.isArray(QB)) QB = QB.q || []; if (QB.length) break; } catch (e) { QB = []; } } // 4,000문제(음악·영화 포함), 없으면 3,000문제
   // 모델 스레드가 만든 스핑크스·꽃게(rpg/models/, props.js 로 읽어요)
   if (window.OXProps) { OXProps.cfg.base = ''; const MV = '12-27-8', f0 = window.fetch.bind(window); window.fetch = (u, o) => f0(typeof u === 'string' && /^models\/[\w-]+\.glb$/.test(u) ? u + '?v=' + MV : u, o); await Promise.all(['crab-lo', 'cave', 'boulder', 'shop', 'quest-board', 'pickups'].map(n => OXProps.load('models/' + n).catch(() => null))); OXProps.load('models/sphinx').catch(() => null); } // 스핑크스는 동굴에서만 쓰니 뒤에서 읽어요
   const [claw, bush, tree, h1, h2, h3] = await Promise.all([loadGlb('props/claw.glb'), loadGlb('props/bush.glb'), loadGlb('props/tree-pine.glb'), loadGlb('props/hill-1.glb'), loadGlb('props/hill-2.glb'), loadGlb('props/hill-3.glb'), loadSp('alpaca'), loadSp('cat')]);
@@ -831,6 +984,6 @@ async function boot() {
   if (S.tut == null && S.party.length === 3) { S.tut = 1; save(); } // 이미 하던 사람은 튜토리얼 없이 그대로
   if (S.party.length === 3 && S.party.every(k => SP[k])) await start(); else pickScreen();
 }
-window.__rpg = { questHud, tutStart, tutEnd, ART, PICK, shopTalk, boardTalk, sellAll, get S() { return S; }, me, world, cave, step, act, talk, swapTo, get mode() { return mode; }, get paused() { return paused; }, set paused(v) { paused = v; }, N, QUESTS, chiefTalk, caveEnter, closeModal, keys, joy, CHIEF, GATE, BOARD, SHOP };
+window.__rpg = { groundArt, allDown, revive, questHud, tutStart, tutEnd, ART, PICK, shopTalk, boardTalk, sellAll, get S() { return S; }, me, world, cave, step, act, talk, swapTo, get mode() { return mode; }, get paused() { return paused; }, set paused(v) { paused = v; }, N, QUESTS, chiefTalk, caveEnter, closeModal, keys, joy, CHIEF, GATE, BOARD, SHOP };
 boot().catch(e => { const L = $('load'); L.classList.remove('hide'); L.textContent = '불러오다 멈췄어요: ' + (e && e.message || e); });
 })();
