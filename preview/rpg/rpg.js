@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '12-28-18'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '12-28-19'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -34,6 +34,7 @@ const SP = {
   turtle: ['거북이', '🐢', '단단'], penguin: ['펭귄', '🐧', '단단'], mole: ['두더지', '🐹', '단단'], lizard: ['도마뱀', '🦎', '단단'],
   cat: ['고양이', '🐱', '재주'], bichon: ['비숑', '🐶', '재주'], fox: ['여우', '🦊', '재주'], wolf: ['늑대', '🐺', '재주'], snake: ['뱀', '🐍', '재주'],
   bird: ['뱁새', '🐦', '날쌤'], squirrel: ['다람쥐', '🐿️', '날쌤'],
+  sphinx: ['스핑크스 고양이', '🦁', '재주'], // 광화문까지 다 깨면 받는 선물 캐릭터(설계서 6번). 상점에서는 안 팔아요
 };
 const BEATS = { 힘: '단단', 단단: '재주', 재주: '날쌤', 날쌤: '힘' };
 // 캐릭터마다 본게임(퀴즈)의 기술 두 개를 그대로: [기술1 이름, 기술2 이름, 기술1 종류, 기술2 종류]. 시간은 게임 값(기술1 3초마다, 마비·침묵 2초, 점프 1초)
@@ -42,10 +43,10 @@ const SKL = {
   bichon: ['오줌싸기', '짖기', 'pee', 'bark'], bird: ['날개치기', '부리쪼기', 'wings', 'peck'], lizard: ['올라타기', '낼름', 'ride', 'lick'],
   mole: ['땅속으로', '나오기', 'burrow', 'emerge'], penguin: ['박치기', '눈사람', 'front', 'snowman'], fox: ['꼬리치기', '유혹하기', 'front', 'lure'],
   wolf: ['물어뜯기', '공포', 'front', 'fear'], rabbit: ['앞발차기', '박치기', 'front', 'bonk'], kangaroo: ['꼬리 발차기', '더블펀치', 'front2', 'punch'],
-  snake: ['올라타기', '맹독감염', 'ride', 'poison'], turtle: ['박치기', '등껍질 숨기', 'front', 'shell'], squirrel: ['점프 박치기', '귀여운 춤', 'hop', 'dance'],
+  snake: ['올라타기', '맹독감염', 'ride', 'poison'], sphinx: ['앞발 내려치기', '수수께끼', 'paw', 'riddle'], turtle: ['박치기', '등껍질 숨기', 'front', 'shell'], squirrel: ['점프 박치기', '귀여운 춤', 'hop', 'dance'],
 };
 const SK_T = { kick: 3, cc: 3, ban: 2, jump: 1, ride: 3, rideCd: 5, under: 3, shell: 3, shellCd: 1.5, poison: 5, snow: 10, pee: 12 };
-const MH = { alpaca: 1.35, camel: 1.5, kangaroo: 1.4, turtle: 1.0, mole: 1.0, lizard: 0.95, snake: 1.1 };
+const MH = { sphinx: 1.3, alpaca: 1.35, camel: 1.5, kangaroo: 1.4, turtle: 1.0, mole: 1.0, lizard: 0.95, snake: 1.1 };
 const HEARTS = 5, HPM = HEARTS * 20; // 체력은 숫자로(하트 1개 = 20). 꽃게 체력 = clawHp × 20
 
 // ---------- 숫자(설계서 기본값) ----------
@@ -225,9 +226,9 @@ function loadGlb(url) {
   });
 }
 // 걷는 뼈대가 든 게임 모델(walk/*.glb)을 게임과 같은 방법으로 읽어요. 걷기는 ../walk.js(OXWalk)가 맡아요
-const WH = { alpaca: 1.35, cat: 1.2, bichon: 1.2, bird: 1.15, lizard: 0.95, mole: 1.0, penguin: 1.05, turtle: 0.92, squirrel: 1.15, fox: 1.15, wolf: 1.2, rabbit: 1.3, kangaroo: 1.45, camel: 1.4, snake: 1.2 };
+const WH = { sphinx: 1.3, alpaca: 1.35, cat: 1.2, bichon: 1.2, bird: 1.15, lizard: 0.95, mole: 1.0, penguin: 1.05, turtle: 0.92, squirrel: 1.15, fox: 1.15, wolf: 1.2, rabbit: 1.3, kangaroo: 1.45, camel: 1.4, snake: 1.2 };
 async function loadRig(k) {
-  const res = await fetch(ROOT + 'walk/' + k + '-game.glb?v=1224-1150'); if (!res.ok) throw new Error('walk ' + res.status);
+  const res = await fetch(k === 'sphinx' ? 'walk/sphinx-game.glb?v=1' : ROOT + 'walk/' + k + '-game.glb?v=1224-1150'); // 스핑크스 고양이는 시험 페이지 안(rpg/walk/)에만 있어요 if (!res.ok) throw new Error('walk ' + res.status);
   const buf = await res.arrayBuffer(), dv = new DataView(buf); if (dv.getUint32(0, true) !== 0x46546C67) throw new Error('not glb');
   const jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), bo = 20 + jl + 8;
   const view = i => { const v = J.bufferViews[i], o = bo + (v.byteOffset || 0); return buf.slice(o, o + v.byteLength); };
@@ -1004,6 +1005,7 @@ function skillA() {
   else if (K[2] === 'ride') { const c = liveC().filter(c => inDir(c, fx, fz, 2.8, 0.9)).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
     if (c) { say(K[0]); me.rideC = c; me.rideT = SK_T.ride; cc(c, 'stun', SK_T.ride); hitC(c, 1, 0); me.aCd = SK_T.ride + SK_T.rideCd; n = 1; } else { me.aCd = 0.5; toast('앞에 올라탈 몬스터가 없어요', 1); } }
   else if (K[2] === 'burrow') { say(K[0]); me.under = SK_T.under; n = 1; }
+  else if (K[2] === 'paw') { say(K[0]); for (const c of liveC()) if (inDir(c, fx, fz, 2.0, 0.7)) n += hitC(c, 1, 1.2, [fx, fz]); } // 스핑크스 고양이: 앞발 내려치기, 앞 1칸 밀기(3초마다)
   if (!n) beep();
 }
 function emerge() { me.under = 0; me.aCd = SK_T.kick; say('뿅!'); for (const c of liveC()) if (Math.hypot(c.x - me.x, c.z - me.z) < 1.8) { hitC(c, 1, 3.4); cc(c, 'stun', 1); } }
@@ -1024,6 +1026,7 @@ function skillB() {
   else if (K[3] === 'dance') for (const c of ring(2.4)) { cc(c, 'stun', SK_T.ban); cc(c, 'sil', SK_T.ban); n++; }
   else if (K[3] === 'lure') { const c = front(3, 0.5)[0]; if (c) { cc(c, 'lure', SK_T.ban); cc(c, 'sil', SK_T.ban); n = 1; } }
   else if (K[3] === 'snowman') { addSnowman(me.x + fx * 1.6, me.z + fz * 1.6); n = 1; }
+  else if (K[3] === 'riddle') for (const c of front(3.2, 0.6)) { cc(c, 'stun', SK_T.ban); cc(c, 'sil', SK_T.ban); n++; } // 스핑크스 고양이: 수수께끼, 앞 3칸 2초 묶기(3초마다, 재주 1.5배보다 2초가 먼저)
   else if (K[3] === 'shell') { me.shell = SK_T.shell; me.bCd = SK_T.shell + SK_T.shellCd; n = 1; }
   if (!n) beep();
 }
@@ -1075,6 +1078,7 @@ function chiefTalk() {
   else if (!S.qa) { body = `<p><b>${q.t}</b></p><p>${q.d}</p><p>보상: 🪙 ${N.qReward[S.qi]}</p>`; btns.push(['퀘스트 받기', () => { S.qa = 1; if (S.qi === 0) S.qShell = 0; if (S.qi === 1) S.qKill = 0; save(); questHud(); toast('퀘스트: ' + q.t, 1.6); }, 'main']); }
   else { const done = qDone(); body = `<p><b>${q.t}</b> ${qProg()}</p><p>${done ? '다 했네요! 보상을 받아요.' : q.d}</p>`; if (done) btns.push(['보상 받기', () => qClaim(), 'main']); }
   for (const r of S.unlock) if (r !== S.reg && REGIONS[r] && !(S.caveClear && r === REG.next && S.qi >= 3)) btns.push(['🗺️ ' + REGIONS[r].name + '(으)로 가기', () => travel(r)]);
+  if (S.gift && !S.party.includes('sphinx')) btns.push(['🦁 스핑크스 고양이 데려가기', () => giftSwap(), 'go']);
   if (me.hp.some(h => h < HPM)) btns.push(['쉬어 가기(체력 회복)', () => { heal(); hud(); party(); toast('모두 기운을 차렸어요', 1.2); }]);
   btns.push(['닫기', null]);
   modal(REG.chief.i + ' ' + REG.chief.n, body, btns);
@@ -1266,9 +1270,16 @@ function caveEnter() {
     for (const sx of [-1, 1]) { const ray = new W3.Mesh(new W3.PlaneGeometry(3.2, 16), new W3.MeshBasicMaterial({ color: RM.ray, transparent: true, opacity: 0.12, depthWrite: false, side: W3.DoubleSide })); ray.position.set(sx * 4.5, 7, -1); ray.rotation.z = sx * 0.35; g.add(ray); cave.fx.push(t => { ray.material.opacity = 0.09 + Math.sin(t * 0.8 + sx) * 0.04; }); }
     // 스핑크스(임시): 고양이 모델을 크게, 금빛으로. ART.sphinx 가 오면 바꿔요
     const A = cave.altar;
+    if (REG.caveBg) { // 12-28: 스핑크스가 떠 보이지 않게 그림 앞에 3단 받침 단을 세우고 그 위에 앉혀요. 그림과 바닥이 만나는 줄은 낮은 턱으로 가려요
+      const top = new W3.MeshLambertMaterial({ color: RM.stone }), edge = new W3.MeshLambertMaterial({ color: RM.gold, emissive: RM.goldE });
+      for (const [w, h, z, d] of [[11, 0.8, -8.6, 1.4], [8.6, 1.6, -10.0, 1.4], [6.4, 2.4, -11.6, 2.0]]) { mesh(new W3.BoxGeometry(w, h, d), top, 0, h / 2, z, g); mesh(new W3.BoxGeometry(w + 0.08, 0.14, d + 0.08), edge, 0, h - 0.05, z, g); }
+      mesh(new W3.BoxGeometry(70, 0.9, 1.2), top, 0, 0.45, -12.75, g); mesh(new W3.BoxGeometry(70, 0.12, 1.28), edge, 0, 0.88, -12.75, g);
+      const sh = mesh(new W3.CircleGeometry(1.9, 28), new W3.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false }), 0, 2.42, -11.7, g); sh.rotation.x = -Math.PI / 2; sh.scale.set(1.2, 0.8, 1);
+      A.y = 2.4; A.z = -11.1;
+    }
     if (!REG.caveBg) { mesh(new W3.BoxGeometry(5, 1.2, 3.2), sand, A.x, 0.6, A.z - 0.6, g); mesh(new W3.BoxGeometry(5.2, 0.12, 3.4), gold, A.x, 1.22, A.z - 0.6, g); for (const sx of [-1, 1]) mesh(new W3.BoxGeometry(0.2, 9, 0.2), BM(RM.band), sx * 3.4, 4.5, A.z - 2.5, g); } // 방 그림이 오기 전: 제단과 네온 기둥 도형
     const SPX = window.OXProps && OXProps.make('models/sphinx');
-    const putSph = P => { P.g.scale.setScalar(1.7); P.g.position.set(A.x, A.y, A.z - 0.6); g.add(P.g); cave.sphx = P; if (cave.sph) { cave.sph.visible = false; cave.sph = null; } if (cave.crown) cave.crown.visible = false; };
+    const putSph = P => { P.g.scale.setScalar(1.6); P.g.position.set(A.x, A.y, A.z - 0.6); g.add(P.g); cave.sphx = P; if (cave.sph) { cave.sph.visible = false; cave.sph = null; } if (cave.crown) cave.crown.visible = false; };
     if (!SPX && !ART.sphinx && window.OXProps) OXProps.load('models/sphinx').then(() => { const P = OXProps.make('models/sphinx'); if (P && !cave.sphx) putSph(P); }).catch(() => {}); // 아직이면 임시 모양을 두었다가 읽히면 바꿔요
     if (SPX) putSph(SPX);
     else if (ART.sphinx) { const sp = artObj(ART.sphinx, 5); sp.position.set(A.x, A.y, A.z); g.add(sp); faceArt(sp, 0); cave.sph = null; }
@@ -1325,9 +1336,23 @@ function caveWin() {
     S.caveClear = 1; if (REG.last) S.allClear = 1; const pool = REG.items.filter(it => !S.items.includes(it[0])), it = pool[Math.floor(Math.random() * pool.length)] || REG.items[0];
     S.items.push(it[0]); addCoin(N.caveFirst, false); save();
     const nx = REG.next, nxt = REGIONS[nx] ? REGIONS[nx].name : REG_SOON[nx]; if (nx && !S.unlock.includes(nx) && REGIONS[nx]) S.unlock.push(nx); save();
-    modal('🏆 ' + REG.name + ' 클리어!', `<p>스핑크스가 선물을 줬어요.</p><p>${itemIc(it)}</p><p><b>${it[1]}</b></p><p>🪙 +${N.caveFirst}</p>${REG.last ? '<p>🎉 일곱 지역을 모두 깼어요! 마지막 선물 캐릭터(스핑크스 고양이)는 그림이 오면 받을 수 있어요.</p>' : ''}${nxt ? `<p>🗺️ 다음 지역 <b>${nxt}</b>${REGIONS[nx] ? '이(가) 열렸어요. ' + REG.chief.n + '에게 말하면 떠날 수 있어요.' : '은(는) 곧 열려요.'}</p>` : ''}<p style="font-size:12px;color:#888">시험판이라 아직 게임 가방과 따로 저장돼요. 합치면 게임 가방으로 옮겨요.</p>`, [['좋아요', null, 'main']]);
+    modal('🏆 ' + REG.name + ' 클리어!', `<p>스핑크스가 선물을 줬어요.</p><p>${itemIc(it)}</p><p><b>${it[1]}</b></p><p>🪙 +${N.caveFirst}</p>${REG.last ? '<p>🎉 일곱 지역을 모두 깼어요!</p>' : ''}${nxt ? `<p>🗺️ 다음 지역 <b>${nxt}</b>${REGIONS[nx] ? '이(가) 열렸어요. ' + REG.chief.n + '에게 말하면 떠날 수 있어요.' : '은(는) 곧 열려요.'}</p>` : ''}<p style="font-size:12px;color:#888">시험판이라 아직 게임 가방과 따로 저장돼요. 합치면 게임 가방으로 옮겨요.</p>`, [['좋아요', REG.last && !S.gift ? giftScene : null, 'main']]);
   } else { const got = addCoin(N.caveAgain, true); save(); modal('🏆 다시 클리어!', `<p>🪙 +${got}</p><p>${got ? '소품은 처음 한 번만 받고, 다시 깨면 코인을 받아요.' : '오늘 모을 수 있는 코인을 다 모았어요.'}</p>`, [['좋아요', null, 'main']]); }
   questHud();
+}
+// 선물 캐릭터(12-28): 광화문 스핑크스 방을 처음 깨면 스핑크스 고양이를 받아요. 이 폰에만 저장(S.gift), 계정 저장은 게임에 합칠 때
+async function giftScene() {
+  if (S.gift) return; S.gift = 1; save();
+  await loadSp('sphinx'); const g = cave.group;
+  if (g && mode === 'cave') { const c = makeChar('sphinx'); c.scale.setScalar(2.2); c.position.set(0, 0, -5.5); c.rotation.y = 0; g.add(c); cave.gift = c;
+    const ring = new W3.Mesh(new W3.RingGeometry(1.2, 1.6, 40), new W3.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.8, side: W3.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(0, 0.05, -5.5); g.add(ring);
+    cave.fx.push(t => { c.rotation.y = Math.sin(t * 1.2) * 0.5; c.position.y = Math.abs(Math.sin(t * 3)) * 0.25; ring.scale.setScalar(1 + Math.sin(t * 4) * 0.12); ring.material.opacity = 0.55 + Math.sin(t * 4) * 0.25; }); }
+  const K = SKL.sphinx;
+  modal('🎁 선물 캐릭터를 받았어요!', `<p>🦁 <b>스핑크스 고양이</b> · 성질 재주</p><p><b>${K[0]}</b>: 앞 1칸 밀기 (3초마다)<br><b>${K[1]}</b>: 앞 3칸 2초 묶기 (3초마다)</p><p>대표 3마리에 넣어 함께 모험할 수 있어요. 나중에 촌장님께 말해도 데려갈 수 있어요.</p><p style="font-size:12px;color:#888">시험판이라 이 폰에만 저장돼요.</p>`, [['대표로 데려가기', giftSwap, 'go'], ['나중에', null]]);
+}
+function giftSwap() { // 대표 3마리 중 누구와 바꿀지 고르면 저장하고 다시 읽어요
+  if (!S.gift || S.party.includes('sphinx')) return;
+  modal('🦁 누구 대신 데려갈까요?', '<p>스핑크스 고양이와 자리를 바꿀 대표를 골라요.</p>', S.party.map((k, i) => [SP[k][1] + ' ' + SP[k][0], () => { S.party[i] = 'sphinx'; me.act = 0; save(); if (mode === 'cave') caveExit(); travel(S.reg); }]).concat([['그만두기', null]]));
 }
 function itemIc(it) { const rows = Math.ceil(it[4] / 8), c = it[3] % 8, r = Math.floor(it[3] / 8); return `<i class="itI" style="background-image:url('${ROOT}${it[2]}');background-size:800% ${rows * 100}%;background-position:${c / 7 * 100}% ${rows > 1 ? r / (rows - 1) * 100 : 0}%"></i>`; }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1475,6 +1500,7 @@ function pickScreen() {
   const G = $('pickG'), sel = S.party.slice(0, 3).filter(k => SP[k]); G.innerHTML = '';
   const go = $('pickGo'), upd = () => { go.disabled = sel.length !== 3; go.textContent = `모험 시작 (${sel.length}/3)`; };
   for (const k in SP) {
+    if (k === 'sphinx' && !S.gift) continue;
     const b = document.createElement('div'); b.className = 'sp' + (sel.includes(k) ? ' sel' : ''); b.innerHTML = `${SP[k][1]}<small>${SP[k][0]}</small><em>${SP[k][2]}</em>`;
     b.onclick = () => { const i = sel.indexOf(k); if (i >= 0) sel.splice(i, 1); else if (sel.length < 3) sel.push(k); b.classList.toggle('sel', sel.includes(k)); upd(); };
     G.appendChild(b);
@@ -1534,6 +1560,6 @@ async function boot() {
   if (S.tut == null && S.party.length === 3) { S.tut = 1; save(); } // 이미 하던 사람은 튜토리얼 없이 그대로
   if (S.party.length === 3 && S.party.every(k => SP[k])) await start(); else pickScreen();
 }
-window.__rpg = { SAFE, REG, REGIONS, travel, regSwap, MON, BOSS, PK, nameTag, monShape, groundArt, allDown, revive, questHud, tutStart, tutEnd, ART, PICK, shopTalk, boardTalk, sellAll, get S() { return S; }, me, world, cave, step, act, talk, swapTo, get mode() { return mode; }, get paused() { return paused; }, set paused(v) { paused = v; }, N, QUESTS, chiefTalk, caveEnter, closeModal, keys, joy, CHIEF, GATE, BOARD, SHOP };
+window.__rpg = { giftScene, giftSwap, caveWin, SAFE, REG, REGIONS, travel, regSwap, MON, BOSS, PK, nameTag, monShape, groundArt, allDown, revive, questHud, tutStart, tutEnd, ART, PICK, shopTalk, boardTalk, sellAll, get S() { return S; }, me, world, cave, step, act, talk, swapTo, get mode() { return mode; }, get paused() { return paused; }, set paused(v) { paused = v; }, N, QUESTS, chiefTalk, caveEnter, closeModal, keys, joy, CHIEF, GATE, BOARD, SHOP };
 boot().catch(e => { const L = $('load'); L.classList.remove('hide'); L.textContent = '불러오다 멈췄어요: ' + (e && e.message || e); });
 })();
