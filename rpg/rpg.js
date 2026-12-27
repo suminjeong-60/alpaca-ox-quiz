@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '12-28-5'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '12-28-6'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -99,6 +99,19 @@ const REGIONS = {
       ['tb8', '데이지 나비넥타이', 'items/ties.jpg', 7, 15], ['tb10', '초록 벨벳 금 매듭 나비넥타이', 'items/ties.jpg', 9, 15]],
     col: { base: 0x5c9e4a, plaza: 0xa47e52, path: 0x8a6a45, sea: 0x38b2ac, wet: 0x4a7a3a, foam: 0xd3f9d8, sky: 0xa9d98a, mLand: '#6aae57', mSea: '#38b2ac', mPlaza: '#b08a5c', mGate: '#7d8a7a' },
     room: { floorA: '#7d8a7a', floorB: '#6c7a69', seam: '#4f6b3f', mark: '#e03131', rugA: '#2f9e44', rugB: '#a47e52', edge: '#4f6b3f', gold: 0x94d82d, goldE: 0x1f4010, stone: 0x8d978b, band: 0x2f9e44, flameO: 0xff922b, flameI: 0xfff3bf, spark: 0xc0eb75, ray: 0xd8f5a2, bg: 'arena-jungle.jpg' } },
+  desert: { deco: 'desert', name: '노을 사막', short: '사막', cat: '역사', next: 'sea', bg: 'arena-desert.jpg', caveBg: null, gate: 'pyramid', gateN: '모래 피라미드', block: { n: '사암 덩어리', look: 'sandstone' },
+    chief: { n: '촌장 할머니 미어캣', i: '🐿️', sp: 'squirrel', tint: '#f1d3a0' }, keeper: { n: '상점 주인 아르마딜로', i: '🐢', sp: 'turtle', tint: '#d8b48a' }, client: { n: '의뢰인 타조', i: '🐦', sp: 'bird', tint: '#ced4da', s: 1.45 }, shopN: '사막 시장',
+    mons: [{ k: 'scorp', n: '꼬마 전갈', look: 'scorp', hp: 100, coin: [3, 4], dmg: 23, n0: 6 }, { k: 'ghost', n: '모래 유령', look: 'ghost', hp: 80, coin: [3, 4], dmg: 24, n0: 4, fly: 1, spd: 1.2 }, { k: 'hippo', n: '붕대 하마', look: 'hippo', hp: 540, coin: [22, 28], dmg: 34, boss: 1 }],
+    picks: { rose: ['모래 장미 보석', 0xe8a598, 3, 0.5, '🌹'], cfruit: ['분홍 선인장 열매', 0xf06595, 4, 0.25, '🌵'], gpot: ['금색 항아리', 0xfcc419, 7, 0.18, '🏺'], sgem: ['하늘색 보석', 0x74c0fc, 14, 0.07, '💎'] },
+    land: '모래 언덕', quests: [
+      { t: '모래 장미 보석 5개 모아 오기', d: '모래밭에 반짝이는 모래 장미 보석 5개를 모아 와 주세요. 시장에 걸 장식이에요.', w: '모래 언덕 곳곳의 모래 장미 보석' },
+      { t: '꼬마 전갈·모래 유령 6마리 혼내 주기', d: '시장 길을 어지럽히는 꼬마 전갈과 모래 유령 6마리를 혼내 주세요.', w: '모래 언덕을 돌아다니는 꼬마 전갈·모래 유령' },
+      { t: '붕대 하마 혼내고 사암 덩어리 밀기', d: '피라미드 문 앞을 사암 덩어리가 막았고, 대장 붕대 하마가 지키고 있어요. 하마를 혼낸 뒤 덩어리를 밀어 주세요. 사암은 힘 캐릭터만 밀 수 있어요.', w: '북쪽 피라미드 문 앞 사암 덩어리' }],
+    items: [['hm15', '파스텔 터번', 'items/hats.jpg', 14, 30], ['hw11', '민트 물결 터번', 'items/hats.jpg', 25, 30], ['hm3', '하얀 썬캡', 'items/hats.jpg', 2, 30], ['gm1', '금테 보잉 선글라스', 'items/glasses.jpg', 0, 33],
+      ['gw6', '금테 갈색 보잉 선글라스', 'items/glasses.jpg', 20, 33], ['gw2', '금빛 동그란 안경', 'items/glasses.jpg', 16, 33], ['gw15', '노란 렌즈 안경', 'items/glasses.jpg', 29, 33], ['tb2', '노란 물방울 나비넥타이', 'items/ties.jpg', 1, 15],
+      ['tb12', '주황 물방울 나비넥타이', 'items/ties.jpg', 11, 15], ['tb6', '갈색 체크 나비넥타이', 'items/ties.jpg', 5, 15]],
+    col: { base: 0xf0b176, plaza: 0xc9784a, path: 0xc46a3c, sea: 0xe9a35f, wet: 0xdc9a5c, foam: 0xf5c89a, sky: 0xf4b19a, mLand: '#f0b176', mSea: '#e09a58', mPlaza: '#c9784a', mGate: '#d9925b' },
+    room: { bg: 'arena-desert.jpg' } },
 };
 const REG_ORDER = ['beach', 'cyber', 'jungle', 'desert', 'sea', 'cave', 'gate'];
 const REG_SOON = { jungle: '초록 정글', desert: '노을 사막', sea: '깊은 바다', cave: '수정 동굴', gate: '광화문' };
@@ -275,7 +288,7 @@ function fadeStep(dt) {
   fadeT -= dt; if (fadeT <= 0 && mode === 'field') { fadeT = 0.12; const hit = new Set();
     for (const hy of [0.4, 1.1]) { _fv.set(me.grp.position.x, hy, me.grp.position.z).sub(cam.position); const d = _fv.length(); ray.set(cam.position, _fv.normalize()); ray.far = d - 0.5;
       for (const h of ray.intersectObjects(world.fade, true)) { let o = h.object; while (o && !world.fade.includes(o)) o = o.parent; if (o) hit.add(o); } }
-    for (const o of world.fade) o.userData.fadeTo = hit.has(o) ? 0.3 : 1; }
+    for (const o of world.fade) o.userData.fadeTo = hit.has(o) ? 0.15 : 1; } // 가리면 거의 투명하게(싸움이 잘 보이게)
   for (const o of world.fade) { const to = mode === 'field' ? (o.userData.fadeTo || 1) : 1, cur = o.userData.op == null ? 1 : o.userData.op; if (Math.abs(to - cur) < 0.01 && (cur === 1 || cur === to)) continue;
     const nv = cur + (to - cur) * Math.min(1, dt * 8), v = Math.abs(nv - to) < 0.01 ? to : nv; o.userData.op = v;
     if (!o.userData.own) { o.userData.own = 1; o.traverse(m => { if (m.isMesh) m.material = Array.isArray(m.material) ? m.material.map(x => x.clone()) : m.material.clone(); }); }
@@ -308,6 +321,7 @@ const R = 42;
 // 카메라가 늘 북쪽(-z)을 보니 마을·동굴은 플레이어보다 북쪽에 두어야 잘 보여요
 const CHIEF = { x: -22, z: 2 }, SHOP = { x: -24.3, z: -2 }, BOARD = { x: -19.5, z: -1.5 }, GATE = { x: 0, z: -36 }, BOULDER0 = { x: 0, z: -32 };
 const rnd = (a, b) => a + Math.random() * (b - a);
+const HILLS = [[-34, -22, 1.6], [-18, -38, 1.4], [20, -36, 1.5], [36, -18, 1.7], [38, 6, 1.3], [-40, 10, 1.4]]; // 둘레 큰 언덕(몬스터·물건은 언덕에서 떨어진 곳에만 나와요)
 function buildField(clawModel, bushModel, treeModel, hillModels) {
   const g = new W3.Group(); world.group = g; scene.add(g);
   scene.background = bgTex(REG.bg) || new W3.Color(REG.col.sky);
@@ -339,21 +353,22 @@ function buildField(clawModel, bushModel, treeModel, hillModels) {
   if (CVM) { CVM.g.scale.setScalar(1.6); CVM.g.position.set(GATE.x, 0, GATE.z + 0.5); g.add(CVM.g); hole.visible = false; hill.position.z = GATE.z - 11; hill.scale.set(1.2, 0.68, 0.6); { const I = CVM.info || {}, cap = new W3.Mesh(new W3.CircleGeometry((I.holeR || 1.5) * 1.05, 24), new W3.MeshBasicMaterial({ color: 0xe9a93a })); cap.position.set(0, I.holeY || 1.9, -1.45); CVM.g.add(cap); } world.cave = CVM; world.doorU = S.boulder >= 3 ? 1 : 0; if (window.OXRpg) OXRpg.door(CVM, world.doorU); }
   if (REG.gate === 'dome') { hill.visible = hole.visible = false; buildDome(g); }
   if (REG.gate === 'ruin') { hill.visible = hole.visible = false; buildRuin(g); }
+  if (REG.gate === 'pyramid') { hill.visible = hole.visible = false; buildPyramid(g); }
   if (ART.gateClosed || ART.gateOpen) { hill.visible = hole.visible = false; for (const k of ['gateClosed', 'gateOpen']) { if (!ART[k]) continue; const a = artObj(ART[k], 9); a.position.set(GATE.x, 0, GATE.z - 2); g.add(a); world[k] = a; } }
   const BOM = REG.block.look === 'boulder' && !ART.boulder && MD('boulder'); if (BOM) { BOM.g.scale.setScalar(2.3); BOM.g.userData.slide = 1; }
-  const boulder = REG.block.look === 'crate' ? crateShape() : REG.block.look === 'log' ? logShape() : BOM ? BOM.g : artOr(ART.boulder, 3.6, () => { const q = new W3.Group(), m = new W3.Mesh(new W3.DodecahedronGeometry(2, 1), new W3.MeshLambertMaterial({ color: 0x868e96, flatShading: true })); m.position.y = 1.8; q.add(m); return q; });
+  const boulder = REG.block.look === 'crate' ? crateShape() : REG.block.look === 'log' ? logShape() : REG.block.look === 'sandstone' ? sandShape() : BOM ? BOM.g : artOr(ART.boulder, 3.6, () => { const q = new W3.Group(), m = new W3.Mesh(new W3.DodecahedronGeometry(2, 1), new W3.MeshLambertMaterial({ color: 0x868e96, flatShading: true })); m.position.y = 1.8; q.add(m); return q; });
   boulder.position.set(BOULDER0.x + Math.min(3, S.boulder) * 1.2, 0, BOULDER0.z); g.add(boulder); world.boulder = boulder;
   // 바닥 색: 마을 광장(밝은 모래), 마을→동굴 길, 바다 쪽 젖은 모래와 파도 거품
   const flat = (geo, c, x, z, y, rot) => { const m = new W3.Mesh(geo, new W3.MeshLambertMaterial({ color: c })); m.rotation.x = -Math.PI / 2; if (rot) m.rotation.z = rot; m.position.set(x, y || 0.01, z); g.add(m); world.flats.push(m); if (world.groundOn) m.visible = false; return m; };
   flat(new W3.CircleGeometry(11, 32), REG.col.plaza, -22, 0);
   const pathLen = Math.hypot(GATE.x - CHIEF.x, GATE.z + 4 - CHIEF.z); flat(new W3.PlaneGeometry(3, pathLen), REG.col.path, (CHIEF.x + GATE.x) / 2, (CHIEF.z + GATE.z + 4) / 2, 0.012, Math.atan2(GATE.x - CHIEF.x, GATE.z + 4 - CHIEF.z));
   flat(new W3.PlaneGeometry(300, 0.6), REG.col.foam, 0, 34.6, 0.03);
-  if (REG.deco === 'city') cityDeco(g, pathLen); else if (REG.deco === 'jungle') jungleDeco(g); // 사이버펑크 등: 타일 바닥 무늬·네온 길 테두리·마을 소품
+  if (REG.deco === 'city') cityDeco(g, pathLen); else if (REG.deco === 'jungle') jungleDeco(g); else if (REG.deco === 'desert') desertDeco(g); // 사이버펑크 등: 타일 바닥 무늬·네온 길 테두리·마을 소품
   // 장식: 지금 있는 모델(언덕·나무·덤불)만. 폰에서 느려지지 않게 개수를 줄여요
   const put = (src, x, z, s, ry) => { if (!src) return; const o = src.clone(); o.position.set(x, 0, z); o.scale.setScalar(s); o.rotation.y = ry || 0; g.add(o); world.fade.push(o); };
   const hills = (hillModels || []).filter(Boolean);
-  if (REG.deco === 'city') { const D = decoSet(); hills.length = 0; hills.push(...D.towers); treeModel = D.lamp; bushModel = null; D.small.forEach((m, i) => { m.userData.k = i; }); world.decoSmall = D.small; }
-  [[-34, -22, 1.6], [-18, -38, 1.4], [20, -36, 1.5], [36, -18, 1.7], [38, 6, 1.3], [-40, 10, 1.4]].forEach(([x, z, s], i) => put(hills[i % hills.length], x, z, s, i));
+  if (REG.deco === 'city' || REG.deco === 'desert') { const D = REG.deco === 'city' ? decoSet() : desertSet(); hills.length = 0; hills.push(...D.towers); treeModel = D.lamp; bushModel = null; D.small.forEach((m, i) => { m.userData.k = i; }); world.decoSmall = D.small; }
+  HILLS.forEach(([x, z, s], i) => put(hills[i % hills.length], x, z, s, i));
   [[-30, 8], [-14, 9], [-31, -8], [-12, -9], [-26, -12], [8, 18], [24, 14], [30, -4], [12, -20], [-8, -24], [26, -26], [-36, -4]].forEach(([x, z], i) => put(treeModel, x, z, 0.8 + (i % 3) * 0.15, i));
   [[-18, 6], [-27, 6], [4, 10], [16, 4], [-6, -12], [18, -12], [6, -28], [-20, -24], [32, 8], [-38, 18], [36, 20], [0, 24]].forEach(([x, z], i) => put(world.decoSmall ? world.decoSmall[i % world.decoSmall.length] : bushModel, x, z, world.decoSmall ? 1 : 0.55 + (i % 2) * 0.2, i));
   if (!treeModel && !bushModel) for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + 0.3, b = new W3.Mesh(new W3.SphereGeometry(1, 10, 8), new W3.MeshLambertMaterial({ color: 0x51cf66 })); b.position.set(Math.sin(a) * (R - 2), 0.7, -Math.cos(a) * (R - 2) * 0.9); g.add(b); }
@@ -386,6 +401,7 @@ function pickKind() { let r = Math.random(); for (const k in PICK) { r -= PICK[k
 function pickShape(k) {
   if (ART.pickup[k]) return artObj(ART.pickup[k], 0.8);
   if (JPICK[k]) return JPICK[k](PICK[k][1]);
+  if (DPICK[k]) return DPICK[k](PICK[k][1]);
   if (S.reg !== 'beach') { const q = new W3.Group(), c = PICK[k][1]; // 사이버: 배터리·톱니바퀴·에너지 구슬·칩(도형)
     if (k === 'battery') { mesh(new W3.CylinderGeometry(0.17, 0.17, 0.55, 12), LM(c), 0, 0.3, 0, q); mesh(new W3.CylinderGeometry(0.08, 0.08, 0.08, 8), LM(0xdee2e6), 0, 0.62, 0, q); mesh(new W3.CylinderGeometry(0.175, 0.175, 0.12, 12), BM(0x63e6be), 0, 0.42, 0, q); }
     else if (k === 'gear') { const gg = mesh(new W3.CylinderGeometry(0.3, 0.3, 0.1, 10), LM(c), 0, 0.35, 0, q); gg.rotation.x = Math.PI / 2; for (let i = 0; i < 8; i++) { const t = mesh(new W3.BoxGeometry(0.12, 0.12, 0.1), LM(c), Math.cos(i / 8 * Math.PI * 2) * 0.34, 0.35 + Math.sin(i / 8 * Math.PI * 2) * 0.34, 0, q); t.rotation.z = i / 8 * Math.PI * 2; } }
@@ -463,6 +479,21 @@ function monShape(look) {
       mesh(new W3.CylinderGeometry(0.28, 0.3, 0.6, 10), mm, sx * 0.5, 0.3, 0, g); }
     for (let i = 0; i < 6; i++) { const v = mesh(new W3.TorusGeometry(1.0 + (i % 2) * 0.05, 0.05, 6, 24, Math.PI * 1.2), vine, 0, 0.8 + i * 0.28, 0, body); v.rotation.set(Math.PI / 2 + (i % 2 ? 0.2 : -0.2), 0, i); }
     for (let i = 0; i < 6; i++) { const pe = mesh(new W3.SphereGeometry(0.22, 10, 8), LM(0xff6b9a), Math.cos(i / 6 * 6.28) * 0.28, 3.12, 0.1 + Math.sin(i / 6 * 6.28) * 0.28, body); pe.scale.y = 0.45; } mesh(new W3.SphereGeometry(0.15, 10, 8), BM(0xffd43b), 0, 3.18, 0.1, body); }
+  else if (look === 'scorp') { // 꼬마 전갈: 동글동글 주황 몸, 작은 집게 두 개, 말린 꼬리 끝 둥근 방울
+    const om = LM(0xff922b); const b = mesh(new W3.SphereGeometry(0.45, 14, 10), om, 0, 0.35, 0, body); b.scale.set(1, 0.65, 1.2);
+    for (const sx of [-1, 1]) { const a = mesh(new W3.CylinderGeometry(0.06, 0.06, 0.45, 6), om, sx * 0.38, 0.32, 0.45, body); a.rotation.set(1.2, 0, -sx * 0.5); mesh(new W3.SphereGeometry(0.15, 10, 8), om, sx * 0.48, 0.35, 0.72, body).scale.set(1, 0.7, 1.3); mesh(new W3.SphereGeometry(0.1, 10, 8), BM(0xffffff), sx * 0.15, 0.55, 0.45, body); mesh(new W3.SphereGeometry(0.05, 8, 6), BM(0x222222), sx * 0.15, 0.55, 0.54, body); for (let k = 0; k < 3; k++) { const l = mesh(new W3.CylinderGeometry(0.03, 0.03, 0.35, 5), LM(0xe8590c), sx * 0.42, 0.15, -0.2 + k * 0.22, body); l.rotation.z = sx * 1.0; } }
+    const tail = new W3.Group(); tail.position.set(0, 0.4, -0.45); body.add(tail); for (let k = 0; k < 4; k++) mesh(new W3.SphereGeometry(0.13 - k * 0.01, 10, 8), om, 0, Math.sin(k * 0.7) * 0.4 + k * 0.08, -Math.cos(k * 0.7) * 0.25 + 0.1, tail); mesh(new W3.SphereGeometry(0.15, 10, 8), LM(0xfcc419), 0, 0.75, 0.15, tail); g.userData.tail = tail; }
+  else if (look === 'ghost') { // 모래 유령: 모래로 된 통통한 물방울 몸, 작은 손, 큰 눈
+    const sm = new W3.MeshLambertMaterial({ color: 0xf2c98a, transparent: true, opacity: 0.92 }); const b = mesh(new W3.SphereGeometry(0.45, 16, 12), sm, 0, 0, 0, body); const tip = mesh(new W3.ConeGeometry(0.42, 0.6, 16), sm, 0, -0.45, 0, body); tip.rotation.x = Math.PI;
+    mesh(new W3.ConeGeometry(0.15, 0.35, 10), sm, 0, 0.52, -0.05, body).rotation.x = -0.4;
+    for (const sx of [-1, 1]) { mesh(new W3.SphereGeometry(0.12, 10, 8), BM(0xffffff), sx * 0.16, 0.08, 0.38, body); mesh(new W3.SphereGeometry(0.06, 8, 6), BM(0x222222), sx * 0.16, 0.06, 0.48, body); const br = mesh(new W3.BoxGeometry(0.17, 0.04, 0.04), BM(0x7a4b1c), sx * 0.16, 0.24, 0.42, body); br.rotation.z = -sx * 0.4; mesh(new W3.SphereGeometry(0.1, 8, 6), sm, sx * 0.48, -0.1, 0.1, body); }
+    body.position.y = 1.15; }
+  else if (look === 'hippo') { // 대장 붕대 하마: 크림색 붕대를 감은 통통한 하마, 금색·남색 머리띠
+    const cm = LM(0xf3e8d0); const b = mesh(new W3.SphereGeometry(1.1, 18, 14), cm, 0, 1.25, 0, body); b.scale.set(1.15, 1, 1.25);
+    const h = mesh(new W3.SphereGeometry(0.7, 16, 12), cm, 0, 2.05, 0.85, body); h.scale.set(1.1, 0.9, 1); const sn = mesh(new W3.SphereGeometry(0.55, 14, 10), cm, 0, 1.85, 1.35, body); sn.scale.set(1.2, 0.75, 0.8);
+    for (const sx of [-1, 1]) { mesh(new W3.SphereGeometry(0.07, 8, 6), BM(0x7a5c3c), sx * 0.22, 1.9, 1.78, body); mesh(new W3.SphereGeometry(0.13, 10, 8), BM(0xffffff), sx * 0.3, 2.3, 1.38, body); mesh(new W3.SphereGeometry(0.07, 8, 6), BM(0x222222), sx * 0.3, 2.3, 1.5, body); mesh(new W3.SphereGeometry(0.16, 10, 8), cm, sx * 0.48, 2.62, 0.75, body); mesh(new W3.CylinderGeometry(0.28, 0.3, 0.55, 10), cm, sx * 0.6, 0.28, 0.4, g); mesh(new W3.CylinderGeometry(0.28, 0.3, 0.55, 10), cm, sx * 0.6, 0.28, -0.5, g); }
+    for (let i = 0; i < 6; i++) { const t = mesh(new W3.TorusGeometry(1.12 - Math.abs(i - 2.5) * 0.08, 0.05, 6, 28), LM(0xe2d3b0), 0, 0.7 + i * 0.22, 0, body); t.rotation.set(Math.PI / 2 + (i % 2 ? 0.18 : -0.18), 0, 0); t.scale.set(1.15, 1.25, 1); }
+    const band = mesh(new W3.TorusGeometry(0.66, 0.08, 8, 24), LM(0xfcc419), 0, 2.38, 0.82, body); band.rotation.x = Math.PI / 2 - 0.2; const band2 = mesh(new W3.TorusGeometry(0.68, 0.05, 8, 24), LM(0x1c3faa), 0, 2.27, 0.84, body); band2.rotation.x = Math.PI / 2 - 0.2; }
   return g;
 }
 function monAnim(c, T, i) { // 도형 몬스터 움직임(날개·다리·바퀴·경고등)
@@ -470,6 +501,7 @@ function monAnim(c, T, i) { // 도형 몬스터 움직임(날개·다리·바퀴
   if (u.body && c.K.fly) u.body.position.y = 1.15 + Math.sin(T * 3 + i) * 0.15;
   if (u.legs) u.legs.forEach((l, k) => { l.rotation.z = Math.sin(T * 4 + k) * 0.25; });
   if (u.wheel && c.moving) u.wheel.rotation.x += 0.3;
+  if (u.tail) u.tail.rotation.x = Math.sin(T * (c.cd > 1.2 ? 14 : 3) + i) * 0.25;
   if (u.lamp) u.lamp.material.opacity = 0.55 + Math.abs(Math.sin(T * 6)) * 0.45;
 }
 function nameTag(txt, fg, bg, crown) { // 머리 위 이름표(그림 판). 이모지는 폰 글꼴에서 네모로 깨져서 쓰지 않고, 대장 왕관은 선으로 그려요
@@ -505,6 +537,8 @@ function patOn(m, t) { if (!m || !t) return; m.material.map = t; m.material.colo
 const PAT = {
   cityPlaza: c => { c.fillStyle = '#9b92e0'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#a99fe8'; for (const [x, y] of [[0, 0], [64, 64]]) c.fillRect(x, y, 64, 64); c.fillStyle = '#8ff0d4'; c.fillRect(0, 0, 128, 2); c.fillRect(0, 0, 2, 128); c.fillRect(0, 63, 128, 2); c.fillRect(63, 0, 2, 128); c.fillStyle = '#ff8cc6'; for (const [x, y] of [[32, 32], [96, 96]]) { c.beginPath && (c.beginPath(), c.arc(x, y, 6, 0, 7), c.fill()); } },
   cityPath: c => { c.fillStyle = '#262a56'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#2f3468'; for (let r = 0; r < 4; r++) for (let k = 0; k < 2; k++) c.fillRect((r % 2) * 32 + k * 64 + 3, r * 32 + 3, 58, 26); c.fillStyle = '#74c0fc'; c.fillRect(0, 0, 128, 1); c.fillStyle = '#ff6bcb'; c.fillRect(0, 63, 128, 1); },
+  desSand: c => { c.fillStyle = '#f0b176'; c.fillRect(0, 0, 128, 128); c.strokeStyle = '#e19a5c'; c.lineWidth = 3; if (c.beginPath && c.quadraticCurveTo) for (let i = 0; i < 6; i++) { const y = 10 + i * 21; c.beginPath(); c.moveTo(0, y); c.quadraticCurveTo(32, y - 8, 64, y); c.quadraticCurveTo(96, y + 8, 128, y); c.stroke(); } c.fillStyle = '#f7c792'; for (let i = 0; i < 20; i++) c.fillRect((i * 37) % 128, (i * 53) % 128, 2, 2); },
+  desSlab: c => { c.fillStyle = '#e6b07a'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#c46a3c'; for (const [x, y, w, h] of [[3, 3, 58, 58], [67, 3, 58, 58], [3, 67, 58, 58], [67, 67, 58, 58]]) c.fillRect(x, y, w, h); c.fillStyle = '#b05c33'; for (const [x, y] of [[10, 10], [80, 20], [20, 90], [100, 100]]) c.fillRect(x, y, 14, 3); },
   junGrass: c => { c.fillStyle = '#4f9a40'; c.fillRect(0, 0, 128, 128); const r = n => (Math.sin(n * 12.9898) * 43758.5453) % 1; for (let i = 0; i < 70; i++) { const x = Math.abs(r(i)) * 128, y = Math.abs(r(i + 99)) * 128; c.fillStyle = i % 3 ? '#5fae4b' : '#3f8433'; c.fillRect(x, y, 3, 7); } c.fillStyle = '#8cc35a'; for (let i = 0; i < 6; i++) { const x = Math.abs(r(i + 7)) * 120, y = Math.abs(r(i + 33)) * 120; c.beginPath && (c.beginPath(), c.ellipse ? c.ellipse(x, y, 6, 3, i, 0, 7) : c.arc(x, y, 4, 0, 7), c.fill()); } },
   junDirt: c => { c.fillStyle = '#9a7650'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#b4906a'; for (const [x, y, w, h] of [[8, 10, 30, 18], [60, 6, 40, 22], [20, 50, 36, 24], [76, 46, 34, 20], [6, 90, 28, 22], [50, 88, 44, 26], [104, 92, 22, 18]]) { c.beginPath && (c.beginPath(), c.ellipse ? c.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, 7) : c.arc(x + w / 2, y + h / 2, h / 2, 0, 7), c.fill()); } c.fillStyle = '#5c940d'; for (const [x, y] of [[44, 34], [108, 30], [40, 80], [96, 76]]) c.fillRect(x, y, 6, 4); },
 };
@@ -565,9 +599,44 @@ const JPICK = { // 정글 줍는 물건(도형): 빨간 열매·바나나·파�
   bflower: c => { const q = new W3.Group(); mesh(new W3.CylinderGeometry(0.03, 0.03, 0.5, 5), LM(0x2f9e44), 0, 0.25, 0, q); for (let k = 0; k < 6; k++) { const pe = mesh(new W3.SphereGeometry(0.13, 8, 6), LM(c), Math.cos(k * 1.05) * 0.15, 0.52, Math.sin(k * 1.05) * 0.15, q); pe.scale.y = 0.4; } mesh(new W3.SphereGeometry(0.08, 8, 6), BM(0xffe066), 0, 0.55, 0, q); return q; },
   mush: c => { const q = new W3.Group(); mesh(new W3.CylinderGeometry(0.1, 0.13, 0.3, 8), LM(0xfff4e6), 0, 0.15, 0, q); const cp = mesh(new W3.SphereGeometry(0.28, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), LM(c), 0, 0.28, 0, q); cp.scale.y = 0.7; return q; },
 };
+function sandShape() { // 길막이(사막): 모서리가 둥근 사암 덩어리, 얕은 금
+  const q = new W3.Group(), sm = LM(0xe0a96a); mesh(new W3.BoxGeometry(2.6, 2.3, 2.6), sm, 0, 1.15, 0, q); for (const sx of [-1, 1]) for (const sz of [-1, 1]) mesh(new W3.CylinderGeometry(0.2, 0.2, 2.3, 8), sm, sx * 1.2, 1.15, sz * 1.2, q);
+  for (const [x, y, r] of [[-0.4, 1.6, 0.4], [0.5, 0.8, -0.7]]) { const c = mesh(new W3.BoxGeometry(0.9, 0.05, 0.05), BM(0xa66b3a), x, y, 1.31, q); c.rotation.z = r; }
+  q.userData.slide = 1; return q;
+}
+function buildPyramid(g) { // 스핑크스 방 입구(사막): 주황 사암 계단 피라미드, 금색·남색 띠, 네모 문, 양옆 스핑크스 석상과 선인장. 문은 덩어리를 다 밀면 위로 올라가요
+  const sm = LM(0xe0a060); for (let i = 0; i < 6; i++) { const w = 22 - i * 3.6; mesh(new W3.BoxGeometry(w, 1.9, w * 0.62), sm, GATE.x, 0.95 + i * 1.9, GATE.z - 5, g); if (i === 1 || i === 3) { mesh(new W3.BoxGeometry(w + 0.04, 0.3, w * 0.62 + 0.04), LM(0xfcc419), GATE.x, 1.75 + i * 1.9, GATE.z - 5, g); mesh(new W3.BoxGeometry(w + 0.06, 0.18, w * 0.62 + 0.06), LM(0x1c3faa), GATE.x, 1.45 + i * 1.9, GATE.z - 5, g); } }
+  mesh(new W3.ConeGeometry(1.4, 1.6, 4), LM(0xfcc419), GATE.x, 12.2, GATE.z - 5, g).rotation.y = Math.PI / 4;
+  const fz = GATE.z + 2.2; mesh(new W3.BoxGeometry(6.4, 5.4, 1.6), LM(0xd08a4c), GATE.x, 2.7, fz - 0.5, g); mesh(new W3.BoxGeometry(6.6, 0.45, 1.7), LM(0xfcc419), GATE.x, 5.2, fz - 0.45, g); mesh(new W3.BoxGeometry(6.6, 0.25, 1.72), LM(0x1c3faa), GATE.x, 4.85, fz - 0.45, g);
+  mesh(new W3.PlaneGeometry(3.6, 4.0), BM(0x2b1a0e), GATE.x, 2.0, fz + 0.31, g); for (const sx of [-1, 1]) mesh(new W3.BoxGeometry(0.3, 4.2, 0.2), LM(0xfcc419), GATE.x + sx * 1.95, 2.1, fz + 0.33, g);
+  const door = mesh(new W3.PlaneGeometry(3.6, 4.0), LM(0xc9894f), GATE.x, 2.0, fz + 0.36, g); world.domeDoor = door; door.userData.box = 1;
+  for (const sx of [-1, 1]) { const s2 = new W3.Group(); s2.position.set(GATE.x + sx * 4.6, 0, fz + 1.4); mesh(new W3.BoxGeometry(1.3, 0.7, 1.6), LM(0xf2c98a), 0, 0.35, 0, s2); mesh(new W3.SphereGeometry(0.45, 12, 10), LM(0xf2c98a), 0, 1.1, 0.35, s2); mesh(new W3.BoxGeometry(0.9, 0.6, 1.2), LM(0xf2c98a), 0, 0.95, -0.15, s2); mesh(new W3.ConeGeometry(0.5, 0.6, 4), LM(0x1c3faa), 0, 1.45, 0.3, s2).rotation.y = Math.PI / 4; g.add(s2); const c = cactus(); c.position.set(GATE.x + sx * 6.6, 0, fz + 1.8); g.add(c); }
+}
+function cactus() { const q = new W3.Group(), gm = LM(0x5c940d); mesh(new W3.CylinderGeometry(0.38, 0.42, 2.6, 10), gm, 0, 1.3, 0, q); mesh(new W3.SphereGeometry(0.38, 10, 8), gm, 0, 2.6, 0, q); for (const sx of [-1, 1]) { const a = mesh(new W3.CylinderGeometry(0.2, 0.2, 0.7, 8), gm, sx * 0.6, 1.3 + (sx > 0 ? 0.3 : 0), 0, q); mesh(new W3.CylinderGeometry(0.2, 0.2, 0.5, 8), gm, sx * 0.4, 1.3 + (sx > 0 ? 0.3 : 0), 0, q).rotation.z = Math.PI / 2; mesh(new W3.SphereGeometry(0.2, 8, 6), gm, sx * 0.6, 1.65 + (sx > 0 ? 0.3 : 0), 0, q); } for (const [x, y] of [[0, 2.95], [0.6, 2.0]]) mesh(new W3.SphereGeometry(0.16, 8, 6), LM(0xf06595), x, y, 0, q); return q; }
+function desertSet() { // 사막 장식: 둘레 큰 모래 언덕, 꽃 핀 선인장, 바위 무더기·줄무늬 천막·부러진 돌기둥
+  const dunes = [0, 1, 2].map(i => { const q = new W3.Group(), d = mesh(new W3.SphereGeometry(6, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), LM([0xf0b176, 0xe9a35f, 0xf5c08a][i]), 0, 0, 0, q); d.scale.set(1.4, 0.55 + i * 0.1, 1); return q; });
+  const rocks = new W3.Group(); for (const [x, y, z, r] of [[0, 0.45, 0, 0.6], [0.7, 0.3, 0.2, 0.42], [-0.6, 0.3, 0.3, 0.38], [0.1, 0.9, 0.1, 0.35]]) mesh(new W3.DodecahedronGeometry(r, 0), LM(0xc9784a), x, y, z, rocks);
+  const tent = new W3.Group(); const tc = mesh(new W3.ConeGeometry(1.5, 1.7, 4), LM(0xf8f0e3), 0, 0.85, 0, tent); tc.rotation.y = Math.PI / 4; for (let k = 0; k < 2; k++) { const st = mesh(new W3.ConeGeometry(1.52 - k * 0.5, 0.22, 4, 1, true), LM(k ? 0x1c3faa : 0xe8590c), 0, 0.5 + k * 0.55, 0, tent); st.rotation.y = Math.PI / 4; } mesh(new W3.PlaneGeometry(0.7, 0.9), BM(0x5c3a1a), 0, 0.45, 1.07, tent);
+  const pil = new W3.Group(); mesh(new W3.CylinderGeometry(0.5, 0.55, 2.0, 10), LM(0xe0a96a), 0, 1.0, 0, pil); const tp = mesh(new W3.CylinderGeometry(0.5, 0.5, 0.8, 10), LM(0xe0a96a), 0.7, 0.4, 0.3, pil); tp.rotation.z = 1.45;
+  return { towers: dunes, lamp: cactus(), small: [rocks, tent, pil, rocks] };
+}
+function desertDeco(g) { // 바닥 무늬(모래 물결·돌판), 마을 소품 4(항아리 둘·만 양탄자·돌 우물·금 등잔)
+  floorPats(PAT.desSand, PAT.desSlab, PAT.desSlab); const P = [], put = (q, x, z, ry) => { q.position.set(x, 0, z); q.rotation.y = ry || 0; g.add(q); world.fade.push(q); P.push(q); };
+  { const q = new W3.Group(); for (const [x, s2, c] of [[-0.45, 1, 0xd9480f], [0.45, 0.8, 0x1c7ed6]]) { const b = mesh(new W3.SphereGeometry(0.45 * s2, 12, 10), LM(c), x, 0.5 * s2, 0, q); b.scale.y = 1.2; mesh(new W3.CylinderGeometry(0.2 * s2, 0.25 * s2, 0.3 * s2, 10), LM(c), x, 1.05 * s2, 0, q); } put(q, -15.5, 4.5, 0); }
+  { const q = new W3.Group(); const r = mesh(new W3.CylinderGeometry(0.3, 0.3, 2.2, 12), LM(0xc92a2a), 0, 0.3, 0, q); r.rotation.z = Math.PI / 2; for (const x of [-0.7, 0, 0.7]) { const b = mesh(new W3.CylinderGeometry(0.31, 0.31, 0.12, 12), LM(0xfcc419), x, 0.3, 0, q); b.rotation.z = Math.PI / 2; } put(q, -29.5, 4, 0.5); }
+  { const q = new W3.Group(); mesh(new W3.CylinderGeometry(0.9, 1.0, 0.9, 14), LM(0xbfa080), 0, 0.45, 0, q); mesh(new W3.CircleGeometry(0.75, 14), BM(0x1864ab), 0, 0.91, 0, q).rotation.x = -Math.PI / 2; for (const sx of [-1, 1]) mesh(new W3.BoxGeometry(0.12, 1.6, 0.12), LM(0x8a5a2b), sx * 0.85, 1.25, 0, q); mesh(new W3.BoxGeometry(1.9, 0.12, 0.12), LM(0x8a5a2b), 0, 2.05, 0, q); put(q, -31, -6, 0.3); }
+  { const q = new W3.Group(); mesh(new W3.CylinderGeometry(0.06, 0.08, 1.2, 6), LM(0xb08a3c), 0, 0.6, 0, q); const l = mesh(new W3.SphereGeometry(0.32, 12, 8), LM(0xfcc419), 0, 1.3, 0, q); l.scale.set(1.3, 0.6, 1); const f = mesh(new W3.ConeGeometry(0.1, 0.35, 8), new W3.MeshBasicMaterial({ color: 0xff922b, transparent: true, opacity: 0.9 }), 0.38, 1.5, 0, q); world.fire = f; put(q, -13.5, 7.5, -0.5); }
+  world.props = (world.props || []).concat(P.filter(q => q.userData.hover));
+}
+const DPICK = { // 사막 줍는 물건(도형)
+  rose: c => { const q = new W3.Group(); for (let k = 0; k < 6; k++) { const p = mesh(new W3.CircleGeometry(0.2, 6), new W3.MeshLambertMaterial({ color: c, side: W3.DoubleSide }), Math.cos(k) * 0.1, 0.25 + (k % 2) * 0.08, Math.sin(k) * 0.1, q); p.rotation.set(k * 0.6, k * 1.1, 0); } return q; },
+  cfruit: c => { const q = new W3.Group(); const b = mesh(new W3.SphereGeometry(0.2, 12, 10), LM(c), 0, 0.24, 0, q); b.scale.y = 1.25; for (let k = 0; k < 5; k++) mesh(new W3.SphereGeometry(0.03, 6, 4), BM(0xfff0f6), Math.cos(k * 1.26) * 0.19, 0.24 + (k % 2) * 0.08, Math.sin(k * 1.26) * 0.19, q); mesh(new W3.ConeGeometry(0.08, 0.12, 5), LM(0x5c940d), 0, 0.5, 0, q); return q; },
+  gpot: c => { const q = new W3.Group(); const b = mesh(new W3.SphereGeometry(0.24, 12, 10), LM(c), 0, 0.26, 0, q); b.scale.y = 1.1; mesh(new W3.CylinderGeometry(0.1, 0.14, 0.18, 10), LM(c), 0, 0.55, 0, q); mesh(new W3.TorusGeometry(0.24, 0.025, 6, 16), LM(0x1c3faa), 0, 0.3, 0, q).rotation.x = Math.PI / 2; return q; },
+  sgem: c => { const q = new W3.Group(); mesh(new W3.OctahedronGeometry(0.24, 0), new W3.MeshLambertMaterial({ color: c, emissive: 0x0b3a66 }), 0, 0.35, 0, q).scale.y = 1.3; return q; },
+};
 function randSpot() {
   for (;;) { const a = Math.random() * Math.PI * 2, r = rnd(6, R - 5), x = Math.sin(a) * r, z = Math.cos(a) * r;
-    if (Math.hypot(x - CHIEF.x, z - CHIEF.z) < 11 || Math.hypot(x - GATE.x, z - GATE.z) < 9 || z > 31) continue; return { x, z }; }
+    if (Math.hypot(x - CHIEF.x, z - CHIEF.z) < 11 || Math.hypot(x - GATE.x, z - GATE.z) < 9 || z > 31 || HILLS.some(([hx, hz, hs]) => Math.hypot(x - hx, z - hz) < 7 * hs + 2)) continue; return { x, z }; }
 }
 
 // ---------- 나와 파티 ----------
@@ -1087,7 +1156,7 @@ function fieldStep(dt) {
   const bo = world.boulder, bx = BOULDER0.x + (S.boulder >= 3 ? 7 : S.boulder * 1.2);
   const ox = bo.position.x; bo.position.x += (bx - bo.position.x) * Math.min(1, dt * 4); if (!bo.userData.dir && !bo.userData.slide) bo.rotation.z -= (bo.position.x - ox) / 2;
   if (world.cave && window.OXRpg) { const want = S.boulder >= 3 && Math.abs(bo.position.x - bx) < 0.6 ? 1 : 0; if (world.doorU !== want) { world.doorU = want ? Math.min(1, world.doorU + dt * 0.9) : 0; OXRpg.door(world.cave, world.doorU); } } // 바위가 다 비켜나면 돌문이 1초쯤 걸려 열려요
-  if (world.domeDoor) { const d = world.domeDoor, want = S.boulder >= 3 && Math.abs(bo.position.x - bx) < 0.6 ? 1 : 0, u = (d.userData.u || 0) + (want - (d.userData.u || 0)) * Math.min(1, dt * 2); d.userData.u = u; if (d.userData.y0 != null) { d.scale.y = Math.max(0.001, 1 - u); d.position.y = 5.3 * u; } else { d.position.y = 2.1 + 4.4 * u; d.material.opacity = 0.85 - u * 0.5; } } // 문이 위로 말려 올라가며 열려요
+  if (world.domeDoor) { const d = world.domeDoor, want = S.boulder >= 3 && Math.abs(bo.position.x - bx) < 0.6 ? 1 : 0, u = (d.userData.u || 0) + (want - (d.userData.u || 0)) * Math.min(1, dt * 2); d.userData.u = u; if (d.userData.box) { d.position.y = 2.0 - 4.1 * u; } else if (d.userData.y0 != null) { d.scale.y = Math.max(0.001, 1 - u); d.position.y = 5.3 * u; } else { d.position.y = 2.1 + 4.4 * u; d.material.opacity = 0.85 - u * 0.5; } } // 문이 위로 말려 올라가며 열려요
   if (world.fire) world.fire.scale.set(1, 1 + Math.sin(T * 13) * 0.15 + Math.sin(T * 7.7) * 0.1, 1);
   if (world.props) for (const q of world.props) if (q.userData.hover) { q.position.y = 2.6 + Math.sin(T * 2) * 0.25; q.rotation.y += dt * 0.6; }
   if (world.gateClosed) world.gateClosed.visible = S.boulder < 3; if (world.gateOpen) world.gateOpen.visible = S.boulder >= 3;
