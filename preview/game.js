@@ -2400,6 +2400,7 @@ function runDraw(dt) {
 function hidTick(dt) { // 방장: 히든 스테이지 판정
   if (hidden === 4) { runTick(); return; }
   if (hidden === 3 && ball && ball.goal && pt - ball.goal.t > 1) ballCenter();
+  if (hidden === 3 && ball && !ball.goal) { if (ballStuck()) { ball.stk = ball.stk || pt; if (pt - ball.stk > 1) { ball.stk = 0; ballCenter(); } } else ball.stk = 0; } // 12-27 jeong: 모서리 등 어느 쪽에서도 밀어 꺼낼 수 없으면 1초 뒤 가운데로
   if (hidden === 2 && giant) {
     if (!giant.open) {
       for (const e of ents) { const n = Math.max(0, (e.kc || 0) - (e._gk || 0)) + Math.max(0, (e.sc || 0) - (e._gs || 0)); e._gk = e.kc || 0; e._gs = e.sc || 0;
@@ -2633,6 +2634,11 @@ function goalCheck() { // 공이 골대 안에 들어가면 골: R 팀은 오른
   const N = fbNames(), by = ents[ball.by]; sayAll(`⚽ 골! <b>${N[team].n} 팀</b>${by ? ` (${esc(by.name)})` : ''}<br>${N.R.n} ${fbScore.R} : ${fbScore.B} ${N.B.n}`, 2); goalFx(ball.x);
 }
 function goalFx(x) { beep(784, 0.15, 'triangle', 0.06); setTimeout(() => beep(1046, 0.25, 'triangle', 0.06), 150); try { goalBurst(wx(x), wz((GOAL_Y0 + GOAL_Y1) / 2)); } catch (er) {} }
+function ballStuck() { // 공 뒤에 설 칸과 굴러갈 칸이 둘 다 있는 쪽이 하나도 없으면 꺼낼 수 없어요(사람은 비킬 수 있으니 빼고 셈)
+  const stand = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !goalCell(x, y) && !chestAt(x, y);
+  const roll = (x, y) => goalCell(x, y) || (x >= FB.x0 && x <= FB.x1 && y >= FB.y0 && y <= FB.y1 && !chestAt(x, y));
+  return ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => stand(ball.x - dx, ball.y - dy) && roll(ball.x + dx, ball.y + dy));
+}
 function ballCenter() { // 골이 들어간 뒤 공을 가운데 빈칸으로
   const cx = Math.floor(FB.mid), cy = F_Y0 + Math.floor(FS / 2) - 1; let best = null, bd = 1e9; ball.goal = null; const gx = ball.x, gy = ball.y; ball.x = -9; ball.y = -9;
   for (let y = FB.y0; y <= FB.y1; y++) for (let x = FB.x0; x <= FB.x1; x++) if (ballFree(x, y)) { const d = Math.abs(x - cx - 0.5) + Math.abs(y - cy - 0.5); if (d < bd) { bd = d; best = [x, y]; } }
@@ -4727,7 +4733,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-27 15:50', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-27 16:00', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
