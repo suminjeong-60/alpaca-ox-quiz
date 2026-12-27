@@ -186,10 +186,11 @@ function buildField(clawModel, bushModel, treeModel, hillModels) {
   const sign = new W3.Mesh(new W3.ConeGeometry(0.25, 0.5, 4), new W3.MeshBasicMaterial({ color: 0xfcc419 })); sign.rotation.x = Math.PI; sign.position.set(CHIEF.x, 2.6, CHIEF.z); g.add(sign); world.sign = sign;
   // 줍는 물건(부채 조개·소라·불가사리·진주조개)
   for (let i = 0; i < 14; i++) { const s = { m: null, x: 0, z: 0, gone: 0, k: '' }; world.shells.push(s); placePick(s); }
-  // 꽃게(지금은 집게 모델, ART.crab 이 오면 그림으로)
+  // 꽃게: 모델 스레드의 crab-lo(여러 마리를 한 번에 그려요). 없으면 집게 모델, 그것도 없으면 도형
+  if (window.OXRpg && window.OXProps && !ART.crab) { const C = OXRpg.crabs(8, 'models/crab-lo'); if (C) { world.crabs = C; g.add(C.g); } }
   for (let i = 0; i < 8; i++) {
-    const p = randSpot(), m = ART.crab ? artObj(ART.crab, 1.3) : clawModel ? clawModel.clone() : clawShape();
-    if (clawModel && !ART.crab) { m.scale.setScalar(1.1); }
+    const p = randSpot(), m = (world.crabs || ART.crab) ? (ART.crab ? artObj(ART.crab, 1.3) : new W3.Group()) : clawModel ? clawModel.clone() : clawShape();
+    if (clawModel && !ART.crab && !world.crabs) { m.scale.setScalar(1.1); }
     m.position.set(p.x, 0, p.z); g.add(m);
     world.claws.push({ m, x: p.x, z: p.z, hx: p.x, hz: p.z, hp: N.clawHp, stun: 0, cd: 0, dead: 0, wt: rnd(0, 3), tx: p.x, tz: p.z, kb: null, flash: 0 });
   }
@@ -259,7 +260,7 @@ function allDown() {
 }
 
 // ---------- 입력 ----------
-let zoom = 1;
+let zoom = 1, camGate = 1;
 const keys = {};
 const joy = { x: 0, z: 0, id: null };
 addEventListener('keydown', e => {
@@ -427,16 +428,23 @@ function caveEnter() {
       return [p, lb];
     };
     cave.oPad = pad(-4.5, 0x1c7ed6, 'O'); cave.xPad = pad(4.5, 0xe03131, 'X');
+    // 바닥 장식: 그림의 남색·금색 줄무늬 길(제단 앞까지)과 돌 테두리. 도형이라 가벼워요
+    { const cv = document.createElement('canvas'); cv.width = 64; cv.height = 256; const c = cv.getContext('2d'); for (let i = 0; i < 16; i++) { c.fillStyle = i % 2 ? '#2f3e6e' : '#f2b530'; c.fillRect(0, i * 16, 64, 16); } c.fillStyle = '#d99a3a'; c.fillRect(0, 0, 6, 256); c.fillRect(58, 0, 6, 256);
+      const rug = new W3.Mesh(new W3.PlaneGeometry(2.2, 11), new W3.MeshBasicMaterial({ map: new W3.CanvasTexture(cv) })); rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.015, -7.5); g.add(rug);
+      const stone = new W3.MeshLambertMaterial({ color: 0xd8a35a }); for (const sx of [-1, 1]) for (let k = 0; k < 5; k++) { const b = new W3.Mesh(new W3.CylinderGeometry(0.45, 0.55, 0.5 + (k % 2) * 0.3, 8), stone); b.position.set(sx * (6 + k * 0.8), 0.3, 4 - k * 3.4); g.add(b); } }
     // 스핑크스(임시): 고양이 모델을 크게, 금빛으로. ART.sphinx 가 오면 바꿔요
     const A = cave.altar;
-    if (ART.sphinx) { const sp = artObj(ART.sphinx, 5); sp.position.set(A.x, A.y, A.z); g.add(sp); faceArt(sp, 0); cave.sph = null; }
+    const SPX = window.OXProps && OXProps.make('models/sphinx');
+    if (SPX) { SPX.g.scale.setScalar(1.7); SPX.g.position.set(A.x, A.y, A.z - 0.6); g.add(SPX.g); cave.sphx = SPX; cave.sph = null; }
+    else if (ART.sphinx) { const sp = artObj(ART.sphinx, 5); sp.position.set(A.x, A.y, A.z); g.add(sp); faceArt(sp, 0); cave.sph = null; }
     else { const sp = makeChar('cat', '#f2c14e'); sp.scale.setScalar(3.2); sp.position.set(A.x, A.y, A.z); g.add(sp); cave.sph = sp;
       const crown = new W3.Mesh(new W3.CylinderGeometry(0.9, 1.1, 0.8, 6), new W3.MeshLambertMaterial({ color: 0x1c3faa })); crown.position.set(A.x, A.y + (MH.cat || 1.2) * 3.2 + 0.3, A.z); g.add(crown); }
   }
   cave.group.visible = true; scene.background = new W3.Color(0xe39a4c);
   // 폰 세로면 O·X 바닥을 가운데로 모으고 작게(화면 양옆에 잘리지 않게)
-  const port = innerWidth < innerHeight; cave.half = port ? 1.75 : 3.5; const px = port ? 2.25 : 4.5, ps = port ? 0.5 : 1;
+  const port = innerWidth < innerHeight; cave.half = port ? 1.45 : 3.5; const px = port ? 1.75 : 4.5, ps = port ? 0.41 : 1;
   for (const [pd, sx] of [[cave.oPad, -1], [cave.xPad, 1]]) for (const m of pd) { m.position.x = sx * px; m.scale.set(ps, ps, 1); }
+  cave.big = port ? 1.35 : 1; // 폰 세로에서는 내 캐릭터를 조금 크게
   cave.n = 0; cave.wrong = 0; cave.list = pickQs(); cave.i = 0; me.x = 0; me.z = 6; me.ry = Math.PI; cave.ph = 'read'; cave.t = N.readT;
   $('cave').classList.remove('hide'); caveShow(); hud(); party();
 }
@@ -449,6 +457,7 @@ function caveStep(dt) {
   cave.t -= dt;
   $('cvT').style.width = (cave.ph === 'ans' ? Math.max(0, cave.t / N.ansT) * 100 : 100) + '%';
   if (cave.sph) cave.sph.rotation.y = Math.sin(clock.elapsedTime * 0.7) * 0.15;
+  if (cave.sphx && window.OXRpg) { const t = clock.elapsedTime; OXRpg.sphinx(cave.sphx, t, cave.ph === 'ans' ? Math.sin(t * 1.3) * 0.3 : (me.x / 12), cave.ph === 'read' ? 0.1 : 0.02); }
   if (cave.t > 0) return;
   if (cave.ph === 'read') { cave.ph = 'ans'; cave.t = N.ansT; return; }
   if (cave.ph === 'ans') {
@@ -511,15 +520,16 @@ function step(dt) {
   me.t += dt * (me.moving ? 1 : 0);
   if (me.grp) {
     me.grp.position.set(me.x, me.moving ? Math.abs(Math.sin(me.t * 11)) * 0.14 : 0, me.z);
-    me.grp.rotation.y = me.ry; me.grp.rotation.z = me.moving ? Math.sin(me.t * 11) * 0.05 : 0;
+    me.grp.rotation.y = me.ry; me.grp.rotation.z = me.moving ? Math.sin(me.t * 11) * 0.05 : 0; me.grp.scale.setScalar(mode === 'cave' ? (cave.big || 1) : 1);
     me.grp.visible = !(me.hurt > 0 && Math.floor(me.hurt * 12) % 2);
     if (me.lunge > 0) { me.lunge -= dt; me.grp.position.x += Math.sin(me.ry) * 0.35; me.grp.position.z += Math.cos(me.ry) * 0.35; }
   }
   if (cam) {
     const port = innerWidth < innerHeight;
-    if (mode === 'cave') { const cp = port ? [0, 10.5, 17] : [0, 9, 15]; cam.position.lerp(new W3.Vector3(cp[0], cp[1], cp[2]), Math.min(1, dt * 6)); cam.lookAt(0, port ? 1.6 : 2.2, -4); }
+    if (mode === 'cave') { const cp = port ? [0, 9.5, 15.5] : [0, 9, 15]; cam.position.lerp(new W3.Vector3(cp[0], cp[1], cp[2]), Math.min(1, dt * 6)); cam.lookAt(0, port ? 1.0 : 2.2, port ? -2.5 : -4); }
     else { // 12-27: 캐릭터가 폰 세로 화면 높이의 6분의 1쯤 보이게 가까이·조금 낮게. 두 손가락·휠로 0.6~1.8배
-      const tx = me.x, tz = me.z, k = zoom * (port ? 1 : 1.15); cam.position.lerp(new W3.Vector3(tx, 4.4 * k, tz + 6.6 * k), Math.min(1, dt * 6)); cam.lookAt(tx, 0.9, tz - 1); }
+      const gd = Math.hypot(me.x - GATE.x, me.z - GATE.z); camGate += ((gd < 16 ? 2.1 : 1) - camGate) * Math.min(1, dt * 3); // 동굴 앞에서는 입구가 한눈에 보이게 멀리
+      const tx = me.x, tz = me.z, k = zoom * camGate * (port ? 1 : 1.15); cam.position.lerp(new W3.Vector3(tx, 4.4 * k, tz + 6.6 * k), Math.min(1, dt * 6)); cam.lookAt(tx, 0.9, tz - 1 - (camGate - 1) * 4); }
   }
 }
 function fieldStep(dt) {
@@ -548,7 +558,7 @@ function fieldStep(dt) {
       if (d < 7) { tx = me.x; tz = me.z; }
       else { c.wt -= dt; if (c.wt <= 0) { c.wt = rnd(2, 4); c.tx = c.hx + rnd(-4, 4); c.tz = c.hz + rnd(-4, 4); } }
       const dx = tx - c.x, dz = tz - c.z, L = Math.hypot(dx, dz);
-      if (L > 1.1) { const sp = d < 7 ? 2.6 : 1.2; c.x += dx / L * sp * dt; c.z += dz / L * sp * dt; c.m.rotation.y = Math.atan2(dx, dz); faceArt(c.m, c.m.rotation.y); }
+      c.moving = L > 1.1; if (c.moving) { const sp = d < 7 ? 2.6 : 1.2; c.x += dx / L * sp * dt; c.z += dz / L * sp * dt; c.m.rotation.y = Math.atan2(dx, dz); faceArt(c.m, c.m.rotation.y); }
       if (d < 1.3 && c.cd <= 0) { c.cd = 1.5; hurt(1); if (me.hp.every(h => h <= 0)) allDown(); }
     }
     const r = Math.hypot(c.x, c.z); if (r > R) { c.x *= R / r; c.z *= R / r; }
@@ -556,6 +566,7 @@ function fieldStep(dt) {
     c.m.rotation.z = c.stun > 0 ? Math.sin(T * 20) * 0.2 : 0;
     c.m.scale.setScalar((c.m.userData.s0 || (c.m.userData.s0 = c.m.scale.x)) * (c.flash > 0 ? 1.25 : 1));
   }
+  if (world.crabs) { world.claws.forEach((c, i) => { const d = Math.hypot(me.x - c.x, me.z - c.z); world.crabs.set(i, { hide: c.dead > 0, x: c.x, y: 0, z: c.z, ry: c.m.rotation.y + Math.PI / 2, s: 1.25 * (c.flash > 0 ? 1.2 : 1), t: T + i, walk: c.stun > 0 || c.kb ? 0 : c.moving ? 1 : 0, claw: c.stun > 0 ? 0 : d < 3 ? 1 : 0.2, snap: c.cd > 1.2 ? 1 : 0 }); }); world.crabs.commit(); }
   if (world.sea) world.sea.position.z = 92 + Math.sin(T * 0.8) * 0.6;
 }
 
@@ -596,6 +607,8 @@ async function start() {
 async function boot() {
   setup3d(); setupTouch();
   try { const r = await fetch(ROOT + 'questions.json?v=' + VER); QB = await r.json(); if (!Array.isArray(QB)) QB = QB.q || []; } catch (e) { QB = []; }
+  // 모델 스레드가 만든 스핑크스·꽃게(rpg/models/, props.js 로 읽어요)
+  if (window.OXProps) { OXProps.cfg.base = ''; await Promise.all(['models/sphinx', 'models/crab-lo'].map(n => OXProps.load(n).catch(() => null))); }
   const [claw, bush, tree, h1, h2, h3] = await Promise.all([loadGlb('props/claw.glb'), loadGlb('props/bush.glb'), loadGlb('props/tree-pine.glb'), loadGlb('props/hill-1.glb'), loadGlb('props/hill-2.glb'), loadGlb('props/hill-3.glb'), loadSp('alpaca'), loadSp('cat')]);
   buildField(claw, bush, tree, [h1, h2, h3]);
   $('load').classList.add('hide');
