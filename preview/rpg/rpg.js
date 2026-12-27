@@ -23,7 +23,7 @@ const ART = {
   board: null,
   pickup: { fan: null, conch: null, star: null, pearl: null },
   // 바닥 그림 4장(jeong이 아스트라로 뽑아 줄 이어 붙는 그림). 파일을 rpg/art/에 넣고 이름을 적으면 모래밭·길·풀밭·물가가 부드럽게 섞여요. 하나도 없으면 지금처럼 색으로
-  ground: { sand: null, path: null, grass: null, wet: null }, // 예: 'rpg/art/ground-sand.jpg'
+  ground: { sand: 'rpg/art/ground-sand.jpg', path: 'rpg/art/ground-path.jpg', grass: 'rpg/art/ground-grass.jpg', wet: 'rpg/art/ground-wet.jpg' }, // 12-28 아스트라 그림 4장(2048 → 폰용 512 jpg). 원본은 refs-rpg/ground-beach/
 };
 
 // ---------- 캐릭터와 상성 ----------
@@ -239,15 +239,15 @@ function groundArt(mesh) {
   Promise.all(names.map(k => new Promise(ok => new W3.ImageLoader().load(ROOT + G[k] + '?v=' + VER, im => ok([k, im]), undefined, () => ok([k, null]))))).then(list => {
     const IM = {}; for (const [k, im] of list) if (im) IM[k] = im; if (!IM.sand) return;
     const SZ = 2048, W0 = -(R + 6), SPAN = (R + 6) * 2, px = x => (x - W0) / SPAN * SZ, cv = document.createElement('canvas'); cv.width = cv.height = SZ; const c = cv.getContext('2d'); if (!c || !c.createPattern) return;
-    const TILE = 6, tilePx = TILE / SPAN * SZ, pat = im => { const t = document.createElement('canvas'); t.width = t.height = Math.round(tilePx); t.getContext('2d').drawImage(im, 0, 0, t.width, t.height); return c.createPattern(t, 'repeat'); };
+    const TILE = 7, tilePx = TILE / SPAN * SZ, pat = im => { const t = document.createElement('canvas'); t.width = t.height = Math.round(tilePx); t.getContext('2d').drawImage(im, 0, 0, t.width, t.height); return c.createPattern(t, 'repeat'); };
     c.fillStyle = pat(IM.sand); c.fillRect(0, 0, SZ, SZ);
-    const layer = (im, paint) => { if (!im) return; const L = document.createElement('canvas'); L.width = L.height = SZ; const l = L.getContext('2d'); l.fillStyle = l.createPattern((() => { const t = document.createElement('canvas'); t.width = t.height = Math.round(tilePx); t.getContext('2d').drawImage(im, 0, 0, t.width, t.height); return t; })(), 'repeat'); l.fillRect(0, 0, SZ, SZ);
+    const layer = (im, paint, tile) => { if (!im) return; const tilePx = (tile || TILE) / SPAN * SZ; const L = document.createElement('canvas'); L.width = L.height = SZ; const l = L.getContext('2d'); l.fillStyle = l.createPattern((() => { const t = document.createElement('canvas'); t.width = t.height = Math.round(tilePx); t.getContext('2d').drawImage(im, 0, 0, t.width, t.height); return t; })(), 'repeat'); l.fillRect(0, 0, SZ, SZ);
       const M = document.createElement('canvas'); M.width = M.height = SZ; const m = M.getContext('2d'); paint(m); l.globalCompositeOperation = 'destination-in'; l.drawImage(M, 0, 0); c.drawImage(L, 0, 0); };
     const blob = (m, x, z, r, a) => { const g2 = m.createRadialGradient(px(x), px(z), 0, px(x), px(z), r / SPAN * SZ); g2.addColorStop(0, `rgba(0,0,0,${a || 1})`); g2.addColorStop(0.6, `rgba(0,0,0,${(a || 1) * 0.85})`); g2.addColorStop(1, 'rgba(0,0,0,0)'); m.fillStyle = g2; m.beginPath(); m.arc(px(x), px(z), r / SPAN * SZ, 0, Math.PI * 2); m.fill(); };
     layer(IM.grass, m => { for (const o of world.fade) blob(m, o.position.x, o.position.z, 6 + (o.scale.x || 1) * 2, 0.9); for (let a = 0; a < Math.PI * 2; a += 0.12) blob(m, Math.sin(a) * (R + 2), Math.cos(a) * (R + 2), 7, 0.8); });
     layer(IM.wet, m => { const g2 = m.createLinearGradient(0, px(27), 0, px(34)); g2.addColorStop(0, 'rgba(0,0,0,0)'); g2.addColorStop(1, 'rgba(0,0,0,1)'); m.fillStyle = g2; m.fillRect(0, px(27), SZ, SZ); });
-    layer(IM.path, m => { blob(m, CHIEF.x, CHIEF.z - 1, 11, 1); const A = { x: CHIEF.x, z: CHIEF.z }, B = { x: GATE.x, z: GATE.z + 5 }, n = 40; for (let i = 0; i <= n; i++) { const u = i / n; blob(m, A.x + (B.x - A.x) * u + Math.sin(u * 9) * 0.6, A.z + (B.z - A.z) * u, 2.6, 1); } blob(m, GATE.x, GATE.z + 5, 4.5, 1); });
-    const t = new W3.CanvasTexture(cv); t.encoding = W3.sRGBEncoding; t.anisotropy = 4;
+    layer(IM.path, m => { blob(m, CHIEF.x - 0.5, CHIEF.z - 2, 8, 1); const A = { x: CHIEF.x, z: CHIEF.z }, B = { x: GATE.x, z: GATE.z + 5 }, n = 40; for (let i = 0; i <= n; i++) { const u = i / n; blob(m, A.x + (B.x - A.x) * u + Math.sin(u * 9) * 0.6, A.z + (B.z - A.z) * u, 2.1, 1); } blob(m, GATE.x, GATE.z + 5, 3.6, 1); }, 4);
+    const t = new W3.CanvasTexture(cv); t.anisotropy = 4;
     const geo = mesh.geometry, pos = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - W0) / SPAN, 1 - (-pos.getY(i) - W0) / SPAN); uv.needsUpdate = true;
     mesh.material.map = t; mesh.material.color.set(0xffffff); mesh.material.needsUpdate = true; world.groundOn = true; for (const f of world.flats) f.visible = false;
   });
@@ -628,7 +628,7 @@ function navFind(sx, sz, tx, tz) {
   const los = (a, b) => { const L = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(L * 2); for (let k = 1; k < n; k++) { const x = a.x + (b.x - a.x) * k / n, z = a.z + (b.z - a.z) * k / n; if (!free(ci(x), cj(z))) return false; } return true; };
   const out = [pts[0]]; let k = 0; while (k < pts.length - 1) { let m = pts.length - 1; while (m > k + 1 && !los(pts[k], pts[m])) m--; out.push(pts[m]); k = m; } return out;
 }
-function navArrowMat() { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'); if (c && c.beginPath && c.fill) { c.lineJoin = 'round'; c.beginPath(); c.moveTo(32, 6); c.lineTo(58, 38); c.lineTo(44, 38); c.lineTo(32, 24); c.lineTo(20, 38); c.lineTo(6, 38); c.closePath(); c.fillStyle = '#ffd43b'; c.fill(); c.lineWidth = 4; c.strokeStyle = '#7a4b1c'; c.stroke(); }
+function navArrowMat() { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'); if (c && c.beginPath && c.fill) { c.lineJoin = 'round'; c.beginPath(); c.moveTo(32, 6); c.lineTo(58, 38); c.lineTo(44, 38); c.lineTo(32, 24); c.lineTo(20, 38); c.lineTo(6, 38); c.closePath(); c.lineWidth = 7; c.strokeStyle = '#3b2406'; c.stroke(); c.fillStyle = '#ffe14d'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fffbe6'; c.stroke(); }
   return new W3.MeshBasicMaterial({ map: new W3.CanvasTexture(cv), transparent: true, depthWrite: false }); }
 function navStep(dt) {
   if (!world.group) return; if (!nav.arrows.length) { const geo = new W3.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2); for (let i = 0; i < 14; i++) { const m = new W3.Mesh(geo, navArrowMat()); m.renderOrder = 5; m.visible = false; world.group.add(m); nav.arrows.push(m); } }
