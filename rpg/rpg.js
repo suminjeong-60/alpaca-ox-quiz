@@ -444,7 +444,7 @@ function caveEnter() {
   // 폰 세로면 O·X 바닥을 가운데로 모으고 작게(화면 양옆에 잘리지 않게)
   const port = innerWidth < innerHeight; cave.half = port ? 1.45 : 3.5; const px = port ? 1.75 : 4.5, ps = port ? 0.41 : 1;
   for (const [pd, sx] of [[cave.oPad, -1], [cave.xPad, 1]]) for (const m of pd) { m.position.x = sx * px; m.scale.set(ps, ps, 1); }
-  cave.big = port ? 1.35 : 1; // 폰 세로에서는 내 캐릭터를 조금 크게
+  cave.big = port ? 1.6 : 1; // 폰 세로에서는 내 캐릭터를 조금 크게
   cave.n = 0; cave.wrong = 0; cave.list = pickQs(); cave.i = 0; me.x = 0; me.z = 6; me.ry = Math.PI; cave.ph = 'read'; cave.t = N.readT;
   $('cave').classList.remove('hide'); caveShow(); hud(); party();
 }
@@ -526,7 +526,7 @@ function step(dt) {
   }
   if (cam) {
     const port = innerWidth < innerHeight;
-    if (mode === 'cave') { const cp = port ? [0, 9.5, 15.5] : [0, 9, 15]; cam.position.lerp(new W3.Vector3(cp[0], cp[1], cp[2]), Math.min(1, dt * 6)); cam.lookAt(0, port ? 1.0 : 2.2, port ? -2.5 : -4); }
+    if (mode === 'cave') { const cp = port ? [0, 10.5, 19] : [0, 9, 15]; cam.position.lerp(new W3.Vector3(cp[0], cp[1], cp[2]), Math.min(1, dt * 6)); cam.lookAt(0, port ? 3.1 : 2.2, port ? -3 : -4); }
     else { // 12-27: 캐릭터가 폰 세로 화면 높이의 6분의 1쯤 보이게 가까이·조금 낮게. 두 손가락·휠로 0.6~1.8배
       const gd = Math.hypot(me.x - GATE.x, me.z - GATE.z); camGate += ((gd < 16 ? 2.1 : 1) - camGate) * Math.min(1, dt * 3); // 동굴 앞에서는 입구가 한눈에 보이게 멀리
       const tx = me.x, tz = me.z, k = zoom * camGate * (port ? 1 : 1.15); cam.position.lerp(new W3.Vector3(tx, 4.4 * k, tz + 6.6 * k), Math.min(1, dt * 6)); cam.lookAt(tx, 0.9, tz - 1 - (camGate - 1) * 4); }
