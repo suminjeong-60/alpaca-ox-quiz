@@ -25,6 +25,7 @@ canvas{display:block}
 .tutHi{animation:tutHi 1s ease-in-out infinite;z-index:9!important}
 @keyframes tutHi{0%,100%{box-shadow:0 0 0 3px #ffd43b,0 0 14px 4px #ffd43bcc}50%{box-shadow:0 0 0 7px #ffd43b,0 0 22px 8px #ffd43b88}}
 #help{cursor:pointer}
+#navE{position:fixed;z-index:6;width:34px;height:34px;border-radius:50%;background:#ffd43bee;color:#7a4b1c;font-size:20px;line-height:34px;text-align:center;box-shadow:0 2px 6px #0004;pointer-events:none}
 @media (orientation:landscape){#quest{left:10px;right:auto;top:170px;max-width:34vw}#tut{top:56px;width:min(380px,46vw)}}
 #quest b{color:#e8590c}
 #hearts{font-size:18px;letter-spacing:1px}
@@ -66,8 +67,9 @@ canvas{display:block}
 </head><body>
 <div id="load">🦙 알파카 모험 불러오는 중…</div>
 <div id="hud" class="hide"><span class="pill">🪙 <b id="coin">0</b></span><span class="pill">🐚 <b id="shell">0</b></span><span class="pill" id="hearts"></span><span class="pill" id="help" title="도움말: 튜토리얼 다시 보기">❓</span></div>
+<div id="navE" class="hide">➤</div>
 <div id="tut" class="hide"><div class="tn" id="tutN"></div><div id="tutT"></div><div class="tb"><button id="tutSkip">건너뛰기</button><button id="tutNext">다음</button></div></div>
-<div id="quest" class="hide"><div id="qHead"><span>📜 퀘스트</span><span id="qFold">▴</span></div><div id="qRows"></div></div>
+<div id="quest" class="hide"><div id="qHead"><span>📜 퀘스트<small id="qDist" style="font-weight:400;color:#1c7ed6"></small></span><span id="qFold">▴</span></div><div id="qRows"></div></div>
 <canvas id="mini" class="hide" width="216" height="216"></canvas>
 <div id="party" class="hide"></div>
 <div id="joy" class="hide"><div id="joyK"></div></div>
@@ -83,5 +85,5 @@ canvas{display:block}
 <script src="snake.js?v=1"></script>
 <script src="../../props/props.js?v=1"></script>
 <script src="models/models.js?v=2"></script>
-<script src="rpg.js?v=12-27-11"></script>
+<script src="rpg.js?v=12-27-12"></script>
 </body></html>
