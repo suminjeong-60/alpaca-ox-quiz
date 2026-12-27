@@ -13,7 +13,7 @@ const VER = '12-27-1';
 // 비어 있으면(null) 지금처럼 도형·있는 모델로 그려요.
 const ART = {
   field: 'arena-beach.jpg',
-  caveBg: 'arena-cave.jpg',
+  caveBg: 'rpg/art/cave-interior.jpg', // 12-27 아스트라 그림(1672×941을 1280×720 jpg로 줄임). 가운데 제단 위에 스핑크스
   sphinx: null,
   crab: null,
   gateClosed: null,
@@ -81,8 +81,8 @@ function setup3d() {
   document.body.prepend(renderer.domElement);
   scene = new W3.Scene();
   cam = new W3.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 400);
-  scene.add(new W3.HemisphereLight(0xffffff, 0xd8c08a, 0.85));
-  const sun = new W3.DirectionalLight(0xffffff, 0.75); sun.position.set(20, 40, 15); scene.add(sun);
+  scene.add(new W3.HemisphereLight(0xffffff, 0xb89a62, 0.62));
+  const sun = new W3.DirectionalLight(0xffffff, 0.55); sun.position.set(20, 40, 15); scene.add(sun);
   clock = new W3.Clock();
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
 }
@@ -122,8 +122,9 @@ async function loadSp(k) {
 function makeChar(k, tint) {
   const grp = new W3.Group(), H = MH[k] || 1.2, src = models[k];
   if (src) {
-    const m = new W3.Mesh(src.geometry, tint ? src.material.clone() : src.material);
-    if (tint) m.material.color = new W3.Color(tint);
+    // 게임처럼 빛을 받는 무광 재질로(모델의 금속 재질은 빛이 없으면 까맣게 보여요)
+    const sm = src.material || {}, mat = new W3.MeshLambertMaterial({ map: sm.map || null, vertexColors: !!(src.geometry.attributes.color), color: tint ? new W3.Color(tint) : 0xffffff });
+    const m = new W3.Mesh(src.geometry, mat);
     m.geometry.computeBoundingBox(); const bb = m.geometry.boundingBox, h = (bb.max.y - bb.min.y) || 1, s = H / h;
     m.scale.setScalar(s); m.position.y = -bb.min.y * s; grp.add(m);
   } else {
@@ -142,11 +143,11 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 function buildField(clawModel, bushModel) {
   const g = new W3.Group(); world.group = g; scene.add(g);
   scene.background = tex(ART.field) || new W3.Color(0x9fdcff);
-  const sand = new W3.Mesh(new W3.CircleGeometry(R + 6, 48), new W3.MeshLambertMaterial({ color: 0xf3dca4 }));
+  const sand = new W3.Mesh(new W3.CircleGeometry(R + 6, 48), new W3.MeshLambertMaterial({ color: 0xe2bf7e }));
   sand.rotation.x = -Math.PI / 2; g.add(sand);
   const sea = new W3.Mesh(new W3.PlaneGeometry(300, 120), new W3.MeshLambertMaterial({ color: 0x4dabf7, transparent: true, opacity: 0.92 }));
   sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0.02, 92); g.add(sea); world.sea = sea;
-  const wet = new W3.Mesh(new W3.PlaneGeometry(300, 6), new W3.MeshLambertMaterial({ color: 0xe5c98a }));
+  const wet = new W3.Mesh(new W3.PlaneGeometry(300, 6), new W3.MeshLambertMaterial({ color: 0xc9a466 }));
   wet.rotation.x = -Math.PI / 2; wet.position.set(0, 0.015, 32 + 3); g.add(wet);
   // 마을: 상점(왼쪽)과 의뢰판(오른쪽). ART.shop·ART.board 가 오면 그림으로
   const shop = artOr(ART.shop, 4.5, () => { const q = new W3.Group();
@@ -392,7 +393,11 @@ function caveEnter() {
   heal(); mode = 'cave'; world.group.visible = false; if (me.grp) me.grp.visible = true;
   if (!cave.group) {
     const g = new W3.Group(); cave.group = g; scene.add(g);
-    const fl = new W3.Mesh(new W3.PlaneGeometry(26, 22), new W3.MeshLambertMaterial({ color: 0x5c4a3a })); fl.rotation.x = -Math.PI / 2; g.add(fl);
+    const fl = new W3.Mesh(new W3.PlaneGeometry(40, 30), new W3.MeshBasicMaterial({ color: 0xeec27f })); fl.rotation.x = -Math.PI / 2; fl.position.z = -2; g.add(fl);
+    // 동굴 안 배경 그림: 뒤쪽 벽으로 세워요. 그림의 제단(아래쪽 32% 높이, 가운데)에 스핑크스를 앉혀요
+    const BW = 34, BH = BW * 720 / 1280, BZ = -13, BY = -0.6;
+    if (ART.caveBg) { const bg = new W3.Mesh(new W3.PlaneGeometry(BW, BH), new W3.MeshBasicMaterial({ map: tex(ART.caveBg) })); bg.position.set(0, BY + BH / 2, BZ); g.add(bg); }
+    cave.altar = { x: 0, y: ART.caveBg ? BY + BH * 0.315 : 0, z: ART.caveBg ? BZ + 0.6 : -8 };
     const pad = (x, c, txt) => {
       const p = new W3.Mesh(new W3.PlaneGeometry(7, 7), new W3.MeshLambertMaterial({ color: c, transparent: true, opacity: 0.85 })); p.rotation.x = -Math.PI / 2; p.position.set(x, 0.02, 0); g.add(p);
       const cv = document.createElement('canvas'); cv.width = cv.height = 128; const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.font = 'bold 110px sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(txt, 64, 70);
@@ -401,11 +406,12 @@ function caveEnter() {
     };
     cave.oPad = pad(-4.5, 0x1c7ed6, 'O'); cave.xPad = pad(4.5, 0xe03131, 'X');
     // 스핑크스(임시): 고양이 모델을 크게, 금빛으로. ART.sphinx 가 오면 바꿔요
-    if (ART.sphinx) { const sp = artObj(ART.sphinx, 5); sp.position.set(0, 0, -8); g.add(sp); faceArt(sp, 0); cave.sph = null; }
-    else { const sp = makeChar('cat', '#f2c14e'); sp.scale.setScalar(2.6); sp.position.set(0, 0, -8); g.add(sp); cave.sph = sp;
-      const crown = new W3.Mesh(new W3.CylinderGeometry(0.9, 1.1, 0.8, 6), new W3.MeshLambertMaterial({ color: 0x1c3faa })); crown.position.set(0, (MH.cat || 1.2) * 2.6 + 0.3, -8); g.add(crown); }
+    const A = cave.altar;
+    if (ART.sphinx) { const sp = artObj(ART.sphinx, 5); sp.position.set(A.x, A.y, A.z); g.add(sp); faceArt(sp, 0); cave.sph = null; }
+    else { const sp = makeChar('cat', '#f2c14e'); sp.scale.setScalar(2.6); sp.position.set(A.x, A.y, A.z); g.add(sp); cave.sph = sp;
+      const crown = new W3.Mesh(new W3.CylinderGeometry(0.9, 1.1, 0.8, 6), new W3.MeshLambertMaterial({ color: 0x1c3faa })); crown.position.set(A.x, A.y + (MH.cat || 1.2) * 2.6 + 0.3, A.z); g.add(crown); }
   }
-  cave.group.visible = true; scene.background = tex(ART.caveBg) || new W3.Color(0x2b2018);
+  cave.group.visible = true; scene.background = new W3.Color(0xe0b066);
   cave.n = 0; cave.wrong = 0; cave.list = pickQs(); cave.i = 0; me.x = 0; me.z = 6; me.ry = Math.PI; cave.ph = 'read'; cave.t = N.readT;
   $('cave').classList.remove('hide'); caveShow(); hud(); party();
 }
@@ -485,8 +491,8 @@ function step(dt) {
     if (me.lunge > 0) { me.lunge -= dt; me.grp.position.x += Math.sin(me.ry) * 0.35; me.grp.position.z += Math.cos(me.ry) * 0.35; }
   }
   if (cam) {
-    const tx = me.x, tz = me.z, h = mode === 'cave' ? 13 : 11, back = mode === 'cave' ? 13 : 12;
-    cam.position.lerp(new W3.Vector3(tx, h, tz + back), Math.min(1, dt * 6)); cam.lookAt(tx, 1, tz - 2);
+    if (mode === 'cave') { cam.position.lerp(new W3.Vector3(0, 9, 15), Math.min(1, dt * 6)); cam.lookAt(0, 2.2, -4); }
+    else { const tx = me.x, tz = me.z; cam.position.lerp(new W3.Vector3(tx, 7.5, tz + 9), Math.min(1, dt * 6)); cam.lookAt(tx, 1, tz - 1.5); }
   }
 }
 function fieldStep(dt) {
@@ -568,6 +574,7 @@ async function boot() {
   $('load').classList.add('hide');
   let last = performance.now();
   const loop = now => { step((now - last) / 1000); last = now; renderer.render(scene, cam); requestAnimationFrame(loop); };
+  window.__rpgRender = () => renderer.render(scene, cam);
   requestAnimationFrame(loop);
   if (S.party.length === 3 && S.party.every(k => SP[k])) await start(); else pickScreen();
 }
