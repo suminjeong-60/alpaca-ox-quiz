@@ -1,4 +1,4 @@
-// 알파카 OX 퀴즈 — Three.js 브라우저 게임 (봇 49마리 + 나)
+// 레츠고알파카(예전 이름 알파카 OX 퀴즈) — Three.js 브라우저 게임 (봇 49마리 + 나)
 { const L = document.getElementById('loading'); if (L && !L.style.backgroundImage) L.style.backgroundImage = 'url(load-' + (1 + Math.floor(Math.random() * 3)) + '.jpg)'; } // 불러오기 배경 그림(페이지 안 스크립트가 막힌 곳 대비)
 {
 let W = 24, H = 14, gOX = 0;     // 격자 크기 (칸). 장애물 달리기 동안만 20×200, gOX 는 그 트랙을 원래 경기장에서 떨어뜨려 그리는 x 거리
@@ -4721,7 +4721,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-27 09:00', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-27 12:15', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
