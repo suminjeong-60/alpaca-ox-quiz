@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '12-28-11'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '12-28-12'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -399,7 +399,8 @@ function buildField(clawModel, bushModel, treeModel, hillModels) {
   if (REG.gate === 'palace') { hill.visible = hole.visible = false; buildPalace(g); }
   if (ART.gateClosed || ART.gateOpen) { hill.visible = hole.visible = false; for (const k of ['gateClosed', 'gateOpen']) { if (!ART[k]) continue; const a = artObj(ART[k], 9); a.position.set(GATE.x, 0, GATE.z - 2); g.add(a); world[k] = a; } }
   const BOM = REG.block.look === 'boulder' && !ART.boulder && MD('boulder'); if (BOM) { BOM.g.scale.setScalar(2.3); BOM.g.userData.slide = 1; }
-  const boulder = REG.block.look === 'crate' ? crateShape() : REG.block.look === 'log' ? logShape() : REG.block.look === 'sandstone' ? sandShape() : REG.block.look === 'anchor' ? anchorShape() : REG.block.look === 'crock' ? crockShape() : REG.block.look === 'drum' ? drumShape() : BOM ? BOM.g : artOr(ART.boulder, 3.6, () => { const q = new W3.Group(), m = new W3.Mesh(new W3.DodecahedronGeometry(2, 1), new W3.MeshLambertMaterial({ color: 0x868e96, flatShading: true })); m.position.y = 1.8; q.add(m); return q; });
+  const BKM = RMF('block') && OXProps.make(RMF('block')); if (BKM) { BKM.g.scale.setScalar(RMR().bs); BKM.g.userData.slide = 1; }
+  const boulder = BKM ? BKM.g : REG.block.look === 'crate' ? crateShape() : REG.block.look === 'log' ? logShape() : REG.block.look === 'sandstone' ? sandShape() : REG.block.look === 'anchor' ? anchorShape() : REG.block.look === 'crock' ? crockShape() : REG.block.look === 'drum' ? drumShape() : BOM ? BOM.g : artOr(ART.boulder, 3.6, () => { const q = new W3.Group(), m = new W3.Mesh(new W3.DodecahedronGeometry(2, 1), new W3.MeshLambertMaterial({ color: 0x868e96, flatShading: true })); m.position.y = 1.8; q.add(m); return q; });
   boulder.position.set(BOULDER0.x + Math.min(3, S.boulder) * 1.2, 0, BOULDER0.z); g.add(boulder); world.boulder = boulder;
   // 바닥 색: 마을 광장(밝은 모래), 마을→동굴 길, 바다 쪽 젖은 모래와 파도 거품
   const flat = (geo, c, x, z, y, rot) => { const m = new W3.Mesh(geo, new W3.MeshLambertMaterial({ color: c })); m.rotation.x = -Math.PI / 2; if (rot) m.rotation.z = rot; m.position.set(x, y || 0.01, z); g.add(m); world.flats.push(m); if (world.groundOn) m.visible = false; return m; };
@@ -410,7 +411,7 @@ function buildField(clawModel, bushModel, treeModel, hillModels) {
   // 장식: 지금 있는 모델(언덕·나무·덤불)만. 폰에서 느려지지 않게 개수를 줄여요
   const put = (src, x, z, s, ry) => { if (!src) return; const o = src.clone(); o.position.set(x, 0, z); o.scale.setScalar(s); o.rotation.y = ry || 0; g.add(o); world.fade.push(o); };
   const hills = (hillModels || []).filter(Boolean);
-  if (['city', 'desert', 'sea', 'crystal'].includes(REG.deco)) { const D = REG.deco === 'city' ? decoSet() : REG.deco === 'sea' ? seaSet() : REG.deco === 'crystal' ? crystalSet() : desertSet(); hills.length = 0; hills.push(...D.towers); treeModel = D.lamp; bushModel = null; D.small.forEach((m, i) => { m.userData.k = i; }); world.decoSmall = D.small; }
+  if (['city', 'desert', 'sea', 'crystal'].includes(REG.deco)) { const D = REG.deco === 'city' ? decoSet() : REG.deco === 'sea' ? seaSet() : REG.deco === 'crystal' ? crystalSet() : desertSet(); hills.length = 0; hills.push(...D.towers); { const R = RMR(); if (R && window.OXMob) { const L = rmObj(...R.lamp); if (L) D.lamp = L; const sm = R.small.map(a => rmObj(...a)); if (sm.every(Boolean)) D.small = sm; } } treeModel = D.lamp; bushModel = null; D.small.forEach((m, i) => { m.userData.k = i; }); world.decoSmall = D.small; }
   HILLS.forEach(([x, z, s], i) => put(hills[i % hills.length], x, z, s, i));
   [[-30, 8], [-14, 9], [-31, -8], [-12, -9], [-26, -12], [8, 18], [24, 14], [30, -4], [12, -20], [-8, -24], [26, -26], [-36, -4]].forEach(([x, z], i) => put(treeModel, x, z, 0.8 + (i % 3) * 0.15, i));
   [[-18, 6], [-27, 6], [4, 10], [16, 4], [-6, -12], [18, -12], [6, -28], [-20, -24], [32, 8], [-38, 18], [36, 20], [0, 24]].forEach(([x, z], i) => put(world.decoSmall ? world.decoSmall[i % world.decoSmall.length] : bushModel, x, z, world.decoSmall ? 1 : 0.55 + (i % 2) * 0.2, i));
@@ -425,24 +426,40 @@ function buildField(clawModel, bushModel, treeModel, hillModels) {
   // 몬스터: 지역마다 보통 2종 + 대장 1. 꽃게는 모델 스레드의 crab-lo(여러 마리를 한 번에 그려요), 나머지는 그림이 올 때까지 도형
   const crabN = MON.filter(m => m.look === 'crab').reduce((a, m) => a + (m.n0 || 0), 0);
   if (crabN && window.OXRpg && window.OXProps && !ART.crab) { const C = OXRpg.crabs(crabN, 'models/crab-lo'); if (C) { world.crabs = C; g.add(C.g); } }
-  let ci = 0;
+  let ci = 0; world.herds = {}; const hi = {};
+  { const R = RMR(); if (R) for (const look in R.mon) { const n = MON.filter(m => m.look === look).reduce((a, m) => a + (m.n0 || 0), 0), [f, kind] = R.mon[look], file = R.dir + '/' + kind + '-lo'; const H = n && (f === 'mob' ? window.OXMob && OXMob.many(n, kind, file) : window.OXMaps && OXMaps.herd(kind, n, file)); if (H) { world.herds[look] = { H, kind, s: R.mon[look][2], y: R.mon[look][3] }; hi[look] = 0; g.add(H.g); } } } // 지역 몬스터 모델(여러 마리를 한 번에 그려요)
   for (const K of MON) for (let i = 0; i < (K.boss ? 1 : K.n0 || 0); i++) {
     const p = K.boss ? { x: BOULDER0.x - 5, z: BOULDER0.z + 6 } : randSpot();
     let m, inst = -1;
     if (K.look === 'crab' && (world.crabs || ART.crab)) { m = ART.crab ? artObj(ART.crab, 1.3) : new W3.Group(); if (world.crabs) inst = ci++; }
     else if (K.look === 'crab') { m = clawModel ? clawModel.clone() : monShape('crab'); if (clawModel) m.scale.setScalar(1.1); }
+    else if (!K.boss && world.herds[K.look]) { m = new W3.Group(); inst = hi[K.look]++; }
     else m = monShape(K.look);
     m.position.set(p.x, 0, p.z); g.add(m);
     const bar = hpBar(K.boss ? 1.6 : 0.95); bar.visible = false; g.add(bar);
-    const c = { K, max: K.hp, inst, bar, shown: 0, m, x: p.x, z: p.z, hx: p.x, hz: p.z, hp: K.hp, stun: 0, cd: 0, dead: 0, wt: rnd(0, 3), tx: p.x, tz: p.z, kb: null, flash: 0, rad: K.boss ? 1.9 : 1.1 };
+    const c = { K, max: K.hp, inst, herd: !K.boss && world.herds[K.look] ? K.look : null, bar, shown: 0, m, x: p.x, z: p.z, hx: p.x, hz: p.z, hp: K.hp, stun: 0, cd: 0, dead: 0, wt: rnd(0, 3), tx: p.x, tz: p.z, kb: null, flash: 0, rad: K.boss ? 1.9 : 1.1 };
     if (K.boss) { world.boss = c; const t = nameTag(K.n, '#ffe066', '#7a1f1f', 1); g.add(t); c.tag = t; }
     world.claws.push(c);
   }
 }
 const MD = n => (window.OXProps && OXProps.make('models/' + n)) || null; // 모델 스레드의 모델(없으면 null → 예전 도형)
+// 지역별 3D 모델(모델 스레드, 12-28): rpg/<dir>/*.glb. 없거나 못 읽으면 예전 도형 그대로
+const RM = {
+  sea: { dir: 'sea', files: ['puffer-lo', 'gate', 'block', 'pickups', 'decor'], mon: { puffer: ['mob', 'puffer', 1.45, 0.9] }, gate: 'mob', gs: 1.15, dz: 0.6, bs: 1.9, pick: { wpearl: 'pearl', coral: 'coral', kelp: 'glowweed', ostar: 'starfish' }, lamp: ['decor', 'kelp', 2.6], small: [['decor', 'coral', 1.4], ['decor', 'clam', 1.3], ['decor', 'pillar', 1.5], ['decor', 'coral', 1.6]] },
+  cyber: { dir: 'cyber', files: ['drone-lo', 'gate', 'block', 'pickups', 'lamp', 'tree', 'bench', 'vending'], mon: { drone: ['maps', 'drone', 1.5, 0] }, gate: 'maps', gs: 1.1, dz: 0.96, bs: 2.0, pick: { battery: 'battery', gear: 'gear', orb: 'orb', chip: 'chip' }, lamp: ['lamp', null, 1.45], small: [['tree', null, 1.1], ['bench', null, 1.1], ['vending', null, 1.0], ['tree', null, 1.25]] },
+};
+const RMR = () => (window.OXProps && RM[S.reg]) || null;
+const RMF = f => RMR() && OXProps.geo(RMR().dir + '/' + f) ? RMR().dir + '/' + f : null;
+function rmObj(f, node, sc, y) { const R = RMR(); if (!R || !window.OXMob) return null; const o = OXMob.pick(R.dir + '/' + f, node || undefined); if (!o) return null; const q = new W3.Group(); o.scale.setScalar(sc || 1); o.position.y = y || 0; q.add(o); return q; }
+function modelGate(g, fz) { // 지역 입구 모델: 문 자리를 도형 아치 문과 같은 곳에 맞춰요
+  const R = RMR(); if (!R || !R.gate || !(R.gate === 'mob' ? window.OXMob : window.OXMaps)) return false; const p = OXProps.make(R.dir + '/gate'); if (!p) return false;
+  p.g.scale.setScalar(R.gs); p.g.position.set(GATE.x, 0, fz + 0.79 - R.dz * R.gs); g.add(p.g); world.mgate = { p, f: R.gate, u: -1 }; mgateSet(S.boulder >= 3 ? 1 : 0); return true;
+}
+function mgateSet(u) { const M = world.mgate; if (!M || M.u === u) return; M.u = u; if (M.f === 'mob') OXMob.gate(M.p, u); else OXMaps.door(M.p, u); }
 function pickKind() { let r = Math.random(); for (const k in PICK) { r -= PICK[k][3]; if (r <= 0) return k; } return PK; }
 function pickShape(k) {
   if (ART.pickup[k]) return artObj(ART.pickup[k], 0.8);
+  { const R = RMR(), o = R && R.pick && R.pick[k] && rmObj('pickups', R.pick[k], 1.7, 0.42); if (o) return o; } // 지역 모델의 모으는 물건
   if (JPICK[k]) return JPICK[k](PICK[k][1]);
   if (DPICK[k]) return DPICK[k](PICK[k][1]);
   if (SPICK[k]) return SPICK[k](PICK[k][1]);
@@ -612,8 +629,9 @@ function crateShape() { // 길막이: 네온 화물 상자(남보라 몸 + 민�
 }
 function buildDome(g) { // 스핑크스 방 입구(사이버): 둥근 미래형 건물, 네온 테두리 아치 문, 양옆 작은 스핑크스 석상과 화분. 문은 상자를 다 밀면 위로 열려요
   const dome = mesh(new W3.SphereGeometry(9, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), LM(0x4c3f91), GATE.x, 0, GATE.z - 4, g); dome.scale.set(1.3, 0.78, 0.8);
-  for (const [r, y, c] of [[11.4, 0.3, 0xff8cc6], [10.6, 2.4, 0x63e6be], [8.2, 4.6, 0xff8cc6]]) { const t = mesh(new W3.TorusGeometry(r, 0.12, 8, 48), BM(c), GATE.x, y, GATE.z - 4, g); t.rotation.x = Math.PI / 2; t.scale.set(1, 0.8 * (r === 11.4 ? 1 : 1), 1); }
-  const fz = GATE.z + 2.4; archGate(g, 0x5f3dc4, 0x63e6be, 0xff8cc6, fz);
+  const mg = modelGate(g, GATE.z + 2.4); // 입구 모델이 있으면 둘레 네온 고리는 문을 가려서 빼요
+  if (!mg) for (const [r, y, c] of [[11.4, 0.3, 0xff8cc6], [10.6, 2.4, 0x63e6be], [8.2, 4.6, 0xff8cc6]]) { const t = mesh(new W3.TorusGeometry(r, 0.12, 8, 48), BM(c), GATE.x, y, GATE.z - 4, g); t.rotation.x = Math.PI / 2; t.scale.set(1, 0.8 * (r === 11.4 ? 1 : 1), 1); }
+  const fz = GATE.z + 2.4; if (mg) return; archGate(g, 0x5f3dc4, 0x63e6be, 0xff8cc6, fz);
   for (const sx of [-1, 1]) { const st = new W3.Group(); st.position.set(GATE.x + sx * 4.3, 0, fz + 1.2); mesh(new W3.BoxGeometry(1.3, 0.7, 1.6), LM(0xadb5bd), 0, 0.35, 0, st); mesh(new W3.SphereGeometry(0.45, 12, 10), LM(0xced4da), 0, 1.1, 0.35, st); mesh(new W3.BoxGeometry(0.9, 0.6, 1.2), LM(0xced4da), 0, 0.95, -0.15, st); g.add(st);
     const pot = new W3.Group(); pot.position.set(GATE.x + sx * 6, 0, fz + 1.6); mesh(new W3.CylinderGeometry(0.5, 0.38, 0.7, 12), LM(0xf8f9fa), 0, 0.35, 0, pot); mesh(new W3.SphereGeometry(0.7, 12, 10), LM(0xfcc2d7), 0, 1.25, 0, pot); g.add(pot); }
 }
@@ -742,7 +760,7 @@ function anchorShape() { // 길막이(바다): 따개비 붙은 둥근 닻돌(�
 }
 function buildCoral(g) { // 스핑크스 방 입구(바다): 푸른 바위 언덕과 산호, 아치 문(조개 모양 문판), 양옆 스핑크스 석상, 빛나는 해초
   for (const [x, z, r] of [[0, -6, 8], [-6, -4, 5], [6, -4, 5], [-3, -9, 6], [4, -10, 6]]) { const m = mesh(new W3.SphereGeometry(r, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), LM(0x3b5bdb), GATE.x + x, 0, GATE.z + z, g); m.scale.y = 0.85; }
-  archGate(g, 0x4c6ef5, 0x63e6be, 0xff8787, GATE.z + 2.4); const door = world.domeDoor; door.material.color.set(0xffc9c9);
+  if (modelGate(g, GATE.z + 2.4)) return; archGate(g, 0x4c6ef5, 0x63e6be, 0xff8787, GATE.z + 2.4); const door = world.domeDoor; door.material.color.set(0xffc9c9);
   for (let k = 0; k < 7; k++) { const r = mesh(new W3.TorusGeometry(0.35 + k * 0.28, 0.03, 4, 16, Math.PI), BM(0xff8787), 0, 0.05, 0.01, door); }
   for (const sx of [-1, 1]) { const s2 = new W3.Group(); s2.position.set(GATE.x + sx * 4.6, 0, GATE.z + 3.8); mesh(new W3.BoxGeometry(1.3, 0.7, 1.6), LM(0xadb5bd), 0, 0.35, 0, s2); mesh(new W3.SphereGeometry(0.45, 12, 10), LM(0xced4da), 0, 1.1, 0.35, s2); mesh(new W3.BoxGeometry(0.9, 0.6, 1.2), LM(0xced4da), 0, 0.95, -0.15, s2); g.add(s2); const kp = kelp(); kp.position.set(GATE.x + sx * 6.5, 0, GATE.z + 3.6); g.add(kp); }
 }
@@ -1364,6 +1382,7 @@ function fieldStep(dt) {
   const bo = world.boulder, bx = BOULDER0.x + (S.boulder >= 3 ? 7 : S.boulder * 1.2);
   const ox = bo.position.x; bo.position.x += (bx - bo.position.x) * Math.min(1, dt * 4); if (!bo.userData.dir && !bo.userData.slide) bo.rotation.z -= (bo.position.x - ox) / 2;
   if (world.cave && window.OXRpg) { const want = S.boulder >= 3 && Math.abs(bo.position.x - bx) < 0.6 ? 1 : 0; if (world.doorU !== want) { world.doorU = want ? Math.min(1, world.doorU + dt * 0.9) : 0; OXRpg.door(world.cave, world.doorU); } } // 바위가 다 비켜나면 돌문이 1초쯤 걸려 열려요
+  if (world.mgate) { const M = world.mgate, want = S.boulder >= 3 && Math.abs(bo.position.x - bx) < 0.6 ? 1 : 0; mgateSet(want ? Math.min(1, Math.max(0, M.u) + dt * 0.9) : 0); } // 입구 모델: 길막이가 다 비켜나면 문이 1초쯤 걸려 열려요
   if (world.domeDoor) { const d = world.domeDoor, want = S.boulder >= 3 && Math.abs(bo.position.x - bx) < 0.6 ? 1 : 0, u = (d.userData.u || 0) + (want - (d.userData.u || 0)) * Math.min(1, dt * 2); d.userData.u = u; if (d.userData.box) { d.position.y = 2.0 - 4.1 * u; } else if (d.userData.y0 != null) { d.scale.y = Math.max(0.001, 1 - u); d.position.y = 5.3 * u; } else { d.position.y = 2.1 + 4.4 * u; d.material.opacity = 0.85 - u * 0.5; } } // 문이 위로 말려 올라가며 열려요
   if (world.bubbles) { const a = world.bubbles.attributes.position.array; for (let k = 1; k < a.length; k += 3) { a[k] += dt * 0.9; if (a[k] > 12) a[k] = 0; } world.bubbles.attributes.position.needsUpdate = true; }
   if (world.fire) world.fire.scale.set(1, 1 + Math.sin(T * 13) * 0.15 + Math.sin(T * 7.7) * 0.1, 1);
@@ -1411,7 +1430,8 @@ function fieldStep(dt) {
     c.m.rotation.z = c.stun > 0 ? Math.sin(T * 20) * 0.2 : 0;
     c.m.scale.setScalar((c.m.userData.s0 || (c.m.userData.s0 = c.m.scale.x)) * (c.flash > 0 ? 1.25 : 1));
   }
-  if (world.crabs) { world.claws.forEach(c => { if (c.inst < 0) return; const i = c.inst, d = Math.hypot(me.x - c.x, me.z - c.z); world.crabs.set(i, { hide: c.dead > 0, x: c.x, y: 0, z: c.z, ry: c.m.rotation.y + Math.PI / 2, s: 1.25 * (c.flash > 0 ? 1.2 : 1), t: T + i, walk: c.stun > 0 || c.kb ? 0 : c.moving ? 1 : 0, claw: c.stun > 0 ? 0 : d < 3 ? 1 : 0.2, snap: c.cd > 1.2 ? 1 : 0 }); }); world.crabs.commit(); }
+  if (world.herds) { for (const look in world.herds) { const W = world.herds[look]; world.claws.forEach(c => { if (c.herd !== look) return; const d = Math.hypot(me.x - c.x, me.z - c.z); c.dist = (c.dist || 0) + Math.hypot(c.x - (c.px ?? c.x), c.z - (c.pz ?? c.z)); c.px = c.x; c.pz = c.z; W.H.set(c.inst, { hide: c.dead > 0, x: c.x, y: W.y + (c.K.fly ? Math.sin(T * 2 + c.hx) * 0.12 : 0), z: c.z, ry: c.m.rotation.y, s: W.s * (c.flash > 0 ? 1.2 : 1), t: T + c.inst, walk: c.stun > 0 || c.kb ? 0 : c.moving ? 1 : 0.2, dist: c.dist, hit: c.stun > 0 ? 0 : c.cd > 1.2 ? 1 : d < 2.2 ? 0.4 : 0 }); }); W.H.commit(); } }
+  if (world.crabs) { world.claws.forEach(c => { if (c.inst < 0 || c.herd) return; const i = c.inst, d = Math.hypot(me.x - c.x, me.z - c.z); world.crabs.set(i, { hide: c.dead > 0, x: c.x, y: 0, z: c.z, ry: c.m.rotation.y + Math.PI / 2, s: 1.25 * (c.flash > 0 ? 1.2 : 1), t: T + i, walk: c.stun > 0 || c.kb ? 0 : c.moving ? 1 : 0, claw: c.stun > 0 ? 0 : d < 3 ? 1 : 0.2, snap: c.cd > 1.2 ? 1 : 0 }); }); world.crabs.commit(); }
   for (const c of world.claws) { const b = c.bar; if (!b) continue; c.shown = Math.max(0, c.shown - dt); const d = Math.hypot(me.x - c.x, me.z - c.z); b.visible = !c.dead && (c.shown > 0 || d < 6 || c.hp < c.max); if (b.visible) { b.position.set(c.x, c.K.boss ? 0.12 : c.K.fly ? 0.12 : 1.45, c.z + (c.K.boss ? 1.6 : 0)); b.userData.set(c.hp / c.max, '#ff6b6b'); } }
   if (world.sea) world.sea.position.z = 92 + Math.sin(T * 0.8) * 0.6;
 }
@@ -1483,7 +1503,7 @@ async function boot() {
   verTag(''); setup3d(); setupTouch();
   for (const f of ['questions-v2.json', 'questions.json']) { try { const r = await fetch(ROOT + f + '?v=' + VER); if (!r.ok) continue; QB = await r.json(); if (!Array.isArray(QB)) QB = QB.q || []; if (QB.length) break; } catch (e) { QB = []; } } // 4,000문제(음악·영화 포함), 없으면 3,000문제
   // 모델 스레드가 만든 스핑크스·꽃게(rpg/models/, props.js 로 읽어요)
-  if (window.OXProps) { OXProps.cfg.base = ''; const MV = '12-27-8', f0 = window.fetch.bind(window); window.fetch = (u, o) => f0(typeof u === 'string' && /^models\/[\w-]+\.glb$/.test(u) ? u + '?v=' + MV : u, o); await Promise.all(['crab-lo', 'cave', 'boulder', 'shop', 'quest-board', 'pickups'].map(n => OXProps.load('models/' + n).catch(() => null))); OXProps.load('models/sphinx').catch(() => null); } // 스핑크스는 동굴에서만 쓰니 뒤에서 읽어요
+  if (window.OXProps) { OXProps.cfg.base = ''; const MV = '12-27-8', f0 = window.fetch.bind(window); window.fetch = (u, o) => f0(typeof u === 'string' && /^(models|sea|cyber)\/[\w-]+\.glb$/.test(u) ? u + '?v=' + MV : u, o); await Promise.all(['crab-lo', 'cave', 'boulder', 'shop', 'quest-board', 'pickups'].map(n => OXProps.load('models/' + n).catch(() => null)).concat(RM[S.reg] ? RM[S.reg].files.map(n => OXProps.load(RM[S.reg].dir + '/' + n).catch(() => null)) : [])); OXProps.load('models/sphinx').catch(() => null); } // 스핑크스는 동굴에서만 쓰니 뒤에서 읽어요
   const [claw, bush, tree, h1, h2, h3] = await Promise.all([loadGlb('props/claw.glb'), loadGlb('props/bush.glb'), loadGlb('props/tree-pine.glb'), loadGlb('props/hill-1.glb'), loadGlb('props/hill-2.glb'), loadGlb('props/hill-3.glb'), loadSp('alpaca'), loadSp('cat'), loadSp(REG.chief.sp), loadSp(REG.keeper.sp), loadSp(REG.client.sp)]);
   buildField(claw, bush, tree, [h1, h2, h3]);
   $('load').classList.add('hide');
