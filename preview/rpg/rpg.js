@@ -232,13 +232,13 @@ function buildField(clawModel, bushModel, treeModel, hillModels) {
     const roof = new W3.Mesh(new W3.ConeGeometry(3, 1.8, 10), new W3.MeshLambertMaterial({ color: 0xff8787 })); roof.position.y = 2.9; q.add(roof);
     const door = new W3.Mesh(new W3.PlaneGeometry(1, 1.4), new W3.MeshLambertMaterial({ color: 0x8a5a2b })); door.position.set(0, 0.7, 2.21); q.add(door);
     const sg = signTex('상점', '#c92a2a', '#fff5f5'); sg.position.set(0, 1.75, 2.24); q.add(sg); return q; });
-  shop.position.set(SHOP.x, 0, SHOP.z - 2.5); g.add(shop); faceArt(shop, 0);
+  shop.position.set(SHOP.x, 0, SHOP.z - 2.5); g.add(shop); world.shop = shop; faceArt(shop, 0);
   const BDM = !ART.board && MD('quest-board'); if (BDM) BDM.g.scale.setScalar(1.05);
   const board = BDM ? BDM.g : artOr(ART.board, 2.6, () => { const q = new W3.Group(), wood = new W3.MeshLambertMaterial({ color: 0xa9743b });
     for (const sx of [-0.8, 0.8]) { const leg = new W3.Mesh(new W3.BoxGeometry(0.18, 2, 0.18), wood); leg.position.set(sx, 1, 0); q.add(leg); }
     const pl = new W3.Mesh(new W3.BoxGeometry(2.2, 1.3, 0.15), new W3.MeshLambertMaterial({ color: 0xe8c48a })); pl.position.y = 1.8; q.add(pl);
     const face = signTex('의뢰판', '#7a4b1c', '#fff4dc', true); face.position.set(0, 1.8, 0.09); q.add(face); return q; });
-  board.position.set(BOARD.x, 0, BOARD.z - 1.2); g.add(board); faceArt(board, 0);
+  board.position.set(BOARD.x, 0, BOARD.z - 1.2); g.add(board); world.board = board; faceArt(board, 0);
   // 동굴 입구(도형, ART.caveGate 가 오면 그림으로)
   const rock = new W3.MeshLambertMaterial({ color: 0x9c8461 });
   const hill = new W3.Mesh(new W3.SphereGeometry(9, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), rock); hill.scale.set(1.3, 0.75, 0.8); hill.position.set(GATE.x, 0, GATE.z - 4); g.add(hill);
@@ -495,6 +495,59 @@ function questDetail(k) {
   const q = QUESTS[S.qi], where = ['모래밭 곳곳의 분홍 부채 조개', '모래밭을 돌아다니는 꽃게', '북쪽 동굴 입구 앞 큰 바위'][S.qi];
   modal('📜 ' + q.t, P(q.d + ' ' + qProg(), qDone() ? '마을의 촌장 알파카' : where, '🪙 ' + N.qReward[S.qi]), [['닫기', null, 'go']]);
 }
+// ---------- 길 안내: 다음 목적지까지 바닥 화살표(막힌 곳은 돌아서), 화면 밖이면 가장자리 표시 ----------
+const nav = { tg: null, obj: null, path: [], t: 0, dist: 0, arrows: [], blk: null, grid: null };
+function navTarget() { // 꽃게·조개는 가장 가까운 것으로, 다른 게 4칸 넘게 더 가까워지기 전에는 바꾸지 않아요(화살표가 흔들리지 않게)
+  const base = qTarget(), o = nav.obj, live = o && (S.qi === 1 && S.qa && !qDone() ? world.claws.includes(o) && !o.dead : world.shells.includes(o) && o.gone <= 0 && o.k === 'fan');
+  if (base && (world.claws.includes(base) || world.shells.includes(base))) { if (live && Math.hypot(o.x - me.x, o.z - me.z) < Math.hypot(base.x - me.x, base.z - me.z) + 4) return o; nav.obj = base; return base; }
+  nav.obj = null; return base;
+}
+const GX0 = -46, GZ0 = -46, GW = 93, GH = 84;
+function navGrid() { // 1칸 격자: 바다·섬 밖, 바위, 동굴 언덕, 나무·언덕·덤불·상점·의뢰판은 막힘
+  const g = new Uint8Array(GW * GH), blk = (x, z, r) => { for (let i = Math.floor(x - r - GX0); i <= Math.ceil(x + r - GX0); i++) for (let j = Math.floor(z - r - GZ0); j <= Math.ceil(z + r - GZ0); j++) if (i >= 0 && j >= 0 && i < GW && j < GH && Math.hypot(i + GX0 - x, j + GZ0 - z) <= r) g[j * GW + i] = 1; };
+  for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const x = i + GX0, z = j + GZ0; if (Math.hypot(x, z) > R - 1 || z > 33 || (Math.hypot(x - GATE.x, (z - (GATE.z - 4)) / 0.8) < 10 && !(S.boulder >= 3 && Math.abs(x - GATE.x) < 1.6 && z > GATE.z + 1))) g[j * GW + i] = 1; }
+  const bb = new W3.Box3(), sz = new W3.Vector3();
+  for (const o of world.fade.concat([world.shop, world.board].filter(Boolean))) { bb.setFromObject(o); bb.getSize(sz); blk(o.position.x, o.position.z, Math.min(6, Math.max(sz.x, sz.z) / 2 * 0.75) + 0.4); }
+  if (S.boulder < 3 && world.boulder) blk(world.boulder.position.x, world.boulder.position.z, 2.8);
+  nav.grid = g; nav.gk = S.boulder >= 3 ? 1 : 0;
+}
+function navFind(sx, sz, tx, tz) {
+  if (!nav.grid || nav.gk !== (S.boulder >= 3 ? 1 : 0)) navGrid(); const g = nav.grid, id = (i, j) => j * GW + i, ci = x => Math.max(0, Math.min(GW - 1, Math.round(x - GX0))), cj = z => Math.max(0, Math.min(GH - 1, Math.round(z - GZ0)));
+  let si = ci(sx), sj = cj(sz), ti = ci(tx), tj = cj(tz);
+  const free = (i, j) => i >= 0 && j >= 0 && i < GW && j < GH && !g[id(i, j)];
+  const near = (i, j) => { if (free(i, j)) return [i, j]; for (let r = 1; r < 12; r++) for (let a = -r; a <= r; a++) for (const [di, dj] of [[a, -r], [a, r], [-r, a], [r, a]]) if (free(i + di, j + dj)) return [i + di, j + dj]; return [i, j]; };
+  [ti, tj] = near(ti, tj); [si, sj] = near(si, sj);
+  const N = GW * GH, gs = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1), done = new Uint8Array(N), open = [id(si, sj)], h = (i, j) => Math.hypot(i - ti, j - tj);
+  gs[open[0]] = 0; let guard = 0;
+  while (open.length && guard++ < 9000) { let bi = 0, bf = 1e9; for (let k = 0; k < open.length; k++) { const c = open[k], f = gs[c] + h(c % GW, (c / GW) | 0); if (f < bf) { bf = f; bi = k; } }
+    const c = open.splice(bi, 1)[0], ci0 = c % GW, cj0 = (c / GW) | 0; if (ci0 === ti && cj0 === tj) break; done[c] = 1;
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) { if (!di && !dj) continue; const ni = ci0 + di, nj = cj0 + dj; if (!free(ni, nj) || (di && dj && (!free(ci0 + di, cj0) || !free(ci0, cj0 + dj)))) continue;
+      const n = id(ni, nj); if (done[n]) continue; const ng = gs[c] + (di && dj ? 1.414 : 1); if (ng < gs[n]) { if (gs[n] >= 1e9) open.push(n); gs[n] = ng; from[n] = c; } } }
+  const pts = []; let c = id(ti, tj); if (from[c] < 0 && c !== id(si, sj)) return [{ x: sx, z: sz }, { x: tx, z: tz }];
+  while (c >= 0) { pts.push({ x: c % GW + GX0, z: ((c / GW) | 0) + GZ0 }); c = from[c]; } pts.reverse(); pts[0] = { x: sx, z: sz };
+  const los = (a, b) => { const L = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(L * 2); for (let k = 1; k < n; k++) { const x = a.x + (b.x - a.x) * k / n, z = a.z + (b.z - a.z) * k / n; if (!free(ci(x), cj(z))) return false; } return true; };
+  const out = [pts[0]]; let k = 0; while (k < pts.length - 1) { let m = pts.length - 1; while (m > k + 1 && !los(pts[k], pts[m])) m--; out.push(pts[m]); k = m; } return out;
+}
+function navArrowMat() { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'); if (c && c.beginPath && c.fill) { c.lineJoin = 'round'; c.beginPath(); c.moveTo(32, 6); c.lineTo(58, 38); c.lineTo(44, 38); c.lineTo(32, 24); c.lineTo(20, 38); c.lineTo(6, 38); c.closePath(); c.fillStyle = '#ffd43b'; c.fill(); c.lineWidth = 4; c.strokeStyle = '#7a4b1c'; c.stroke(); }
+  return new W3.MeshBasicMaterial({ map: new W3.CanvasTexture(cv), transparent: true, depthWrite: false }); }
+function navStep(dt) {
+  if (!world.group) return; if (!nav.arrows.length) { const geo = new W3.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2); for (let i = 0; i < 14; i++) { const m = new W3.Mesh(geo, navArrowMat()); m.renderOrder = 5; m.visible = false; world.group.add(m); nav.arrows.push(m); } }
+  const tg = navTarget(); nav.tg = tg; const E = $('navE'), show = mode === 'field' && tg && Math.hypot(tg.x - me.x, tg.z - me.z) > 3;
+  nav.t -= dt; if (show && nav.t <= 0) { nav.t = 0.5; nav.path = navFind(me.x, me.z, tg.x, tg.z); let L = 0; for (let k = 1; k < nav.path.length; k++) L += Math.hypot(nav.path[k].x - nav.path[k - 1].x, nav.path[k].z - nav.path[k - 1].z); nav.dist = Math.round(L); const D = $('qDist'); if (D) D.textContent = ' · 남은 길 ' + nav.dist + '칸'; }
+  if (!show) { for (const a of nav.arrows) a.visible = false; if (E) E.classList.add('hide'); const D = $('qDist'); if (D) D.textContent = ''; return; }
+  if (nav.path.length) nav.path[0] = { x: me.x, z: me.z };
+  const fight = world.claws.some(c => !c.dead && Math.hypot(c.x - me.x, c.z - me.z) < 5) || me.hurt > 0, T = clock ? clock.elapsedTime : 0, sp = 1.4, off = (T * 1.6) % sp;
+  let seg = 1, acc = 0, want = 1.2 + off;
+  for (let i = 0; i < nav.arrows.length; i++, want += sp) { const a = nav.arrows[i]; let placed = false;
+    while (seg < nav.path.length) { const p = nav.path[seg - 1], q = nav.path[seg], l = Math.hypot(q.x - p.x, q.z - p.z); if (acc + l >= want) { const u = (want - acc) / (l || 1), x = p.x + (q.x - p.x) * u, z = p.z + (q.z - p.z) * u, dx = q.x - p.x, dz = q.z - p.z;
+        a.position.set(x, 0.06, z); a.rotation.y = Math.atan2(-dx, -dz); const left = nav.dist - want; a.material.opacity = (fight ? 0.25 : 0.9) * Math.min(1, (want - 0.8) / 1.2) * Math.min(1, i < 13 ? 1 : 0.4) * Math.min(1, Math.max(0, left) / 1.5 + 0.2); a.visible = left > 0.5; placed = true; break; } acc += l; seg++; }
+    if (!placed) a.visible = false; }
+  if (!E || !cam) return; const v = new W3.Vector3(tg.x, 1, tg.z).project(cam), behind = v.z > 1, W = innerWidth, H = innerHeight;
+  let sx = (v.x + 1) / 2 * W, sy = (1 - v.y) / 2 * H; const on = !behind && sx > 30 && sx < W - 30 && sy > 30 && sy < H - 30;
+  if (on) { E.classList.add('hide'); return; } if (behind) { sx = W - sx; sy = H - sy; }
+  const cx = W / 2, cy = H / 2, ang = Math.atan2(sy - cy, sx - cx), m = 42, kx = (W / 2 - m) / Math.abs(Math.cos(ang) || 1e-6), ky = (H / 2 - m) / Math.abs(Math.sin(ang) || 1e-6), k = Math.min(kx, ky);
+  E.classList.remove('hide'); E.style.left = (cx + Math.cos(ang) * k) + 'px'; E.style.top = (cy + Math.sin(ang) * k) + 'px'; E.style.transform = `translate(-50%,-50%) rotate(${ang}rad)`; E.style.opacity = fight ? 0.4 : 1;
+}
 function qTarget() {
   if (S.bd.cur && S.bd.n >= S.bd.cur.need && (!S.qa || S.qi >= 3)) return BOARD;
   if (S.qi >= 3) return GATE; if (!S.qa || qDone()) return CHIEF; if (S.qi === 2) return BOULDER0;
@@ -515,7 +568,7 @@ function miniDraw(dt) {
   const sq = (o, col) => { c.fillStyle = col; c.fillRect(px(o.x) - 2.4 * k, pz(o.z) - 2.4 * k, 4.8 * k, 4.8 * k); c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(px(o.x) - 2.4 * k, pz(o.z) - 2.4 * k, 4.8 * k, 4.8 * k); };
   sq(SHOP, '#f03e3e'); sq(BOARD, '#a0642a'); c.fillStyle = '#fab005'; c.beginPath(); c.arc(px(CHIEF.x), pz(CHIEF.z), 2.4 * k, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke();
   c.fillStyle = '#e03131'; for (const o of world.claws) if (!o.dead) { c.beginPath(); c.arc(px(o.x), pz(o.z), 1.5 * k, 0, Math.PI * 2); c.fill(); }
-  const tg = qTarget(); if (tg) { const r = (3.2 + Math.sin(t * 6) * 0.8) * k, cx = px(tg.x), cy = pz(tg.z); c.fillStyle = '#ffe066'; c.strokeStyle = '#7a4b1c'; c.lineWidth = 2; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; c.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } c.closePath(); c.fill(); c.stroke(); }
+  const tg = nav.tg || qTarget(); if (tg) { const r = (3.2 + Math.sin(t * 6) * 0.8) * k, cx = px(tg.x), cy = pz(tg.z); c.fillStyle = '#ffe066'; c.strokeStyle = '#7a4b1c'; c.lineWidth = 2; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; c.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } c.closePath(); c.fill(); c.stroke(); }
   const mx = px(me.x), my = pz(me.z), fx = Math.sin(me.ry), fz = Math.cos(me.ry), L = 4.2 * k, Wg = 2.6 * k;
   c.fillStyle = '#fff'; c.strokeStyle = '#1c3faa'; c.lineWidth = 3; c.beginPath(); c.moveTo(mx + fx * L, my + fz * L); c.lineTo(mx - fx * L * 0.6 + fz * Wg, my - fz * L * 0.6 - fx * Wg); c.lineTo(mx - fx * L * 0.25, my - fz * L * 0.25); c.lineTo(mx - fx * L * 0.6 - fz * Wg, my - fz * L * 0.6 + fx * Wg); c.closePath(); c.stroke(); c.fill();
 }
@@ -622,7 +675,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 // ---------- 한 프레임 ----------
 function step(dt) {
   dt = Math.min(dt, 0.1);
-  popStep(dt); miniDraw(dt); fadeStep(dt);
+  popStep(dt); miniDraw(dt); fadeStep(dt); navStep(dt);
   if (tut.on && TUT[tut.i].ev === 'move' && Math.hypot(me.x - tut.x, me.z - tut.z) > 2.5) tutEv('move');
   if (!me.bar && scene) { me.bar = hpBar(1.0); scene.add(me.bar); }
   if (me.bar && me.grp) { me.bar.visible = me.grp.visible && !!curK(); me.bar.position.set(me.grp.position.x, 0.1, me.grp.position.z + 0.8 * (mode === 'cave' ? (cave.big || 1) : 1)); me.bar.userData.set((me.hp[me.act] || 0) / HPM); }
@@ -739,7 +792,7 @@ const TUT = [
   { t: '체력은 머리 위·발밑 막대와 위쪽 숫자로 보여요. 0이 되면 기절하고 다음 캐릭터로 바뀌어요. 촌장님께 가면 다시 기운을 차려요.', el: 'hearts', ev: 'next' },
   { t: '모래밭의 조개·소라·불가사리·진주 조개는 지나가기만 해도 주워요. 마을 <b>상점</b>에서 코인으로 바꿔요.', el: null, ev: 'next' },
   { t: '오른쪽 위 <b>퀘스트 칸</b>에 할 일과 진행 수가 늘 보여요. 눌러서 자세히 보세요.', el: 'quest', ev: 'quest' },
-  { t: '왼쪽 위 <b>미니맵</b>이에요. 흰 화살표가 나, 빨간 점이 꽃게, 반짝이는 별이 지금 갈 곳이에요.', el: 'mini', ev: 'next' },
+  { t: '왼쪽 위 <b>미니맵</b>이에요. 흰 화살표가 나, 빨간 점이 꽃게, 반짝이는 별이 지금 갈 곳이에요. 바닥의 <b>금색 화살표</b>를 따라가면 그곳까지 길을 알려 줘요.', el: 'mini', ev: 'next' },
   { t: '마을 <b>의뢰판</b>에서는 하루 의뢰를 받아 코인을 더 벌어요. 다 하면 북쪽 <b>동굴</b>의 바위를 밀고, 스핑크스 문제 5개를 맞히면 보상을 받아요.', el: null, ev: 'next' },
   { t: '준비 끝! 먼저 <b>촌장 알파카</b>에게 가서 말을 걸어 보세요. 다시 보고 싶으면 위쪽 ❓를 누르면 돼요.', el: null, ev: 'next', last: 1 },
 ];
