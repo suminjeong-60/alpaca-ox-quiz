@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '12-28-14'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '12-28-15'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -447,10 +447,11 @@ const MD = n => (window.OXProps && OXProps.make('models/' + n)) || null; // 모�
 const RM = {
   sea: { dir: 'sea', files: ['puffer-lo', 'gate', 'block', 'pickups', 'decor'], mon: { puffer: ['mob', 'puffer', 1.45, 0.9] }, gate: 'mob', gs: 1.15, dz: 0.6, bs: 1.9, pick: { wpearl: 'pearl', coral: 'coral', kelp: 'glowweed', ostar: 'starfish' }, lamp: ['decor', 'kelp', 2.6], small: [['decor', 'coral', 1.4], ['decor', 'clam', 1.3], ['decor', 'pillar', 1.5], ['decor', 'coral', 1.6]] },
   cave: { dir: 'crystal', files: ['hedgehog-lo', 'gate', 'block', 'pickups', 'decor'], mon: { hedge: ['mob', 'hedgehog', 1.5, 0] }, gate: 'mob', gs: 1.1, dz: 0.7, bs: 1.8, pick: { pcrys: 'purple', scrys: 'cyan', gmush: 'mushroom', gold: 'gold' }, lamp: ['decor', 'lantern', 1.9], small: [['decor', 'crystals', 1.4], ['decor', 'mushrooms', 1.3], ['decor', 'spires', 1.5], ['decor', 'crystals', 1.6]] },
+  jungle: { dir: 'jungle', files: ['bushling-lo', 'gate', 'log', 'pickups', 'palm', 'fern', 'ruin', 'bromeliad'], mon: { bush: ['maps', 'bushling', 1.4, 0] }, gate: 'maps', gs: 1.15, dz: 0.51, bs: 1.9, pick: { berry: 'berry', banana: 'banana', bflower: 'bloom', mush: 'mushroom' }, block: 'log' },
   cyber: { dir: 'cyber', files: ['drone-lo', 'gate', 'block', 'pickups', 'lamp', 'tree', 'bench', 'vending'], mon: { drone: ['maps', 'drone', 1.5, 0] }, gate: 'maps', gs: 1.1, dz: 0.96, bs: 2.0, pick: { battery: 'battery', gear: 'gear', orb: 'orb', chip: 'chip' }, lamp: ['lamp', null, 1.45], small: [['tree', null, 1.1], ['bench', null, 1.1], ['vending', null, 1.0], ['tree', null, 1.25]] },
 };
 const RMR = () => (window.OXProps && RM[S.reg]) || null;
-const RMF = f => RMR() && OXProps.geo(RMR().dir + '/' + f) ? RMR().dir + '/' + f : null;
+const RMF = f => (RMR() && RMR().block && f === 'block' ? (f = RMR().block) : f) && RMR() && OXProps.geo(RMR().dir + '/' + f) ? RMR().dir + '/' + f : null;
 function rmObj(f, node, sc, y) { const R = RMR(); if (!R || !window.OXMob) return null; const o = OXMob.pick(R.dir + '/' + f, node || undefined); if (!o) return null; const q = new W3.Group(); o.scale.setScalar(sc || 1); o.position.y = y || 0; q.add(o); return q; }
 function modelGate(g, fz) { // 지역 입구 모델: 문 자리를 도형 아치 문과 같은 곳에 맞춰요
   const R = RMR(); if (!R || !R.gate || !(R.gate === 'mob' ? window.OXMob : window.OXMaps)) return false; const p = OXProps.make(R.dir + '/gate'); if (!p) return false;
@@ -685,8 +686,10 @@ function logShape() { // 길막이(정글): 세워진 이끼 낀 통나무 토�
   q.userData.slide = 1; return q;
 }
 function buildRuin(g) { // 스핑크스 방 입구(정글): 이끼 낀 회색 돌 계단 유적, 아치 문, 양옆 스핑크스 석상, 덩굴과 붉은 꽃. 문(돌판)은 통나무를 다 밀면 위로 열려요
-  const st = LM(0x8d978b), moss = LM(0x5c940d);
-  for (let i = 0; i < 4; i++) { const w = 20 - i * 4.2, d = 13 - i * 2.6; mesh(new W3.BoxGeometry(w, 2.3, d), st, GATE.x, 1.15 + i * 2.3, GATE.z - 5 - i * 0.4, g); for (let k = 0; k < 4; k++) { const m = mesh(new W3.SphereGeometry(0.9, 8, 6), moss, GATE.x - w / 2 + 1 + k * (w - 2) / 3, 2.2 + i * 2.3, GATE.z - 5 - i * 0.4 + d / 2 - 0.3, g); m.scale.set(1.4, 0.35, 0.6); } }
+  const mg = modelGate(g, GATE.z + 1.6), K = mg ? 0.65 : 1, Z = mg ? 7 : 0; // 입구 모델이 있으면 뒤 계단 유적은 작고 옅게 뒤로 물려요
+  const st = LM(mg ? 0xb5bdb2 : 0x8d978b), moss = LM(mg ? 0x8ccf5a : 0x5c940d);
+  for (let i = 0; i < 4; i++) { const w = (20 - i * 4.2) * K, d = (13 - i * 2.6) * K; mesh(new W3.BoxGeometry(w, 2.3 * K, d), st, GATE.x, (1.15 + i * 2.3) * K, GATE.z - 5 - Z - i * 0.4, g); for (let k = 0; k < 4; k++) { const m = mesh(new W3.SphereGeometry(0.9 * K, 8, 6), moss, GATE.x - w / 2 + 1 + k * (w - 2) / 3, (2.2 + i * 2.3) * K, GATE.z - 5 - Z - i * 0.4 + d / 2 - 0.3, g); m.scale.set(1.4, 0.35, 0.6); } }
+  if (mg) return;
   archGate(g, 0x6c7a69, 0x5c940d, 0xe03131, GATE.z + 1.6);
   for (const sx of [-1, 1]) { const s2 = new W3.Group(); s2.position.set(GATE.x + sx * 4.6, 0, GATE.z + 2.6); mesh(new W3.BoxGeometry(1.3, 0.7, 1.6), LM(0xadb5bd), 0, 0.35, 0, s2); mesh(new W3.SphereGeometry(0.45, 12, 10), LM(0xced4da), 0, 1.1, 0.35, s2); mesh(new W3.BoxGeometry(0.9, 0.6, 1.2), LM(0xced4da), 0, 0.95, -0.15, s2); g.add(s2); }
 }
@@ -705,9 +708,10 @@ function jungleDeco(g) {
     for (let k = 0; k < 6; k++) { const lf = new W3.Group(); lf.position.set(0.5, 4.6, 0); lf.rotation.y = k / 6 * Math.PI * 2; const l = mesh(new W3.BoxGeometry(2.4, 0.05, 0.6), LM(0x37b24d), 1.1, -0.3, 0, lf); l.rotation.z = -0.35; q.add(lf); } return q; };
   const flower = () => { const q = new W3.Group(); for (let i = 0; i < 3; i++) { const st = mesh(new W3.CylinderGeometry(0.04, 0.04, 0.8, 5), LM(0x2f9e44), (i - 1) * 0.3, 0.4, 0, q); for (let k = 0; k < 5; k++) { const pe = mesh(new W3.SphereGeometry(0.14, 8, 6), LM(0xe03131), (i - 1) * 0.3 + Math.cos(k * 1.26) * 0.14, 0.85, Math.sin(k * 1.26) * 0.14, q); pe.scale.y = 0.45; } } return q; };
   const pillar = () => { const q = new W3.Group(); mesh(new W3.CylinderGeometry(0.5, 0.55, 2.2, 10), LM(0xadb5bd), 0, 1.1, 0, q); const top = mesh(new W3.CylinderGeometry(0.5, 0.5, 0.7, 10), LM(0xadb5bd), 0.6, 0.35, 0.4, q); top.rotation.z = 1.4; const m = mesh(new W3.SphereGeometry(0.55, 8, 6), LM(0x5c940d), 0, 2.2, 0, q); m.scale.y = 0.35; return q; };
-  [[-36, 0], [-8, 16], [22, 22], [34, -10], [10, -30], [-30, -26], [-4, 30], [28, 2]].forEach(([x, z], i) => put(palm(), x, z, i));
-  [[-20, 8.5], [-25, 8], [6, 6], [-10, -18], [14, -6], [20, -22]].forEach(([x, z], i) => put(flower(), x, z, i, false));
-  [[-14, -30], [16, -30], [26, -14], [-26, 16]].forEach(([x, z], i) => put(pillar(), x, z, i));
+  const md = (f, sc, fb) => () => rmObj(f, null, sc) || fb(); // 정글 모델(야자수·브로멜리아드·유적 기둥)이 있으면 그걸로
+  [[-36, 0], [-8, 16], [22, 22], [34, -10], [10, -30], [-30, -26], [-4, 30], [28, 2]].forEach(([x, z], i) => put(md('palm', 1.6, palm)(), x, z, i));
+  [[-20, 8.5], [-25, 8], [6, 6], [-10, -18], [14, -6], [20, -22]].forEach(([x, z], i) => put(md(i % 2 ? 'fern' : 'bromeliad', 0.9, flower)(), x, z, i, false));
+  [[-14, -30], [16, -30], [26, -14], [-26, 16]].forEach(([x, z], i) => put(md('ruin', 1.1, pillar)(), x, z, i));
   { const q = new W3.Group(); for (let i = 0; i < 4; i++) { const l = mesh(new W3.CylinderGeometry(0.12, 0.12, 1.2, 6), LM(0x8a5a2b), 0, 0.15, 0, q); l.rotation.set(Math.PI / 2, i * 0.8, 0); } const f = mesh(new W3.ConeGeometry(0.4, 0.9, 10), new W3.MeshBasicMaterial({ color: 0xff922b, transparent: true, opacity: 0.9 }), 0, 0.6, 0, q); q.userData.fire = f; put(q, -16, 4.5, 0, false); world.fire = f; }
   { const q = new W3.Group(); for (const sx of [-1.1, 1.1]) mesh(new W3.CylinderGeometry(0.14, 0.14, 1.1, 8), LM(0x8a5a2b), sx, 0.55, 0, q); for (const y of [0.4, 0.85]) mesh(new W3.CylinderGeometry(0.09, 0.09, 2.4, 8), LM(0xa47e52), 0, y, 0, q).rotation.z = Math.PI / 2; put(q, -31, -6, 0.3); }
   { const q = new W3.Group(); mesh(new W3.CylinderGeometry(0.55, 0.42, 0.5, 12), LM(0xc08a5a), 0, 0.25, 0, q); for (const [x, z, c] of [[-0.2, 0, 0xffd43b], [0.2, 0.1, 0xe03131], [0, -0.2, 0xff922b]]) mesh(new W3.SphereGeometry(0.2, 10, 8), LM(c), x, 0.55, z, q); put(q, -16.5, -4.5, 0); }
@@ -806,7 +810,7 @@ function buildCrystalGate(g) { // 스핑크스 방 입구(수정 동굴): 보랏
 }
 function lanternPost() { const q = new W3.Group(); mesh(new W3.CylinderGeometry(0.1, 0.13, 2.6, 8), LM(0x8a5a2b), 0, 1.3, 0, q); mesh(new W3.BoxGeometry(0.7, 0.08, 0.08), LM(0x8a5a2b), 0.3, 2.55, 0, q); mesh(new W3.BoxGeometry(0.32, 0.42, 0.32), new W3.MeshBasicMaterial({ color: 0xffc078 }), 0.6, 2.25, 0, q); return q; }
 function crystalSet() { // 수정 동굴 장식: 둘레 보라 바위 무더기, 나무 기둥 등불, 큰 수정 무더기·빛나는 버섯 무더기·종유석
-  const rocks = [0, 1, 2].map(i => { const q = new W3.Group(); mesh(new W3.DodecahedronGeometry(5, 1), LM([0x5f4b8b, 0x4c3f7a, 0x6a5a9c][i]), 0, 0, 0, q).scale.y = 0.8; const c = crystal(i % 2 ? 0x74c0fc : 0x9775fa, 3.2); c.position.set(1.5, 3, 1); q.add(c); return q; });
+  const rocks = [0, 1, 2].map(i => { const q = new W3.Group(); mesh(new W3.DodecahedronGeometry(3.6, 1), LM([0x9c8ccf, 0x8f80c6, 0xa898dc][i]), 0, 0, 0, q).scale.y = 0.7; const c = crystal(i % 2 ? 0x74c0fc : 0x9775fa, 2.6); c.position.set(1.1, 2, 0.7); q.add(c); return q; });
   const crys = crystal(0x9775fa, 1.8); const mush = new W3.Group(); for (let k = 0; k < 4; k++) { const st = mesh(new W3.CylinderGeometry(0.07, 0.09, 0.5 + k * 0.1, 6), LM(0xfff4e6), Math.cos(k * 1.6) * 0.35, 0.25, Math.sin(k * 1.6) * 0.35, mush); const cp = mesh(new W3.SphereGeometry(0.22, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), new W3.MeshBasicMaterial({ color: 0xff922b }), Math.cos(k * 1.6) * 0.35, 0.5 + k * 0.1, Math.sin(k * 1.6) * 0.35, mush); cp.scale.y = 0.6; }
   const stal = new W3.Group(); for (const [x, z, h] of [[0, 0, 2.2], [0.5, 0.3, 1.4], [-0.4, 0.2, 1.1]]) mesh(new W3.ConeGeometry(0.35 * h / 2, h, 8), LM(0x7d6fae), x, h / 2, z, stal);
   return { towers: rocks, lamp: lanternPost(), small: [crys, mush, stal, crys] };
