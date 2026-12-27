@@ -3657,7 +3657,7 @@ function showResults(earned, xpm) {
   const myRank = surv.indexOf(me), xpOf = e => (xpm && xpm.get(e.id)) || XP_LAST;
   const all = placeOrder(ents), win = all[0], myPlace = all.indexOf(me), potGot = myPlace >= 0 && myPlace < 3;
   if (potGot && !potDone) { potDone = true; potAdd(1); }
-  const potLine = potGot ? `<p class="xpres">🧪 리셋물약 +1 (가방에 ${potN()}개 · 알파카 모험에서 부활할 때 써요)</p>` : '';
+  const potLine = potGot ? `<p class="xpres"><img src="rpg/art/potion.png" alt="" style="width:24px;height:24px;vertical-align:-6px;margin-right:3px">리셋물약 +1 (가방에 ${potN()}개 · 알파카 모험에서 부활할 때 써요)</p>` : '';
   const title = !surv.length ? (win === me ? '모두 탈락! 가장 오래 버틴 내가 1등이에요' : `모두 탈락했어요. ${esc(win.name)}이(가) 1등이에요`) : me.alive ? (myRank === 0 ? '우승! 최고의 알파카예요' : `끝까지 살아남았어요 (${myRank + 1}등)`) : `${me.outRound}번 문제에서 탈락했어요`;
   const rows = all.slice(0, 10).map((e, i) => `<tr class="${e === me ? 'me' : ''}"><td>${i + 1}</td><td>${e.human ? cloverImg(e.lv) + titleHtml(e.tt) : '<span class="ai">AI</span>'}${esc(e.name)}${e.team ? ` <small>${TEAMS[e.team].n}</small>` : ''}${e.alive ? '' : ` <small class="nw">(${e.outRound}번 탈락)</small>`}</td><td class="nw">${e.correct || 0}개 맞힘 · 적중 ${e.hits || 0}</td><td>+${xpOf(e).toLocaleString()}</td></tr>`).join('');
   const meRow = all.indexOf(me) >= 10 ? `<tr class="me"><td>${all.indexOf(me) + 1}</td><td>${cloverImg(me.lv)}${esc(me.name)}</td><td class="nw">${me.correct || 0}개 맞힘 · 적중 ${me.hits || 0}</td><td>+${xpOf(me).toLocaleString()}</td></tr>` : '';
@@ -3898,7 +3898,7 @@ function renderBag() { // 가방: 고른 캐릭터·색 변경·보유 캐릭터
     const on = P[S.key] === it.id, ic = itemIc(it.id), nm = it.id === 'none' ? '안 쓰기' : it.name;
     return `<button data-i="${it.id}" class="${on ? 'on' : ''}" title="${nm}" aria-label="${nm}${on ? ' (착용 중)' : ''}">${ic}</button>`; }).join('');
   [...$('bagL').querySelectorAll('button[data-i]')].forEach(b => b.onclick = () => { if (b.dataset.i !== 'none' && !P.owned.includes(b.dataset.i)) return; P[S.key] = b.dataset.i; if (P.rep) Object.assign(P.rep, { hat: P.hat, gl: P.gl, ti: P.ti }); save(); if (me && phase === 'lobby') setHat(me, P.hat); roomProfile(); renderBag(); renderFriends(); });
-  if (!$('bagPot')) { const d = document.createElement('div'); d.id = 'bagPot'; d.style.cssText = 'margin:6px 0;font-size:14px;font-weight:700;color:#7a4b1c'; $('bagSeg').after(d); } $('bagPot').textContent = `🧪 리셋물약 ${potN()}개 (퀴즈 1·2·3등 보상 · 알파카 모험 부활용)`;
+  if (!$('bagPot')) { const d = document.createElement('div'); d.id = 'bagPot'; d.style.cssText = 'margin:6px 0;font-size:14px;font-weight:700;color:#7a4b1c'; $('bagSeg').after(d); } $('bagPot').innerHTML = `<img src="rpg/art/potion.png" alt="" style="width:28px;height:28px;vertical-align:-8px;margin-right:4px">리셋물약 ${potN()}개 (퀴즈 1·2·3등 보상 · 알파카 모험 부활용)`;
   $('bagPg').textContent = `${bagPg + 1} / ${pages}`; $('bagPrev').disabled = bagPg <= 0; $('bagNext').disabled = bagPg >= pages - 1;
 }
 $('bagPrev').onclick = () => { bagPg = Math.max(0, bagPg - 1); renderBag(); }; $('bagNext').onclick = () => { bagPg++; renderBag(); };

@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '12-28-17'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '12-28-18'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -918,7 +918,7 @@ function allDown() {
   if (S.coins >= REV_COIN) btns.push(['🪙 ' + REV_COIN + '코인으로 부활', () => { S.coins -= REV_COIN; save(); revive('코인으로'); }, 'go']);
   if (pots > 0) btns.push(['🧪 리셋물약으로 부활', () => { if (potUse()) revive('리셋물약으로'); else allDown(); }, 'go']);
   if (!btns.length) btns.push(['퀴즈게임에서 물약 받기', () => { location.href = '../'; }, 'go']);
-  modal('😵 모두 쓰러졌어요', `<p>코인 ${REV_COIN}개나 리셋물약 1개로 그 자리에서 다시 일어날 수 있어요.</p><p>지금 🪙 ${S.coins.toLocaleString()}개 · 🧪 ${pots}개</p>${btns[0][0].startsWith('퀴즈') ? '<p>둘 다 없어요. 퀴즈게임에서 1·2·3등을 하면 리셋물약을 받아요. 진행은 저장돼 있어서 받아 오면 이어서 해요.</p>' : ''}`, btns);
+  modal('😵 모두 쓰러졌어요', `<p>코인 ${REV_COIN}개나 리셋물약 1개로 그 자리에서 다시 일어날 수 있어요.</p><p><img src="art/potion.png" alt="리셋물약" style="width:72px;height:72px"></p><p>지금 🪙 ${S.coins.toLocaleString()}개 · 리셋물약 ${pots}개</p>${btns[0][0].startsWith('퀴즈') ? '<p>둘 다 없어요. 퀴즈게임에서 1·2·3등을 하면 리셋물약을 받아요. 진행은 저장돼 있어서 받아 오면 이어서 해요.</p>' : ''}`, btns);
   const B = $('tkBtns'); if (B) B.dataset.lock = '1';
 }
 
@@ -1252,7 +1252,8 @@ function caveEnter() {
     const gold = new W3.MeshLambertMaterial({ color: RM.gold, emissive: RM.goldE }), sand = new W3.MeshLambertMaterial({ color: RM.stone }), navy = new W3.MeshLambertMaterial({ color: RM.band });
     cave.frames = [];
     for (const sx of [-1, 1]) { const fr = new W3.Group(); for (const [w, h, x, z] of [[7.4, 0.25, 0, -3.6], [7.4, 0.25, 0, 3.6], [0.25, 7.4, -3.6, 0], [0.25, 7.4, 3.6, 0]]) { const b = new W3.Mesh(new W3.BoxGeometry(w, 0.12, h), gold); b.position.set(x, 0.06, z); fr.add(b); } fr.position.set(sx * 4.5, 0, 0); g.add(fr); cave.frames.push(fr); }
-    for (const sx of [-1, 1]) for (const z of [-9, -4, 1]) { const col = new W3.Group(), base = new W3.Mesh(new W3.BoxGeometry(1.3, 0.4, 1.3), sand), sh = new W3.Mesh(new W3.CylinderGeometry(0.45, 0.5, 4.2, 12), sand), band = new W3.Mesh(new W3.CylinderGeometry(0.52, 0.52, 0.3, 12), navy), cap = new W3.Mesh(new W3.BoxGeometry(1.4, 0.35, 1.4), gold);
+    const TCH = window.OXMaps && window.OXProps && OXProps.make('common/torch'); // 모델 스레드의 횃불 기둥(12-28)이 있으면 도형 기둥 대신 써요
+    for (const sx of [-1, 1]) for (const z of [-9, -4, 1]) { if (TCH) { if (z > 0) continue; const p = OXProps.make('common/torch'); p.g.scale.setScalar(2.0); p.g.position.set(sx * (z < -5 ? 5.2 : 7.2), 0, z - 0.6); g.add(p.g); const sd = sx * 3 + z; cave.fx.push(t => OXMaps.flame(p, t, sd)); continue; } const col = new W3.Group(), base = new W3.Mesh(new W3.BoxGeometry(1.3, 0.4, 1.3), sand), sh = new W3.Mesh(new W3.CylinderGeometry(0.45, 0.5, 4.2, 12), sand), band = new W3.Mesh(new W3.CylinderGeometry(0.52, 0.52, 0.3, 12), navy), cap = new W3.Mesh(new W3.BoxGeometry(1.4, 0.35, 1.4), gold);
       base.position.y = 0.2; sh.position.y = 2.5; band.position.y = 3.6; cap.position.y = 4.75; col.add(base, sh, band, cap);
       const bowl = new W3.Mesh(new W3.CylinderGeometry(0.42, 0.22, 0.35, 12), gold); bowl.position.y = 5.1; col.add(bowl);
       const fo = new W3.Mesh(new W3.ConeGeometry(0.32, 0.95, 10), new W3.MeshBasicMaterial({ color: RM.flameO, transparent: true, opacity: 0.9 })), fi = new W3.Mesh(new W3.ConeGeometry(0.17, 0.6, 10), new W3.MeshBasicMaterial({ color: RM.flameI }));
@@ -1521,7 +1522,8 @@ async function boot() {
   verTag(''); setup3d(); setupTouch();
   for (const f of ['questions-v2.json', 'questions.json']) { try { const r = await fetch(ROOT + f + '?v=' + VER); if (!r.ok) continue; QB = await r.json(); if (!Array.isArray(QB)) QB = QB.q || []; if (QB.length) break; } catch (e) { QB = []; } } // 4,000문제(음악·영화 포함), 없으면 3,000문제
   // 모델 스레드가 만든 스핑크스·꽃게(rpg/models/, props.js 로 읽어요)
-  if (window.OXProps) { OXProps.cfg.base = ''; const MV = '12-27-8', f0 = window.fetch.bind(window); window.fetch = (u, o) => f0(typeof u === 'string' && /^(models|sea|cyber|crystal|jungle|desert|palace)\/[\w-]+\.glb$/.test(u) ? u + '?v=' + MV : u, o); await Promise.all(['crab-lo', 'cave', 'boulder', 'shop', 'quest-board', 'pickups'].map(n => OXProps.load('models/' + n).catch(() => null)).concat(RM[S.reg] ? RM[S.reg].files.map(n => OXProps.load(RM[S.reg].dir + '/' + n).catch(() => null)) : [])); OXProps.load('models/sphinx').catch(() => null); } // 스핑크스는 동굴에서만 쓰니 뒤에서 읽어요
+  if (window.OXProps) { OXProps.cfg.base = ''; const MV = '12-27-8', f0 = window.fetch.bind(window); window.fetch = (u, o) => f0(typeof u === 'string' && /^(models|common|sea|cyber|crystal|jungle|desert|palace)\/[\w-]+\.glb$/.test(u) ? u + '?v=' + MV : u, o); await Promise.all(['crab-lo', 'cave', 'boulder', 'shop', 'quest-board', 'pickups'].map(n => OXProps.load('models/' + n).catch(() => null))
+    .concat([OXProps.load('common/torch').catch(() => null)]).concat(RM[S.reg] ? RM[S.reg].files.map(n => OXProps.load(RM[S.reg].dir + '/' + n).catch(() => null)) : [])); OXProps.load('models/sphinx').catch(() => null); } // 스핑크스는 동굴에서만 쓰니 뒤에서 읽어요
   const [claw, bush, tree, h1, h2, h3] = await Promise.all([loadGlb('props/claw.glb'), loadGlb('props/bush.glb'), loadGlb('props/tree-pine.glb'), loadGlb('props/hill-1.glb'), loadGlb('props/hill-2.glb'), loadGlb('props/hill-3.glb'), loadSp('alpaca'), loadSp('cat'), loadSp(REG.chief.sp), loadSp(REG.keeper.sp), loadSp(REG.client.sp)]);
   buildField(claw, bush, tree, [h1, h2, h3]);
   $('load').classList.add('hide');
