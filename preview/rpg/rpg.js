@@ -138,7 +138,8 @@ function makeChar(k, tint) {
 // ---------- 세계(햇살 해변) ----------
 const world = { group: null, claws: [], shells: [], boulder: null, chief: null, gate: null, deco: [] };
 const R = 42;
-const CHIEF = { x: 0, z: 26 }, SHOP = { x: -7, z: 30 }, BOARD = { x: 7, z: 29 }, GATE = { x: 0, z: -36 }, BOULDER0 = { x: 0, z: -32 };
+// 카메라가 늘 북쪽(-z)을 보니 마을·동굴은 플레이어보다 북쪽에 두어야 잘 보여요
+const CHIEF = { x: -22, z: 2 }, SHOP = { x: -29, z: -1 }, BOARD = { x: -15, z: -1 }, GATE = { x: 0, z: -36 }, BOULDER0 = { x: 0, z: -32 };
 const rnd = (a, b) => a + Math.random() * (b - a);
 function buildField(clawModel, bushModel) {
   const g = new W3.Group(); world.group = g; scene.add(g);
@@ -173,7 +174,7 @@ function buildField(clawModel, bushModel) {
     d.position.set(Math.sin(a) * r, bushModel ? 0 : 0.7, -Math.cos(a) * r * 0.9); if (bushModel) d.scale.setScalar(1.6); g.add(d);
   }
   // 촌장 알파카
-  const chief = makeChar('alpaca', '#fff3bf'); chief.position.set(CHIEF.x, 0, CHIEF.z); chief.rotation.y = Math.PI; g.add(chief); world.chief = chief;
+  const chief = makeChar('alpaca', '#fff3bf'); chief.position.set(CHIEF.x, 0, CHIEF.z); chief.rotation.y = 0; g.add(chief); world.chief = chief;
   const sign = new W3.Mesh(new W3.ConeGeometry(0.25, 0.5, 4), new W3.MeshBasicMaterial({ color: 0xfcc419 })); sign.rotation.x = Math.PI; sign.position.set(CHIEF.x, 2.6, CHIEF.z); g.add(sign); world.sign = sign;
   // 줍는 물건(부채 조개·소라·불가사리·진주조개)
   for (let i = 0; i < 14; i++) { const s = { m: null, x: 0, z: 0, gone: 0, k: '' }; world.shells.push(s); placePick(s); }
@@ -206,11 +207,11 @@ function clawShape() {
 }
 function randSpot() {
   for (;;) { const a = Math.random() * Math.PI * 2, r = rnd(6, R - 5), x = Math.sin(a) * r, z = Math.cos(a) * r;
-    if (Math.hypot(x - CHIEF.x, z - CHIEF.z) < 9 || Math.hypot(x - GATE.x, z - GATE.z) < 9 || z > 31) continue; return { x, z }; }
+    if (Math.hypot(x - CHIEF.x, z - CHIEF.z) < 11 || Math.hypot(x - GATE.x, z - GATE.z) < 9 || z > 31) continue; return { x, z }; }
 }
 
 // ---------- 나와 파티 ----------
-const me = { x: 0, z: 18, ry: Math.PI, grp: null, act: 0, hp: [], aCd: 0, bCd: 0, swapCd: 0, hurt: 0, moving: 0, t: 0 };
+const me = { x: -22, z: 8, ry: Math.PI, grp: null, act: 0, hp: [], aCd: 0, bCd: 0, swapCd: 0, hurt: 0, moving: 0, t: 0 };
 const curK = () => S.party[me.act];
 const curT = () => SP[curK()][2];
 function buildMe() {
@@ -240,7 +241,7 @@ function faint(why) {
 function allDown() {
   let lost = 0; for (const k in S.bag) { const l = Math.floor(S.bag[k] / 2); S.bag[k] -= l; lost += l; } save();
   toast('모두 기절해서 마을로 돌아왔어요' + (lost ? '. 주운 물건 ' + lost + '개를 잃었어요' : ''), 2.6);
-  heal(); me.act = 0; me.x = CHIEF.x; me.z = CHIEF.z - 4; buildMe(); hud(); party();
+  heal(); me.act = 0; me.x = CHIEF.x; me.z = CHIEF.z + 4; buildMe(); hud(); party();
 }
 
 // ---------- 입력 ----------
@@ -443,7 +444,7 @@ function caveStep(dt) {
   if (cave.ph === 'fail') { caveExit(); modal('🗿 스핑크스', '<p>이번엔 아쉬웠어요. 촌장님께 쉬었다가 다시 도전해요.</p>', [['마을로', null, 'main']]); allDownQuiet(); return; }
   if (cave.ph === 'win') { caveExit(); caveWin(); }
 }
-function allDownQuiet() { heal(); me.act = 0; me.x = CHIEF.x; me.z = CHIEF.z - 4; buildMe(); hud(); party(); }
+function allDownQuiet() { heal(); me.act = 0; me.x = CHIEF.x; me.z = CHIEF.z + 4; buildMe(); hud(); party(); }
 function caveExit() {
   mode = 'field'; cave.group.visible = false; world.group.visible = true; scene.background = tex(ART.field) || new W3.Color(0x9fdcff);
   $('cave').classList.add('hide'); me.x = GATE.x; me.z = GATE.z + 6; me.ry = 0;
@@ -578,6 +579,6 @@ async function boot() {
   requestAnimationFrame(loop);
   if (S.party.length === 3 && S.party.every(k => SP[k])) await start(); else pickScreen();
 }
-window.__rpg = { ART, PICK, shopTalk, boardTalk, sellAll, get S() { return S; }, me, world, cave, step, act, talk, swapTo, get mode() { return mode; }, get paused() { return paused; }, set paused(v) { paused = v; }, N, QUESTS, chiefTalk, caveEnter, closeModal, keys, joy, CHIEF, GATE };
+window.__rpg = { ART, PICK, shopTalk, boardTalk, sellAll, get S() { return S; }, me, world, cave, step, act, talk, swapTo, get mode() { return mode; }, get paused() { return paused; }, set paused(v) { paused = v; }, N, QUESTS, chiefTalk, caveEnter, closeModal, keys, joy, CHIEF, GATE, BOARD, SHOP };
 boot().catch(e => { const L = $('load'); L.classList.remove('hide'); L.textContent = '불러오다 멈췄어요: ' + (e && e.message || e); });
 })();
