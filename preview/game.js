@@ -3653,7 +3653,7 @@ function showResults(earned, xpm) {
   const meRow = all.indexOf(me) >= 10 ? `<tr class="me"><td>${all.indexOf(me) + 1}</td><td>${cloverImg(me.lv)}${esc(me.name)}</td><td>${me.correct || 0}개 맞힘 · 적중 ${me.hits || 0}</td><td>+${myE}P</td></tr>` : '';
   const T = gameMode === 'team' ? teamResult() : null, title2 = T ? `${TEAMS[T.win].n}팀 우승! ${me.team === T.win ? '우리 팀이 이겼어요' : '아쉽게 졌어요'}` : title;
   const teamLine = T ? `<p class="big">흑팀 ${T.tot.B.toLocaleString()}점 : 백팀 ${T.tot.W.toLocaleString()}점</p>` : '';
-  $('res').innerHTML = `<h2>${title2}</h2>${teamLine}<p class="big">생존 ${surv.length}마리 · 내 점수 ${me.score}점 · 받은 포인트 +${myE}P</p>${xpLine}<p class="cash">${T ? '팀전: 팀원 점수를 합해 이긴 팀 전원이 150P(개인전 2등과 같아요)를 받고, 진 팀은 살아남으면 100P를 받아요.' : surv.length ? `순위는 끝까지 살아남은 순서, 같으면 맞힌 문제 수, 그다음 공격 적중 수로 정해요. 살아남으면 100P, 1·2·3등은 100·50·20P를 더 받아요. 경험치는 1등 ${XP_TOP[0]}, 2등 ${XP_TOP[1]}, 3등 ${XP_TOP[2]}, 4등부터 ${XP_LAST}예요.` : '모두 탈락하면 가장 늦게 탈락한 순서(같으면 맞힌 문제 수, 그다음 적중 수)로 1·2·3등이 100·50·20P를 받아요.'}</p><table>${rows}${meRow}</table><button class="main" id="toLobby">대기방으로</button><button id="toMain">로비로</button>`;
+  $('res').innerHTML = `<h2>${title2}</h2>${teamLine}<p class="big">생존 ${surv.length}마리 · 내 점수 ${me.score}점 · 받은 포인트 +${myE}P</p>${xpLine}<p class="cash">${T ? '팀전: 팀원 점수를 합해 이긴 팀 전원이 150P(개인전 2등과 같아요)를 받고, 진 팀은 살아남으면 100P를 받아요.' : surv.length ? `순위는 끝까지 살아남은 순서, 같으면 맞힌 문제 수, 그다음 공격 적중 수로 정해요. 살아남으면 100P, 1·2·3등은 100·50·20P를 더 받아요. 경험치는 1등 ${XP_TOP[0]}, 2등 ${XP_TOP[1]}, 3등 ${XP_TOP[2]}, 4등부터 ${XP_LAST}예요. 맞힌 문제마다 경험치 ${RW_XP}·코인 ${RW_COIN}을 더 받고, 3·5·10연속부터는 더 많이 받아요.` : '모두 탈락하면 가장 늦게 탈락한 순서(같으면 맞힌 문제 수, 그다음 적중 수)로 1·2·3등이 100·50·20P를 받아요.'}</p><table>${rows}${meRow}</table><button class="main" id="toLobby">대기방으로</button><button id="toMain">로비로</button>`;
   if (waitRoom || forcing) { setTimeout(() => backFromWait(mode === 'client'), 0); }
   else if (!podium || podium.gid !== acctGid) { const info = { top: all.slice(0, 3), xp0: P.xp - gain, xp1: P.xp, coinUp, team: T ? TEAMS[T.win].n + '팀' : '' }; podiumStart(info, () => { if (phase === 'result') $('mRes').classList.remove('hide'); }); if (podium) podium.gid = acctGid; } // 12-24 시상대를 먼저 보여 주고 결과 창
   $('toLobby').onclick = () => { $('mRes').classList.add('hide'); openLobby(); };
@@ -4727,7 +4727,7 @@ const CF_RELAY_F = () => window.__oxPlazaUrl !== undefined ? '' : CF_BASE(); // 
 // 중계 목록: Cloudflare(무료 한도 안에서 먼저) → Supabase → 공개 MQTT. 방 코드를 붙여서 같은 방은 같은 곳에 모여요
 const RELAYS = code => (window.__oxRelays || [CF_RELAY_F() && { cf: CF_RELAY_F() }, { sb: SB_URL, k: SB_KEY }, 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']).filter(Boolean).map(u => u && u.cf ? { cf: u.cf, room: String(code || '').toLowerCase() } : u);
 const NET_TAG = /\/preview\//.test(location.pathname) ? 'p' : ''; // 시험 주소와 웹판은 방·목록을 따로 써요(버전이 달라 섞이지 않게)
-const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-27 15:10', RELAY_TO = 25000;
+const RELAY_NS = 'aox1' + NET_TAG + '/', BUILD = '12-27 15:20', RELAY_TO = 25000;
 // ---------- 열린 방 목록: 방장은 무료 공개 중계(Supabase 실시간·공개 MQTT 전부)에 몇 초마다 방 정보를 알리고, 방 만들기 창은 그걸 모아 보여 줘요 ----------
 const BOARD_T = RELAY_NS + 'rooms', BOARD_EVERY = 4000, BOARD_TTL = 13000;
 let board = null, boardRooms = {}, boardTimer = 0, boardT0 = 0;
