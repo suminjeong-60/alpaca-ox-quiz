@@ -139,7 +139,7 @@ function makeChar(k, tint) {
 const world = { group: null, claws: [], shells: [], boulder: null, chief: null, gate: null, deco: [] };
 const R = 42;
 // 카메라가 늘 북쪽(-z)을 보니 마을·동굴은 플레이어보다 북쪽에 두어야 잘 보여요
-const CHIEF = { x: -22, z: 2 }, SHOP = { x: -27, z: -2 }, BOARD = { x: -17, z: -1.5 }, GATE = { x: 0, z: -36 }, BOULDER0 = { x: 0, z: -32 };
+const CHIEF = { x: -22, z: 2 }, SHOP = { x: -24.3, z: -2 }, BOARD = { x: -19.5, z: -1.5 }, GATE = { x: 0, z: -36 }, BOULDER0 = { x: 0, z: -32 };
 const rnd = (a, b) => a + Math.random() * (b - a);
 function buildField(clawModel, bushModel, treeModel, hillModels) {
   const g = new W3.Group(); world.group = g; scene.add(g);
@@ -151,13 +151,15 @@ function buildField(clawModel, bushModel, treeModel, hillModels) {
   const wet = new W3.Mesh(new W3.PlaneGeometry(300, 6), new W3.MeshLambertMaterial({ color: 0xc9a466 }));
   wet.rotation.x = -Math.PI / 2; wet.position.set(0, 0.015, 32 + 3); g.add(wet);
   // 마을: 상점(왼쪽)과 의뢰판(오른쪽). ART.shop·ART.board 가 오면 그림으로
-  const shop = artOr(ART.shop, 4.5, () => { const q = new W3.Group();
+  const SHM = !ART.shop && MD('shop'); if (SHM) SHM.g.scale.setScalar(1.1);
+  const shop = SHM ? SHM.g : artOr(ART.shop, 4.5, () => { const q = new W3.Group();
     const hut = new W3.Mesh(new W3.CylinderGeometry(2.2, 2.2, 2, 10), new W3.MeshLambertMaterial({ color: 0xfff3d6 })); hut.position.y = 1; q.add(hut);
     const roof = new W3.Mesh(new W3.ConeGeometry(3, 1.8, 10), new W3.MeshLambertMaterial({ color: 0xff8787 })); roof.position.y = 2.9; q.add(roof);
     const door = new W3.Mesh(new W3.PlaneGeometry(1, 1.4), new W3.MeshLambertMaterial({ color: 0x8a5a2b })); door.position.set(0, 0.7, 2.21); q.add(door);
     const sg = signTex('상점', '#c92a2a', '#fff5f5'); sg.position.set(0, 1.75, 2.24); q.add(sg); return q; });
   shop.position.set(SHOP.x, 0, SHOP.z - 2.5); g.add(shop); faceArt(shop, 0);
-  const board = artOr(ART.board, 2.6, () => { const q = new W3.Group(), wood = new W3.MeshLambertMaterial({ color: 0xa9743b });
+  const BDM = !ART.board && MD('quest-board'); if (BDM) BDM.g.scale.setScalar(1.05);
+  const board = BDM ? BDM.g : artOr(ART.board, 2.6, () => { const q = new W3.Group(), wood = new W3.MeshLambertMaterial({ color: 0xa9743b });
     for (const sx of [-0.8, 0.8]) { const leg = new W3.Mesh(new W3.BoxGeometry(0.18, 2, 0.18), wood); leg.position.set(sx, 1, 0); q.add(leg); }
     const pl = new W3.Mesh(new W3.BoxGeometry(2.2, 1.3, 0.15), new W3.MeshLambertMaterial({ color: 0xe8c48a })); pl.position.y = 1.8; q.add(pl);
     const face = signTex('의뢰판', '#7a4b1c', '#fff4dc', true); face.position.set(0, 1.8, 0.09); q.add(face); return q; });
@@ -166,8 +168,11 @@ function buildField(clawModel, bushModel, treeModel, hillModels) {
   const rock = new W3.MeshLambertMaterial({ color: 0x9c8461 });
   const hill = new W3.Mesh(new W3.SphereGeometry(9, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), rock); hill.scale.set(1.3, 0.75, 0.8); hill.position.set(GATE.x, 0, GATE.z - 4); g.add(hill);
   const hole = new W3.Mesh(new W3.CircleGeometry(2.4, 20, 0, Math.PI), new W3.MeshBasicMaterial({ color: 0x1b1410 })); hole.position.set(GATE.x, 0.01, GATE.z + 2.3); g.add(hole); world.gate = hole;
+  const CVM = !(ART.gateClosed || ART.gateOpen) && MD('cave');
+  if (CVM) { CVM.g.scale.setScalar(1.6); CVM.g.position.set(GATE.x, 0, GATE.z + 0.5); g.add(CVM.g); hole.visible = false; hill.position.z = GATE.z - 7.5; hill.scale.set(1.25, 0.72, 0.7); world.cave = CVM; world.doorU = S.boulder >= 3 ? 1 : 0; if (window.OXRpg) OXRpg.door(CVM, world.doorU); }
   if (ART.gateClosed || ART.gateOpen) { hill.visible = hole.visible = false; for (const k of ['gateClosed', 'gateOpen']) { if (!ART[k]) continue; const a = artObj(ART[k], 9); a.position.set(GATE.x, 0, GATE.z - 2); g.add(a); world[k] = a; } }
-  const boulder = artOr(ART.boulder, 3.6, () => { const q = new W3.Group(), m = new W3.Mesh(new W3.DodecahedronGeometry(2, 1), new W3.MeshLambertMaterial({ color: 0x868e96, flatShading: true })); m.position.y = 1.8; q.add(m); return q; });
+  const BOM = !ART.boulder && MD('boulder'); if (BOM) { BOM.g.scale.setScalar(2.3); BOM.g.userData.slide = 1; }
+  const boulder = BOM ? BOM.g : artOr(ART.boulder, 3.6, () => { const q = new W3.Group(), m = new W3.Mesh(new W3.DodecahedronGeometry(2, 1), new W3.MeshLambertMaterial({ color: 0x868e96, flatShading: true })); m.position.y = 1.8; q.add(m); return q; });
   boulder.position.set(BOULDER0.x + Math.min(3, S.boulder) * 1.2, 0, BOULDER0.z); g.add(boulder); world.boulder = boulder;
   // 바닥 색: 마을 광장(밝은 모래), 마을→동굴 길, 바다 쪽 젖은 모래와 파도 거품
   const flat = (geo, c, x, z, y, rot) => { const m = new W3.Mesh(geo, new W3.MeshLambertMaterial({ color: c })); m.rotation.x = -Math.PI / 2; if (rot) m.rotation.z = rot; m.position.set(x, y || 0.01, z); g.add(m); return m; };
@@ -195,9 +200,12 @@ function buildField(clawModel, bushModel, treeModel, hillModels) {
     world.claws.push({ m, x: p.x, z: p.z, hx: p.x, hz: p.z, hp: N.clawHp, stun: 0, cd: 0, dead: 0, wt: rnd(0, 3), tx: p.x, tz: p.z, kb: null, flash: 0 });
   }
 }
+const MD = n => (window.OXProps && OXProps.make('models/' + n)) || null; // 모델 스레드의 모델(없으면 null → 예전 도형)
 function pickKind() { let r = Math.random(); for (const k in PICK) { r -= PICK[k][3]; if (r <= 0) return k; } return 'fan'; }
 function pickShape(k) {
   if (ART.pickup[k]) return artObj(ART.pickup[k], 0.8);
+  const PU = MD('pickups'), nm = { fan: 'scallop', conch: 'conch', star: 'starfish', pearl: 'clam' }[k];
+  if (PU && PU.nodes[nm]) { for (const n in PU.nodes) if (n !== nm && PU.g.getObjectByName(n)) PU.g.getObjectByName(n).visible = false; const q = new W3.Group(), o = PU.g.getObjectByName(nm); o.position.set(0, 0, 0); PU.g.position.y = 0.42; PU.g.scale.setScalar(1.6); q.add(PU.g); return q; }
   const q = new W3.Group(), mat = new W3.MeshLambertMaterial({ color: PICK[k][1] });
   if (k === 'fan') { const m = new W3.Mesh(new W3.SphereGeometry(0.32, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat); m.scale.set(1, 0.5, 1); q.add(m); }
   else if (k === 'conch') { const m = new W3.Mesh(new W3.ConeGeometry(0.22, 0.6, 8), mat); m.rotation.z = Math.PI / 2; m.position.y = 0.2; q.add(m); }
@@ -435,10 +443,12 @@ function caveEnter() {
     // 스핑크스(임시): 고양이 모델을 크게, 금빛으로. ART.sphinx 가 오면 바꿔요
     const A = cave.altar;
     const SPX = window.OXProps && OXProps.make('models/sphinx');
-    if (SPX) { SPX.g.scale.setScalar(1.7); SPX.g.position.set(A.x, A.y, A.z - 0.6); g.add(SPX.g); cave.sphx = SPX; cave.sph = null; }
+    const putSph = P => { P.g.scale.setScalar(1.7); P.g.position.set(A.x, A.y, A.z - 0.6); g.add(P.g); cave.sphx = P; if (cave.sph) { cave.sph.visible = false; cave.sph = null; } if (cave.crown) cave.crown.visible = false; };
+    if (!SPX && !ART.sphinx && window.OXProps) OXProps.load('models/sphinx').then(() => { const P = OXProps.make('models/sphinx'); if (P && !cave.sphx) putSph(P); }).catch(() => {}); // 아직이면 임시 모양을 두었다가 읽히면 바꿔요
+    if (SPX) putSph(SPX);
     else if (ART.sphinx) { const sp = artObj(ART.sphinx, 5); sp.position.set(A.x, A.y, A.z); g.add(sp); faceArt(sp, 0); cave.sph = null; }
     else { const sp = makeChar('cat', '#f2c14e'); sp.scale.setScalar(3.2); sp.position.set(A.x, A.y, A.z); g.add(sp); cave.sph = sp;
-      const crown = new W3.Mesh(new W3.CylinderGeometry(0.9, 1.1, 0.8, 6), new W3.MeshLambertMaterial({ color: 0x1c3faa })); crown.position.set(A.x, A.y + (MH.cat || 1.2) * 3.2 + 0.3, A.z); g.add(crown); }
+      const crown = new W3.Mesh(new W3.CylinderGeometry(0.9, 1.1, 0.8, 6), new W3.MeshLambertMaterial({ color: 0x1c3faa })); crown.position.set(A.x, A.y + (MH.cat || 1.2) * 3.2 + 0.3, A.z); g.add(crown); cave.crown = crown; }
   }
   cave.group.visible = true; scene.background = new W3.Color(0xe39a4c);
   // 폰 세로면 O·X 바닥을 가운데로 모으고 작게(화면 양옆에 잘리지 않게)
@@ -529,14 +539,15 @@ function step(dt) {
     if (mode === 'cave') { const cp = port ? [0, 10.5, 19] : [0, 9, 15]; cam.position.lerp(new W3.Vector3(cp[0], cp[1], cp[2]), Math.min(1, dt * 6)); cam.lookAt(0, port ? 3.1 : 2.2, port ? -3 : -4); }
     else { // 12-27: 캐릭터가 폰 세로 화면 높이의 6분의 1쯤 보이게 가까이·조금 낮게. 두 손가락·휠로 0.6~1.8배
       const gd = Math.hypot(me.x - GATE.x, me.z - GATE.z); camGate += ((gd < 16 ? 2.1 : 1) - camGate) * Math.min(1, dt * 3); // 동굴 앞에서는 입구가 한눈에 보이게 멀리
-      const tx = me.x, tz = me.z, k = zoom * camGate * (port ? 1 : 1.15); cam.position.lerp(new W3.Vector3(tx, 4.4 * k, tz + 6.6 * k), Math.min(1, dt * 6)); cam.lookAt(tx, 0.9, tz - 1 - (camGate - 1) * 4); }
+      const tx = me.x + (GATE.x - me.x) * (camGate - 1) * 0.6, tz = me.z, k = zoom * camGate * (port ? 1 : 1.15); cam.position.lerp(new W3.Vector3(tx, 4.4 * k, tz + 6.6 * k), Math.min(1, dt * 6)); cam.lookAt(tx, 0.9, tz - 1 - (camGate - 1) * 4); }
   }
 }
 function fieldStep(dt) {
   const T = clock ? clock.elapsedTime : 0;
   if (world.sign) { world.sign.position.y = 2.6 + Math.sin(T * 3) * 0.15; world.sign.visible = !S.qa || qDone() || S.qi >= 3; }
   const bo = world.boulder, bx = BOULDER0.x + (S.boulder >= 3 ? 7 : S.boulder * 1.2);
-  const ox = bo.position.x; bo.position.x += (bx - bo.position.x) * Math.min(1, dt * 4); if (!bo.userData.dir) bo.rotation.z -= (bo.position.x - ox) / 2;
+  const ox = bo.position.x; bo.position.x += (bx - bo.position.x) * Math.min(1, dt * 4); if (!bo.userData.dir && !bo.userData.slide) bo.rotation.z -= (bo.position.x - ox) / 2;
+  if (world.cave && window.OXRpg) { const want = S.boulder >= 3 && Math.abs(bo.position.x - bx) < 0.6 ? 1 : 0; if (world.doorU !== want) { world.doorU = want ? Math.min(1, world.doorU + dt * 0.9) : 0; OXRpg.door(world.cave, world.doorU); } } // 바위가 다 비켜나면 돌문이 1초쯤 걸려 열려요
   if (world.gateClosed) world.gateClosed.visible = S.boulder < 3; if (world.gateOpen) world.gateOpen.visible = S.boulder >= 3;
   for (const s of world.shells) {
     if (s.gone > 0) { s.gone -= dt; if (s.gone <= 0) placePick(s); continue; }
@@ -604,11 +615,12 @@ async function start() {
   hud(); party(); questHud(); $('load').classList.add('hide');
   toast(S.qi === 0 && !S.qa ? '🦙 촌장 알파카에게 가서 말을 걸어 봐요(E 또는 말걸기)' : '다시 왔어요!', 2.4);
 }
+// 모델(glb)을 고치면 boot 안의 MV를 올려요. 폰에 예전 파일이 남지 않게 주소 뒤에 붙어요
 async function boot() {
   setup3d(); setupTouch();
   try { const r = await fetch(ROOT + 'questions.json?v=' + VER); QB = await r.json(); if (!Array.isArray(QB)) QB = QB.q || []; } catch (e) { QB = []; }
   // 모델 스레드가 만든 스핑크스·꽃게(rpg/models/, props.js 로 읽어요)
-  if (window.OXProps) { OXProps.cfg.base = ''; await Promise.all(['models/sphinx', 'models/crab-lo'].map(n => OXProps.load(n).catch(() => null))); }
+  if (window.OXProps) { OXProps.cfg.base = ''; const MV = '12-27-8', f0 = window.fetch.bind(window); window.fetch = (u, o) => f0(typeof u === 'string' && /^models\/[\w-]+\.glb$/.test(u) ? u + '?v=' + MV : u, o); await Promise.all(['crab-lo', 'cave', 'boulder', 'shop', 'quest-board', 'pickups'].map(n => OXProps.load('models/' + n).catch(() => null))); OXProps.load('models/sphinx').catch(() => null); } // 스핑크스는 동굴에서만 쓰니 뒤에서 읽어요
   const [claw, bush, tree, h1, h2, h3] = await Promise.all([loadGlb('props/claw.glb'), loadGlb('props/bush.glb'), loadGlb('props/tree-pine.glb'), loadGlb('props/hill-1.glb'), loadGlb('props/hill-2.glb'), loadGlb('props/hill-3.glb'), loadSp('alpaca'), loadSp('cat')]);
   buildField(claw, bush, tree, [h1, h2, h3]);
   $('load').classList.add('hide');
