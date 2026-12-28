@@ -1,0 +1,26 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>모험 서버 점검</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;margin:16px;background:#f6f1ff}#out{white-space:pre-wrap}b.ok{color:#2b8a3e}b.no{color:#c92a2a}</style></head><body>
+<h3>알파카 모험 계정 저장·한 지갑 점검</h3><p>점검용 계정을 하나 만들어 모험 길을 차례로 불러 보고, 끝나면 그 계정을 지워요.</p><div id="out">점검 중…</div>
+<script>
+const out = document.getElementById('out'); let html = '', fail = 0;
+const log = s => { html += s + '\n'; out.innerHTML = html; };
+const check = (ok, m, x) => { if (!ok) fail++; log(`<b class="${ok ? 'ok' : 'no'}">${ok ? '통과' : '실패'}</b> ${m}${x !== undefined ? ' <small>' + JSON.stringify(x) + '</small>' : ''}`); };
+const call = async (path, body, tok) => { const r = await fetch('/api/' + path, { method: body ? 'POST' : 'GET', headers: Object.assign({ 'Content-Type': 'application/json' }, tok ? { Authorization: 'Bearer ' + tok } : {}), body: body ? JSON.stringify(body) : undefined }); const j = await r.json().catch(() => ({})); j._s = r.status; return j; };
+(async () => {
+  const R = Math.random().toString(36).slice(2, 7), pw = 'Zt' + R + '!9x';
+  let r = await call('signup', { email: `rpgcheck-${R}@example.com`, password: pw, nick: '모험점검' + R.slice(0, 3), pet: 'fox', age14: true, agree: true });
+  const A = r.token; check(r._s === 200 && !!A, '점검용 계정 만들기(가입)', r._s); if (!A) { log('가입이 안 돼서 멈췄어요: ' + (r.msg || r.error)); return; }
+  r = await call('rpg', null, A); check(r._s === 200 && r.imported === 0 && r.cap === 600, '모험 기록 읽기(새 길)', { coins: r.coins, cap: r.cap });
+  r = await call('rpg/import', { data: { reg: 'beach', qi: 1, party: ['cat', 'fox', 'bird'] }, coins: 5000, pots: { hp: 3, mp: 1 } }, A); check(r._s === 200 && r.got === 3000 && r.coins === 3000, '폰 기록 옮기기: 코인 3,000까지', { got: r.got, coins: r.coins });
+  r = await call('rpg/import', { data: {}, coins: 3000 }, A); check(r._s === 409, '두 번 옮기기는 안 됨');
+  r = await call('rpg/earn', { k: 'grind', n: 700 }, A); check(r.got === 300 && r.earned === 300, '노가다 코인 한 번에 300까지');
+  r = await call('rpg/earn', { k: 'grind', n: 400 }, A); check(r.got === 300 && r.earned === 600, '하루 600까지', { got: r.got });
+  r = await call('rpg/earn', { k: 'quest', reg: 'beach', i: 0 }, A); check(r.got === 0, '옮긴 기록에서 끝낸 퀘스트는 다시 안 줌');
+  r = await call('rpg/earn', { k: 'quest', reg: 'beach', i: 1 }, A); const q = r.got; r = await call('rpg/earn', { k: 'quest', reg: 'beach', i: 1 }, A); check(q === 40 && r.got === 0, '같은 보상은 한 번만', [q, r.got]);
+  r = await call('rpg/spend', { k: 'pot', pot: 'hp' }, A); check(r.paid === 30 && r.own.pots.hp === 4, '물약 사기 30코인');
+  r = await call('rpg/save', { ver: r.ver, data: { reg: 'beach', qi: 2 } }, A); check(r._s === 200 && r.ver > 0, '진행 저장');
+  r = await call('me', null, A); check(r._s === 200 && r.me.coins === 3000 + 600 + 40 - 30, '퀴즈 지갑과 같은 코인', r.me && r.me.coins);
+  r = await call('delete', { password: pw }, A); check(r._s === 200, '점검용 계정 지우기');
+  log(fail ? '\n실패 ' + fail : '\n모두 통과');
+})().catch(e => log('멈춤: ' + e.message));
+</script></body></html>
