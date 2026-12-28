@@ -5834,6 +5834,11 @@ window.__oxRpgHost = { // 모험 화면이 읽어 가요: 닉네임·대표 캐�
   gl: (id, F) => { try { return rpgPack(glassesMesh2(id, F)); } catch (e) { return null; } },
   ti: (id, bend) => { try { return rpgPack(tieMesh(id, bend)); } catch (e) { return null; } },
   back: () => setTimeout(rpgClose, 0),
+  acct: (path, method, body) => { // 모험 저장·지갑: 로그인했을 때만 서버로(코인은 퀴즈와 한 지갑). 받은 코인은 로비에도 바로
+    if (!ACCT_ON || !ACCT_TOK || !/^rpg(\/|$)/.test(String(path))) return Promise.resolve({ error: 'login' });
+    return acctCall(path, method, body).then(r => { const c = r && r.me && typeof r.me.coins === 'number' ? r.me.coins : r && typeof r.coins === 'number' && !r.error ? r.coins : null;
+      if (c != null) { P.coins = c; if (ACCT_ME) ACCT_ME.coins = c; try { localStorage.setItem(LS, JSON.stringify(store)); } catch (e) {} } return r; });
+  },
 };
 function rpgPortalMesh() { // 보랏빛 소용돌이 고리 + "알파카 모험" 글씨
   const g = new THREE.Group(), cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const c = cv.getContext('2d');
