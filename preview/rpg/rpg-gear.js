@@ -1,4 +1,4 @@
-// 알파카 모험: 사이버펑크·정글·사막 보상 소품 씌우기 도우미(three.js r128). props.js 다음에 읽어요. 전역 이름 OXGear
+// 알파카 모험: 사이버펑크·정글·사막·수정 동굴 보상 소품 씌우기 도우미(three.js r128). props.js 다음에 읽어요. 전역 이름 OXGear
 // 게임의 자리 계산(hatFit·glassesFit·tieFit·accVerts) 결과를 그대로 받아요. 쓰는 법은 cyber·jungle·desert의 README-2.md
 (function () {
   'use strict';
@@ -36,10 +36,11 @@
     tie: { max: 1.3, len: 0.30 },
     lei: { rx: 0.182, dep: 0.36, tilt: 0.56, thMin: 0.34, front: 1, dz: 0.005, up: 0.95, sp: { turtle: { fix: [1.35, 1.2, 0.4], dy: -0.07 }, fox: { dy: -0.09 }, wolf: { dy: -0.09 }, squirrel: { dy: -0.06, fix: [1.75, 1.7, 0.34] }, rabbit: { dy: -0.04 } } },
     scarf: { ring: 'scarf_ring', rx: 0.186, dep: 0.31, min: 0.95, len: 0.22, front: 1, dz: 0.02, sp: { turtle: { fix: [1.2, 1.1, 0.3], dy: -0.03 }, squirrel: { fix: [1.55, 1.75, 0.1], dy: -0.03 }, fox: { dy: -0.05 }, wolf: { dy: -0.05 } } },
+    gemneck: { ring: 'gemneck_ring', rx: 0.182, dep: 0.335, len: 0.25, front: 1, dz: 0.012, sp: { turtle: { fix: [1.25, 1.1, 0.3] }, squirrel: { fix: [1.75, 1.75, 0.1] } } },
     scarab: { ring: 'scarab_ring', rx: 0.174, dep: 0.335, len: 0.24, front: 1, dz: 0.012, sp: { turtle: { fix: [1.25, 1.1, 0.3] }, squirrel: { fix: [1.75, 1.75, 0.1] } } },
   });
   // 모자를 씌운 뒤 캐릭터마다 조금 더 키울 것: setHat(e, id) 다음에 OXGear.fitHat(e.mesh, id, sp)
-  const HATK = { nemes: { bichon: 1.18, bird: 1.22, mole: 1.25, penguin: 1.08, rabbit: 1.22, camel: 1.1 } }, HATY = { nemes: { alpaca: 0.05, cat: 0.06, fox: 0.055, wolf: 0.06, squirrel: 0.07, snake: 0.01, lizard: 0.01 } };
+  const HATK = { nemes: { bichon: 1.18, bird: 1.22, mole: 1.25, penguin: 1.08, rabbit: 1.22, camel: 1.1 }, mushcap: { alpaca: 1.14, wolf: 1.2, squirrel: 1.14 } }, HATY = { nemes: { alpaca: 0.05, cat: 0.06, fox: 0.055, wolf: 0.06, squirrel: 0.07, snake: 0.01, lizard: 0.01 }, miner: { bichon: -0.05, bird: -0.04, mole: -0.04, penguin: -0.03, lizard: -0.02 }, mushcap: { alpaca: 0.022, wolf: 0.04, squirrel: 0.035, bichon: -0.055, bird: -0.045, mole: -0.045, penguin: -0.035, lizard: -0.03, camel: -0.02 } };
   function fitHat(ms, id, sp) { const k = HATK[id] && HATK[id][sp]; if (k && ms.hat) ms.hat.scale.multiplyScalar(k); const y = HATY[id] && HATY[id][sp]; if (y && ms.hat) ms.hat.position.y += y * ms.hat.scale.y; }
   window.OXGear = { pick, hat, face, neck, back, META, FACE, NECK, BACK, HATK, HATY, fitHat };
 })();
