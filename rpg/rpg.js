@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '12-28-30'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '12-28-31'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -1331,7 +1331,7 @@ function questDetail(k) {
   tutEv('quest');
   const P = (w, wh, rw) => `<p><b>할 일</b> ${w}</p><p><b>어디로</b> ${wh} <small>(미니맵의 ★)</small></p><p><b>보상</b> ${rw}</p>`;
   if (k === 'bd' && S.bd.cur) { const c = S.bd.cur, dn = S.bd.n >= c.need; return modal('📋 ' + c.t, P(dn ? '다 했어요! 의뢰판에 알려 주세요' : c.t + ' (' + Math.min(S.bd.n, c.need) + '/' + c.need + ')', dn ? '마을 의뢰판' : '모래밭 어디서나', '🪙 ' + N.boardReward), [['닫기', null, 'go']]); }
-  if (S.qi >= 3) return modal('🏛️ ' + REG.gateN + ' 스핑크스', P('동굴 안 스핑크스의 문제 ' + N.caveNeed + '개를 맞혀요. 답이 O면 파란 칸, X면 빨간 칸에 서요. 3번 틀리면 실패예요.', '북쪽 ' + REG.gateN, S.caveClear ? '🪙 ' + N.caveAgain + ' (소품은 처음 한 번만)' : REG.short + ' 소품 1개 + 🪙 ' + N.caveFirst), [['닫기', null, 'go']]);
+  if (S.qi >= 3) return modal('🏛️ ' + REG.gateN + ' 스핑크스', P('동굴 안 스핑크스의 문제 ' + N.caveNeed + '개를 맞혀요. 답이 O면 파란 칸, X면 빨간 칸에 서요. 3번 틀리면 실패예요.', '북쪽 ' + REG.gateN, S.caveClear ? '🪙 ' + N.caveAgain + ' (다시 깨면 코인만)' : REG.short + ' 소품 1개 + 🪙 ' + N.caveFirst), [['닫기', null, 'go']]);
   if (!S.qa) return modal(REG.chief.i + ' ' + REG.chief.n, P(REG.chief.n + '에게 가서 말을 걸면 퀘스트를 받아요', '마을 가운데', '퀘스트마다 코인'), [['닫기', null, 'go']]);
   const q = QUESTS[S.qi], where = S.qi === 2 && BOSS && !S.qBoss ? REG.block.n + ' 앞을 지키는 대장 ' + BOSS.n : q.w;
   modal('📜 ' + q.t, P(q.d + ' ' + qProg(), qDone() ? '마을의 ' + REG.chief.n : where, '🪙 ' + N.qReward[S.qi]), [['닫기', null, 'go']]);
@@ -1541,8 +1541,7 @@ function caveWin() {
     S.items.push(it[0]); if (it[2] === 'gear') wearOn(it[0]); addCoin(N.caveFirst, false); save();
     const nx = REG.next, nxt = REGIONS[nx] ? REGIONS[nx].name : REG_SOON[nx]; if (nx && !S.unlock.includes(nx) && REGIONS[nx]) S.unlock.push(nx); save();
     modal('🏆 ' + REG.name + ' 클리어!', `<p>스핑크스가 선물을 줬어요.</p><p>${itemIc(it)}</p><p><b>${it[1]}</b></p><p>🪙 +${N.caveFirst}</p>${REG.last ? '<p>🎉 일곱 지역을 모두 깼어요!</p>' : ''}${nxt ? `<p>🗺️ 다음 지역 <b>${nxt}</b>${REGIONS[nx] ? '이(가) 열렸어요. ' + REG.chief.n + '에게 말하면 떠날 수 있어요.' : '은(는) 곧 열려요.'}</p>` : ''}<p style="font-size:12px;color:#888">시험판이라 아직 게임 가방과 따로 저장돼요. 합치면 게임 가방으로 옮겨요.</p>`, [['좋아요', REG.last && !S.gift ? giftScene : null, 'main']]);
-  } else if (REG.items.some(it => it[2] === 'gear' && !S.items.includes(it[0]))) { const it = REG.items.find(x => x[2] === 'gear' && !S.items.includes(x[0])); S.items.push(it[0]); wearOn(it[0]); save(); modal('🏆 다시 클리어!', `<p>스핑크스가 보상 소품을 하나 더 줬어요.</p><p>${itemIc(it)}</p><p><b>${it[1]}</b></p><p>지금 대표 캐릭터가 써요.</p>`, [['좋아요', null, 'main']]);
-  } else { const got = addCoin(N.caveAgain, true); save(); modal('🏆 다시 클리어!', `<p>🪙 +${got}</p><p>${got ? '소품은 처음 한 번만 받고, 다시 깨면 코인을 받아요.' : '오늘 모을 수 있는 코인을 다 모았어요.'}</p>`, [['좋아요', null, 'main']]); }
+  } else { const got = addCoin(N.caveAgain, true); save(); modal('🏆 다시 클리어!', `<p>🪙 +${got}</p><p>${got ? '다시 깨면 소품 없이 코인만 받아요. 소품은 처음 깰 때 한 번만 줘요.' : '오늘 모을 수 있는 코인을 다 모았어요.'}</p>`, [['좋아요', null, 'main']]); }
   questHud();
 }
 // 선물 캐릭터(12-28): 광화문 스핑크스 방을 처음 깨면 스핑크스 고양이를 받아요. 이 폰에만 저장(S.gift), 계정 저장은 게임에 합칠 때
