@@ -39,7 +39,7 @@
     const setR = (n, x, y, z) => { if (by[n]) by[n].rot.set(x, y, z); }; for (const q of parts) for (const M of q.M) for (let i = 0; i < max; i++) M.setMatrixAt(i, zero);
     return { g, set(i, o) {
       if (o.hide) { for (const q of parts) for (const M of q.M) M.setMatrixAt(i, zero); return; }
-      const r = POSE[kind](setR, o); W.compose(v.set(o.x || 0, o.y || 0, o.z || 0), Q.setFromEuler(E.set(0, o.ry || 0, 0)), sc.setScalar(o.s || 1)); Bd.compose(v.set(0, r[0], 0), Q.setFromEuler(E.set(r[1], 0, r[2])), one).premultiply(W);
+      const r = POSE[kind](setR, o); W.compose(v.set(o.x || 0, o.y || 0, o.z || 0), Q.setFromEuler(E.set(0, o.ry || 0, 0)), sc.set((o.s || 1) * (o.sx || 1), (o.s || 1) * (o.sy || 1), (o.s || 1) * (o.sx || 1))); Bd.compose(v.set(0, r[0], 0), Q.setFromEuler(E.set(r[1], 0, r[2])), one).premultiply(W);
       for (const q of parts) { L.compose(q.pos, Q.setFromEuler(q.rot), one); q.m.multiplyMatrices(q.parent ? q.parent.m : LEGLIKE.test(q.n) ? W : Bd, L); for (const M of q.M) M.setMatrixAt(i, q.m); }
     }, commit() { for (const q of parts) for (const M of q.M) M.instanceMatrix.needsUpdate = true; } };
   }
