@@ -37,5 +37,18 @@
   // 해변 꽃목걸이: 그림과 같은 차례(앞 가운데 분홍 무궁화, 옆으로 흰 꽃, 노란 꽃, 흰 꽃, 분홍 꽃, 뒤에 흰 꽃) + 잎
   const hib = ['hib', 0.40, 1], hiby = ['hiby', 0.38, 1], plu = ['plu', 0.27, 1];
   const lei = (file, V, tie, opt) => garland(file, V, tie, Object.assign({ front: hib, seq: [plu, hiby, plu, hib], back: plu, leaf: ['leaf', 0, 0.9] }, opt));
-  window.OXWear = { pick, hat, glasses, garland, lei };
+  // 한 장짜리 물안경: 두 눈 사이의 반이 1인 파일을 눈 자리에 맞추고, 주둥이와 얼굴 옆에 닿지 않게 가로로 휘어요
+  function goggles(file, F) {
+    const g = new T.Group(), k = F.k, tn = Math.tan(Math.min(0.5, F.yaw || 0)), z1 = F.z / k + 0.06, z0 = Math.max(z1, (F.bz || 0) / k + 0.02), sm = x => x * x * (3 - 2 * x);
+    const zb = x => { const a = Math.abs(x); return a < 1 ? z0 + (z1 - z0) * sm(Math.max(0, (a - 0.12) / 0.88)) : z1 - tn * (a - 1); };
+    for (const n of ['goggle', 'strap']) for (const { g: ge, m } of window.OXProps.geo(file, n) || []) {
+      const G = ge.clone(), p = ge.attributes.position, no = ge.attributes.normal, P = new Float32Array(p.count * 3), N = new Float32Array(p.count * 3), v = new T.Vector3();
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i), sl = (zb(x + 0.02) - zb(x - 0.02)) / 0.04; P[i * 3] = x * k; P[i * 3 + 1] = F.y + p.getY(i) * k; P[i * 3 + 2] = (p.getZ(i) + zb(x)) * k; v.fromBufferAttribute(no, i); v.x -= sl * v.z; v.normalize(); N[i * 3] = v.x; N[i * 3 + 1] = v.y; N[i * 3 + 2] = v.z; }
+      G.setAttribute('position', new T.BufferAttribute(P, 3)); G.setAttribute('normal', new T.BufferAttribute(N, 3)); G.computeBoundingSphere(); g.add(new T.Mesh(G, m));
+    } return g.children.length ? g : null;
+  }
+  // 바다 진주 목걸이: 앞 가운데 조개 장식, 그 옆에 금구슬, 나머지는 진주
+  const prl = ['pearl', 0.205, 1], bead = ['bead', 0.10, 1];
+  const pearls = (file, V, tie, opt) => garland(file, V, tie, Object.assign({ front: ['pend', 0.07, 0.82], seq: [bead].concat(Array(20).fill(prl)), back: prl }, opt));
+  window.OXWear = { pick, hat, glasses, goggles, garland, lei, pearls };
 })();
