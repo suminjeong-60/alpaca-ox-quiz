@@ -4594,7 +4594,8 @@ function loop(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   try { if (phase === 'lobby') pzTick(dt); else { if (pzGoals) pzGoals.visible = false; if (pzGoalFx) pzGoalFx.s.visible = false; if (PZ) pzWant(); } } catch (e) {} // 광장: 로비에서만 켜고, 퀴즈에 들어가면 닫아요
   if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') { const sub = speed === 3 ? 3 : 1; for (let i = 0; i < sub; i++) update(dt); }
-  render(dt, now);
+  try { rpgPortalTick(dt); } catch (e) {}
+  if (!rpgFr) render(dt, now); // 모험 화면이 떠 있는 동안 로비는 그리지 않아요(광장 연결은 그대로)
   requestAnimationFrame(loop);
 }
 
@@ -5806,7 +5807,58 @@ function acctStart(force) { // 처음 화면: 로그인돼 있으면 바로 로�
     step(1);
   });
 }
+// ---------- 알파카 모험(RPG) 연동(12-28 jeong): 로비 버튼·광장 입구 → 확인 → 같은 화면 위에 모험을 띄워요 ----------
+// 로비·친구·채팅·광장 연결은 그 밑에 그대로 두고, 모험 화면을 닫으면 바로 로비로 돌아와요. 모험 파일은 누를 때만 읽어요
+let rpgFr = null, rpgPortal = null, rpgPortT = 0, rpgPortAway = true;
+const RPG_PX = () => BASE_W - 3; // 입구: 광장 뒤쪽 오른편, 맨 뒷줄 바로 뒤
+function rpgKeysUp() { keys.clear(); shiftHeld = false; padDir = null; padTurn = false; for (const k of document.querySelectorAll('.knob')) { k.style.transform = ''; k.style.background = ''; } }
+function rpgAsk() { if (rpgFr || phase !== 'lobby') return; rpgKeysUp(); $('mRpg').classList.remove('hide'); }
+function rpgOpen() {
+  $('mRpg').classList.add('hide'); if (rpgFr) return; rpgKeysUp();
+  const f = document.createElement('iframe'); f.id = 'rpgFr'; f.title = '알파카 모험'; f.src = 'rpg/?from=lobby'; f.allow = 'fullscreen; autoplay';
+  document.body.appendChild(f); rpgFr = f; document.body.classList.add('inRpg'); setTimeout(() => { try { f.focus(); } catch (e) {} }, 300);
+}
+function rpgClose() {
+  if (!rpgFr) return; const f = rpgFr; rpgFr = null; document.body.classList.remove('inRpg'); try { f.src = 'about:blank'; } catch (e) {} f.remove(); // 모험 화면을 통째로 지워 그래픽 메모리를 돌려줘요
+  rpgKeysUp(); rpgPortT = 0; rpgPortAway = false; try { window.focus(); } catch (e) {} last = performance.now();
+  if (phase === 'lobby') { renderLobby(); placeFriends(); }
+}
+function rpgPack(o) { // 소품 모양을 글자로 + 무늬 그림은 점 자료로 같이(모험 화면이 바로 그려요)
+  if (!o || !o.children.length) return null; o.updateMatrixWorld(true); const j = o.toJSON(), px = {}; // 자리(행렬)를 먼저 맞춰야 글자로 옮겨져요
+  o.traverse(m => { if (!m.isMesh) return; for (const M of [].concat(m.material)) { const im = M && M.map && M.map.image; if (im && im.uuid && im.getContext && !px[im.uuid]) { try { px[im.uuid] = { w: im.width, h: im.height, d: im.getContext('2d').getImageData(0, 0, im.width, im.height).data }; } catch (e) {} } } });
+  return { j, px };
+}
+window.__oxRpgHost = { // 모험 화면이 읽어 가요: 닉네임·대표 캐릭터·가진 캐릭터·쓴 소품(퀴즈 기록은 읽기만)
+  info: () => ({ name: acctNick() || myName(), sp: cleanSp(P.sp), rep: P.rep && P.rep.sp ? cleanSp(P.rep.sp) : cleanSp(P.sp), own: (P.ownSp || []).slice(), hat: P.hat || 'none', gl: P.gl || 'none', ti: P.ti || 'none' }),
+  hat: id => { try { return rpgPack(hatMesh(id)); } catch (e) { return null; } },
+  gl: (id, F) => { try { return rpgPack(glassesMesh2(id, F)); } catch (e) { return null; } },
+  ti: (id, bend) => { try { return rpgPack(tieMesh(id, bend)); } catch (e) { return null; } },
+  back: () => setTimeout(rpgClose, 0),
+};
+function rpgPortalMesh() { // 보랏빛 소용돌이 고리 + "알파카 모험" 글씨
+  const g = new THREE.Group(), cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const c = cv.getContext('2d');
+  if (c && c.createRadialGradient) { const gr = c.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.25, '#d9b8ff'); gr.addColorStop(0.6, '#7b3fe4'); gr.addColorStop(1, '#2a0f5c'); c.fillStyle = gr; c.fillRect(0, 0, 128, 128);
+    c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 5; for (let k = 0; k < 3; k++) { c.beginPath(); for (let a = 0; a < 5.5; a += 0.1) { const r = 6 + a * 10, t = a + k * 2.1; c.lineTo(64 + Math.cos(t) * r, 64 + Math.sin(t) * r); } c.stroke(); } }
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.62, 32), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, opacity: 0.92, side: THREE.DoubleSide })); disc.position.y = 0.85; g.add(disc);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.07, 10, 40), new THREE.MeshBasicMaterial({ color: '#c79bff' })); ring.position.y = 0.85; g.add(ring);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 0.12, 24), new THREE.MeshLambertMaterial({ color: '#5a3c8c' })); base.position.y = 0.06; g.add(base);
+  const lc = document.createElement('canvas'); lc.width = 256; lc.height = 64; const l = lc.getContext('2d');
+  if (l && l.fillText) { l.fillStyle = 'rgba(42,15,92,.82)'; l.beginPath(); if (l.roundRect) l.roundRect(4, 6, 248, 52, 26); else l.rect(4, 6, 248, 52); l.fill(); l.fillStyle = '#fff'; l.font = '30px Jua, sans-serif'; l.textAlign = 'center'; l.textBaseline = 'middle'; l.fillText('⚔️ 알파카 모험', 128, 33); }
+  const lab = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(lc), depthTest: false, transparent: true })); lab.scale.set(1.9, 0.48, 1); lab.position.y = 1.9; lab.renderOrder = 990; g.add(lab);
+  g.userData = { disc, ring }; return g;
+}
+function rpgPortalTick(dt) {
+  const on = phase === 'lobby' && W === BASE_W && !rpgFr;
+  if (!on) { if (rpgPortal) rpgPortal.visible = false; return; }
+  if (!rpgPortal) { rpgPortal = rpgPortalMesh(); scene.add(rpgPortal); }
+  rpgPortal.visible = true; rpgPortal.position.set(wx(RPG_PX()), 0, wz(0) - 1.05); const U = rpgPortal.userData; U.disc.rotation.z -= dt * 1.6; U.ring.scale.setScalar(1 + Math.sin(performance.now() / 260) * 0.04);
+  const near = me && me.gy === 0 && Math.abs(me.gx - RPG_PX()) <= 1 && $('mRpg').classList.contains('hide');
+  if (!near) { rpgPortT = 0; rpgPortAway = true; return; }
+  if (!rpgPortAway) return; rpgPortT += dt; if (rpgPortT > 0.35) { rpgPortAway = false; rpgAsk(); }
+}
+$('rpgBtn').onclick = () => { selOpen(false); rpgAsk(); }; $('rpgNo').onclick = () => { $('mRpg').classList.add('hide'); }; $('rpgGo').onclick = rpgOpen;
+addEventListener('message', ev => { if (ev.origin === location.origin && ev.data && ev.data.t === 'rpgBack') rpgClose(); });
 // 테스트·디버그용 훅
-window.__ox = { get camZoom() { return camZoom; }, get camKind() { return camKind; }, heldDir, ringJump, drvTank, tanks, tankAt, tankMount: (e, t) => tankMount(e, t), outMove: (e, dx, dy) => outMove(e, dx, dy), set runLen(v) { RUN_L = v[0]; RUN_T = v[1]; RUN_NW = Math.floor((RUN_L - 2) / RUN_GAP); }, get runWalls() { return runWalls; }, get runHits() { return runHitsA; }, get runFin() { return runFin; }, runH, get gridWH() { return [W, H, gOX]; }, runWallHit, runLanding, get occA() { return occ; }, pzBallSetT: (...a) => pzBallSet(...a), pzBallTickT: dt => { pzShowT = true; pzBallTick(dt); }, pzCanStepT: (x, y) => pzCanStep(x, y), get pzB() { return pzB; }, get pzGoals() { return pzGoals; }, get pzGoalFx() { return pzGoalFx; }, get fbScore() { return fbScore; }, lobBall, goalCell, pzActT: k => pzAct(k), get pzSnows() { return pzSnows; }, puddles, holes, snowSpawn, placeT: (e, x, y) => place(e, x, y), get snows() { return snows; }, snowThrow, ringOn, snowGo, outMove, get outOcc() { return outOcc; }, holesNew, onHole, tryMove, revPending, revDo, hostMsgT: (p, m) => hostMsg(p, m), get acctGid() { return acctGid; }, get revUntil() { return revUntil; }, get clockNow() { return clock; }, chestOnLand: c => !chestLost(c), get propsKit() { return { makeSun, makeSpout, makeOasis, makeHole, makeCarrier, chestObj, snowmanObj, stormObj }; }, get P() { return P; }, acctStart, save, get acctOn() { return ACCT_ON; }, pzOn, pzTick, pzAct, get camera() { return camera; }, get lobbyAngV() { return lobbyAng; }, set lobbyAngV(v) { lobbyAng = v; }, get pzObjs() { return pzObjs; }, get PZ() { return PZ; }, get pzRooms() { return pzRooms; }, lobbyHide, lobbyClear, get lobbyAng() { return lobbyAng; }, showResults, placeOrder, snap: () => snapshot(), hidFromSnap, get ball() { return ball; }, clearBall() { ball = null; for (const e of ents) e.fbt = null; }, kickBall, get hidBy() { return hidBy; }, set hidBy(v) { hidBy = v; }, nextStage, get FB() { return FB; }, get hidden() { return hidden; }, get giant() { return giant; }, get coins() { return coins; }, hidWhite, startHidden, useIce, get heartCards() { return heartCards; }, drawCard, CARDS, setPending2(p) { pending = p; }, startRound, get arena() { return arena; }, get af() { return af; }, applyArena, planArena, grabOne, pushChain, ARENAS, get chests() { return chests; }, silvers, chestNew, fearTick, jump, emerge, eliminate, get storms() { return storms; }, fieldBox, fields, lvOf, LV_NEED, get xp() { return P.xp; }, get model() { return alpacaModel; }, get models() { return models; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, get podium() { return podium; }, set ACHVT(v) { ACHV = v; renderAch(); }, questLoad, titleHtml, set pzRoomsT(v) { pzRooms = v; renderRoomList(); }, get roomTopic() { return roomTopic; }, medalOn, podiumEnd, podiumFinish, podXp, podLevelUp, occ: () => occ, W, H };
+window.__ox = { rpgAsk, rpgOpen, rpgClose, rpgPortalTick, get rpgFr() { return rpgFr; }, get rpgPortal() { return rpgPortal; }, get camZoom() { return camZoom; }, get camKind() { return camKind; }, heldDir, ringJump, drvTank, tanks, tankAt, tankMount: (e, t) => tankMount(e, t), outMove: (e, dx, dy) => outMove(e, dx, dy), set runLen(v) { RUN_L = v[0]; RUN_T = v[1]; RUN_NW = Math.floor((RUN_L - 2) / RUN_GAP); }, get runWalls() { return runWalls; }, get runHits() { return runHitsA; }, get runFin() { return runFin; }, runH, get gridWH() { return [W, H, gOX]; }, runWallHit, runLanding, get occA() { return occ; }, pzBallSetT: (...a) => pzBallSet(...a), pzBallTickT: dt => { pzShowT = true; pzBallTick(dt); }, pzCanStepT: (x, y) => pzCanStep(x, y), get pzB() { return pzB; }, get pzGoals() { return pzGoals; }, get pzGoalFx() { return pzGoalFx; }, get fbScore() { return fbScore; }, lobBall, goalCell, pzActT: k => pzAct(k), get pzSnows() { return pzSnows; }, puddles, holes, snowSpawn, placeT: (e, x, y) => place(e, x, y), get snows() { return snows; }, snowThrow, ringOn, snowGo, outMove, get outOcc() { return outOcc; }, holesNew, onHole, tryMove, revPending, revDo, hostMsgT: (p, m) => hostMsg(p, m), get acctGid() { return acctGid; }, get revUntil() { return revUntil; }, get clockNow() { return clock; }, chestOnLand: c => !chestLost(c), get propsKit() { return { makeSun, makeSpout, makeOasis, makeHole, makeCarrier, chestObj, snowmanObj, stormObj }; }, get P() { return P; }, acctStart, save, get acctOn() { return ACCT_ON; }, pzOn, pzTick, pzAct, get camera() { return camera; }, get lobbyAngV() { return lobbyAng; }, set lobbyAngV(v) { lobbyAng = v; }, get pzObjs() { return pzObjs; }, get PZ() { return PZ; }, get pzRooms() { return pzRooms; }, lobbyHide, lobbyClear, get lobbyAng() { return lobbyAng; }, showResults, placeOrder, snap: () => snapshot(), hidFromSnap, get ball() { return ball; }, clearBall() { ball = null; for (const e of ents) e.fbt = null; }, kickBall, get hidBy() { return hidBy; }, set hidBy(v) { hidBy = v; }, nextStage, get FB() { return FB; }, get hidden() { return hidden; }, get giant() { return giant; }, get coins() { return coins; }, hidWhite, startHidden, useIce, get heartCards() { return heartCards; }, drawCard, CARDS, setPending2(p) { pending = p; }, startRound, get arena() { return arena; }, get af() { return af; }, applyArena, planArena, grabOne, pushChain, ARENAS, get chests() { return chests; }, silvers, chestNew, fearTick, jump, emerge, eliminate, get storms() { return storms; }, fieldBox, fields, lvOf, LV_NEED, get xp() { return P.xp; }, get model() { return alpacaModel; }, get models() { return models; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, get podium() { return podium; }, set ACHVT(v) { ACHV = v; renderAch(); }, questLoad, titleHtml, set pzRoomsT(v) { pzRooms = v; renderRoomList(); }, get roomTopic() { return roomTopic; }, medalOn, podiumEnd, podiumFinish, podXp, podLevelUp, occ: () => occ, W, H };
 boot();
 }
