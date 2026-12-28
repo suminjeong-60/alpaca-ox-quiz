@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '12-28-26'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '12-28-27'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -930,6 +930,100 @@ const curT = () => SP[curK()][2];
 // FIT[캐릭터] = [모자(머리 꼭대기) y, z, 얼굴 y, z, 목 y, 귀가 긴지, 두 눈 사이의 반, 눈 y, 눈 앞 z, 눈 반지름] (게임 단위)
 const FIT = {"alpaca":[1.21,0.08,1.05,0.21,0.77,0,0.134,0.877,0.42,0.059],"cat":[1.07,0.04,0.85,0.3,0.54,0,0.167,0.725,0.565,0.108],"bichon":[1.16,0.07,0.86,0.26,0.57,0,0.15,0.754,0.416,0.05],"bird":[1.12,0.02,0.86,0.3,0.66,0,0.146,0.732,0.44,0.062],"lizard":[0.93,0.15,0.72,0.32,0.5,0,0.227,0.666,0.547,0.146],"mole":[0.97,0.03,0.72,0.32,0.6,0,0.151,0.661,0.415,0.049],"penguin":[0.98,0.03,0.72,0.08,0.66,0,0.154,0.751,0.294,0.034],"turtle":[0.76,0.42,0.52,0.5,0.46,0,0.128,0.482,0.627,0.044],"squirrel":[1.03,0.18,0.76,0.32,0.68,0,0.138,0.741,0.49,0.044],"fox":[0.93,0.18,0.72,0.25,0.51,0,0.149,0.664,0.546,0.05],"wolf":[1.02,0.2,0.82,0.28,0.59,0,0.146,0.717,0.46,0.042],"rabbit":[0.92,0.16,0.66,0.2,0.56,1,0.137,0.661,0.468,0.041],"kangaroo":[1.12,0.17,0.98,0.2,0.9,1,0.102,0.985,0.394,0.036],"camel":[1.3,0.3,1.1,0.36,1.0,0,0.16,1.102,0.559,0.043],"snake":[1.18,0.1,0.96,0.18,0.88,0,0.144,0.969,0.369,0.044],"sphinx":[1.318,0.09,0.93,0.36,0.75,0,0.147,0.869,0.43,0.096]};
 const GEAR_IC = { vr: '🥽', headset: '🎧', tie: '👔', pack: '🎒', safari: '👒', vineglass: '👓', lei: '🌺', banana: '🍌', nemes: '👑', goggles: '🥽', scarf: '🧣', scarab: '🪲', straw: '👒' }, GEAR_IMG = { 'beach:tiara': 'beach/icons/icon-tiara.png', 'beach:glasses': 'beach/icons/icon-starglasses.png', 'beach:lei': 'beach/icons/icon-lei.png', 'beach:shellhat': 'beach/icons/icon-shellhat.png' }, GEAR_ON = { tiara: 'head', shellhat: 'head', glasses: 'face', lei: 'neck', safari: 'head', banana: 'head', vineglass: 'face', nemes: 'head', straw: 'head', goggles: 'face', scarf: 'neck', scarab: 'neck' }, gearOf = id => { const a = String(id).split(':'); return a[0] === 'g' ? { dir: a[1], node: a[2] } : null; };
+// 보상 소품 자리(12-28): 게임의 hatFit·glassesFit·tieFit·accVerts를 그대로 옮겨 3D 쪽 OXGear와 같은 값을 내요
+const GEO3 = { cat: { hat: [1.07, 0.04], head: [0.85, 0.3], mouth: 0.54 }, bird: { hat: [1.12, 0.02], head: [0.86, 0.3], mouth: 0.66 }, lizard: { hat: [0.93, 0.15], head: [0.72, 0.32], mouth: 0.5 }, mole: { hat: [0.97, 0.03], head: [0.72, 0.32], mouth: 0.6 },
+  bichon: { hatUp: 0.035, tieDy: -0.06, hat: [1.16, 0.07], head: [0.86, 0.26], mouth: 0.63 }, penguin: { hat: [0.98, 0.03], head: [0.72, 0.08], mouth: 0.66 }, fox: { tieDy: -0.07, hat: [0.93, 0.18], head: [0.72, 0.25], mouth: 0.58 }, wolf: { tieDy: -0.07, hat: [1.02, 0.2], head: [0.82, 0.28], mouth: 0.66 },
+  rabbit: { longEars: 1, hat: [0.92, 0.16], head: [0.66, 0.2], mouth: 0.56 }, kangaroo: { longEars: 1, hat: [1.12, 0.17], head: [0.98, 0.2], mouth: 0.9 }, camel: { hat: [1.3, 0.3], head: [1.1, 0.36], mouth: 1.0 }, snake: { hat: [1.18, 0.1], head: [0.96, 0.18], mouth: 0.88 },
+  turtle: { noEars: 1, hatUp: 0.1, hat: [0.76, 0.42], head: [0.52, 0.5], mouth: 0.46 }, squirrel: { hat: [1.03, 0.18], head: [0.76, 0.32], mouth: 0.68 }, alpaca: { hat: [1.21, 0.08], head: [1.05, 0.21], mouth: 0.77 } };
+const _accV = new Map();
+function accVerts(ms, key) { // 몸 표면 점(포즈 좌표, 거칠게 추림). 캐릭터마다 한 번만 재요
+  if (_accV.has(key)) return _accV.get(key);
+  const P = []; const v = new W3.Vector3(), hv = ms.hi ? ms.hi.visible : true; if (ms.hi) ms.hi.visible = true; // 먼 캐릭터라 가벼운 모양을 보이는 중이어도 자세한 모양으로 재요
+  try {
+    ms.root.updateMatrixWorld(true); const inv = new W3.Matrix4().copy(ms.pose.matrixWorld).invert();
+    (ms.hi || ms.root).traverseVisible(o => {
+      if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+      const pos = o.geometry.attributes.position, sk = o.isSkinnedMesh && o.boneTransform, step = pos.count > 40000 ? 3 : 2;
+      for (let i = 0; i < pos.count; i += step) { v.fromBufferAttribute(pos, i); if (sk) o.boneTransform(i, v); v.applyMatrix4(o.matrixWorld).applyMatrix4(inv); P.push(v.x, v.y, v.z); }
+    });
+  } catch (e) {}
+  if (ms.hi) ms.hi.visible = hv;
+  const A = new Float32Array(P); if (A.length) _accV.set(key, A); return A; // 비었으면 다음에 다시 재요
+}
+function hatFit(ms) { // 머리 너비에 맞춘 크기, 머리 위 자리, 귀가 있으면 귀 앞으로
+  const key = Object.keys(GEO3).find(x => GEO3[x] === ms.G) || 'x';
+  if (ms.G._hatFit) return ms.G._hatFit;
+  const A = accVerts(ms, key), hz = ms.G.hat[1], n = A.length / 3;
+  if (!n) return { y: ms.G.hat[0], z: hz, s: 1, tilt: 0, earZ: null, earIn: 9 }; // 못 쟀으면 다음에 다시
+  const topAt = (z, dz = 0.05) => { let t = -9; for (let i = 0; i < n; i++) if (Math.abs(A[i * 3]) < 0.045 && Math.abs(A[i * 3 + 2] - z) < dz) t = Math.max(t, A[i * 3 + 1]); return t; };
+  const top = topAt(hz, 0.06); let hw = 0; for (let i = 0; i < n; i++) if (Math.abs(A[i * 3 + 1] - (top - 0.12)) < 0.02 && Math.abs(A[i * 3 + 2] - hz) < 0.25) hw = Math.max(hw, Math.abs(A[i * 3]));
+  let earIn = 9, ez1 = -9, et = -9, eo = 0; if (!ms.G.noEars) for (let i = 0; i < n; i++) if (A[i * 3 + 1] > top + 0.04 && Math.abs(A[i * 3 + 2] - hz) < 0.3) { earIn = Math.min(earIn, Math.abs(A[i * 3])); ez1 = Math.max(ez1, A[i * 3 + 2]); et = Math.max(et, A[i * 3 + 1]); eo = Math.max(eo, Math.abs(A[i * 3])); }
+  let earR = 0; if (!ms.G.noEars && ez1 > -9) for (let i = 0; i < n; i++) if (A[i * 3 + 1] > top - 0.03 && Math.abs(A[i * 3]) > hw * 0.5 && Math.abs(A[i * 3 + 2] - hz) < 0.3) earR = Math.max(earR, Math.hypot(A[i * 3], A[i * 3 + 2] - hz)); // 모자 가운데에서 가장 먼 귀 끝(뿌리 포함)
+  let zf = -9; for (let i = 0; i < n; i++) if (Math.abs(A[i * 3]) < 0.05 && A[i * 3 + 1] > top - 0.2) zf = Math.max(zf, A[i * 3 + 2]); // 이마 앞 끝
+  return (ms.G._hatFit = { y: top, z: hz, s: Math.max(0.9, Math.min(2.2, hw * 4.7)), hw, tilt: 0, earZ: ez1 > -9 ? ez1 : null, earIn, earTop: et, earOut: eo, earR, zf, topAt });
+}
+function frontIn(A, f) { let z = -9; for (let i = 0, n = A.length / 3; i < n; i++) if (f(A[i * 3], A[i * 3 + 1])) z = Math.max(z, A[i * 3 + 2]); return z; }
+function glassesFit(ms, sp) { // 한 가지 기본형(동그란 렌즈·코다리·코받침·안경다리)을 비율 그대로 두고 크기만: 두 렌즈 가운데가 두 눈에 오게
+  if (ms.G._glFit) return ms.G._glFit; const E = EYES[sp]; if (!E) return null;
+  const key = Object.keys(GEO3).find(x => GEO3[x] === ms.G) || 'x', A = accVerts(ms, key);
+  const ex = (Math.abs(E.e[0][0]) + Math.abs(E.e[1][0])) / 2, ey = (E.e[0][1] + E.e[1][1]) / 2, er = Math.max(...E.e.map(x => Math.max(x[3], x[4])));
+  const k = Math.max(ex, er * 1.08 / GL_LR) * ((GL_ADJ[sp] || {}).k || 1); // 크기 하나: 렌즈 사이가 눈 사이, 렌즈가 눈을 다 덮게
+  const ez = Math.max(...E.e.map(x => x[2] + Math.max(x[3], x[4]) * 0.5));
+  const ring = frontIn(A, (px, py) => Math.abs(Math.abs(px) - k) < k * GL_LR && Math.abs(py - ey) < k * GL_LR * 0.9); // 렌즈 뒤 얼굴(눈 둘레)
+  const wrap = GL_WRAP[sp]; // 눈이 옆에 붙은 얼굴: 렌즈는 눈 앞에, 코다리만 주둥이 위로
+  const z = wrap ? ez + 0.014 * k / 0.15 + (wrap.z || 0) : Math.max(ez, Math.min(ring, ez + k * 0.25)) + 0.012 * k / 0.15; // 얼굴에 붙여요
+  const nose = frontIn(A, (px, py) => Math.abs(px) < k * 0.2 && Math.abs(py - (ey + k * 0.25)) < k * 0.15); // 코다리 자리의 코·부리 앞 끝
+  const yaw = Math.max(-0.6, Math.min(0.6, Math.atan2(E.e[0][6], E.e[0][8]) * (wrap ? wrap.yk || 1 : 0.45)));
+  const za = GL_ADJ[sp] && GL_ADJ[sp].z != null ? Math.min(z, ez + GL_ADJ[sp].z) : z; return (ms.G._glFit = { k, y: ey + (za - ez) * 0.45, z: za, bz: Math.max(za, nose + 0.015), yaw: Math.abs(yaw) });
+}
+const GL_WRAP = { snake: { yk: 0.45, z: 0.012 } }, GL_ADJ = { squirrel: { k: 0.9, z: 0.01 } }; // 기본형 그대로(같은 기울기), 렌즈만 눈 앞으로 당기고 코다리는 주둥이 위로
+const GL_LR = 0.78; // 렌즈 반지름 / 두 렌즈 가운데 사이의 반
+const TIE_HW = 0.16; // 나비넥타이 날개 끝까지(모양 단위)
+const TIE_ADJ = { lizard: { y: -0.09, s: 0.72, zr: 0.5, z: -0.02 }, squirrel: { y: 0.03, s: 0.66, zr: 0.3, z: -0.035 }, mole: { y: -0.07, s: 0.85 }, turtle: { y: 0.06, s: 0.85 }, penguin: { y: -0.05, s: 0.78 } }; // 도마뱀: 턱 아래 가슴, 다람쥐: 앞발 위 목, 두더지: 입에서 조금 아래
+function tieFit(ms, sp) { // 나비넥타이: 얼굴(입·코·턱·볼) 아래 목 자리를 재서 그 아래에, 자리가 좁으면 작게
+  if (ms.G._tieFit) return ms.G._tieFit;
+  const key = Object.keys(GEO3).find(x => GEO3[x] === ms.G) || 'x', V = accVerts(ms, key), n = V.length / 3, E = EYES[ms.sp || sp];
+  const F = hatFit(ms), ey = E ? (E.e[0][1] + E.e[1][1]) / 2 : (ms.G.head ? ms.G.head[0] : 0.9), hw = F.hw || 0.3;
+  const fz = y => { let z = -9; for (let i = 0; i < n; i++) if (Math.abs(V[i * 3]) < 0.08 && Math.abs(V[i * 3 + 1] - y) < 0.012) z = Math.max(z, V[i * 3 + 2]); return z; };
+  let faceZ = -9; for (let y = ey; y > ey - 0.25; y -= 0.01) faceZ = Math.max(faceZ, fz(y)); // 얼굴 앞 끝(코·주둥이)
+  let neckY = null, best = 9, chinY = null;
+  const yEnd = Math.max(0.12, ey - 0.5); for (let y = ey - 0.08; y > yEnd; y -= 0.01) { const z = fz(y); if (z < -8) continue; if (chinY == null && z < faceZ - 0.07) chinY = y; if (chinY != null && z < best) { best = z; neckY = y; } if (chinY != null && z > best + 0.03) break; } // 턱 아래에서 앞쪽이 가장 들어간 곳 = 목
+  if (neckY != null && neckY < yEnd + 0.03) neckY = null; // 목이 따로 없는 둥근 몸: 턱 바로 아래
+  if (neckY == null) neckY = chinY != null ? chinY - 0.03 : (ms.G.mouth || ey - 0.25) - 0.1;
+  const mouthY = Math.min(ms.G.mouth || 9, ey - 0.12);
+  let sc = Math.max(0.8, Math.min(1.7, hw * 4.2)); // 몸 너비에 맞춰
+  const room = Math.min(chinY != null ? chinY : mouthY, mouthY) - 0.02 - neckY; // 목 자리에서 얼굴 아래 끝까지
+  const half = 0.085; if (room > 0 && half * sc > room + 0.05) sc = Math.max(0.6, (room + 0.05) / half);
+  let y = Math.min(neckY, (chinY != null ? chinY : mouthY) - 0.01 - half * sc * 0.8);
+  const A = TIE_ADJ[ms.sp || sp]; if (A) { y += A.y || 0; sc *= A.s || 1; } // 모양이 특이한 캐릭터는 따로 맞춰요
+  let z = frontAt(V, y, 0.03) - 0.01 * sc + (A && A.z || 0); // 넥타이 한가운데 높이의 몸 앞면에 붙여요(배·턱이 튀어나와도 뜨지 않게)
+  if (z < -8) z = frontInY(V, y, half * sc) + 0.012 * sc;
+  const xw = TIE_HW * sc, hh = half * sc * 1.05, m = 0.031 * sc + 0.005, B = []; // 넥타이가 덮는 넓이 전체에서 몸 앞면을 재요(배가 가장 튀어나온 곳까지)
+  for (let k = -8; k <= 8; k++) { const x = xw * k / 8; let b = -9; for (let i = 0; i < n; i++) if (Math.abs(V[i * 3] - x) < 0.022 && Math.abs(V[i * 3 + 1] - y) < hh) b = Math.max(b, V[i * 3 + 2]); B.push([x, b]); }
+  const Bv = B.filter(q => q[1] > -8); let bend = 0, zc = z, bestG = 1e9;
+  if (Bv.length) for (let kb = 0; kb <= 1.8001; kb += 0.1) { // 날개 전체가 몸 앞에 나오는 휨 중에서 몸과 가장 가까운 것
+    const off = x => kb * x * x / sc, c = Math.max(...Bv.map(q => q[1] + m + off(q[0]))), gap = Bv.reduce((a, q) => a + (c - off(q[0]) - q[1]), 0);
+    if (gap < bestG - 1e-6) { bestG = gap; bend = kb; zc = c; } }
+  const R = { y, z: zc, s: sc, bend }; if (n) ms.G._tieFit = R; return R; // 몸을 못 쟀으면 다음에 다시 재요
+}
+function frontAt(V, y, dy) { const zs = []; for (let i = 0, n = V.length / 3; i < n; i++) if (Math.abs(V[i * 3]) < 0.045 && Math.abs(V[i * 3 + 1] - y) < dy) zs.push(V[i * 3 + 2]); if (!zs.length) return -9; zs.sort((a, b) => b - a); return zs[Math.min(zs.length - 1, 1)]; } // 가운데 줄 맨 앞(튀는 점 하나는 빼고)
+function frontInY(V, y, dy) { let z = -9; for (let i = 0, n = V.length / 3; i < n; i++) if (Math.abs(V[i * 3]) < 0.13 && Math.abs(V[i * 3 + 1] - y) < dy) z = Math.max(z, V[i * 3 + 2]); return z; }
+function hatPlace(ms, h) { // 게임의 setHat과 같은 자리 계산(12-28): 머리 크기·귀·눈에 맞춰 모자를 얹어요
+  const head = ms.bones && ms.bones[1], F = hatFit(ms), M = h.userData.meta || { cr: 0.17, ch: 0.12, R: 0.2, H: 0.2 }; let s = F.hw ? Math.max(0.55, Math.min(2.4, F.hw * 0.75 / M.cr)) : F.s, z = F.z, y = F.y, tilt = 0, sy = 1;
+    if (M.wrap && F.hw) { s = Math.max(0.55, Math.min(2.6, F.hw * 1.02 / M.cr)); y = F.y - (M.sink != null ? M.sink : M.cr * 0.14) * s; }
+    const r = M.R * s, shortEar = F.earZ != null && F.earTop - F.y < 0.2 && !ms.G.longEars;
+    if (shortEar && !M.open && !M.side) { // 귀가 짧으면(알파카·고양이·여우·늑대·다람쥐) 모자는 머리 크기 그대로 얹고 귀는 모자 밖으로 나오게
+      if (!M.wrap) y = F.y - 0.015; sy = Math.max(0.62, Math.min(1, (F.earTop - 0.06 - y) / (M.ch * s)));
+    } else if (F.earZ != null && F.earIn < r * 0.85 + 0.01 && F.topAt && !M.side) { // 귀가 길면(토끼·캥거루) 귀 사이가 아니라 귀 앞 이마 위에, 이마 기울기만큼 숙여요
+      z = Math.min(F.earZ + Math.min(r, M.cr * s) * 0.8 + 0.01, F.zf - 0.06); if (ms.G.longEars) for (let zz = F.earZ; zz < F.zf - 0.02; zz += 0.01) if (F.topAt(zz, 0.02) < F.y - 0.08) { z = zz + 0.015; break; }
+      y = F.topAt(z, 0.04); const y2 = F.topAt(z + 0.06, 0.03); tilt = Math.max(0, Math.min(0.3, Math.atan2(y - y2, 0.06)));
+    }
+    y -= M.wrap ? 0 : 0.028 * s; { const E = EYES[ms.sp]; if (E && !M.side && !M.noEye) { const et = Math.max(...E.e.map(x => x[1] + Math.max(x[3], x[4]))); if (h.userData.frontLow == null) { let lo = 0; h.updateMatrixWorld(true); const v = new W3.Vector3(); h.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position; for (let q = 0; q < p.count; q += 3) { v.fromBufferAttribute(p, q).applyMatrix4(o.matrixWorld); if (v.z > M.cr * 0.6 && Math.abs(v.x) < M.cr * 0.8 && v.y > -0.1) lo = Math.min(lo, v.y); } }); h.userData.frontLow = lo; } y = Math.max(y, et + 0.035 - h.userData.frontLow * s * sy + 0.012 * s, et + 0.02 + (M.low || 0.04) * s * 0.5); } } // 감싸는 모자도 눈은 가리지 않게
+    y += ms.G.hatUp || 0; h.scale.set(s, s * sy, s); h.rotation.x = tilt - (M.back || 0); h.position.set(0, y - 0.012 * s, z); // 야구모자는 살짝 뒤로 젖혀 챙이 눈을 덮지 않게
+    ms.hatTop = y + M.H * s * sy + 0.12; // 이름표 높이
+  if (head) { h.position.sub(head.position).y -= 0.015; head.add(h); } else ms.pose.add(h); ms.hat = h; return h;
+}
+
 const fitM = {};
 function fitMeasure(k) { // 쉬는 자세의 모델 점들로 머리 폭, 목 앞, 등 뒤를 재요(한 번만)
   if (fitM[k]) return fitM[k]; const F = FIT[k], src = models[k]; if (!F || !src || !src.hi) return null; const P = src.hi.getAttribute('position').array, SI = src.hi.getAttribute('skinIndex'), SW = src.hi.getAttribute('skinWeight'), ny = F[4] - 0.2;
@@ -948,6 +1042,12 @@ function wearGear(grp, k) {
     if (G.dir === 'beach' && (G.node === 'glasses' || G.node === 'lei')) { if (!window.OXWear) continue; const kk = Math.max(F[6], F[9] * 1.08 / 0.78), z = F[8] + 0.012 * kk / 0.15;
       o = G.node === 'glasses' ? OXWear.glasses(file, { k: kk, y: F[7], z, bz: z, yaw: 0 }) : OXWear.lei(file, models[k].hi.getAttribute('position').array, { y: k === 'sphinx' ? 0.55 : Mz.ny + 0.04, z: k === 'sphinx' ? 0.53 : Mz.nz, s: Math.max(0.8, Math.min(1.3, Mz.hw / 0.25)) });
       if (!o) continue; if (G.node === 'lei') { ms.pose.add(o); continue; } const hd = new W3.Group(); hd.add(o); v.set(0, 0, 0); ms.pose.localToWorld(v); head.worldToLocal(v); hd.position.copy(v); head.add(hd); continue; }
+    if (G.dir !== 'beach' && G.node !== 'headset' && window.OXGear) { const N = G.node; ms.G = ms.G || GEO3[k] || (k === 'sphinx' && window.OXSphinx && (GEO3.sphinx = OXSphinx.GEO)); if (!ms.G) continue; // 사이버·정글·사막: 3D 쪽 OXGear와 게임 자리 계산(15마리에 맞춘 값)
+      if (I.on === 'head') { const h = OXGear.hat(file, N, P.info); if (h) { hatPlace(ms, h); OXGear.fitHat(ms, N, k); } }
+      else if (I.on === 'face' || N === 'vr') { const m = OXGear.face(file, N, glassesFit(ms, k), k); if (m) { if (head !== ms.pose) { m.position.copy(head.position).negate(); head.add(m); } else ms.pose.add(m); } }
+      else if (N === 'pack') { const m = OXGear.back(file, N, accVerts(ms, k), tieFit(ms, k), k); if (m) ms.pose.add(m); }
+      else { const m = OXGear.neck(file, N, accVerts(ms, k), tieFit(ms, k), k); if (m) ms.pose.add(m); }
+      continue; }
     o = OXMob.pick(file, G.node); if (!o) continue;
     let at, s = 1, par = head;
     if (G.node === 'vr') { const kk = Math.max(F[6], F[9] * 1.08 / 0.78), bw = new W3.Box3().setFromObject(o), hv = (bw.max.x - bw.min.x) / 2 || 1; s = Math.min(kk, Mz.hw * 0.98 / hv); at = [0, F[7], F[8] + 0.012 * kk / 0.15]; }

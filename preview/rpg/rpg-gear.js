@@ -1,0 +1,45 @@
+// 알파카 모험: 사이버펑크·정글·사막 보상 소품 씌우기 도우미(three.js r128). props.js 다음에 읽어요. 전역 이름 OXGear
+// 게임의 자리 계산(hatFit·glassesFit·tieFit·accVerts) 결과를 그대로 받아요. 쓰는 법은 cyber·jungle·desert의 README-2.md
+(function () {
+  'use strict';
+  const T = window.THREE;
+  const pick = (file, node) => { const a = window.OXProps.geo(file, node); if (!a) return null; const g = new T.Group(); for (const { g: ge, m } of a) g.add(new T.Mesh(ge, m)); return g; };
+  // 모자: 게임의 _hatC[id]에 넣을 그룹(meta 포함). info=(await OXProps.load(file)).info. part에 다른 조각(파라오 두건의 nemes_collar)도 더할 수 있어요
+  function hat(file, node, info, part) { const g = pick(file, node); if (!g) return null; if (part) { const p = pick(file, part); if (p) g.add(p); } g.userData.meta = Object.assign({}, info && info.gear && info.gear[node], META[node]); return g; }
+  const META = {}, FACE = {}, NECK = {};
+  // 얼굴: F=glassesFit(ms, sp). 고개 뼈가 있으면 게임 안경처럼 뼈에 붙여요
+  function face(file, node, F, sp) { const g = new T.Group(), m = pick(file, node); if (!m || !F) return null; const c = Object.assign({ dz: 0, nose: 0.5 }, FACE[node], (FACE[node] && FACE[node].sp || {})[sp]), k = F.k * (c.k || 1); m.scale.set(k, k, k * (c.flat || 1)); m.position.set(0, F.y + (c.dy || 0) * k, Math.max(F.z, (F.bz || 0) - c.nose * k) + c.dz * k); g.add(m); return g; }
+  // 목 둘레: 앞 가운데를 지나고 뒤가 th만큼 올라간 평면으로 잘라 가장 가는 곳을 찾아요
+  function girth(V, tie) {
+    const n = V.length / 3, PI = Math.PI; let fz = -9; for (let i = 0; i < n; i++) if (Math.abs(V[i * 3]) < 0.06 && Math.abs(V[i * 3 + 1] - tie.y) < 0.03) fz = Math.max(fz, V[i * 3 + 2]); if (fz < -8) return null; let B = null;
+    for (let th = 0; th <= 0.73; th += 0.08) {
+      const c = Math.cos(th), s = Math.sin(th), A = []; let d1 = 0; for (let i = 0; i < n; i++) { const y = V[i * 3 + 1] - tie.y, z = V[i * 3 + 2] - fz; if (Math.abs(y * c + z * s) < 0.03) { const d = y * s - z * c; if (d > -0.05) { A.push([V[i * 3], d]); if (Math.abs(V[i * 3]) < 0.06) d1 = Math.max(d1, d); } } }
+      if (A.length < 30 || d1 < 0.1) continue; const cd = d1 / 2, r = new Array(24).fill(0); for (const [x, d] of A) { const k = Math.round(Math.atan2(x, cd - d) / PI * 12 + 24) % 24; r[k] = Math.max(r[k], Math.hypot(x, d - cd)); }
+      const q = r.filter(v => v > 0).sort((a, b) => a - b), md = q[q.length >> 1], sz = (md + 0.5 * cd) * (1 + 0.45 * th); if (!B || sz < B.sz * 0.985) { const e = [5, 6, 7, 17, 18, 19].map(k => r[k]).filter(v => v > 0).sort((a, b) => a - b); B = { th, cd, md, sz, f: fz, w: e.length ? e[Math.floor(e.length * 0.6)] : md }; }
+    } return B;
+  }
+  // 목: V=accVerts(ms, key), tie=tieFit(ms, sp). 고리(ring)는 목 둘레에 맞춰 늘리고 기울이고, 앞 장식은 넥타이 크기를 따라가요
+  function neck(file, node, V, tie, sp) {
+    const m = pick(file, node), c = Object.assign({ s: 1, min: 0.75, max: 1.15, dy: 0, dz: 0, up: 1 }, NECK[node], (NECK[node] && NECK[node].sp || {})[sp]); if (!m) return null; const g = new T.Group(), q = girth(V, tie), s = Math.min(Math.max(c.min, Math.min(c.max, tie.s * c.s)), c.len ? Math.max(0.5, (tie.y - 0.03) / c.len) : 9), fit = { s: +s.toFixed(2) };
+    m.scale.setScalar(s); g.add(m); const z = c.front && q ? q.f : tie.z; g.position.set(0, tie.y + c.dy * s, z + c.dz * s);
+    if (c.rx && q) { const r = c.ring ? pick(file, c.ring) : m, fx = c.fix, th = fx ? fx[2] : Math.max(c.thMin || 0, q.th), kx = fx ? fx[0] : (q.w + 0.006) / c.rx, kz = fx ? fx[1] : (2 * q.cd + 0.02) / c.dep, u = (kx + kz) / 2, t = v => Math.max(u * 0.72, Math.min(u * 1.28, v)); r.scale.set(t(kx), c.ring ? s : u * c.up, t(kz)); r.rotation.x = th - (c.tilt || 0); if (c.ring) { r.position.z = (q.f - z - c.dz * s) + 0.004; g.add(r); } Object.assign(fit, { ringX: +r.scale.x.toFixed(2), ringZ: +r.scale.z.toFixed(2), tilt: +th.toFixed(2) }); }
+    g.userData.fit = Object.assign(fit, { y: +g.position.y.toFixed(3), z: +g.position.z.toFixed(3) }); return g;
+  }
+  // 등: 등판 가운데 높이의 뒤 표면에 붙여요
+  const BACK = {};
+  function back(file, node, V, tie, sp) {
+    const m = pick(file, node), c = Object.assign({ s: 1, dy: 0, dz: 0.03 }, BACK[node], (BACK[node] && BACK[node].sp || {})[sp]); if (!m) return null; const n = V.length / 3, q = girth(V, tie), s = Math.max(0.72, Math.min(1.0, (q ? q.md : 0.3) * 2.3)) * c.s, y = Math.max(0.06 + 0.27 * s, tie.y - 0.02 + c.dy), z = [];
+    for (let i = 0; i < n; i++) if (Math.abs(V[i * 3]) < 0.12 * s && Math.abs(V[i * 3 + 1] - y) < 0.16 * s) z.push(V[i * 3 + 2]); if (!z.length) return null; z.sort((a, b) => a - b);
+    const g = new T.Group(); m.scale.setScalar(s); g.add(m); g.position.set(0, y, z[Math.floor(z.length * 0.03)] + c.dz * s); g.userData.fit = { s: +s.toFixed(2), y: +y.toFixed(3), z: +g.position.z.toFixed(3) }; return g;
+  }
+  Object.assign(NECK, {
+    tie: { max: 1.3, len: 0.30 },
+    lei: { rx: 0.182, dep: 0.36, tilt: 0.56, thMin: 0.34, front: 1, dz: 0.005, up: 0.95, sp: { turtle: { fix: [1.35, 1.2, 0.4], dy: -0.07 }, fox: { dy: -0.09 }, wolf: { dy: -0.09 }, squirrel: { dy: -0.06, fix: [1.75, 1.7, 0.34] }, rabbit: { dy: -0.04 } } },
+    scarf: { ring: 'scarf_ring', rx: 0.186, dep: 0.31, min: 0.95, len: 0.22, front: 1, dz: 0.02, sp: { turtle: { fix: [1.2, 1.1, 0.3], dy: -0.03 }, squirrel: { fix: [1.55, 1.75, 0.1], dy: -0.03 }, fox: { dy: -0.05 }, wolf: { dy: -0.05 } } },
+    scarab: { ring: 'scarab_ring', rx: 0.174, dep: 0.335, len: 0.24, front: 1, dz: 0.012, sp: { turtle: { fix: [1.25, 1.1, 0.3] }, squirrel: { fix: [1.75, 1.75, 0.1] } } },
+  });
+  // 모자를 씌운 뒤 캐릭터마다 조금 더 키울 것: setHat(e, id) 다음에 OXGear.fitHat(e.mesh, id, sp)
+  const HATK = { nemes: { bichon: 1.18, bird: 1.22, mole: 1.25, penguin: 1.08, rabbit: 1.22, camel: 1.1 } }, HATY = { nemes: { alpaca: 0.05, cat: 0.06, fox: 0.055, wolf: 0.06, squirrel: 0.07, snake: 0.01, lizard: 0.01 } };
+  function fitHat(ms, id, sp) { const k = HATK[id] && HATK[id][sp]; if (k && ms.hat) ms.hat.scale.multiplyScalar(k); const y = HATY[id] && HATY[id][sp]; if (y && ms.hat) ms.hat.position.y += y * ms.hat.scale.y; }
+  window.OXGear = { pick, hat, face, neck, back, META, FACE, NECK, BACK, HATK, HATY, fitHat };
+})();
