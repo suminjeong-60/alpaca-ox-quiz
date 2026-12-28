@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '12-28-34'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '12-28-35'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -1155,7 +1155,7 @@ function setupTouch() {
   J.addEventListener('pointermove', e => { if (e.pointerId === joy.id) mv(e); });
   const up = e => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.z = 0; K.style.left = '40px'; K.style.top = '40px'; };
   J.addEventListener('pointerup', up); J.addEventListener('pointercancel', up);
-  $('tutNext').addEventListener('click', () => tutEv('next')); $('tutSkip').addEventListener('click', tutEnd); $('mapB').addEventListener('click', mapOpen); $('mapX').addEventListener('click', mapClose); $('mapL').addEventListener('click', e => { const b = e.target.closest && e.target.closest('button[data-r]'); if (b) mapPick(b.dataset.r, b.dataset.a); }); $('help').addEventListener('click', () => { if (mode === 'field' && !paused) tutStart(); });
+  $('tutNext').addEventListener('click', () => tutEv('next')); $('tutSkip').addEventListener('click', tutEnd); $('mapB').addEventListener('click', mapOpen); mapDrag(); $('mapX').addEventListener('click', mapClose); $('mapL').addEventListener('click', e => { const b = e.target.closest && e.target.closest('button[data-r]'); if (b) mapPick(b.dataset.r, b.dataset.a); }); $('help').addEventListener('click', () => { if (mode === 'field' && !paused) tutStart(); });
   $('qFold').addEventListener('click', e => { e.stopPropagation(); const q = $('quest'); q.classList.toggle('fold'); $('qFold').textContent = q.classList.contains('fold') ? '▾' : '▴'; });
   $('quest').addEventListener('click', e => { const r = e.target.closest && e.target.closest('.qrow'); if (r) questDetail(r.dataset.k); else if ($('quest').classList.contains('fold')) $('qFold').click(); else questDetail('main'); });
   $('bA').addEventListener('pointerdown', e => { e.preventDefault(); act('A'); });
@@ -1536,6 +1536,14 @@ function mapOpen() {
     const rw = done ? `다시 깨면 🪙 ${N.caveAgain} (소품은 처음 한 번만)` : `처음 깨면 아래 소품 중 아직 없는 것 1개 + 🪙 ${N.caveFirst}${G.last ? ' + 🦁 스핑크스 고양이' : ''}`;
     return `<div class="mvS${open ? '' : ' lock'}${done ? ' done' : ''}${here ? ' here' : ''}"><div class="mvT"><b class="mvNo">${i + 1}</b><span class="mvNm">${open ? esc(G.name) : '❓ ❓ ❓'}</span>${st}</div><div class="mvR">${rw}</div><div class="mvI">${its}</div>${btn}</div>`; }).join('');
   $('mapV').classList.remove('hide');
+  { const L = $('mapL'), h = L.querySelector('.mvS.here') || L.querySelector('.mvS'); if (h) L.scrollLeft = Math.max(0, h.offsetLeft - (L.clientWidth - h.offsetWidth) / 2); }
+}
+function mapDrag() { // 지도는 왼쪽(1번)에서 오른쪽(7번)으로: 폰은 손가락으로 밀고, PC는 끌거나 휠로 옆으로
+  const L = $('mapL'); let d = null;
+  L.addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('button')) return; d = { x: e.clientX, s: L.scrollLeft, m: 0 }; L.classList.add('drag'); });
+  addEventListener('mousemove', e => { if (!d) return; const dx = e.clientX - d.x; if (Math.abs(dx) > 3) d.m = 1; L.scrollLeft = d.s - dx; });
+  addEventListener('mouseup', () => { if (d) { d = null; L.classList.remove('drag'); } });
+  L.addEventListener('wheel', e => { e.stopPropagation(); if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && L.scrollWidth > L.clientWidth) { L.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
 }
 function mapClose() { $('mapV').classList.add('hide'); paused = false; }
 function mapPick(r, a) {
