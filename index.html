@@ -556,6 +556,8 @@ body.podOn #hud{display:none}
 #chatIn.muted,#rChatIn.muted{background:#f1f1f1}
 
 /* 12-24: 친구 요청 */
+#mRpg{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:rgba(30,24,48,.35)}#mRpg.hide{display:none}#mRpg .pwBox{align-items:center;text-align:center;gap:6px}#mRpg b{font:20px Jua,sans-serif}#mRpg small{color:#6b6386;line-height:1.45}#mRpg .rpgIc{font-size:40px}
+#rpgFr{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:200;background:#bfe3ff}body.inRpg #lobby,body.inRpg #friends{visibility:hidden}
 #mFrq{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:rgba(30,24,48,.35)}#mFrq.hide{display:none}
 #mFrq .pwBox{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}#mFrq b{font:18px Jua,sans-serif}#mFrq small{color:#7a7290}
 .frqPic{width:72px;height:72px;border-radius:16px;overflow:hidden;background:#fff1d6;display:grid;place-items:center;font-size:40px}.frqPic img{width:100%;height:100%;object-fit:cover}
@@ -613,7 +615,7 @@ body.podOn #hud{display:none}
 
 <section id="lobby" class="hide">
   <div id="lbTop"><div class="lobBtns" id="lobBtns"><button id="viewBtn" aria-pressed="false">🎥 시점 바꾸기</button><button id="questBtn">📜 퀘스트</button><button id="achBtn">🏅 업적</button><button id="shopBtn">🛍️ 상점</button><button id="setBtn">⚙️ 환경설정</button></div></div>
-  <nav id="lbLeft" aria-label="로비 메뉴"><button id="mkRoom" class="lbB"><span>🏠</span>방 만들기</button><button id="findRoom" class="lbB"><span>🔍</span>방 찾기</button><button id="dyeBtn" class="lbB"><span>🎨</span>색변경</button><button id="bagBtn" class="lbB bag"><span>🎒</span>가방</button><div id="pcAct" class="hide" aria-label="스킬·점프 버튼"><button class="pcB" data-a="skillA"><b>뒷발차기</b><kbd>Q</kbd></button><button class="pcB" data-a="skillB"><b>침뱉기</b><kbd>W</kbd></button><button class="pcB" data-a="jump"><b>점프</b><kbd>스페이스</kbd></button></div></nav>
+  <nav id="lbLeft" aria-label="로비 메뉴"><button id="mkRoom" class="lbB"><span>🏠</span>방 만들기</button><button id="findRoom" class="lbB"><span>🔍</span>방 찾기</button><button id="dyeBtn" class="lbB"><span>🎨</span>색변경</button><button id="bagBtn" class="lbB bag"><span>🎒</span>가방</button><button id="rpgBtn" class="lbB rpg"><span>⚔️</span>알파카 모험</button><div id="pcAct" class="hide" aria-label="스킬·점프 버튼"><button class="pcB" data-a="skillA"><b>뒷발차기</b><kbd>Q</kbd></button><button class="pcB" data-a="skillB"><b>침뱉기</b><kbd>W</kbd></button><button class="pcB" data-a="jump"><b>점프</b><kbd>스페이스</kbd></button></div></nav>
   <div id="lbMid">
     <div id="bigView" class="bv"><b class="bvName" id="bvName"></b><div class="bvTag" id="bvTag"></div><div id="pzJoy" class="hide" aria-label="광장 이동 조이스틱"><div class="knob"></div></div><div id="pzAct" class="hide"><button id="pzSpit" aria-label="침뱉기">침<br>뱉기</button><button id="pzJump" aria-label="점프">점프</button><button id="pzKick" aria-label="뒷발차기">뒷발<br>차기</button></div><div id="lbDock"><div id="emoPop" class="hide" role="dialog" aria-label="이모지 고르기"><p>끌어서 칸에 놓거나, 누른 다음 칸을 누르세요</p><div id="emoAllL"></div></div><ol id="chatLog" aria-live="polite" aria-label="채팅"></ol><form id="chatF" autocomplete="off"><button id="emoPk" type="button" aria-label="이모지 고르기" aria-expanded="false">😊</button><input id="chatIn" maxlength="60" placeholder="채팅" aria-label="채팅" enterkeyhint="send"><button id="chatSend" type="submit">보내기</button></form><div id="emoRow"><div id="emoSl" aria-label="이모지 칸 1~6"></div><button id="selBtn" class="selBtn" aria-expanded="false">캐릭터선택</button></div></div></div>
     <div id="lbSel"><div class="spk" id="spk" aria-label="캐릭터 선택"></div><div id="spDesc"></div></div>
@@ -621,6 +623,7 @@ body.podOn #hud{display:none}
   <aside id="friends" class="hide" aria-label="친구 목록"><h3>친구 목록</h3><div id="frMe"></div><ul id="frList"></ul><p class="cash" id="frNote"></p></aside>
 </section>
 <div id="lbPop" class="hide" role="dialog" aria-label="캐릭터 선택"><div class="lpBox"><h3 class="lpT">캐릭터 선택</h3><button id="lpClose" class="rx" aria-label="닫기">✕</button></div></div>
+<div id="mRpg" class="hide" role="dialog" aria-label="알파카 모험"><div class="pwBox"><span class="rpgIc">🌀</span><b>⚔️ 알파카 모험</b><small>대표 캐릭터 3마리로 떠나는 혼자 하는 모험이에요. 닉네임·가진 캐릭터·쓴 소품이 그대로 따라가요. 언제든 🏠 로비 버튼으로 돌아와요.</small><div class="buyBtns"><button id="rpgNo">취소</button><button id="rpgGo" class="main">떠나기</button></div></div></div>
 <div id="mFrq" class="hide" role="dialog" aria-label="친구 요청"><div class="pwBox"><span id="frqPic" class="frqPic"></span><b id="frqTxt"></b><small id="frqLv"></small><div class="buyBtns"><button id="frqNo">거절</button><button id="frqYes" class="main">승낙</button></div></div></div>
 <div id="mSeat" class="hide" role="dialog" aria-label="참가자"><div class="pwBox"><b id="seatName"></b><div id="seatInfo" class="hide"><span id="seatPic"></span><span><b id="seatLv"></b> <b id="seatNick"></b><small id="seatSp"></small></span></div><div class="buyBtns"><button id="seatFr" class="hide">친구 요청</button><button id="seatInfoB">정보보기</button><button id="seatKick" class="danger">강제퇴장</button></div><button id="seatClose">닫기</button></div></div><div id="lobbyTip" class="hide" role="status"></div>
 <div id="mPw" class="hide" role="dialog" aria-label="비공개 방 암호"><div class="pwBox"><b>🔒 비공개 방</b><span id="pwRoom" class="pwRoom"></span><input id="pwIn" type="password" maxlength="12" placeholder="암호" aria-label="암호" autocomplete="off"><p id="pwErr" class="pwErr"></p><div class="buyBtns"><button id="pwNo">취소</button><button id="pwOk" class="main">들어가기</button></div></div></div>
@@ -702,7 +705,7 @@ body.podOn #hud{display:none}
     <li>친구와 함께: 방을 만들고 방 코드나 링크를 보내면 친구가 들어와요. 공개 방은 방 찾기에서 바로, 비공개 방은 암호를 알아야 들어와요.</li>
     <li>폰에서는 조이스틱을 살짝 밀면 방향만 바뀌고, 끝까지 밀면 움직여요. 탈락하면 살아 있는 캐릭터를 골라 따라 볼 수 있어요.</li>
   </ul>
-  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-28 14:45</p>
+  <p class="cash" style="opacity:.55;font-size:12px;margin:2px 0 0">버전 12-28 16:30</p>
   </div>
 </div>
 
@@ -749,6 +752,6 @@ body.podOn #hud{display:none}
 <script src="square/room.js?v=1"></script>
 <script src="lod2.js?v=2" async></script>
 <script src="walk.js?v=12-25-0050"></script>
-<script src="game.js?v=12-28-19"></script>
+<script src="game.js?v=12-28-20"></script>
 </body>
 </html>

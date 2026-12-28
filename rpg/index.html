@@ -97,6 +97,7 @@ canvas{display:block}
 .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:10px 0}
 .sp{border:3px solid #ddd;border-radius:14px;padding:6px 2px;background:#fff;font-size:26px;cursor:pointer}
 .sp small{display:block;font-size:12px}
+.sp{position:relative}.sp .mine{position:absolute;top:-8px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:9px;font-style:normal;background:#ffe08a;color:#5a4300;border-radius:8px;padding:1px 6px}.sp .mine.rep{background:#ff922b;color:#fff}#lobB{cursor:pointer;font-weight:700}
 .sp em{display:block;font-size:10px;font-style:normal;color:#666}
 .sp.sel{border-color:#f08c00;background:#fff4e6}
 .main{background:#f76707;color:#fff;border:0;border-radius:14px;padding:10px 22px;font-family:inherit;font-size:17px;margin:6px;box-shadow:0 3px 0 #c2410c}
@@ -117,7 +118,7 @@ canvas{display:block}
 </head><body>
 <div id="ver"></div>
 <div id="load">🦙 알파카 모험 불러오는 중…</div>
-<div id="hud" class="hide"><span class="pill">🪙 <b id="coin">0</b></span><span class="pill">🐚 <b id="shell">0</b></span><span class="pill" id="hearts"></span><span class="pill hide" id="keyP" title="스핑크스 문 열쇠">🗝️ 열쇠</span><span class="pill" id="mapB" title="모험 지도">🗺️</span><span class="pill" id="help" title="도움말: 튜토리얼 다시 보기">❓</span></div>
+<div id="hud" class="hide"><span class="pill hide" id="lobB" title="퀴즈 게임 로비로 돌아가기">🏠 로비</span><span class="pill">🪙 <b id="coin">0</b></span><span class="pill">🐚 <b id="shell">0</b></span><span class="pill" id="hearts"></span><span class="pill hide" id="keyP" title="스핑크스 문 열쇠">🗝️ 열쇠</span><span class="pill" id="mapB" title="모험 지도">🗺️</span><span class="pill" id="help" title="도움말: 튜토리얼 다시 보기">❓</span></div>
 <div id="mapV" class="hide"><div class="mvIn"><div class="mvH"><span>🗺️ 모험 지도<span class="mvHint">옆으로 밀어 보기 ↔</span></span><button id="mapX">✕</button></div><div id="mapL"></div></div></div>
 <div id="navE" class="hide">➤</div>
 <div id="tut" class="hide"><div class="tn" id="tutN"></div><div id="tutT"></div><div class="tb"><button id="tutSkip">건너뛰기</button><button id="tutNext">다음</button></div></div>
@@ -130,7 +131,7 @@ canvas{display:block}
 <div id="cave" class="hide"><div class="meta" id="cvMeta"></div><div class="q" id="cvQ"></div><div class="tm"><i id="cvT"></i></div></div>
 <div id="msg"></div>
 <div id="tip" class="hide">PC: 방향키 이동 · Space 점프 · Q 기술1 · W 기술2 · 1·2·3 교체</div>
-<div id="mPick" class="modal hide"><div class="box"><h2>🦙 알파카 모험</h2><p>함께 떠날 대표 캐릭터 <b>3마리</b>를 골라요. 모험 중에 1·2·3으로 언제든 바꿀 수 있어요.</p><p style="font-size:13px;color:#666">힘 → 단단 → 재주 → 날쌤 → 힘: 화살표 쪽에게 2배로 세요. 해변의 집게는 <b>단단</b>이라 <b>힘</b> 캐릭터가 세요.</p><div class="grid" id="pickG"></div><button class="main" id="pickGo" disabled>모험 시작 (0/3)</button></div></div>
+<div id="mPick" class="modal hide"><div class="box"><h2>🦙 알파카 모험</h2><p><span id="pickHi"></span>함께 떠날 대표 캐릭터 <b>3마리</b>를 골라요. 모험 중에 1·2·3으로 언제든 바꿀 수 있어요.</p><p style="font-size:13px;color:#666">힘 → 단단 → 재주 → 날쌤 → 힘: 화살표 쪽에게 2배로 세요. 해변의 집게는 <b>단단</b>이라 <b>힘</b> 캐릭터가 세요.</p><div class="grid" id="pickG"></div><button class="main" id="pickGo" disabled>모험 시작 (0/3)</button></div></div>
 <div id="mTalk" class="modal hide"><div class="box"><h2 id="tkH"></h2><div id="tkB"></div><div id="tkBtns"></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -147,5 +148,5 @@ canvas{display:block}
 <script src="wear.js?v=2"></script>
 <script src="rpg-gear.js?v=2"></script>
 <script src="gear-pendant.js?v=1"></script>
-<script src="rpg.js?v=12-28-38"></script>
+<script src="rpg.js?v=12-28-39"></script>
 </body></html>

@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '12-28-38'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '12-28-39'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -175,6 +175,11 @@ const pkI = k => (PALL[k] || [])[4] || '📦';
 function travel(to) { if (!REGIONS[to]) return; regSwap(to); save(); $('load').classList.remove('hide'); $('load').textContent = REGIONS[to].name + '(으)로 가는 중…'; setTimeout(() => (window.__reload || (() => location.reload()))(), 300); }
 const bagN = () => Object.values(S.bag).reduce((a, b) => a + b, 0);
 const save = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} };
+// ---------- 퀴즈 게임 로비에서 왔을 때(12-28 jeong: 로비 연동). 퀴즈 기록은 읽기만 하고 고치지 않아요 ----------
+const QH = (() => { try { return window.parent !== window && window.parent.__oxRpgHost ? window.parent.__oxRpgHost : null; } catch (e) { return null; } })(); // 로비 화면 안에 떠 있을 때만
+const QI = (() => { try { if (QH) return QH.info(); const P = (JSON.parse(localStorage.getItem('alpacaOX.v1')) || {}).profile; if (!P) return { name: '', own: [] }; return { name: String(P.name || '').trim(), sp: P.sp || 'alpaca', rep: P.rep && P.rep.sp ? P.rep.sp : P.sp || 'alpaca', own: Array.isArray(P.ownSp) ? P.ownSp : ['alpaca'], hat: P.hat, gl: P.gl, ti: P.ti }; } catch (e) { return { name: '', own: [] }; } })();
+const qiName = () => String(QI.name || '').slice(0, 14);
+function toLobby() { save(); try { if (QH) { QH.back(); return; } } catch (e) {} location.href = '../'; }
 function addCoin(n, grind) {
   if (grind) { if (S.day !== today()) { S.day = today(); S.dayCoins = 0; } const left = Math.max(0, N.dayCap - S.dayCoins); n = Math.min(n, left); S.dayCoins += n; if (!n) { toast('오늘 노가다 코인을 다 모았어요(하루 ' + N.dayCap + '개)'); return 0; } }
   S.coins += n; save(); hud(); return n;
@@ -315,6 +320,12 @@ function popNum(x, y, z, n, kind) {
   if (big) { c.font = '900 30px system-ui, sans-serif'; c.lineWidth = 7; c.strokeText('×2', 210, 30); c.fillStyle = '#fff'; c.fillText('×2', 210, 30); }
   const sp = new W3.Sprite(new W3.SpriteMaterial({ map: new W3.CanvasTexture(cv), depthTest: false, transparent: true })); sp.renderOrder = 999;
   const k = big ? 0.78 : 0.56; sp.scale.set(k * 2, k, 1); sp.position.set(x, y, z); scene.add(sp); pops.push({ sp, t: 0, k, y, num: 1, ax: x + (Math.random() - 0.5) * 0.5 + (kind === 'me' ? 0.35 : 0), az: z });
+}
+function nameTag(t) { // 내 닉네임(퀴즈 게임과 같은 이름): 체력·마나 막대 밑에
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 48; const c = cv.getContext('2d'); if (!c || !c.fillText) return new W3.Object3D();
+  c.font = '700 28px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = Math.min(250, c.measureText(t).width + 26);
+  c.fillStyle = 'rgba(30,24,48,.62)'; c.beginPath(); if (c.roundRect) c.roundRect(128 - w / 2, 4, w, 40, 20); else c.rect(128 - w / 2, 4, w, 40); c.fill(); c.fillStyle = '#ffffff'; c.fillText(t, 128, 25);
+  const sp = new W3.Sprite(new W3.SpriteMaterial({ map: new W3.CanvasTexture(cv), depthTest: false, transparent: true })); sp.renderOrder = 997; sp.scale.set(1.3, 0.244, 1); return sp;
 }
 function popWord(x, y, z, t) { // 기술 이름을 머리 위에 잠깐(본게임의 말풍선처럼)
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const c = cv.getContext('2d'); if (!c || !c.strokeText || !scene) return;
@@ -1093,9 +1104,25 @@ function wearGear(grp, k) {
     else continue;
     o.scale.setScalar(s); v.set(at[0], at[1], at[2]); ms.pose.localToWorld(v); par.worldToLocal(v); o.position.copy(v); par.add(o); }
 }
+// 퀴즈 게임에서 쓴 모자·안경·나비넥타이를 모험에서도(로비에서 왔을 때). 모험 소품을 같은 자리에 쓰면 모험 소품이 먼저예요
+const QW = {};
+function qzParse(P) { // 로비 창이 보낸 소품: 모양은 그대로 읽고, 무늬 그림은 이 화면 캔버스에 다시 그려 바로 보이게
+  if (!P || !P.j) return null; const o = new W3.ObjectLoader().parse(P.j), T = {}; for (const t of P.j.textures || []) T[t.uuid] = t.image;
+  o.traverse(m => { if (!m.isMesh) return; for (const M of [].concat(m.material)) { const tx = M && M.map, D = tx && P.px && P.px[T[tx.uuid]]; if (!D) continue;
+    const cv = document.createElement('canvas'); cv.width = D.w; cv.height = D.h; const g = cv.getContext('2d'); if (!g || !g.createImageData) continue; const id = g.createImageData(D.w, D.h); id.data.set(D.d); g.putImageData(id, 0, 0); tx.image = cv; tx.needsUpdate = true; } });
+  return o;
+}
+function qzObj(key, mk) { if (!(key in QW)) { let P = null; try { P = mk(); } catch (e) {} try { QW[key] = P ? qzParse(P) : null; } catch (e) { QW[key] = null; } } return QW[key] ? QW[key].clone() : null; }
+function wearQuiz(grp, k) {
+  if (!QH || !grp || !FIT[k]) return; const ms = grp.userData.ms; if (!ms) return; ms.G = ms.G || GEAR_G(k); if (!ms.G) return;
+  const W0 = S.wear || {}, head = (ms.bones && ms.bones[1]) || ms.pose; grp.updateMatrixWorld(true); const on = v => v && v !== 'none';
+  try { if (on(QI.hat) && !W0.head) { const h = qzObj('h:' + QI.hat, () => QH.hat(QI.hat)); if (h) hatPlace(ms, h); } } catch (e) {}
+  try { if (on(QI.gl) && !W0.face) { const GF = glassesFit(ms, k), m = GF && qzObj('g:' + QI.gl + ':' + k, () => QH.gl(QI.gl, GF)); if (m) { if (head !== ms.pose) { m.position.copy(head.position).negate(); head.add(m); } else ms.pose.add(m); } } } catch (e) {}
+  try { if (on(QI.ti) && !W0.neck) { const T = tieFit(ms, k), m = T && qzObj('t:' + QI.ti + ':' + k, () => QH.ti(QI.ti, T.bend)); if (m) { m.position.set(0, T.y, T.z); m.scale.setScalar(T.s); ms.pose.add(m); } } } catch (e) {}
+}
 function buildMe() {
   if (me.grp) { me.grp.parent && me.grp.parent.remove(me.grp); }
-  me.grp = makeChar(curK()); wearGear(me.grp, curK()); me.grp.position.set(me.x, 0, me.z); me.grp.rotation.y = me.ry; scene.add(me.grp);
+  me.grp = makeChar(curK()); wearGear(me.grp, curK()); wearQuiz(me.grp, curK()); me.grp.position.set(me.x, 0, me.z); me.grp.rotation.y = me.ry; scene.add(me.grp);
 }
 function heal() { me.hp = S.party.map(() => HPM); me.mp = S.party.map(() => MPM); }
 function swapTo(i, auto) {
@@ -1138,7 +1165,7 @@ function allDown() {
   S.down = 1; save(); const pots = potN(), btns = [];
   if (S.coins >= REV_COIN) btns.push(['🪙 ' + REV_COIN + '코인으로 부활', () => { S.coins -= REV_COIN; save(); revive('코인으로'); }, 'go']);
   if (pots > 0) btns.push(['🧪 리셋물약으로 부활', () => { if (potUse()) revive('리셋물약으로'); else allDown(); }, 'go']);
-  if (!btns.length) btns.push(['퀴즈게임에서 물약 받기', () => { location.href = '../'; }, 'go']);
+  if (!btns.length) btns.push(['퀴즈게임에서 물약 받기', toLobby, 'go']);
   modal('😵 모두 쓰러졌어요', `<p>코인 ${REV_COIN}개나 리셋물약 1개로 그 자리에서 다시 일어날 수 있어요.</p><p><img src="art/potion.png" alt="리셋물약" style="width:72px;height:72px"></p><p>지금 🪙 ${S.coins.toLocaleString()}개 · 리셋물약 ${pots}개</p>${btns[0][0].startsWith('퀴즈') ? '<p>둘 다 없어요. 퀴즈게임에서 1·2·3등을 하면 리셋물약을 받아요. 진행은 저장돼 있어서 받아 오면 이어서 해요.</p>' : ''}`, btns);
   const B = $('tkBtns'); if (B) B.dataset.lock = '1';
 }
@@ -1170,7 +1197,7 @@ function setupTouch() {
   J.addEventListener('pointermove', e => { if (e.pointerId === joy.id) mv(e); });
   const up = e => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.z = 0; K.style.left = '40px'; K.style.top = '40px'; };
   J.addEventListener('pointerup', up); J.addEventListener('pointercancel', up);
-  $('tutNext').addEventListener('click', () => tutEv('next')); $('tutSkip').addEventListener('click', tutEnd); $('mapB').addEventListener('click', mapOpen); mapDrag(); $('mapX').addEventListener('click', mapClose); $('mapL').addEventListener('click', e => { const b = e.target.closest && e.target.closest('button[data-r]'); if (b) mapPick(b.dataset.r, b.dataset.a); }); $('help').addEventListener('click', () => { if (mode === 'field' && !paused) tutStart(); });
+  $('tutNext').addEventListener('click', () => tutEv('next')); $('tutSkip').addEventListener('click', tutEnd); $('mapB').addEventListener('click', mapOpen); if (QH) { $('lobB').classList.remove('hide'); $('lobB').addEventListener('click', toLobby); } mapDrag(); $('mapX').addEventListener('click', mapClose); $('mapL').addEventListener('click', e => { const b = e.target.closest && e.target.closest('button[data-r]'); if (b) mapPick(b.dataset.r, b.dataset.a); }); $('help').addEventListener('click', () => { if (mode === 'field' && !paused) tutStart(); });
   $('qFold').addEventListener('click', e => { e.stopPropagation(); const q = $('quest'); q.classList.toggle('fold'); $('qFold').textContent = q.classList.contains('fold') ? '▾' : '▴'; });
   $('quest').addEventListener('click', e => { const r = e.target.closest && e.target.closest('.qrow'); if (r) questDetail(r.dataset.k); else if ($('quest').classList.contains('fold')) $('qFold').click(); else questDetail('main'); });
   $('bA').addEventListener('pointerdown', e => { e.preventDefault(); act('A'); });
@@ -1941,6 +1968,7 @@ function step(dt) {
   popStep(dt); miniDraw(dt); fadeStep(dt); navStep(dt);
   if (tut.on && TUT[tut.i].ev === 'move' && Math.hypot(me.x - tut.x, me.z - tut.z) > 2.5) tutEv('move');
   if (!me.bar && scene) { me.bar = hpBar(1.0); scene.add(me.bar); me.mbar = hpBar(1.0); me.mbar.scale.y *= 0.7; scene.add(me.mbar); }
+  if (me.bar && !me.nm && scene && qiName()) { me.nm = nameTag(qiName()); scene.add(me.nm); } if (me.nm) { me.nm.visible = !!(me.bar && me.bar.visible); if (me.bar) me.nm.position.set(me.bar.position.x, 0.1, me.bar.position.z + 0.34); }
   if (me.bar && me.grp) { me.bar.visible = me.grp.visible && !!curK(); me.bar.position.set(me.grp.position.x, 0.1, me.grp.position.z + 0.8 * (mode === 'cave' ? (cave.big || 1) : 1)); me.bar.userData.set((me.hp[me.act] || 0) / HPM, '#fa5252'); if (me.mbar) { me.mbar.visible = me.bar.visible; me.mbar.position.copy(me.bar.position); me.mbar.position.z += 0.17; me.mbar.userData.set(curMp() / MPM, '#339af0'); } }
   if (me.mp) for (let i = 0; i < me.mp.length; i++) me.mp[i] = Math.min(MPM, (me.mp[i] || 0) + MP.regen * dt); if (potCd > 0) { potCd -= dt; if (potCd <= 0) potHud(); } dropsStep(dt); hudMp();
   me.aCd = Math.max(0, me.aCd - dt); me.bCd = Math.max(0, me.bCd - dt); me.jCd = Math.max(0, (me.jCd || 0) - dt); me.under = Math.max(0, (me.under || 0) - dt); me.shell = Math.max(0, (me.shell || 0) - dt);
@@ -2090,12 +2118,13 @@ function party() {
 
 // ---------- 시작: 3마리 고르기 ----------
 function pickScreen() {
-  const G = $('pickG'), sel = S.party.slice(0, 3).filter(k => SP[k]); G.innerHTML = '';
+  const G = $('pickG'), sel = S.party.slice(0, 3).filter(k => SP[k]); G.innerHTML = ''; const rep = QI.rep; if (!sel.length && rep && SP[rep] && rep !== 'sphinx' && (rep !== 'penguin' || S.giftPen)) sel.push(rep); // 처음엔 퀴즈 게임 대표 캐릭터를 먼저 골라 둬요
+  const mine = k => k === rep ? '<i class="mine rep">⭐ 대표</i>' : (QI.own || []).includes(k) ? '<i class="mine">내 캐릭터</i>' : ''; { const h = $('pickHi'); if (h) h.textContent = qiName() ? qiName() + '님, ' : ''; }
   const go = $('pickGo'), upd = () => { go.disabled = sel.length !== 3; go.textContent = `모험 시작 (${sel.length}/3)`; };
   for (const k in SP) {
     if (k === 'sphinx' && !S.gift) continue;
     if (k === 'penguin' && !S.giftPen && !sel.includes(k)) { const b = document.createElement('div'); b.className = 'sp lock'; b.innerHTML = `${SP[k][1]}<small>${SP[k][0]}</small><em>🔒 광화문 선물</em>`; b.onclick = () => toast('펭귄은 마지막 광화문을 처음 깨면 받아요', 1.6); G.appendChild(b); continue; } // 펭귄은 마지막 스테이지 선물(12-28 jeong)
-    const b = document.createElement('div'); b.className = 'sp' + (sel.includes(k) ? ' sel' : ''); b.innerHTML = `${SP[k][1]}<small>${SP[k][0]}</small><em>${SP[k][2]}</em>`;
+    const b = document.createElement('div'); b.className = 'sp' + (sel.includes(k) ? ' sel' : ''); b.innerHTML = `${mine(k)}${SP[k][1]}<small>${SP[k][0]}</small><em>${SP[k][2]}</em>`;
     b.onclick = () => { const i = sel.indexOf(k); if (i >= 0) sel.splice(i, 1); else if (sel.length < 3) sel.push(k); b.classList.toggle('sel', sel.includes(k)); upd(); };
     G.appendChild(b);
   }
@@ -2157,6 +2186,6 @@ async function boot() {
   if (S.tut == null && S.party.length === 3) { S.tut = 1; save(); } // 이미 하던 사람은 튜토리얼 없이 그대로
   if (S.party.length === 3 && S.party.every(k => SP[k])) await start(); else pickScreen();
 }
-window.__rpg = { gateTry, doorOK, keySpawn, get key() { return world.key; }, shopTalk, drinkPot, buyPot, dropAt, POT, MP, get drops() { return world.drops || []; }, holeOpen, holeEnter, HOLE, mapOpen, mapClose, mapPick, regDone, get hole() { return world.hole; }, skillA, skillB, FXS, HFX, hitC, hitFx, get hitStop() { return hitStop; }, fitMeasure, wearGear, wearOn, buildMe, FIT, giftScene, giftSwap, caveWin, SAFE, REG, REGIONS, travel, regSwap, MON, BOSS, PK, nameTag, monShape, groundArt, allDown, revive, questHud, tutStart, tutEnd, ART, PICK, shopTalk, boardTalk, sellAll, get S() { return S; }, me, world, cave, step, act, talk, swapTo, get mode() { return mode; }, get paused() { return paused; }, set paused(v) { paused = v; }, N, QUESTS, chiefTalk, caveEnter, closeModal, keys, joy, CHIEF, GATE, BOARD, SHOP };
+window.__rpg = { QI, get QH() { return QH; }, toLobby, wearQuiz, gateTry, doorOK, keySpawn, get key() { return world.key; }, shopTalk, drinkPot, buyPot, dropAt, POT, MP, get drops() { return world.drops || []; }, holeOpen, holeEnter, HOLE, mapOpen, mapClose, mapPick, regDone, get hole() { return world.hole; }, skillA, skillB, FXS, HFX, hitC, hitFx, get hitStop() { return hitStop; }, fitMeasure, wearGear, wearOn, buildMe, FIT, giftScene, giftSwap, caveWin, SAFE, REG, REGIONS, travel, regSwap, MON, BOSS, PK, nameTag, monShape, groundArt, allDown, revive, questHud, tutStart, tutEnd, ART, PICK, shopTalk, boardTalk, sellAll, get S() { return S; }, me, world, cave, step, act, talk, swapTo, get mode() { return mode; }, get paused() { return paused; }, set paused(v) { paused = v; }, N, QUESTS, chiefTalk, caveEnter, closeModal, keys, joy, CHIEF, GATE, BOARD, SHOP };
 boot().catch(e => { const L = $('load'); L.classList.remove('hide'); L.textContent = '불러오다 멈췄어요: ' + (e && e.message || e); });
 })();
