@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '12-28-31'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '12-28-32'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -1176,6 +1176,113 @@ function act(k) {
   if (k === 'A') return skillA();
   if (k === 'B') return skillB();
 }
+// ---------- 스킬 동작·효과(퀴즈 게임 game.js에서 그대로 옮김, 12-28) ----------
+const SP_B = { penguin: 'bird', fox: 'cat', wolf: 'bichon', rabbit: 'alpaca', kangaroo: 'cat', camel: 'alpaca', snake: 'lizard', turtle: 'cat', squirrel: 'cat', sphinx: 'cat' }, bsp = k => SP_B[k] || k || 'alpaca';
+const OWN_B = new Set(['turtle', 'squirrel', 'kangaroo', 'snake', 'rabbit']);
+const B_DUR = { alpaca: 0.4, cat: 0.8, bichon: 0.6, bird: 0.7, lizard: 0.65, mole: 0.4, fox: 0.8, wolf: 1.0, penguin: 0.5, turtle: 0.4, squirrel: 1.2, kangaroo: 0.6, snake: 0.55, rabbit: 0.45 };
+const bEnv = u => u < 0.2 ? Math.sin(u / 0.2 * Math.PI / 2) : u > 0.8 ? Math.sin((1 - u) / 0.2 * Math.PI / 2) : 1; // 기술 B 동작: 들어가고 나오는 모양
+const bThrust = u => u < 0.1 || u > 0.9 ? 0 : Math.max(0, Math.sin((u - 0.1) / 0.8 * 2 * Math.PI * 2 - Math.PI / 2) * 0.5 + 0.5); // 두 번 내밀기
+const RB = { head: 1, FL: 2, FR: 3, BL: 4, BR: 5, tail: 6, WL: 7, WR: 8 };
+function animRig(e, ms, dt, now, dancing) { // 퀴즈 게임 animRig 그대로(12-28 jeong: 스킬 동작을 퀴즈 게임과 똑같이)
+  const sp = bsp(ms.sp), b = ms.bones, T = {}; // T[bone] = [rx, ry, rz]
+  const set = (k, x = 0, y = 0, z = 0) => { T[k] = [x, y, z]; };
+  const add = (k, x = 0, y = 0, z = 0) => { const t = T[k] || [0, 0, 0]; T[k] = [t[0] + x, t[1] + y, t[2] + z]; };
+  const t = now / 1000 + e.id * 0.37;
+  if (e.frozen) return; // 얼음: 그 자세 그대로
+  // 걷기: 대각선 다리끼리 같이(앞왼+뒷오른), 새·두더지는 두 발 번갈아
+  const w = ms.gait ? 0 : ms.walk || 0, walking = w > 0, sw = walking ? Math.sin(w) : 0;
+  const quad = sp === 'alpaca' || sp === 'cat' || sp === 'bichon' || sp === 'lizard';
+  if (quad) { const g = sp === 'lizard' ? 0.5 : sp === 'bichon' ? 0.42 : 0.6; add('FL', sw * g); add('BR', sw * g); add('FR', -sw * g); add('BL', -sw * g); if (sp === 'lizard' && walking) { add('FL', 0, 0, 0.2 * Math.abs(sw)); add('FR', 0, 0, -0.2 * Math.abs(sw)); } }
+  else { add('BL', -Math.max(0, sw) * 0.7); add('BR', -Math.max(0, -sw) * 0.7); } // 두 발: 들어 올리며 번갈아
+  if (sp === 'mole' && walking) { add('FL', -sw * 0.5); add('FR', sw * 0.5); }
+  if (sp === 'bird' && walking) { add('WL', 0, 0, 0.15 + Math.abs(sw) * 0.2); add('WR', 0, 0, -0.15 - Math.abs(sw) * 0.2); }
+  // 숨쉬기·꼬리
+  add('head', Math.sin(t * 2.1) * 0.03);
+  add('tail', 0, Math.sin(t * (walking ? 9 : 2.5)) * (walking ? 0.35 : 0.18));
+  // 기술 A (kickT 0.35초)
+  if (e.kickT > 0) { const u = 1 - e.kickT / 0.35, a = Math.sin(u * Math.PI);
+    if (sp === 'alpaca') { set('BL', 1.4 * a); set('BR', 1.4 * a); add('head', -0.2 * a); add('tail', -0.6 * a); } // 뒷발차기: 두 뒷발을 뒤로 뻗기
+    else if (sp === 'cat') { const L = u < 0.5, k = Math.sin((u % 0.5) * 2 * Math.PI); set(L ? 'FL' : 'FR', -1.7 * k, 0, (L ? 0.25 : -0.25) * k); add('head', 0.15 * a); } // 냥냥펀치: 앞발 번갈아 두 번
+    else if (sp === 'bichon') { set('BL', 0.2 * a, 0, 1.2 * a); add('tail', 0, 0, 0); } // 오줌싸기: 한쪽 뒷발 들기
+    else if (sp === 'bird') { const f = a * (0.9 + 0.5 * Math.sin(u * 28)); set('WL', 0, 0, 1.5 * f); set('WR', 0, 0, -1.5 * f); } // 날개치기: 양 날개 활짝 펄럭
+    else if (sp === 'lizard') { set('FL', -1.0 * a, 0, 0.5 * a); set('FR', -1.0 * a, 0, -0.5 * a); set('BL', 0.6 * a); set('BR', 0.6 * a); add('tail', -0.5 * a, Math.sin(u * 20) * 0.5 * a); } // 올라타기: 뛰어오르며 네 발 뻗기
+    else if (sp === 'mole') { const k = Math.sin(u * 26); set('FL', -0.9 + 0.8 * k, 0, 0.2); set('FR', -0.9 - 0.8 * k, 0, -0.2); add('head', 0.3 * a); } // 땅파기: 앞발로 번갈아 파기
+  }
+  if (e.kickT > 0 && (ms.sp === 'wolf' || ms.sp === 'penguin')) { const u = 1 - e.kickT / 0.35, a = Math.sin(u * Math.PI); set('FL', 0); set('FR', 0); add('head', ms.sp === 'wolf' ? 0.5 * a : 0.6 * a); }
+  if (e.kickT > 0 && ms.sp === 'fox') { const u = 1 - e.kickT / 0.5; add('tail', 0, 1.2 * Math.sin(u * Math.PI), 0); }
+  // 기술 B (spitT, 길이는 B_DUR)
+  if (e.spitT > 0 && ms.sp === 'fox') { const u = 1 - e.spitT / (e.spitD || 0.8); add('tail', 0.3, Math.sin(u * 40) * 0.9, 0); }
+  if (e.spitT > 0 && ms.sp === 'wolf') { const u = 1 - e.spitT / (e.spitD || 1), env = bEnv(u); add('head', -1.0 * env); }
+  if (e.spitT > 0 && ms.sp === 'penguin') { const u = 1 - e.spitT / (e.spitD || 0.5); set('WL', 0, 0, 0.8 + Math.sin(u * 25) * 0.4); set('WR', 0, 0, -0.8 - Math.sin(u * 25) * 0.4); }
+  let arch = 0;
+  if (e.spitT > 0) { const u = Math.min(1, 1 - e.spitT / (e.spitD || 0.4)), back = u < 0.45, a = back ? u / 0.45 : Math.sin((u - 0.45) / 0.55 * Math.PI), env = bEnv(u);
+    if (sp === 'alpaca') add('head', back ? -0.45 * a : 0.55 * a); // 침: 고개 젖혔다가 퉤
+    else if (sp === 'cat') { set('tail', 1.45 * env, Math.sin(now / 45) * 0.12 * env); set('FL', 0.22 * env); set('FR', 0.22 * env); set('BL', -0.25 * env); set('BR', -0.25 * env); add('head', 0.22 * env, 0, Math.sin(now / 30) * 0.05 * env); arch = 0.2 * env; } // 하악질: 꼬리를 하늘로, 등을 둥글게
+    else if (sp === 'bichon') { const p = (u * 2) % 1; add('head', p < 0.35 ? -0.4 * (p / 0.35) : -0.4 + 0.65 * Math.sin((p - 0.35) / 0.65 * Math.PI)); set('FL', -0.25 * env); set('FR', -0.25 * env); add('tail', 0, Math.sin(u * 40) * 0.6); } // 짖기: 고개를 들었다가 멍 두 번
+    else if (sp === 'bird') { add('head', 0.55 * bThrust(u)); set('WL', 0, 0, 0.3 * env); set('WR', 0, 0, -0.3 * env); add('tail', -0.4 * env); } // 부리쪼기: 고개를 내밀며 콕콕
+    else if (sp === 'lizard') { const w = u < 0.3 ? u / 0.3 : u < 0.65 ? 1 : (1 - u) / 0.35, sw = u < 0.3 ? 0 : u < 0.65 ? (u - 0.3) / 0.35 : 1; add('head', (0.25 - 0.6 * sw) * w); set('FL', -0.3 * w, 0, 0.2 * w); set('FR', -0.3 * w, 0, -0.2 * w); } // 낼름: 고개를 숙였다가 위로 핥기
+    else if (sp === 'mole') { set('FL', -1.8 * a, 0, 0.4 * a); set('FR', -1.8 * a, 0, -0.4 * a); } // 나오기: 두 팔 번쩍
+  }
+  // 새 캐릭터 기술 동작 (기본 몸 동작 위에 덮어써요)
+  if (e.kickT > 0 && (ms.sp === 'turtle' || ms.sp === 'squirrel' || ms.sp === 'rabbit' || ms.sp === 'kangaroo')) { const D = ms.sp === 'turtle' || ms.sp === 'rabbit' ? 0.35 : 0.45, u = Math.min(1, 1 - e.kickT / D), a = Math.sin(u * Math.PI);
+    if (ms.sp === 'turtle') { set('FL', 0); set('FR', 0); add('head', 0.45 * a); } // 머리 박치기
+    else if (ms.sp === 'squirrel') { set('FL', -0.9 * a); set('FR', -0.9 * a); set('BL', 0.7 * a); set('BR', 0.7 * a); add('head', 0.55 * a); } // 뛰어서 박치기
+    else if (ms.sp === 'rabbit') { set('FL', -1.6 * a); set('FR', -1.6 * a); set('BL', 0); set('BR', 0); add('head', -0.15 * a); } // 앞발차기
+    else { set('BL', -1.5 * a); set('BR', -1.5 * a); add('tail', 0.7 * a); add('head', -0.2 * a); } // 꼬리로 받치고 두 발 차기
+  }
+  if (e.spitT > 0 && OWN_B.has(ms.sp)) { const u = Math.min(1, 1 - e.spitT / (e.spitD || 0.6)), env = bEnv(u); arch = 0;
+    for (const k of ['FL', 'FR', 'BL', 'BR', 'tail']) if (T[k]) T[k] = [0, 0, 0];
+    if (ms.sp === 'kangaroo') { const L = u < 0.5, k = Math.sin((u % 0.5) * 2 * Math.PI); set(L ? 'FL' : 'FR', -1.8 * k, 0, (L ? 0.2 : -0.2) * k); add('head', 0.15 * env); } // 더블펀치
+    else if (ms.sp === 'squirrel') { const k = Math.sin(u * 30), h = Math.sin(u * 15); set('FL', -1.5 + k * 0.5, 0, 0.4); set('FR', -1.5 - k * 0.5, 0, -0.4); add('head', 0, 0, h * 0.35 * env); add('tail', 0, h * 0.8 * env); } // 귀여운 춤
+    else if (ms.sp === 'snake') { add('head', 0.6 * bThrust(u)); } // 물기
+    else if (ms.sp === 'rabbit') { add('head', u < 0.4 ? -0.4 * (u / 0.4) : 0.6 * Math.sin((u - 0.4) / 0.6 * Math.PI)); } // 박치기
+  }
+  if (ms.sp === 'turtle') { const tgt = e.shell > 0 && e.alive ? 0 : 1; ms.shellK = (ms.shellK == null ? 1 : ms.shellK) + (tgt - (ms.shellK == null ? 1 : ms.shellK)) * Math.min(1, dt * 14);
+    for (const k of ['head', 'FL', 'FR', 'BL', 'BR', 'tail']) { const bn = b[RB[k]]; if (bn) bn.scale.setScalar(Math.max(0.001, ms.shellK)); } } // 등껍질 숨기: 머리·다리·꼬리를 쏙
+  if (e.ride >= 0 && e.mount) { set('FL', -0.3, 0, 0.35); set('FR', -0.3, 0, -0.35); set('BL', 0.3); set('BR', 0.3); } // 태운 등에 꼭 붙어 앉기
+  if (ms.arch) { ms.arch.value += (arch - ms.arch.value) * Math.min(1, dt * 18); const hb = b[1]; if (hb) hb.position.y = hb.userData.y0 + ms.arch.value * 0.98; } // 등이 올라간 만큼 머리도 같이
+  // 올라탄 도마뱀은 다리로 꼭 붙잡기
+  if (e.ride >= 0 && sp === 'lizard') { set('FL', 0, 0, 0.7); set('FR', 0, 0, -0.7); set('BL', 0, 0, 0.6); set('BR', 0, 0, -0.6); }
+  // 춤: 캐릭터마다 다르게
+  if (dancing) { const k = Math.sin(t * 9), h = Math.sin(t * 4.5);
+    if (sp === 'alpaca') { set('FL', -1.3 + k * 0.45); set('FR', -1.3 - k * 0.45); add('head', h * 0.15); add('tail', 0, k * 0.6); }
+    else if (sp === 'cat') { set('FL', -1.6 + k * 0.4, 0, 0.3); set('FR', -1.6 - k * 0.4, 0, -0.3); add('tail', 0, 0, h * 0.5); add('head', 0, 0, h * 0.15); } // 냥냥 손 흔들기
+    else if (sp === 'bichon') { set('FL', -1.4 + Math.abs(k) * 0.4); set('FR', -1.4 + Math.abs(k) * 0.4); add('tail', 0, Math.sin(t * 30) * 0.7); add('head', 0, 0, h * 0.2); } // 앞발 모아 조르기, 꼬리 살랑
+    else if (sp === 'bird') { set('WL', 0, 0, 1.1 + k * 0.6); set('WR', 0, 0, -1.1 - k * 0.6); set('BL', -Math.max(0, k) * 0.6); set('BR', -Math.max(0, -k) * 0.6); add('head', 0, 0, h * 0.2); }
+    else if (sp === 'lizard') { set('FL', -1.2 + k * 0.5, 0, 0.4); set('FR', -1.2 - k * 0.5, 0, -0.4); add('tail', 0, h * 0.9); add('head', k * 0.1); }
+    else if (sp === 'mole') { const c = Math.abs(Math.sin(t * 6)); set('FL', -1.3, -0.6 * c, 0.2); set('FR', -1.3, 0.6 * c, -0.2); add('head', 0, 0, h * 0.2); } // 박수
+    if (sp === 'bird' || sp === 'mole') { ms.pose.rotation.x = 0; ms.pose.rotation.z = h * 0.25; ms.pose.position.set(h * 0.05, Math.abs(k) * 0.1, 0); } // 둥근 캐릭터는 서지 않고 좌우로 흔들기
+  }
+  if (e.stun > 0 && e.alive) { add('head', 0, 0, Math.sin(now / 55) * 0.3); }
+  const sm = Math.min(1, dt * 18);
+  for (const k in RB) { const bn = b[RB[k]]; if (!bn) continue; const v = T[k] || [0, 0, 0]; const br = bn.userData.r; if (br) { br.x += (v[0] - br.x) * sm; br.y += (v[1] - br.y) * sm; br.z += (v[2] - br.z) * sm; bn.rotation.set(br.x, br.y, br.z); continue; } bn.rotation.x += (v[0] - bn.rotation.x) * sm; bn.rotation.y += (v[1] - bn.rotation.y) * sm; bn.rotation.z += (v[2] - bn.rotation.z) * sm; }
+}
+// 기술 효과(퀴즈 게임과 같은 모양): 침(날아가는 물방울), 짖기 음파, 하악질 둘레 파동, 도마뱀 혀
+const FXG = { spit: new W3.SphereGeometry(0.07, 8, 6), wave: new W3.TorusGeometry(0.32, 0.035, 6, 20, Math.PI * 0.8).rotateZ(Math.PI * 0.1), hiss: new W3.RingGeometry(0.82, 1, 40).rotateX(-Math.PI / 2), tongue: new W3.CylinderGeometry(0.03, 0.05, 1, 8).translate(0, 0.5, 0) };
+const FXM = { spit: new W3.MeshLambertMaterial({ color: '#e6fbff', emissive: '#4aa8c8' }), tongue: new W3.MeshLambertMaterial({ color: '#ff6f91', emissive: '#5a1020' }) }, FXS = [], FX_UP = new W3.Vector3(0, 1, 0), FXV = [new W3.Vector3(), new W3.Vector3(), new W3.Vector3()];
+function fxAdd(kind, o) { const m = new W3.Mesh(FXG[kind], FXM[kind] || new W3.MeshBasicMaterial({ color: kind === 'wave' ? '#fff1a8' : '#ff9ab8', transparent: true, depthWrite: false, side: W3.DoubleSide })); m.visible = false; scene.add(m); FXS.push(Object.assign({ kind, m, t: 0, d: 0.4 }, o)); }
+const mouthY = k => ((k === 'sphinx' && window.OXSphinx ? OXSphinx.GEO : GEO3[k]) || {}).mouth || 0.7;
+function skillFxB(k, target) { // 퀴즈 게임 skillBFx와 같은 갈래: 여우·늑대·펭귄·거북이·다람쥐·캥거루·뱀·토끼는 몸 동작만
+  const sp = bsp(k), [fx, fz] = fwd(); me.spitT = me.spitD = B_DUR[k] || B_DUR[sp] || 0.4;
+  if (k === 'fox' || k === 'wolf' || k === 'penguin' || OWN_B.has(k)) return;
+  const my = mouthY(k), a = new W3.Vector3(me.x + fx * 0.45, my, me.z + fz * 0.45);
+  if (sp === 'alpaca') { me.spitT = 0.4; const b = target ? new W3.Vector3(target.x, target.K.fly ? 1.6 : target.K.boss ? 1.6 : 0.8, target.z) : new W3.Vector3(me.x + fx * 3.4, 0.1, me.z + fz * 3.4); fxAdd('spit', { a, b, t: -0.18, d: 0.22 + a.distanceTo(b) * 0.04 }); }
+  else if (sp === 'cat') fxAdd('hiss', { t: -0.15, d: 0.45 });
+  else if (sp === 'bichon') { for (const t0 of [0.08, 0.08 + me.spitD / 2]) for (const q of [0, 1]) fxAdd('wave', { t: -(t0 + q * 0.08), d: 0.42 }); }
+  else if (sp === 'lizard') fxAdd('tongue', { tg: target || null, d: me.spitD });
+}
+function fxTick(dt) {
+  const [fx, fz] = fwd();
+  for (let i = FXS.length - 1; i >= 0; i--) { const f = FXS[i], m = f.m; f.t += dt;
+    if (f.t >= f.d || mode !== 'field') { scene.remove(m); if (m.material !== FXM[f.kind]) m.material.dispose(); FXS.splice(i, 1); continue; }
+    if (f.t < 0) { m.visible = false; continue; } const u = f.t / f.d; m.visible = true;
+    if (f.kind === 'spit') { m.scale.setScalar(2.2); m.position.set(f.a.x + (f.b.x - f.a.x) * u, f.a.y + (f.b.y - f.a.y) * u + Math.sin(u * Math.PI) * 0.25, f.a.z + (f.b.z - f.a.z) * u); }
+    else if (f.kind === 'wave') { const dist = 0.45 + u * 3.6; m.position.set(me.x + fx * dist, mouthY(curK()), me.z + fz * dist); m.rotation.set(0, Math.atan2(fx, fz), 0); m.scale.setScalar(0.7 + u * 1.3); m.material.opacity = 0.9 * (1 - u); }
+    else if (f.kind === 'hiss') { m.position.set(me.x, 0.06, me.z); m.scale.setScalar((0.5 + u * 1.1) * 2.2); m.material.opacity = 0.85 * (1 - u); }
+    else { const t = f.tg, a = FXV[0].set(me.x + fx * 0.5, mouthY(curK()), me.z + fz * 0.5), tx = t ? t.x - fx * 0.35 : me.x + fx * 1.6, tz = t ? t.z - fz * 0.35 : me.z + fz * 1.6, lo = FXV[1].set(tx, 0.15, tz), hiY = t ? (t.K.boss ? 1.8 : 1.0) : a.y + 0.2;
+      let tip; if (u < 0.3) tip = FXV[2].copy(a).lerp(lo, u / 0.3); else if (u < 0.65) tip = FXV[2].copy(lo).setY(0.15 + (hiY - 0.15) * (u - 0.3) / 0.35); else tip = FXV[2].set(tx, hiY, tz).lerp(a, (u - 0.65) / 0.35);
+      const dv = tip.sub(a), len = Math.max(0.01, dv.length()); m.position.copy(a); m.quaternion.setFromUnitVectors(FX_UP, dv.divideScalar(len)); m.scale.set(1, len, 1); } }
+}
 // ---------- 기술(본게임 그대로)·점프 ----------
 const airborne = () => !!me.jump && (me.jump.y || 0) > 0.25, safe = () => airborne() || me.under > 0 || me.shell > 0 || me.rideT > 0; // 점프 중·땅속·등껍질·올라탄 동안은 꽃게에게 안 맞아요
 const fwd = () => [Math.sin(me.ry), Math.cos(me.ry)];
@@ -1200,7 +1307,7 @@ function skillA() {
   if (K[2] === 'burrow' && me.under > 0) return emerge();
   if (me.aCd > 0 || me.shell > 0 || me.under > 0) return; me.lunge = 0.2;
   if (boulderPush()) { me.aCd = 0.8; return; }
-  const [fx, fz] = fwd(); let n = 0; me.aCd = SK_T.kick;
+  const [fx, fz] = fwd(); let n = 0; me.aCd = SK_T.kick; me.kickT = k === 'fox' ? 0.5 : k === 'squirrel' || k === 'kangaroo' ? 0.45 : 0.35; // 퀴즈 게임 기술 A 동작 길이
   if (K[2] === 'back') { say(K[0]); for (const c of liveC()) if (inDir(c, -fx, -fz, 2.6, 0.9)) n += hitC(c, 1, 3.4, [-fx, -fz]); me.lunge = 0; }
   else if (K[2] === 'front' || K[2] === 'front2') { say(K[0]); for (const c of liveC()) if (inDir(c, fx, fz, 2.3, 0.8)) n += hitC(c, 1, K[2] === 'front2' ? 3.4 : 2.2, [fx, fz]); }
   else if (K[2] === 'wings') { say(K[0]); for (const [sx, sz] of [[fz, -fx], [-fz, fx]]) for (const c of liveC()) if (inDir(c, sx, sz, 2.3, 0.8)) n += hitC(c, 1, 2.2, [sx, sz]); }
@@ -1212,12 +1319,13 @@ function skillA() {
   else if (K[2] === 'paw') { say(K[0]); for (const c of liveC()) if (inDir(c, fx, fz, 2.0, 0.7)) n += hitC(c, 1, 1.2, [fx, fz]); } // 스핑크스 고양이: 앞발 내려치기, 앞 1칸 밀기(3초마다)
   if (!n) beep();
 }
-function emerge() { me.under = 0; me.aCd = SK_T.kick; say('뿅!'); for (const c of liveC()) if (Math.hypot(c.x - me.x, c.z - me.z) < 1.8) { hitC(c, 1, 3.4); cc(c, 'stun', 1); } }
+function emerge() { me.under = 0; me.aCd = SK_T.kick; me.spitT = me.spitD = 0.4; say('뿅!'); for (const c of liveC()) if (Math.hypot(c.x - me.x, c.z - me.z) < 1.8) { hitC(c, 1, 3.4); cc(c, 'stun', 1); } }
 function skillB() {
   if (mode === 'cave' || paused) return; const k = curK(), K = SKL[k]; if (!K) return;
   if (K[3] === 'emerge') { if (me.under > 0) emerge(); return; }
   if (me.bCd > 0 || me.shell > 0 || me.under > 0) return; const [fx, fz] = fwd(); let n = 0; me.bCd = SK_T.cc; say(K[1]);
   const front = (r, a) => liveC().filter(c => inDir(c, fx, fz, r, a)), ring = r => liveC().filter(c => Math.hypot(c.x - me.x, c.z - me.z) < r);
+  skillFxB(k, front(K[3] === 'lick' ? 2.2 : 3.4, 0.6).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]); // 퀴즈 게임과 같은 몸 동작·효과
   if (K[3] === 'spit') for (const c of front(3.4, 0.35)) { cc(c, 'sil', SK_T.ban); n++; }
   else if (K[3] === 'hiss') for (const c of ring(2.4)) { cc(c, 'sil', SK_T.ban); n++; }
   else if (K[3] === 'bark') for (const c of front(3.6, 0.7)) { cc(c, 'sil', SK_T.ban); n++; }
@@ -1599,8 +1707,8 @@ function step(dt) {
   if (me.grp) {
     me.grp.position.set(me.x, me.moving ? Math.abs(Math.sin(me.t * 11)) * 0.14 : 0, me.z);
     const ms = me.grp.userData.ms;
-    if (ms && ms.gait) { me.grp.position.y = 0; ms.bones.forEach(b => b.quaternion.identity()); me.rx = me.x; me.rz = me.z; ms.root.rotation.y = me.ry; OXWalk.track(me, ms, dt, me.moving); ms.root.rotation.y = 0; OXWalk.pose(me, ms, dt, performance.now(), me.lunge > 0); }
-    else if (ms && ms.snk) { me.grp.position.y = 0; me.alive = true; me.ride = -1; ms.walk = me.moving ? 1 : 0; me.grp.rotation.y = me.ry; me.grp.updateMatrix(); OXSnake.crawl(me, ms, dt); const hb = ms.bones[1]; hb.position.y = hb.userData.y0 / (ms.snk.kc || 1); }
+    if (ms && ms.gait) { me.grp.position.y = 0; ms.bones.forEach(b => b.quaternion.identity()); me.rx = me.x; me.rz = me.z; ms.root.rotation.y = me.ry; OXWalk.track(me, ms, dt, me.moving); ms.root.rotation.y = 0; me.alive = true; me.id = 0; animRig(me, ms, dt, performance.now(), false); OXWalk.pose(me, ms, dt, performance.now(), me.lunge > 0 || me.kickT > 0 || me.spitT > 0 || !!me.jump); }
+    else if (ms && ms.snk) { me.grp.position.y = 0; me.alive = true; me.ride = -1; ms.walk = me.moving ? 1 : 0; me.grp.rotation.y = me.ry; me.grp.updateMatrix(); OXSnake.crawl(me, ms, dt); me.id = 0; animRig(me, ms, dt, performance.now(), false); const hb = ms.bones[1]; hb.position.y = hb.userData.y0 / (ms.snk.kc || 1); }
     else if (ms) me.grp.position.y = 0;
     if (me.jump) me.grp.position.y += me.jump.y || 0; if (me.rideT > 0) me.grp.position.y += 0.55;
     me.grp.visible = !(me.under > 0) || mode !== 'field'; if (me.bar) me.bar.visible = me.bar.visible && me.grp.visible;
@@ -1609,6 +1717,7 @@ function step(dt) {
     if (me.shellM) { me.shellM.visible = me.shell > 0 && mode === 'field'; if (me.shell > 0) me.shellM.position.set(me.x, 0.02, me.z); }
     me.grp.rotation.y = me.ry; me.grp.rotation.z = ms && (ms.gait || ms.snk) ? 0 : me.moving ? Math.sin(me.t * (ms ? 9 : 11)) * (ms ? 0.09 : 0.05) : 0; me.grp.scale.setScalar((mode === 'cave' ? (cave.big || 1) : 1) * (me.shell > 0 && mode === 'field' ? 0.45 : 1));
     me.grp.visible = !(me.hurt > 0 && Math.floor(me.hurt * 12) % 2);
+    if (me.kickT > 0) me.kickT -= dt; if (me.spitT > 0) me.spitT -= dt;
     if (me.lunge > 0) { me.lunge -= dt; me.grp.position.x += Math.sin(me.ry) * 0.35; me.grp.position.z += Math.cos(me.ry) * 0.35; }
   }
   if (cam) {
@@ -1636,6 +1745,7 @@ function fieldStep(dt) {
   if (world.domeDoor) { const d = world.domeDoor, want = S.boulder >= 3 && Math.abs(bo.position.x - bx) < 0.6 ? 1 : 0, u = (d.userData.u || 0) + (want - (d.userData.u || 0)) * Math.min(1, dt * 2); d.userData.u = u; if (d.userData.box) { d.position.y = 2.0 - 4.1 * u; } else if (d.userData.y0 != null) { d.scale.y = Math.max(0.001, 1 - u); d.position.y = 5.3 * u; } else { d.position.y = 2.1 + 4.4 * u; d.material.opacity = 0.85 - u * 0.5; } } // 문이 위로 말려 올라가며 열려요
   if (me.grp) blinkMs(me.grp.userData.ms, T, 0); for (const key of ['chief', 'keeper', 'client']) if (world[key] && world[key].userData.ms) blinkMs(world[key].userData.ms, T, key.length);
   if (world.npcs) for (const n of world.npcs) { const o = { t: T, talk: Math.hypot(n.q.position.x - me.x, n.q.position.z - me.z) < 3.5 ? 1 : 0, seed: n.seed }; if (n.folk) OXFolk.one(n.p, n.folk, o); else OXNpc.npc(n.p, o); }
+  if (FXS.length) fxTick(dt);
   if (world.rotors) for (const r of world.rotors) r.rotation.y += dt * 22;
   if (world.lod) for (const q of world.lod) { const P = q.parent ? q.getWorldPosition(LOD_V) : q.position; q.visible = Math.hypot(P.x - me.x, P.z - me.z) < LOD_D; } // 멀리 있는 마을 사람·상점·대장은 안 그려요(12-28 폰 무게)
   if (world.lantern) world.lantern.rotation.z = Math.sin(T * 1.7) * 0.12;
@@ -1771,6 +1881,6 @@ async function boot() {
   if (S.tut == null && S.party.length === 3) { S.tut = 1; save(); } // 이미 하던 사람은 튜토리얼 없이 그대로
   if (S.party.length === 3 && S.party.every(k => SP[k])) await start(); else pickScreen();
 }
-window.__rpg = { fitMeasure, wearGear, wearOn, buildMe, FIT, giftScene, giftSwap, caveWin, SAFE, REG, REGIONS, travel, regSwap, MON, BOSS, PK, nameTag, monShape, groundArt, allDown, revive, questHud, tutStart, tutEnd, ART, PICK, shopTalk, boardTalk, sellAll, get S() { return S; }, me, world, cave, step, act, talk, swapTo, get mode() { return mode; }, get paused() { return paused; }, set paused(v) { paused = v; }, N, QUESTS, chiefTalk, caveEnter, closeModal, keys, joy, CHIEF, GATE, BOARD, SHOP };
+window.__rpg = { skillA, skillB, FXS, fitMeasure, wearGear, wearOn, buildMe, FIT, giftScene, giftSwap, caveWin, SAFE, REG, REGIONS, travel, regSwap, MON, BOSS, PK, nameTag, monShape, groundArt, allDown, revive, questHud, tutStart, tutEnd, ART, PICK, shopTalk, boardTalk, sellAll, get S() { return S; }, me, world, cave, step, act, talk, swapTo, get mode() { return mode; }, get paused() { return paused; }, set paused(v) { paused = v; }, N, QUESTS, chiefTalk, caveEnter, closeModal, keys, joy, CHIEF, GATE, BOARD, SHOP };
 boot().catch(e => { const L = $('load'); L.classList.remove('hide'); L.textContent = '불러오다 멈췄어요: ' + (e && e.message || e); });
 })();
