@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '12-28-36'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '12-28-37'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -163,8 +163,8 @@ let S = {};
 try { S = JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { S = {}; }
 S = Object.assign({ pots: { hp: 2, mp: 2 }, party: [], coins: 0, bag: { fan: 0, conch: 0, star: 0, pearl: 0 }, bd: { day: '', done: 0, cur: null, n: 0 }, qi: 0, qa: 0, qShell: 0, qKill: 0, boulder: 0, caveClear: 0, caveLast: 0, items: [], reg: 'beach', unlock: ['beach'], rs: {}, qBoss: 0, day: '', dayCoins: 0 }, S);
 // 지역별 진행: 지금 지역의 진행은 S에 바로 있고, 다른 지역 진행은 S.rs[지역]에 보관해요. 지역을 옮기면 바꿔 넣고 페이지를 다시 읽어 그 지역을 새로 지어요
-const RS_KEYS = ['qi', 'qa', 'qShell', 'qKill', 'qBoss', 'boulder', 'caveClear', 'caveLast'];
-const RS0 = { qi: 0, qa: 0, qShell: 0, qKill: 0, qBoss: 0, boulder: 0, caveClear: 0, caveLast: 0 };
+const RS_KEYS = ['qi', 'qa', 'qShell', 'qKill', 'qBoss', 'boulder', 'caveClear', 'caveLast', 'key', 'doorOpen', 'keyDrop'];
+const RS0 = { qi: 0, qa: 0, qShell: 0, qKill: 0, qBoss: 0, boulder: 0, caveClear: 0, caveLast: 0, key: 0, doorOpen: 0, keyDrop: null };
 function regSwap(to) { const o = {}; for (const k of RS_KEYS) o[k] = S[k]; S.rs[S.reg] = o; Object.assign(S, RS0, S.rs[to] || {}); S.reg = to; if (!S.unlock.includes(to)) S.unlock.push(to); }
 try { const q = new URLSearchParams(location.search).get('reg'); if (q && REGIONS[q] && location.pathname.includes('/preview/')) { if (q !== S.reg) regSwap(q); history.replaceState(null, '', location.pathname); } } catch (e) {} // 시험 페이지에서만: ?reg=cyber 로 바로 그 지역
 if (!REGIONS[S.reg]) S.reg = 'beach';
@@ -488,7 +488,7 @@ const RMF = f => (RMR() && RMR().block && f === 'block' ? (f = RMR().block) : f)
 function rmObj(f, node, sc, y) { const R = RMR(); if (!R || !window.OXMob) return null; const o = OXMob.pick(R.dir + '/' + f, node || undefined); if (!o) return null; const q = new W3.Group(); o.scale.setScalar(sc || 1); o.position.y = y || 0; q.add(o); return q; }
 function modelGate(g, fz) { // 지역 입구 모델: 문 자리를 도형 아치 문과 같은 곳에 맞춰요
   const R = RMR(); if (!R || !R.gate || !(R.gate === 'mob' ? window.OXMob : window.OXMaps)) return false; const p = OXProps.make(R.dir + '/gate'); if (!p) return false;
-  p.g.scale.setScalar(R.gs); p.g.position.set(GATE.x, 0, fz + 0.79 - R.dz * R.gs); g.add(p.g); world.mgate = { p, f: R.gate, u: -1 }; mgateSet(S.boulder >= 3 ? 1 : 0); return true;
+  p.g.scale.setScalar(R.gs); p.g.position.set(GATE.x, 0, fz + 0.79 - R.dz * R.gs); g.add(p.g); world.mgate = { p, f: R.gate, u: -1 }; mgateSet(doorOK() ? 1 : 0); return true;
 }
 const LOD_D = 32, LOD_V = new W3.Vector3();
 function lodScan() { // 삼각형이 많은 장식(야자수·석등·담장 등)은 멀면 안 그려요. 입구와 여러 마리 몬스터는 늘 그려요
@@ -1105,10 +1105,24 @@ function swapTo(i, auto) {
   me.act = i; me.swapCd = 1; buildMe(); party(); hud();
   if (!auto) { toast(SP[curK()][1] + ' ' + SP[curK()][0] + ' 차례! (' + curT() + ')', 1.2); tutEv('swap'); }
 }
-function hurt(n) {
+function meHitFx(src) { // 내가 맞을 때 타격감: 빨간 번쩍, 뒤로 조금 밀림, 화면 가장자리 붉은 빛, 약한 흔들림, 소리, 폰 진동(대장은 더 크게)
+  const boss = !!(src && src.K && src.K.boss); me.hitT = 0.35;
+  if (src && mode === 'field') { const L = Math.hypot(me.x - src.x, me.z - src.z) || 1; me.kb = { x: (me.x - src.x) / L * (boss ? 1.0 : 0.55), z: (me.z - src.z) / L * (boss ? 1.0 : 0.55), t: 0.15 }; }
+  shakeT = boss ? 0.22 : 0.14; shakeA = boss ? 0.09 : 0.05; hitSnd(boss ? 2.2 : 1.3);
+  const V = $('hurtV'); if (V) { V.classList.remove('on'); void V.offsetWidth; V.classList.add('on'); clearTimeout(meHitFx.t); meHitFx.t = setTimeout(() => V.classList.remove('on'), boss ? 380 : 260); }
+  try { if (navigator.vibrate) navigator.vibrate(boss ? 70 : 35); } catch (e) {}
+}
+function meShove(dt) { // 밀려도 섬 밖·바위·동굴 건물·눈사람 속으로는 안 들어가요(걷기와 같은 규칙)
+  const k = me.kb; if (!k) return; const f = 2 * Math.max(0, k.t) / 0.15 * dt / 0.15; k.t -= dt; if (k.t <= 0) me.kb = null;
+  let nx = me.x + k.x * f, nz = me.z + k.z * f; const d = Math.hypot(nx, nz); if (d > R) { nx *= R / d; nz *= R / d; }
+  const bo = world.boulder; if (bo && S.boulder < 3 && Math.hypot(nx - bo.position.x, nz - bo.position.z) < 2.4) return;
+  if (Math.hypot(nx - GATE.x, (nz - (GATE.z - 4)) / 0.8) < 9.5) return; for (const sn of world.snow) if (Math.hypot(nx - sn.x, nz - sn.z) < 1.0) return;
+  me.x = nx; me.z = nz;
+}
+function hurt(n, src) {
   if (me.hurt > 0) return; me.hurt = 0.8;
   if (curT() === '단단') n *= 0.5; n = Math.round(n);
-  me.hp[me.act] = Math.max(0, me.hp[me.act] - n); hud(); party(); popNum(me.x, myTop(), me.z, n, 'me');
+  me.hp[me.act] = Math.max(0, me.hp[me.act] - n); hud(); party(); popNum(me.x, myTop(), me.z, n, 'me'); meHitFx(src);
   if (me.hp[me.act] <= 0) faint();
 }
 function faint(why) {
@@ -1267,7 +1281,7 @@ const FXM = { spit: new W3.MeshLambertMaterial({ color: '#e6fbff', emissive: '#4
 function fxAdd(kind, o) { const m = new W3.Mesh(FXG[kind], FXM[kind] || new W3.MeshBasicMaterial({ color: kind === 'wave' ? '#fff1a8' : '#ff9ab8', transparent: true, depthWrite: false, side: W3.DoubleSide })); m.visible = false; scene.add(m); FXS.push(Object.assign({ kind, m, t: 0, d: 0.4 }, o)); }
 const mouthY = k => ((k === 'sphinx' && window.OXSphinx ? OXSphinx.GEO : GEO3[k]) || {}).mouth || 0.7;
 function skillFxB(k, target) { // 퀴즈 게임 skillBFx와 같은 갈래: 여우·늑대·펭귄·거북이·다람쥐·캥거루·뱀·토끼는 몸 동작만
-  const sp = bsp(k), [fx, fz] = fwd(); me.spitT = me.spitD = B_DUR[k] || B_DUR[sp] || 0.4;
+  const sp = bsp(k), [fx, fz] = fwd(); me.spitT = me.spitD = B_DUR[k] || B_DUR[sp] || 0.4; if (sp === 'alpaca' || sp === 'bichon' || sp === 'lizard') me.recoil = 0.2; // 쏠 때 몸이 뒤로 살짝 반동
   if (k === 'fox' || k === 'wolf' || k === 'penguin' || OWN_B.has(k)) return;
   const my = mouthY(k), a = new W3.Vector3(me.x + fx * 0.45, my, me.z + fz * 0.45);
   if (sp === 'alpaca') { me.spitT = 0.4; const b = target ? new W3.Vector3(target.x, target.K.fly ? 1.6 : target.K.boss ? 1.6 : 0.8, target.z) : new W3.Vector3(me.x + fx * 3.4, 0.1, me.z + fz * 3.4); fxAdd('spit', { a, b, t: -0.18, d: 0.22 + a.distanceTo(b) * 0.04 }); }
@@ -1280,7 +1294,7 @@ function fxTick(dt) {
   for (let i = FXS.length - 1; i >= 0; i--) { const f = FXS[i], m = f.m; f.t += dt;
     if (f.t >= f.d || mode !== 'field') { scene.remove(m); if (m.material !== FXM[f.kind]) m.material.dispose(); FXS.splice(i, 1); continue; }
     if (f.t < 0) { m.visible = false; continue; } const u = f.t / f.d; m.visible = true;
-    if (f.kind === 'spit') { m.scale.setScalar(2.2); m.position.set(f.a.x + (f.b.x - f.a.x) * u, f.a.y + (f.b.y - f.a.y) * u + Math.sin(u * Math.PI) * 0.25, f.a.z + (f.b.z - f.a.z) * u); }
+    if (f.kind === 'spit') { m.scale.setScalar(2.2); m.position.set(f.a.x + (f.b.x - f.a.x) * u, f.a.y + (f.b.y - f.a.y) * u + Math.sin(u * Math.PI) * 0.25, f.a.z + (f.b.z - f.a.z) * u); const tr = hfxGet('glow'); tr.position.copy(m.position); HFX.push({ m: tr, kind: 'trail', t: 0, d: 0.22 }); }
     else if (f.kind === 'wave') { const dist = 0.45 + u * 3.6; m.position.set(me.x + fx * dist, mouthY(curK()), me.z + fz * dist); m.rotation.set(0, Math.atan2(fx, fz), 0); m.scale.setScalar(0.7 + u * 1.3); m.material.opacity = 0.9 * (1 - u); }
     else if (f.kind === 'hiss') { m.position.set(me.x, 0.06, me.z); m.scale.setScalar((0.5 + u * 1.1) * 2.2); m.material.opacity = 0.85 * (1 - u); }
     else { const t = f.tg, a = FXV[0].set(me.x + fx * 0.5, mouthY(curK()), me.z + fz * 0.5), tx = t ? t.x - fx * 0.35 : me.x + fx * 1.6, tz = t ? t.z - fz * 0.35 : me.z + fz * 1.6, lo = FXV[1].set(tx, 0.15, tz), hiY = t ? (t.K.boss ? 1.8 : 1.0) : a.y + 0.2;
@@ -1304,15 +1318,18 @@ function hfxTexs() {
     star: mk(c => { c.translate(64, 64); c.beginPath(); for (let i = 0; i < 16; i++) { const r = i % 2 ? 16 : (i % 4 ? 46 : 62), a = i / 16 * Math.PI * 2; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fillStyle = '#fff3bf'; c.strokeStyle = '#ffa94d'; c.lineWidth = 5; c.fill(); c.stroke(); c.beginPath(); c.arc(0, 0, 14, 0, Math.PI * 2); c.fillStyle = '#ffffff'; c.fill(); }) };
   return hfxTex;
 }
-const DEB_G = new W3.TetrahedronGeometry(0.08), DEB_M = [new W3.MeshBasicMaterial({ color: 0xffffff }), new W3.MeshBasicMaterial({ color: 0xffd43b }), new W3.MeshBasicMaterial({ color: 0xff922b })];
-function hfxGet(kind) {
-  const P = HFX_POOL[kind], o = P.pop(); if (o) { o.visible = true; return o; } const T = hfxTexs(); let m;
-  if (kind === 'deb') m = new W3.Mesh(DEB_G, DEB_M[(Math.random() * 3) | 0]);
+const DEB_G = new W3.TetrahedronGeometry(0.08), DEB_M = [new W3.MeshBasicMaterial({ color: 0xffffff }), new W3.MeshBasicMaterial({ color: 0xffd43b }), new W3.MeshBasicMaterial({ color: 0xff922b }), new W3.MeshBasicMaterial({ color: 0x99e9f2 }), new W3.MeshBasicMaterial({ color: 0xff8fab })];
+function hfxGet(kind, mi) {
+  const P = HFX_POOL[kind] || (HFX_POOL[kind] = []), o = P.pop(); if (o) { o.visible = true; if (kind === 'deb') o.material = DEB_M[mi != null ? mi : (Math.random() * 3) | 0]; return o; } const T = hfxTexs(); let m;
+  if (kind === 'deb') m = new W3.Mesh(DEB_G, DEB_M[mi != null ? mi : (Math.random() * 3) | 0]);
+  else if (kind === 'ring') m = new W3.Mesh(new W3.TorusGeometry(0.5, 0.06, 6, 28), new W3.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false }));
+  else if (kind === 'splat') { m = new W3.Mesh(new W3.CircleGeometry(0.5, 14).rotateX(-Math.PI / 2), new W3.MeshBasicMaterial({ color: 0xc5f6fa, transparent: true, opacity: 0.7, depthWrite: false })); m.renderOrder = 3; }
   else { m = new W3.Sprite(new W3.SpriteMaterial({ map: T[kind], transparent: true, depthWrite: false, depthTest: kind !== 'star', blending: kind === 'glow' ? W3.AdditiveBlending : W3.NormalBlending })); m.renderOrder = kind === 'star' ? 990 : 980; }
   scene.add(m); return m;
 }
 const monMid = c => c.K.boss ? 1.25 : c.K.fly ? 1.6 : 0.55;
-function hitFx(c, pw, light) { // pw: 보통 1, 상성 ×2 1.5, 쓰러뜨림 2.2 / light: 데미지 없는 기술(묶기·침묵)이 닿을 때
+const RED = new W3.Color(1, 0.15, 0.1), FXK = { spit: { deb: 3, w: '철퍽!', ring: 0xc5f6fa }, bark: { deb: 1, w: '왕!', ring: 0xfff1a8 }, lick: { deb: 2, w: '찰싹!', ring: 0xff9ab8 }, hiss: { deb: 1, w: '하악!', ring: 0xd0bfff } };
+function hitFx(c, pw, light, kind) { // pw: 보통 1, 상성 ×2 1.5, 쓰러뜨림 2.2 / light: 데미지 없는 기술(묶기·침묵)이 닿을 때
   if (!scene || mode !== 'field') return; const boss = c.K.boss;
   c.hitT = 0.24; c.hitP = light ? 0.55 : pw; c.wf = light ? 0.08 : 0.12;
   let dx = c.x - me.x, dz = c.z - me.z; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
@@ -1320,7 +1337,8 @@ function hitFx(c, pw, light) { // pw: 보통 1, 상성 ×2 1.5, 쓰러뜨림 2.2
   const g = hfxGet('glow'), gs = (boss ? 3.2 : c.K.fly ? 1.9 : 1.7) * (light ? 0.8 : 1); g.position.set(c.x, y, c.z + 0.2); HFX.push({ m: g, kind: 'glow', t: 0, d: light ? 0.1 : 0.14, s: gs, o: light ? 0.45 : 0.8 });
   const s = hfxGet('star'); s.position.set(hx, y + 0.1, hz + 0.15); s.material.rotation = Math.random() * Math.PI; HFX.push({ m: s, kind: 'star', t: 0, d: light ? 0.15 : 0.2, s: (light ? 0.6 : 0.85) + 0.35 * Math.min(pw, 2.2) });
   const nd = light ? 3 : pw > 2 ? 12 : pw > 1.2 ? 8 : 5;
-  for (let i = 0; i < nd; i++) { const d = hfxGet('deb'), a = Math.atan2(-dx, -dz) + (Math.random() - 0.5) * 2.6, sp = 2 + Math.random() * 2.5 * Math.min(pw, 2); d.position.set(hx, y, hz); HFX.push({ m: d, kind: 'deb', t: 0, d: 0.4 + Math.random() * 0.2, v: [Math.sin(a) * sp, 2 + Math.random() * 2.5, Math.cos(a) * sp], r: Math.random() * 10 }); }
+  const XK = FXK[kind]; if (XK) { popWord(c.x, monMid(c) + 1.1, c.z, XK.w); const rg = hfxGet('ring'); rg.material.color.setHex(XK.ring); rg.position.set(c.x, monMid(c), c.z); rg.lookAt(cam ? cam.position : rg.position); HFX.push({ m: rg, kind: 'ring', t: 0, d: 0.3, s: c.K.boss ? 2.4 : 1.4 }); if (kind === 'spit') { const sp = hfxGet('splat'); sp.position.set(c.x + (Math.random() - 0.5) * 0.4, 0.035, c.z + (Math.random() - 0.5) * 0.4); HFX.push({ m: sp, kind: 'splat', t: 0, d: 1.4, s: c.K.boss ? 1.8 : 1.1 }); } }
+  for (let i = 0; i < nd; i++) { const d = hfxGet('deb', XK && XK.deb), a = Math.atan2(-dx, -dz) + (Math.random() - 0.5) * 2.6, sp = 2 + Math.random() * 2.5 * Math.min(pw, 2); d.position.set(hx, y, hz); HFX.push({ m: d, kind: 'deb', t: 0, d: 0.4 + Math.random() * 0.2, v: [Math.sin(a) * sp, 2 + Math.random() * 2.5, Math.cos(a) * sp], r: Math.random() * 10 }); }
   if (!light) { hitStop = Math.max(hitStop, pw > 2 ? 0.1 : pw > 1.2 ? 0.07 : 0.045); shakeT = 0.16 + (pw > 2 ? 0.08 : 0); shakeA = Math.max(shakeT > 0 ? shakeA : 0, Math.min(0.12, 0.045 * pw)); }
   hitSnd(light ? 0.4 : pw);
 }
@@ -1335,8 +1353,11 @@ function hitSnd(pw) {
 function hfxStep(rdt, dt) {
   for (let i = HITQ.length - 1; i >= 0; i--) { const q = HITQ[i]; q.t -= dt; if (q.t <= 0) { HITQ.splice(i, 1); if (mode === 'field') q.fn(); } }
   for (let i = HFX.length - 1; i >= 0; i--) { const f = HFX[i], m = f.m; f.t += f.kind === 'deb' ? dt : rdt; const u = f.t / f.d;
-    if (u >= 1 || mode !== 'field') { m.visible = false; HFX_POOL[f.kind].push(m); HFX.splice(i, 1); continue; }
+    if (u >= 1 || mode !== 'field') { m.visible = false; HFX_POOL[f.kind === 'trail' ? 'glow' : f.kind].push(m); HFX.splice(i, 1); continue; }
     if (f.kind === 'glow') { m.scale.setScalar(f.s * (0.8 + 0.3 * u)); m.material.opacity = f.o * (1 - u); }
+    else if (f.kind === 'ring') { m.scale.setScalar(f.s * (0.4 + u * 1.2)); m.material.opacity = 0.9 * (1 - u); }
+    else if (f.kind === 'splat') { m.scale.set(f.s * Math.min(1, u * 6), 1, f.s * Math.min(1, u * 6) * 0.85); m.material.opacity = 0.7 * (1 - Math.max(0, u - 0.5) * 2); }
+    else if (f.kind === 'trail') { m.scale.setScalar(0.32 * (1 - u)); m.material.opacity = 0.6 * (1 - u); }
     else if (f.kind === 'star') { const k = u < 0.3 ? 0.5 + u / 0.3 * 0.7 : 1.2 - (u - 0.3) * 0.5; m.scale.setScalar(f.s * k); m.material.opacity = u < 0.5 ? 1 : 1 - (u - 0.5) / 0.5; }
     else { f.v[1] -= 14 * dt; m.position.x += f.v[0] * dt; m.position.y = Math.max(0.04, m.position.y + f.v[1] * dt); m.position.z += f.v[2] * dt; m.rotation.set(f.r * u, f.r * u * 0.7, 0); m.scale.setScalar(1 - u * 0.6); } }
 }
@@ -1344,9 +1365,9 @@ function squash(c) { // 맞은 몸: 납작하게 찌그러졌다가 통통 튀�
   if (!(c.hitT > 0)) return [1, 1]; const u = 1 - c.hitT / 0.24, p = Math.min(1.6, c.hitP || 1) * (c.K.boss ? 0.6 : 1);
   const e = u < 0.25 ? u / 0.25 : Math.cos((u - 0.25) / 0.75 * Math.PI * 2.5) * (1 - (u - 0.25) / 0.75); return [1 + 0.2 * p * e, 1 - 0.3 * p * e];
 }
-function flashMats(root, k) { // 한 마리짜리 모델은 몸 전체가 하얗게 번쩍(재질을 이 몬스터 것으로 떼어 내서 다른 몬스터는 그대로)
-  root.traverse(o => { if (!o.isMesh) return; if (!o.userData.ownMat) { o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); o.userData.ownMat = 1; }
-    for (const m of [].concat(o.material)) if (m.emissive) { if (!m.userData.e0) m.userData.e0 = m.emissive.clone(); m.emissive.copy(m.userData.e0).lerp(WHITE, k); } });
+function flashMats(root, k, col) { // 한 마리짜리 모델은 몸 전체가 하얗게 번쩍(재질을 이 몬스터 것으로 떼어 내서 다른 몬스터는 그대로)
+  root.traverse(o => { if (!o.isMesh) return; if (!o.userData.ownMat) { const cl = m => { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; if (m.customProgramCacheKey) c.customProgramCacheKey = m.customProgramCacheKey; return c; }; o.material = Array.isArray(o.material) ? o.material.map(cl) : cl(o.material); o.userData.ownMat = 1; }
+    for (const m of [].concat(o.material)) if (m.emissive) { if (!m.userData.e0) m.userData.e0 = m.emissive.clone(); m.emissive.copy(m.userData.e0).lerp(col || WHITE, k); } });
 }
 const hitL = (c, mul, push, dir, t) => { const m2 = (mul || 1) * atkMul; later(t ?? 0.07, () => { if (!c.dead && c.hp > 0) hitC(c, m2, push, dir); }); return 1; }; // 휘두른 발이 닿는 때에 맞아요
 function hitC(c, mul, push, dir) { // 꽃게 때리기: 데미지(상성 2배) + 밀기
@@ -1388,7 +1409,7 @@ function skillB() {
   if (me.bCd > 0 || me.shell > 0 || me.under > 0) return; if (!mpUse(MP.b)) { mpTell('💙 마나가 모자라요 (기술2는 마나 ' + MP.b + ')'); beep(); return; } const [fx, fz] = fwd(); let n = 0; me.bCd = SK_T.cc; say(K[1]);
   const front = (r, a) => liveC().filter(c => inDir(c, fx, fz, r, a)), ring = r => liveC().filter(c => Math.hypot(c.x - me.x, c.z - me.z) < r);
   skillFxB(k, front(K[3] === 'lick' ? 2.2 : 3.4, 0.6).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]); // 퀴즈 게임과 같은 몸 동작·효과
-  const dd = c => Math.hypot(c.x - me.x, c.z - me.z), tap = (c, t, f) => later(t, () => { if (c.dead) return; f(c); hitFx(c, 1, true); }); // 날아가는 침·음파·파동·혀가 실제로 닿을 때 맞아요
+  const dd = c => Math.hypot(c.x - me.x, c.z - me.z), tap = (c, t, f) => later(t, () => { if (c.dead) return; f(c); if (FXK[K[3]]) { hitFx(c, 1.2, false, K[3]); const L = Math.hypot(c.x - me.x, c.z - me.z) || 1, pk = c.K.boss ? 0.3 : 0.9; c.kb = { x: (c.x - me.x) / L * pk, z: (c.z - me.z) / L * pk, t: 0.2 }; } else hitFx(c, 1, true); }); // 날아가는 침·음파·파동·혀가 실제로 닿을 때 맞아요
   if (K[3] === 'spit') for (const c of front(3.4, 0.35)) { tap(c, 0.4 + dd(c) * 0.04, c => cc(c, 'sil', SK_T.ban)); n++; }
   else if (K[3] === 'hiss') for (const c of ring(2.4)) { tap(c, 0.15 + Math.max(0, Math.min(1, (dd(c) / 2.2 - 0.5) / 1.1)) * 0.45, c => cc(c, 'sil', SK_T.ban)); n++; }
   else if (K[3] === 'bark') for (const c of front(3.6, 0.7)) { tap(c, 0.08 + Math.max(0, Math.min(1, (dd(c) - 0.45) / 3.6)) * 0.42, c => cc(c, 'sil', SK_T.ban)); n++; }
@@ -1422,9 +1443,9 @@ function addSnowman(x, z) {
 function clawDown(c) {
   c.dead = N.clawRespawn; c.m.visible = false;
   const K = c.K, got = 0; dropsFor(c); // 코인·물약은 바닥에 떨어져요(12-28)
-  if (K.boss) { c.dead = 90; if (S.qi === 2 && !S.qBoss) { S.qBoss = 1; save(); } }
+  if (K.boss) { c.dead = 90; if (S.qi === 2 && !S.qBoss) { S.qBoss = 1; save(); } keyDropAt(c); }
   else { if (S.qi === 1 && S.qa) { S.qKill = Math.min(6, S.qKill + 1); save(); } if (S.bd.cur && S.bd.cur.k === 'kill') { S.bd.n++; save(); } }
-  toast((K.boss ? '👑 대장 ' : '') + K.n + '을(를) 혼내 줬어요' + (got ? ' 🪙 +' + got : '') + (K.boss && S.qi === 2 ? '<br>이제 ' + REG.block.n + '를 밀 수 있어요' : ''), K.boss ? 2.2 : 1); questHud();
+  toast((K.boss ? '👑 대장 ' : '') + K.n + '을(를) 혼내 줬어요' + (got ? ' 🪙 +' + got : '') + (K.boss && world.key ? '<br>🗝️ 대장이 떨어뜨린 열쇠를 주워요' : K.boss && S.qi === 2 ? '<br>이제 ' + REG.block.n + '를 밀 수 있어요' : ''), K.boss ? 2.2 : 1); questHud();
 }
 let beepCtx = null;
 function beep() { try { beepCtx = beepCtx || new (window.AudioContext || window.webkitAudioContext)(); const o = beepCtx.createOscillator(), gg = beepCtx.createGain(); o.frequency.value = 220; gg.gain.value = 0.04; o.connect(gg); gg.connect(beepCtx.destination); o.start(); o.stop(beepCtx.currentTime + 0.06); } catch (e) {} }
@@ -1436,7 +1457,7 @@ function talk() {
   if (near(CHIEF, 3.5)) { npcIn.chief = 1; return chiefTalk(); } // 직접 말 걸었으면 자동 말걸기가 또 뜨지 않게
   if (near(SHOP, 4)) { npcIn.shop = 1; return shopTalk(); }
   if (near(BOARD, 3.5)) { npcIn.board = 1; return boardTalk(); }
-  if (near(GATE, 4.5)) { npcIn.gate = 1; if (S.boulder >= 3) return caveAsk(); toast(REG.block.n + '가 입구를 막고 있어요', 1.4); return; }
+  if (near(GATE, 4.5)) { npcIn.gate = 1; return gateTry(); }
   toast('가까이에 말 걸 사람이 없어요', 1);
 }
 function modal(h, body, btns) {
@@ -1450,8 +1471,8 @@ function chiefTalk() {
   let body = '';
   if (S.qi >= 3) { body = S.caveClear ? '<p>' + REG.gateN + '을(를) 깼군요! 다른 지역으로 떠날 수 있어요. 다시 도전하면 코인을 받아요.</p>' : '<p>고마워요! ' + REG.gateN + ' 안의 스핑크스가 문제 5개를 다 맞힌 손님에게 선물을 준대요.</p>';
     const nx = REG.next; if (S.caveClear && nx && REGIONS[nx]) body += '<p>🌀 동굴 앞 블랙홀에 들어가면 ' + REGIONS[nx].name + '(으)로 가요.</p>'; else if (S.caveClear && nx && REG_SOON[nx]) body += '<p>다음 지역 ' + REG_SOON[nx] + '은(는) 곧 열려요.</p>'; }
-  else if (!S.qa) { body = `<p><b>${q.t}</b></p><p>${q.d}</p><p>보상: 🪙 ${N.qReward[S.qi]}</p>`; btns.push(['퀘스트 받기', () => { S.qa = 1; if (S.qi === 0) S.qShell = 0; if (S.qi === 1) S.qKill = 0; save(); questHud(); toast('퀘스트: ' + q.t, 1.6); }, 'main']); }
-  else { const done = qDone(); body = `<p><b>${q.t}</b> ${qProg()}</p><p>${done ? '다 했네요! 보상을 받아요.' : q.d}</p>`; if (done) btns.push(['보상 받기', () => qClaim(), 'main']); }
+  else if (!S.qa) { body = `<p><b>${q.t}</b></p><p>${q.d}${S.qi === 2 ? ' 대장을 혼내면 떨어지는 🗝️ 열쇠도 꼭 주워요. ' + REG.gateN + ' 문을 여는 열쇠예요.' : ''}</p><p>보상: 🪙 ${N.qReward[S.qi]}</p>`; btns.push(['퀘스트 받기', () => { S.qa = 1; if (S.qi === 0) S.qShell = 0; if (S.qi === 1) S.qKill = 0; save(); questHud(); toast('퀘스트: ' + q.t, 1.6); }, 'main']); }
+  else { const done = qDone(); body = `<p><b>${q.t}</b> ${qProg()}</p><p>${done ? '다 했네요! 보상을 받아요.' : q.d + (S.qi === 2 ? ' 🗝️ 열쇠도 꼭 주워요.' : '')}</p>`; if (done) btns.push(['보상 받기', () => qClaim(), 'main']); }
   if (S.unlock.length > 1) btns.push(['🗺️ 지도 보기(다른 지역·다시 도전)', mapOpen]);
   if (S.gift && !S.party.includes('sphinx')) btns.push(['🦁 스핑크스 고양이 데려가기', () => giftSwap(), 'go']);
   if (S.giftPen && !S.party.includes('penguin')) btns.push(['🐧 펭귄 데려가기', () => charSwap('penguin'), 'go']);
@@ -1482,8 +1503,8 @@ function boardTalk() {
   const nx = BD_KINDS[(S.bd.done + new Date().getDate()) % BD_KINDS.length];
   modal('📋 의뢰판', `<p><b>${nx.t}</b></p><p>보상 🪙 ${N.boardReward} · 오늘 ${S.bd.done}/${N.boardMax}</p>`, [['의뢰 받기', () => { S.bd.cur = Object.assign({}, nx); S.bd.n = 0; save(); questHud(); toast('의뢰: ' + nx.t, 1.4); }, 'main'], ['닫기', null]]);
 }
-function qProg() { if (S.qi === 0) return `(${Math.min(5, S.bag[PK])}/5)`; if (S.qi === 1) return `(${S.qKill}/6)`; if (S.qi === 2) return BOSS && !S.qBoss ? `(대장 0/1)` : `(${Math.min(3, S.boulder)}/3)`; return ''; }
-function qDone() { return S.qi === 0 ? S.bag[PK] >= 5 : S.qi === 1 ? S.qKill >= 6 : S.qi === 2 ? S.boulder >= 3 : false; }
+function qProg() { if (S.qi === 0) return `(${Math.min(5, S.bag[PK])}/5)`; if (S.qi === 1) return `(${S.qKill}/6)`; if (S.qi === 2) return BOSS && !S.qBoss ? `(대장 0/1)` : keyNeed() ? `(열쇠 0/1)` : `(${Math.min(3, S.boulder)}/3)`; return ''; }
+function qDone() { return S.qi === 0 ? S.bag[PK] >= 5 : S.qi === 1 ? S.qKill >= 6 : S.qi === 2 ? S.boulder >= 3 && !keyNeed() : false; }
 function qClaim() {
   if (S.qi === 0) S.bag[PK] -= 5;
   const r = N.qReward[S.qi]; S.qi++; S.qa = 0; addCoin(r, false); save();
@@ -1554,7 +1575,7 @@ function mapClose() { $('mapV').classList.add('hide'); paused = false; }
 function mapPick(r, a) {
   mapClose(); if (!REGIONS[r]) return;
   if (a === 'go') { if (r !== S.reg) travel(r); return; }
-  if (r === S.reg) { if (S.boulder >= 3) caveAsk(); else toast('길막이를 치우면 스핑크스 동굴에 다시 들어갈 수 있어요', 1.8); return; }
+  if (r === S.reg) { gateTry(); return; }
   S.retryAsk = 1; save(); travel(r);
 }
 // ---------- 마나·물약·떨어지는 보상(12-28 jeong: 모든 공격 0.5초, 마나는 체력 밑 파랑, 스킬은 마나 소모, 몬스터를 잡으면 코인이나 물약이 확률로, 상점에서 물약) ----------
@@ -1606,6 +1627,39 @@ function dropsStep(dt) {
       if (d.t > DROP.life) continue;
       if (d.k === 'coin') { const got = addCoin(d.n, true); if (got) popWord(me.x, myTop() + 0.3, me.z, '🪙 +' + got); }
       else { S.pots[d.k] = (S.pots[d.k] || 0) + d.n; save(); potHud(); popWord(me.x, myTop() + 0.3, me.z, POT[d.k].ic + ' ' + POT[d.k].n); } } }
+}
+// ---------- 스핑크스 문 열쇠(12-28 jeong: 대장을 잡으면 스핑크스로 가는 열쇠, 그걸 주워야 던전이 열려요) ----------
+// 흐름: 대장 혼내기 → 금빛 열쇠 줍기 → 길막이 밀기 → 문 앞에서 열쇠로 열기 → 스핑크스 방. 열쇠·열린 문은 지역마다 저장(S.key·S.doorOpen·S.keyDrop)
+const doorOK = () => S.boulder >= 3 && !!(S.doorOpen || S.caveClear);
+const keyNeed = () => !S.key && !S.doorOpen && !S.caveClear;
+function keyHud() { const el = $('keyP'); if (el) el.classList.toggle('hide', !(S.key && !S.doorOpen)); }
+function keyMesh() {
+  const g = new W3.Group(), gold = new W3.MeshLambertMaterial({ color: 0xffd43b, emissive: 0xb07800, emissiveIntensity: 0.6 }), k = new W3.Group();
+  mesh(new W3.TorusGeometry(0.2, 0.06, 8, 20), gold, 0, 0.36, 0, k); mesh(new W3.CylinderGeometry(0.045, 0.045, 0.55, 8), gold, 0, -0.05, 0, k);
+  mesh(new W3.BoxGeometry(0.16, 0.06, 0.06), gold, 0.08, -0.2, 0, k); mesh(new W3.BoxGeometry(0.12, 0.06, 0.06), gold, 0.06, -0.08, 0, k); mesh(new W3.SphereGeometry(0.07, 10, 8), new W3.MeshBasicMaterial({ color: 0xff6b6b }), 0, 0.36, 0, k);
+  k.position.y = 0.9; k.scale.setScalar(1.5); g.add(k); g.userData.k = k;
+  const ring = new W3.Mesh(new W3.RingGeometry(0.4, 0.75, 32).rotateX(-Math.PI / 2), new W3.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.75, depthWrite: false })); ring.position.y = 0.04; g.add(ring); g.userData.ring = ring;
+  const col = new W3.Mesh(new W3.CylinderGeometry(0.35, 0.55, 3.2, 16, 1, true), new W3.MeshBasicMaterial({ color: 0xfff3bf, transparent: true, opacity: 0.25, depthWrite: false, side: W3.DoubleSide, blending: W3.AdditiveBlending })); col.position.y = 1.6; g.add(col); g.userData.col = col;
+  return g;
+}
+function keySpawn() {
+  if (!world.group || !BOSS) return; if (keyNeed() && !S.keyDrop && (S.qBoss || S.boulder >= 3)) { S.keyDrop = { x: BOULDER0.x - 5, z: BOULDER0.z + 6 }; save(); } // 예전 기록: 대장을 이미 잡았으면 대장 자리에 열쇠를 놓아요
+  if (world.key) { world.group.remove(world.key); world.key = null; }
+  if (S.keyDrop && keyNeed()) { const g = keyMesh(); g.position.set(S.keyDrop.x, 0, S.keyDrop.z); world.group.add(g); world.key = g; }
+  keyHud();
+}
+function keyStep(dt) {
+  const g = world.key; if (!g || mode !== 'field') return; const T = clock ? clock.elapsedTime : 0;
+  g.userData.k.rotation.y += dt * 2.4; g.userData.k.position.y = 0.9 + Math.sin(T * 3) * 0.12; g.userData.ring.scale.setScalar(1 + Math.sin(T * 4) * 0.12); g.userData.col.material.opacity = 0.18 + Math.sin(T * 3) * 0.08;
+  if (Math.hypot(me.x - g.position.x, me.z - g.position.z) < 1.3) { S.key = 1; S.keyDrop = null; save(); world.group.remove(g); world.key = null; keyHud(); questHud(); hitSnd(0.6);
+    toast('🗝️ 스핑크스 문 열쇠를 주웠어요!<br>' + (S.boulder >= 3 ? REG.gateN + ' 문 앞으로 가요' : REG.block.n + '를 밀고 ' + REG.gateN + ' 문을 열어요'), 2.4); }
+}
+function keyDropAt(c) { if (!keyNeed() || S.keyDrop) return; S.keyDrop = { x: c.x, z: c.z }; save(); keySpawn(); }
+function gateTry() { // 스핑크스 문 앞: 길막이 → 열쇠 → 열린 문
+  if (S.boulder < 3) { toast(REG.block.n + '가 입구를 막고 있어요', 1.4); return; }
+  if (doorOK()) return caveAsk();
+  if (S.key) { S.doorOpen = 1; save(); keyHud(); toast('🗝️ 열쇠로 ' + REG.gateN + ' 문을 열었어요!', 1.8); hitSnd(0.8); later(1.5, () => { if (!paused && mode === 'field') caveAsk(); }); return; }
+  toast('🔒 문이 잠겨 있어요<br>대장 ' + (BOSS ? BOSS.n : '') + '을(를) 잡아 열쇠를 얻어요', 2.2);
 }
 function questHud() {
   const rows = [];
@@ -1680,7 +1734,7 @@ function navStep(dt) {
 }
 function qTarget() {
   if (S.bd.cur && S.bd.n >= S.bd.cur.need && (!S.qa || S.qi >= 3)) return BOARD;
-  if (S.qi >= 3) return holeOpen() ? HOLE : { x: GATE.x, z: GATE.z + 4.4 }; if (!S.qa || qDone()) return CHIEF; if (S.qi === 2) return BOSS && !S.qBoss && world.boss && !world.boss.dead ? world.boss : BOULDER0;
+  if (S.qi >= 3) return holeOpen() ? HOLE : world.key ? world.key.position : { x: GATE.x, z: GATE.z + 4.4 }; if (!S.qa || qDone()) return CHIEF; if (S.qi === 2) return BOSS && !S.qBoss && world.boss && !world.boss.dead ? world.boss : world.key ? world.key.position : S.boulder < 3 ? BOULDER0 : { x: GATE.x, z: GATE.z + 4.4 };
   let best = null, bd = 1e9; const L = S.qi === 1 ? world.claws.filter(c => !c.dead && !c.K.boss) : world.shells.filter(s => s.gone <= 0 && s.k === PK);
   for (const o of L) { const d = Math.hypot(o.x - me.x, o.z - me.z); if (d < bd) { bd = d; best = o; } } return best;
 }
@@ -1693,7 +1747,7 @@ function miniDraw(dt) {
   c.clearRect(0, 0, Wd, Wd); c.fillStyle = REG.col.mLand; c.beginPath(); c.arc(px(0), pz(0), (R + 2) * k, 0, Math.PI * 2); c.fill();
   c.fillStyle = REG.col.mSea; c.fillRect(0, pz(34.6), Wd, Wd); c.fillStyle = REG.col.mPlaza; c.beginPath(); c.arc(px(CHIEF.x), pz(CHIEF.z - 1), 8 * k, 0, Math.PI * 2); c.fill();
   c.strokeStyle = REG.col.mPlaza; c.lineWidth = 3 * k; c.beginPath(); c.moveTo(px(CHIEF.x), pz(CHIEF.z)); c.lineTo(px(GATE.x), pz(GATE.z + 4)); c.stroke();
-  c.fillStyle = REG.col.mGate; c.beginPath(); c.arc(px(GATE.x), pz(GATE.z), 6 * k, Math.PI, 0); c.fill(); c.fillStyle = S.boulder >= 3 ? '#ffd43b' : '#3b2a1a'; c.beginPath(); c.arc(px(GATE.x), pz(GATE.z), 2.2 * k, Math.PI, 0); c.fill();
+  c.fillStyle = REG.col.mGate; c.beginPath(); c.arc(px(GATE.x), pz(GATE.z), 6 * k, Math.PI, 0); c.fill(); c.fillStyle = doorOK() ? '#ffd43b' : '#3b2a1a'; c.beginPath(); c.arc(px(GATE.x), pz(GATE.z), 2.2 * k, Math.PI, 0); c.fill();
   if (S.boulder < 3 && world.boulder) { c.fillStyle = '#868e96'; c.beginPath(); c.arc(px(world.boulder.position.x), pz(world.boulder.position.z), 2 * k, 0, Math.PI * 2); c.fill(); }
   const sq = (o, col) => { c.fillStyle = col; c.fillRect(px(o.x) - 2.4 * k, pz(o.z) - 2.4 * k, 4.8 * k, 4.8 * k); c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(px(o.x) - 2.4 * k, pz(o.z) - 2.4 * k, 4.8 * k, 4.8 * k); };
   sq(SHOP, '#f03e3e'); sq(BOARD, '#a0642a'); c.fillStyle = '#fab005'; c.beginPath(); c.arc(px(CHIEF.x), pz(CHIEF.z), 2.4 * k, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke();
@@ -1902,11 +1956,14 @@ function step(dt) {
       }
       me.x = nx; me.z = nz; me.ry = Math.atan2(mx, mz);
     }
+    if (me.kb && mode === 'field') meShove(dt);
     if (mode === 'field') fieldStep(dt); else caveStep(dt);
   }
   me.t += dt * (me.moving ? 1 : 0);
   if (me.grp) {
     me.grp.position.set(me.x, me.moving ? Math.abs(Math.sin(me.t * 11)) * 0.14 : 0, me.z);
+    if (me.recoil > 0) { me.recoil -= dt; const [rx, rz] = fwd(), o = Math.sin(Math.max(0, me.recoil) / 0.2 * Math.PI) * 0.22; me.grp.position.x -= rx * o; me.grp.position.z -= rz * o; }
+    if (me.hitT > 0 || me.hitOn) { me.hitT = (me.hitT || 0) - dt; me.hitOn = me.hitT > 0; flashMats(me.grp, me.hitOn ? 0.9 * Math.min(1, me.hitT / 0.15) : 0, RED); } // 내가 맞으면 빨갛게 번쩍
     const ms = me.grp.userData.ms;
     if (ms && ms.gait) { me.grp.position.y = 0; ms.bones.forEach(b => b.quaternion.identity()); me.rx = me.x; me.rz = me.z; ms.root.rotation.y = me.ry; OXWalk.track(me, ms, dt, me.moving); ms.root.rotation.y = 0; me.alive = true; me.id = 0; animRig(me, ms, dt, performance.now(), false); OXWalk.pose(me, ms, dt, performance.now(), me.lunge > 0 || me.kickT > 0 || me.spitT > 0 || !!me.jump); }
     else if (ms && ms.snk) { me.grp.position.y = 0; me.alive = true; me.ride = -1; ms.walk = me.moving ? 1 : 0; me.grp.rotation.y = me.ry; me.grp.updateMatrix(); OXSnake.crawl(me, ms, dt); me.id = 0; animRig(me, ms, dt, performance.now(), false); const hb = ms.bones[1]; hb.position.y = hb.userData.y0 / (ms.snk.kc || 1); }
@@ -1932,7 +1989,7 @@ function step(dt) {
 const npcIn = {};
 function npcAuto() { // NPC 근처에만 가도 말걸기가 저절로 떠요. 한 번 뜬 뒤에는 멀어졌다 다시 와야 또 떠요
   if (paused || mode !== 'field') return;
-  const E = { x: GATE.x, z: GATE.z + 4.4 }, L = [['chief', CHIEF, 2.1, chiefTalk], ['shop', SHOP, 2.1, shopTalk], ['board', BOARD, 2.1, boardTalk], ['gate', E, 2.8, () => (S.boulder >= 3 ? caveAsk() : toast('큰 바위가 입구를 막고 있어요. 힘 캐릭터로 바위를 밀어요', 1.8))]];
+  const E = { x: GATE.x, z: GATE.z + 4.4 }, L = [['chief', CHIEF, 2.1, chiefTalk], ['shop', SHOP, 2.1, shopTalk], ['board', BOARD, 2.1, boardTalk], ['gate', E, 2.8, gateTry]];
   for (const [k, p, r, f] of L) { const d = Math.hypot(p.x - me.x, p.z - me.z); if (d < r && !npcIn[k]) { npcIn[k] = 1; f(); return; } if (d > r + 1.5) npcIn[k] = 0; }
 }
 function fieldStep(dt) {
@@ -1941,20 +1998,20 @@ function fieldStep(dt) {
   if (world.sign) { world.sign.position.y = 2.6 + Math.sin(T * 3) * 0.15; world.sign.visible = !S.qa || qDone() || S.qi >= 3; }
   const bo = world.boulder, bx = BOULDER0.x + (S.boulder >= 3 ? 7 : S.boulder * 1.2);
   const ox = bo.position.x; bo.position.x += (bx - bo.position.x) * Math.min(1, dt * 4); if (!bo.userData.dir && !bo.userData.slide) bo.rotation.z -= (bo.position.x - ox) / 2;
-  if (world.cave && window.OXRpg) { const want = S.boulder >= 3 && Math.abs(bo.position.x - bx) < 0.6 ? 1 : 0; if (world.doorU !== want) { world.doorU = want ? Math.min(1, world.doorU + dt * 0.9) : 0; OXRpg.door(world.cave, world.doorU); } } // 바위가 다 비켜나면 돌문이 1초쯤 걸려 열려요
-  if (world.mgate) { const M = world.mgate, want = S.boulder >= 3 && Math.abs(bo.position.x - bx) < 0.6 ? 1 : 0; mgateSet(want ? Math.min(1, Math.max(0, M.u) + dt * 0.9) : 0); } // 입구 모델: 길막이가 다 비켜나면 문이 1초쯤 걸려 열려요
-  if (world.domeDoor) { const d = world.domeDoor, want = S.boulder >= 3 && Math.abs(bo.position.x - bx) < 0.6 ? 1 : 0, u = (d.userData.u || 0) + (want - (d.userData.u || 0)) * Math.min(1, dt * 2); d.userData.u = u; if (d.userData.box) { d.position.y = 2.0 - 4.1 * u; } else if (d.userData.y0 != null) { d.scale.y = Math.max(0.001, 1 - u); d.position.y = 5.3 * u; } else { d.position.y = 2.1 + 4.4 * u; d.material.opacity = 0.85 - u * 0.5; } } // 문이 위로 말려 올라가며 열려요
+  if (world.cave && window.OXRpg) { const want = doorOK() && Math.abs(bo.position.x - bx) < 0.6 ? 1 : 0; if (world.doorU !== want) { world.doorU = want ? Math.min(1, world.doorU + dt * 0.9) : 0; OXRpg.door(world.cave, world.doorU); } } // 바위가 다 비켜나면 돌문이 1초쯤 걸려 열려요
+  if (world.mgate) { const M = world.mgate, want = doorOK() && Math.abs(bo.position.x - bx) < 0.6 ? 1 : 0; mgateSet(want ? Math.min(1, Math.max(0, M.u) + dt * 0.9) : 0); } // 입구 모델: 길막이가 다 비켜나면 문이 1초쯤 걸려 열려요
+  if (world.domeDoor) { const d = world.domeDoor, want = doorOK() && Math.abs(bo.position.x - bx) < 0.6 ? 1 : 0, u = (d.userData.u || 0) + (want - (d.userData.u || 0)) * Math.min(1, dt * 2); d.userData.u = u; if (d.userData.box) { d.position.y = 2.0 - 4.1 * u; } else if (d.userData.y0 != null) { d.scale.y = Math.max(0.001, 1 - u); d.position.y = 5.3 * u; } else { d.position.y = 2.1 + 4.4 * u; d.material.opacity = 0.85 - u * 0.5; } } // 문이 위로 말려 올라가며 열려요
   if (me.grp) blinkMs(me.grp.userData.ms, T, 0); for (const key of ['chief', 'keeper', 'client']) if (world[key] && world[key].userData.ms) blinkMs(world[key].userData.ms, T, key.length);
   if (world.npcs) for (const n of world.npcs) { const o = { t: T, talk: Math.hypot(n.q.position.x - me.x, n.q.position.z - me.z) < 3.5 ? 1 : 0, seed: n.seed }; if (n.folk) OXFolk.one(n.p, n.folk, o); else OXNpc.npc(n.p, o); }
   if (FXS.length) fxTick(dt);
-  holeStep(dt);
+  holeStep(dt); keyStep(dt);
   if (world.rotors) for (const r of world.rotors) r.rotation.y += dt * 22;
   if (world.lod) for (const q of world.lod) { const P = q.parent ? q.getWorldPosition(LOD_V) : q.position; q.visible = Math.hypot(P.x - me.x, P.z - me.z) < LOD_D; } // 멀리 있는 마을 사람·상점·대장은 안 그려요(12-28 폰 무게)
   if (world.lantern) world.lantern.rotation.z = Math.sin(T * 1.7) * 0.12;
   if (world.bubbles) { const a = world.bubbles.attributes.position.array; for (let k = 1; k < a.length; k += 3) { a[k] += dt * 0.9; if (a[k] > 12) a[k] = 0; } world.bubbles.attributes.position.needsUpdate = true; }
   if (world.fire) world.fire.scale.set(1, 1 + Math.sin(T * 13) * 0.15 + Math.sin(T * 7.7) * 0.1, 1);
   if (world.props) for (const q of world.props) if (q.userData.hover) { q.position.y = 2.6 + Math.sin(T * 2) * 0.25; q.rotation.y += dt * 0.6; }
-  if (world.gateClosed) world.gateClosed.visible = S.boulder < 3; if (world.gateOpen) world.gateOpen.visible = S.boulder >= 3;
+  if (world.gateClosed) world.gateClosed.visible = !doorOK(); if (world.gateOpen) world.gateOpen.visible = doorOK();
   for (const s of world.shells) {
     if (s.gone > 0) { s.gone -= dt; if (s.gone <= 0) placePick(s); continue; }
     if (!s.m.userData.dir) s.m.rotation.y += dt;
@@ -1983,7 +2040,7 @@ function fieldStep(dt) {
       else { c.wt -= dt; if (c.wt <= 0) { c.wt = rnd(2, 4); c.tx = c.hx + rnd(-4, 4); c.tz = c.hz + rnd(-4, 4); } }
       const dx = tx - c.x, dz = tz - c.z, L = Math.hypot(dx, dz);
       c.moving = L > c.rad + 0.05; if (c.moving) { const sp = (d < 7 ? 2.6 : 1.2) * (c.K.spd || 1) * (c.K.boss ? 0.8 : 1) * (c.slow > 0 || c.poi > 0 ? 0.5 : 1); c.x += dx / L * sp * dt; c.z += dz / L * sp * dt; c.m.rotation.y = Math.atan2(dx, dz); faceArt(c.m, c.m.rotation.y); }
-      if (d < c.rad + (c.K.fly ? 0.85 : 0.25) && c.cd <= 0 && !(c.sil > 0) && !safe() && Math.hypot(me.x - SAFE.x, me.z - SAFE.z) >= SAFE.r) { c.cd = c.K.boss ? 1.8 : 1.5; hurt((c.K.dmg || 18) + (Math.random() * 5 | 0)); if (me.hp.every(h => h <= 0)) allDown(); }
+      if (d < c.rad + (c.K.fly ? 0.85 : 0.25) && c.cd <= 0 && !(c.sil > 0) && !safe() && Math.hypot(me.x - SAFE.x, me.z - SAFE.z) >= SAFE.r) { c.cd = c.K.boss ? 1.8 : 1.5; hurt((c.K.dmg || 18) + (Math.random() * 5 | 0), c); if (me.hp.every(h => h <= 0)) allDown(); }
     }
     // 겹치지 않게: 꽃게끼리, 꽃게와 나, 눈사람
     for (const o of world.claws) if (o !== c && !o.dead) { const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz), rr = Math.max(c.rad, o.rad); if (d < rr && d > 1e-4) { const p = (rr - d) / 2; c.x += dx / d * p; c.z += dz / d * p; o.x -= dx / d * p; o.z -= dz / d * p; } }
@@ -2064,12 +2121,12 @@ function tutEv(ev) { if (!tut.on) return; const st = TUT[tut.i]; if (st.ev !== e
 async function start() {
   $('load').classList.remove('hide');
   await Promise.all(S.party.map(loadSp));
-  heal(); me.act = 0; buildMe(); mode = 'field'; paused = false;
+  heal(); me.act = 0; buildMe(); mode = 'field'; paused = false; keySpawn();
   for (const id of ['hud', 'quest', 'party', 'joy', 'btns', 'tip', 'pots']) $(id).classList.remove('hide');
   if (matchMedia && matchMedia('(pointer:fine)').matches) $('joy').classList.add('hide');
   hud(); party(); questHud(); $('load').classList.add('hide');
   if (S.down && me.hp.length) { me.hp = me.hp.map(() => 0); hud(); party(); allDown(); } else if (!S.tut) tutStart(); else toast('📍 ' + REG.name + '<br>' + (S.qi === 0 && !S.qa ? REG.chief.i + ' ' + REG.chief.n + '에게 가서 말을 걸어 봐요' : '다시 왔어요!'), 2.6);
-  if (S.retryAsk) { S.retryAsk = 0; save(); setTimeout(() => { if (mode === 'field' && !paused && S.boulder >= 3) caveAsk(); }, 1500); }
+  if (S.retryAsk) { S.retryAsk = 0; save(); setTimeout(() => { if (mode === 'field' && !paused && doorOK()) caveAsk(); }, 1500); }
 }
 // 모델(glb)을 고치면 boot 안의 MV를 올려요. 폰에 예전 파일이 남지 않게 주소 뒤에 붙어요
 function verTag(x) { const v = $('ver'); if (v) v.textContent = 'v' + VER + (x ? ' · ' + x : ''); }
@@ -2089,6 +2146,6 @@ async function boot() {
   if (S.tut == null && S.party.length === 3) { S.tut = 1; save(); } // 이미 하던 사람은 튜토리얼 없이 그대로
   if (S.party.length === 3 && S.party.every(k => SP[k])) await start(); else pickScreen();
 }
-window.__rpg = { shopTalk, drinkPot, buyPot, dropAt, POT, MP, get drops() { return world.drops || []; }, holeOpen, holeEnter, HOLE, mapOpen, mapClose, mapPick, regDone, get hole() { return world.hole; }, skillA, skillB, FXS, HFX, hitC, hitFx, get hitStop() { return hitStop; }, fitMeasure, wearGear, wearOn, buildMe, FIT, giftScene, giftSwap, caveWin, SAFE, REG, REGIONS, travel, regSwap, MON, BOSS, PK, nameTag, monShape, groundArt, allDown, revive, questHud, tutStart, tutEnd, ART, PICK, shopTalk, boardTalk, sellAll, get S() { return S; }, me, world, cave, step, act, talk, swapTo, get mode() { return mode; }, get paused() { return paused; }, set paused(v) { paused = v; }, N, QUESTS, chiefTalk, caveEnter, closeModal, keys, joy, CHIEF, GATE, BOARD, SHOP };
+window.__rpg = { gateTry, doorOK, keySpawn, get key() { return world.key; }, shopTalk, drinkPot, buyPot, dropAt, POT, MP, get drops() { return world.drops || []; }, holeOpen, holeEnter, HOLE, mapOpen, mapClose, mapPick, regDone, get hole() { return world.hole; }, skillA, skillB, FXS, HFX, hitC, hitFx, get hitStop() { return hitStop; }, fitMeasure, wearGear, wearOn, buildMe, FIT, giftScene, giftSwap, caveWin, SAFE, REG, REGIONS, travel, regSwap, MON, BOSS, PK, nameTag, monShape, groundArt, allDown, revive, questHud, tutStart, tutEnd, ART, PICK, shopTalk, boardTalk, sellAll, get S() { return S; }, me, world, cave, step, act, talk, swapTo, get mode() { return mode; }, get paused() { return paused; }, set paused(v) { paused = v; }, N, QUESTS, chiefTalk, caveEnter, closeModal, keys, joy, CHIEF, GATE, BOARD, SHOP };
 boot().catch(e => { const L = $('load'); L.classList.remove('hide'); L.textContent = '불러오다 멈췄어요: ' + (e && e.message || e); });
 })();
