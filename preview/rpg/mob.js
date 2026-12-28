@@ -33,7 +33,7 @@
     const A = new T.Matrix4(), Q = new T.Quaternion(), v = new T.Vector3(), sc = new T.Vector3(), E = new T.Euler(), zero = new T.Matrix4().makeScale(0, 0, 0); for (const q of parts) for (const M of q.Ms) for (let i = 0; i < max; i++) M.setMatrixAt(i, zero);
     return { g, set(i, o) {
       if (o.hide) { for (const q of parts) for (const M of q.Ms) M.setMatrixAt(i, zero); return; }
-      const r = pose[kind]((n, x, y, z) => { if (par[n]) par[n].rot.set(x, y, z); }, o); A.compose(v.set(o.x || 0, o.y || 0, o.z || 0), Q.setFromEuler(E.set(0, o.ry || 0, 0)), sc.setScalar(o.s || 1));
+      const r = pose[kind]((n, x, y, z) => { if (par[n]) par[n].rot.set(x, y, z); }, o); A.compose(v.set(o.x || 0, o.y || 0, o.z || 0), Q.setFromEuler(E.set(0, o.ry || 0, 0)), sc.set((o.s || 1) * (o.sx || 1), (o.s || 1) * (o.sy || 1), (o.s || 1) * (o.sx || 1)));
       for (const q of parts) { const b = q.n === 'body'; v.copy(q.pos); if (b) { v.y += r.y; q.rot.set(r.rx, 0, 0); } q.m.compose(v, Q.setFromEuler(q.rot), sc.setScalar(b ? r.s : 1)); q.m.premultiply(q.up ? q.up.m : A); for (const M of q.Ms) M.setMatrixAt(i, q.m); }
     }, commit() { for (const q of parts) for (const M of q.Ms) M.instanceMatrix.needsUpdate = true; } };
   }

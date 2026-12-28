@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '12-28-32'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '12-28-33'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -305,7 +305,7 @@ function makeChar(k, tint) {
 }
 
 // ---------- 머리 위 데미지 숫자와 체력 막대(그림 판) ----------
-const pops = [];
+const pops = [], POPV = new W3.Vector3();
 function popNum(x, y, z, n, kind) {
   const big = kind === 'big', cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const c = cv.getContext('2d'), fs = big ? 84 : 64; if (!c || !c.createLinearGradient || !scene) return;
   c.font = `900 ${fs}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
@@ -314,7 +314,7 @@ function popNum(x, y, z, n, kind) {
   const t = String(n); c.lineWidth = 12; c.strokeStyle = col[2]; c.strokeText(t, 128, 66); c.fillStyle = g; c.fillText(t, 128, 66);
   if (big) { c.font = '900 30px system-ui, sans-serif'; c.lineWidth = 7; c.strokeText('×2', 210, 30); c.fillStyle = '#fff'; c.fillText('×2', 210, 30); }
   const sp = new W3.Sprite(new W3.SpriteMaterial({ map: new W3.CanvasTexture(cv), depthTest: false, transparent: true })); sp.renderOrder = 999;
-  const k = big ? 0.78 : 0.56; sp.scale.set(k * 2, k, 1); sp.position.set(x + (Math.random() - 0.5) * 0.5, y, z); scene.add(sp); pops.push({ sp, t: 0, k, y });
+  const k = big ? 0.78 : 0.56; sp.scale.set(k * 2, k, 1); sp.position.set(x, y, z); scene.add(sp); pops.push({ sp, t: 0, k, y, num: 1, ax: x + (Math.random() - 0.5) * 0.5 + (kind === 'me' ? 0.35 : 0), az: z });
 }
 function popWord(x, y, z, t) { // 기술 이름을 머리 위에 잠깐(본게임의 말풍선처럼)
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const c = cv.getContext('2d'); if (!c || !c.strokeText || !scene) return;
@@ -323,7 +323,9 @@ function popWord(x, y, z, t) { // 기술 이름을 머리 위에 잠깐(본게�
 }
 function popStep(dt) {
   for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.t += dt; const u = p.t;
-    p.sp.position.y = p.y + (p.w ? 0.4 : 1.3) * (1 - Math.pow(1 - Math.min(1, u / 0.8), 2)); const b = u < 0.12 ? 1.35 - u * 2.9 : 1; p.sp.scale.set(p.k * (p.w || 2) * b, p.k * b, 1);
+    p.sp.position.y = p.y + (p.w ? 0.4 : 1.3) * (1 - Math.pow(1 - Math.min(1, u / 0.8), 2));
+    let zf = 1; if (p.num && cam) { const v = POPV.set(p.ax, p.sp.position.y, p.az).project(cam), cx = Math.max(-0.78, Math.min(0.78, v.x)), cy = Math.max(-0.85, Math.min(0.8, v.y)); if (cx !== v.x || cy !== v.y) { v.x = cx; v.y = cy; v.unproject(cam); p.sp.position.copy(v); } else p.sp.position.set(p.ax, p.sp.position.y, p.az); zf = Math.max(0.85, Math.min(2, p.sp.position.distanceTo(cam.position) / 7.9)); } // 12-28: 숫자가 화면 밖(폰 세로 화면 가장자리·위)으로 잘리지 않게 화면 안으로 당기고, 멀리서 봐도 같은 크기로
+    const b = u < 0.12 ? (p.w ? 1.35 - u * 2.9 : 1.75 - u * 6.2) : 1; p.sp.scale.set(p.k * (p.w || 2) * b * zf, p.k * b * zf, 1);
     p.sp.material.opacity = u < 0.6 ? 1 : Math.max(0, 1 - (u - 0.6) / 0.35);
     if (u > 0.95) { scene.remove(p.sp); p.sp.material.map.dispose(); p.sp.material.dispose(); pops.splice(i, 1); } }
 }
@@ -497,7 +499,7 @@ function lodScan() { // 삼각형이 많은 장식(야자수·석등·담장 등
 }
 function soloHerd(f, kind, file) { // 대장은 한 마리뿐이라 자세한 모델 하나로 그려요(가벼운 폰용 모델은 다리가 각져 보여요). 여러 마리용과 쓰는 법이 같아요
   const p = OXProps.make(file); if (!p) return null; const g = new W3.Group(); g.add(p.g);
-  return { g, commit() {}, set(i, o) { p.g.visible = !o.hide && Math.hypot((o.x || 0) - me.x, (o.z || 0) - me.z) < LOD_D + 6; if (!p.g.visible) return; p.g.position.set(o.x || 0, o.y || 0, o.z || 0); p.g.rotation.y = o.ry || 0; p.g.scale.setScalar(o.s || 1);
+  return { g, commit() {}, set(i, o) { p.g.visible = !o.hide && Math.hypot((o.x || 0) - me.x, (o.z || 0) - me.z) < LOD_D + 6; if (!p.g.visible) return; p.g.position.set(o.x || 0, o.y || 0, o.z || 0); p.g.rotation.y = o.ry || 0; p.g.scale.set((o.s || 1) * (o.sx || 1), (o.s || 1) * (o.sy || 1), (o.s || 1) * (o.sx || 1)); if (o.fl || p.fl) { p.fl = o.fl; flashMats(p.g, o.fl || 0); }
     if (f === 'mob') { if (window.OXFolk && OXFolk.pose[kind]) OXFolk.one(p, kind, Object.assign({ seed: 3 }, o)); else OXMob.one(p, kind, o); }
     else { OXMaps.pose(kind, p, o); if (window.OXNpc) OXNpc.blink(p, o.t || 0, 3); } } };
 }
@@ -1289,9 +1291,65 @@ const fwd = () => [Math.sin(me.ry), Math.cos(me.ry)];
 function inDir(c, dx, dz, range, arc) { const x = c.x - me.x, z = c.z - me.z, d = Math.hypot(x, z); if (d > range) return false; if (d < 0.5) return true; return (x * dx + z * dz) / d > Math.cos(arc); }
 const liveC = () => world.claws.filter(c => !c.dead);
 const busy = () => me.under > 0 || me.shell > 0 || me.rideT > 0;
+// ---------- 타격감(12-28 jeong: "몬스터가 피격시 타격감을 살려줘") ----------
+// 공격이 닿는 순간: 하얗게 번쩍, 찌그러졌다 튕김, 뒤로 밀림(대장은 덜), 별·파편, 아주 짧은 멈춤, 약한 화면 흔들림, 타격 소리. 센 공격·쓰러뜨리는 공격은 더 크게
+const HITQ = []; function later(t, fn) { HITQ.push({ t, fn }); }
+let hitStop = 0, shakeT = 0, shakeA = 0, hsT = 0, hsBuf = null; const camShake = new W3.Vector3(), HFX = [], HFX_POOL = { glow: [], star: [], deb: [] }, WHITE = new W3.Color(1, 1, 1);
+let hfxTex = null;
+function hfxTexs() {
+  if (hfxTex) return hfxTex; const mk = (f) => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); try { if (c && c.createRadialGradient) f(c); } catch (e) {} return new W3.CanvasTexture(cv); };
+  hfxTex = { glow: mk(c => { const g = c.createRadialGradient(64, 64, 4, 64, 64, 62); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,0.75)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); }),
+    star: mk(c => { c.translate(64, 64); c.beginPath(); for (let i = 0; i < 16; i++) { const r = i % 2 ? 16 : (i % 4 ? 46 : 62), a = i / 16 * Math.PI * 2; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fillStyle = '#fff3bf'; c.strokeStyle = '#ffa94d'; c.lineWidth = 5; c.fill(); c.stroke(); c.beginPath(); c.arc(0, 0, 14, 0, Math.PI * 2); c.fillStyle = '#ffffff'; c.fill(); }) };
+  return hfxTex;
+}
+const DEB_G = new W3.TetrahedronGeometry(0.08), DEB_M = [new W3.MeshBasicMaterial({ color: 0xffffff }), new W3.MeshBasicMaterial({ color: 0xffd43b }), new W3.MeshBasicMaterial({ color: 0xff922b })];
+function hfxGet(kind) {
+  const P = HFX_POOL[kind], o = P.pop(); if (o) { o.visible = true; return o; } const T = hfxTexs(); let m;
+  if (kind === 'deb') m = new W3.Mesh(DEB_G, DEB_M[(Math.random() * 3) | 0]);
+  else { m = new W3.Sprite(new W3.SpriteMaterial({ map: T[kind], transparent: true, depthWrite: false, depthTest: kind !== 'star', blending: kind === 'glow' ? W3.AdditiveBlending : W3.NormalBlending })); m.renderOrder = kind === 'star' ? 990 : 980; }
+  scene.add(m); return m;
+}
+const monMid = c => c.K.boss ? 1.25 : c.K.fly ? 1.6 : 0.55;
+function hitFx(c, pw, light) { // pw: 보통 1, 상성 ×2 1.5, 쓰러뜨림 2.2 / light: 데미지 없는 기술(묶기·침묵)이 닿을 때
+  if (!scene || mode !== 'field') return; const boss = c.K.boss;
+  c.hitT = 0.24; c.hitP = light ? 0.55 : pw; c.wf = light ? 0.08 : 0.12;
+  let dx = c.x - me.x, dz = c.z - me.z; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
+  const y = monMid(c), hx = c.x - dx * c.rad * 0.55, hz = c.z - dz * c.rad * 0.55;
+  const g = hfxGet('glow'), gs = (boss ? 3.2 : c.K.fly ? 1.9 : 1.7) * (light ? 0.8 : 1); g.position.set(c.x, y, c.z + 0.2); HFX.push({ m: g, kind: 'glow', t: 0, d: light ? 0.1 : 0.14, s: gs, o: light ? 0.45 : 0.8 });
+  const s = hfxGet('star'); s.position.set(hx, y + 0.1, hz + 0.15); s.material.rotation = Math.random() * Math.PI; HFX.push({ m: s, kind: 'star', t: 0, d: light ? 0.15 : 0.2, s: (light ? 0.6 : 0.85) + 0.35 * Math.min(pw, 2.2) });
+  const nd = light ? 3 : pw > 2 ? 12 : pw > 1.2 ? 8 : 5;
+  for (let i = 0; i < nd; i++) { const d = hfxGet('deb'), a = Math.atan2(-dx, -dz) + (Math.random() - 0.5) * 2.6, sp = 2 + Math.random() * 2.5 * Math.min(pw, 2); d.position.set(hx, y, hz); HFX.push({ m: d, kind: 'deb', t: 0, d: 0.4 + Math.random() * 0.2, v: [Math.sin(a) * sp, 2 + Math.random() * 2.5, Math.cos(a) * sp], r: Math.random() * 10 }); }
+  if (!light) { hitStop = Math.max(hitStop, pw > 2 ? 0.1 : pw > 1.2 ? 0.07 : 0.045); shakeT = 0.16 + (pw > 2 ? 0.08 : 0); shakeA = Math.max(shakeT > 0 ? shakeA : 0, Math.min(0.12, 0.045 * pw)); }
+  hitSnd(light ? 0.4 : pw);
+}
+function hitSnd(pw) {
+  const now = performance.now(); if (now - hsT < 45) return; hsT = now;
+  try { beepCtx = beepCtx || new (window.AudioContext || window.webkitAudioContext)(); const C = beepCtx, t = C.currentTime, v = Math.min(1.4, pw);
+    const o = C.createOscillator(), g = C.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(pw > 2 ? 150 : 190, t); o.frequency.exponentialRampToValueAtTime(50, t + 0.13); g.gain.setValueAtTime(0.3 * v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15); o.connect(g); g.connect(C.destination); o.start(t); o.stop(t + 0.16);
+    if (!hsBuf) { hsBuf = C.createBuffer(1, (C.sampleRate * 0.08) | 0, C.sampleRate); const d = hsBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2); }
+    const n = C.createBufferSource(), f = C.createBiquadFilter(), g2 = C.createGain(); n.buffer = hsBuf; f.type = 'bandpass'; f.frequency.value = pw > 1.2 ? 1700 : 2500; g2.gain.value = 0.22 * v; n.connect(f); f.connect(g2); g2.connect(C.destination); n.start(t);
+  } catch (e) {}
+}
+function hfxStep(rdt, dt) {
+  for (let i = HITQ.length - 1; i >= 0; i--) { const q = HITQ[i]; q.t -= dt; if (q.t <= 0) { HITQ.splice(i, 1); if (mode === 'field') q.fn(); } }
+  for (let i = HFX.length - 1; i >= 0; i--) { const f = HFX[i], m = f.m; f.t += f.kind === 'deb' ? dt : rdt; const u = f.t / f.d;
+    if (u >= 1 || mode !== 'field') { m.visible = false; HFX_POOL[f.kind].push(m); HFX.splice(i, 1); continue; }
+    if (f.kind === 'glow') { m.scale.setScalar(f.s * (0.8 + 0.3 * u)); m.material.opacity = f.o * (1 - u); }
+    else if (f.kind === 'star') { const k = u < 0.3 ? 0.5 + u / 0.3 * 0.7 : 1.2 - (u - 0.3) * 0.5; m.scale.setScalar(f.s * k); m.material.opacity = u < 0.5 ? 1 : 1 - (u - 0.5) / 0.5; }
+    else { f.v[1] -= 14 * dt; m.position.x += f.v[0] * dt; m.position.y = Math.max(0.04, m.position.y + f.v[1] * dt); m.position.z += f.v[2] * dt; m.rotation.set(f.r * u, f.r * u * 0.7, 0); m.scale.setScalar(1 - u * 0.6); } }
+}
+function squash(c) { // 맞은 몸: 납작하게 찌그러졌다가 통통 튀며 돌아와요(대장은 덜)
+  if (!(c.hitT > 0)) return [1, 1]; const u = 1 - c.hitT / 0.24, p = Math.min(1.6, c.hitP || 1) * (c.K.boss ? 0.6 : 1);
+  const e = u < 0.25 ? u / 0.25 : Math.cos((u - 0.25) / 0.75 * Math.PI * 2.5) * (1 - (u - 0.25) / 0.75); return [1 + 0.2 * p * e, 1 - 0.3 * p * e];
+}
+function flashMats(root, k) { // 한 마리짜리 모델은 몸 전체가 하얗게 번쩍(재질을 이 몬스터 것으로 떼어 내서 다른 몬스터는 그대로)
+  root.traverse(o => { if (!o.isMesh) return; if (!o.userData.ownMat) { o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); o.userData.ownMat = 1; }
+    for (const m of [].concat(o.material)) if (m.emissive) { if (!m.userData.e0) m.userData.e0 = m.emissive.clone(); m.emissive.copy(m.userData.e0).lerp(WHITE, k); } });
+}
+const hitL = (c, mul, push, dir, t) => { later(t ?? 0.07, () => { if (!c.dead && c.hp > 0) hitC(c, mul, push, dir); }); return 1; }; // 휘두른 발이 닿는 때에 맞아요
 function hitC(c, mul, push, dir) { // 꽃게 때리기: 데미지(상성 2배) + 밀기
-  const x2 = BEATS[curT()] === '단단', dmg = Math.round((20 + (Math.random() * 5 | 0)) * (mul || 1)) * (x2 ? 2 : 1); c.hp -= dmg; c.flash = 0.25; c.shown = 4; popNum(c.x, c.K.boss ? 3.4 : c.K.fly ? 2.1 : 1.5, c.z, dmg, x2 ? 'big' : 'hit');
-  if (push) { let [dx, dz] = dir || [c.x - me.x, c.z - me.z]; const L = Math.hypot(dx, dz) || 1; c.kb = { x: dx / L * push, z: dz / L * push, t: 0.25 }; }
+  const x2 = BEATS[curT()] === '단단', dmg = Math.round((20 + (Math.random() * 5 | 0)) * (mul || 1)) * (x2 ? 2 : 1); c.hp -= dmg; c.flash = 0.25; c.shown = 4; hitFx(c, c.hp <= 0 ? 2.2 : (x2 ? 1.5 : 1) * ((mul || 1) < 0.6 ? 0.8 : 1)); popNum(c.x, c.K.boss ? 2.6 : c.K.fly ? 2.1 : 1.5, c.z, dmg, x2 ? 'big' : 'hit');
+  if (push) { let [dx, dz] = dir || [c.x - me.x, c.z - me.z]; const L = Math.hypot(dx, dz) || 1, pk = push * (c.K.boss ? 0.35 : 1); c.kb = { x: dx / L * pk, z: dz / L * pk, t: 0.25 }; }
   if (c.hp <= 0) clawDown(c); else if (x2 && !hitC.told) { hitC.told = 1; setTimeout(() => { hitC.told = 0; }, 1500); toast('효과가 굉장했어요! ×2', 0.9); } return 1;
 }
 function cc(c, kind, t) { if (kind === 'stun') c.stun = Math.max(c.stun || 0, t); else if (kind === 'sil') c.sil = Math.max(c.sil || 0, t); else if (kind === 'slow') c.slow = Math.max(c.slow || 0, t); else if (kind === 'poi') { c.poi = Math.max(c.poi || 0, t); } else if (kind === 'lure') c.lure = Math.max(c.lure || 0, t); c.shown = Math.max(c.shown || 0, t); }
@@ -1308,15 +1366,15 @@ function skillA() {
   if (me.aCd > 0 || me.shell > 0 || me.under > 0) return; me.lunge = 0.2;
   if (boulderPush()) { me.aCd = 0.8; return; }
   const [fx, fz] = fwd(); let n = 0; me.aCd = SK_T.kick; me.kickT = k === 'fox' ? 0.5 : k === 'squirrel' || k === 'kangaroo' ? 0.45 : 0.35; // 퀴즈 게임 기술 A 동작 길이
-  if (K[2] === 'back') { say(K[0]); for (const c of liveC()) if (inDir(c, -fx, -fz, 2.6, 0.9)) n += hitC(c, 1, 3.4, [-fx, -fz]); me.lunge = 0; }
-  else if (K[2] === 'front' || K[2] === 'front2') { say(K[0]); for (const c of liveC()) if (inDir(c, fx, fz, 2.3, 0.8)) n += hitC(c, 1, K[2] === 'front2' ? 3.4 : 2.2, [fx, fz]); }
-  else if (K[2] === 'wings') { say(K[0]); for (const [sx, sz] of [[fz, -fx], [-fz, fx]]) for (const c of liveC()) if (inDir(c, sx, sz, 2.3, 0.8)) n += hitC(c, 1, 2.2, [sx, sz]); }
-  else if (K[2] === 'hop') { say(K[0]); jump(true); for (const c of liveC()) if (inDir(c, fx, fz, 2.4, 0.8)) { n += hitC(c, 1, 2.2, [fx, fz]); cc(c, 'sil', SK_T.ban); } }
+  if (K[2] === 'back') { say(K[0]); for (const c of liveC()) if (inDir(c, -fx, -fz, 2.6, 0.9)) n += hitL(c, 1, 3.4, [-fx, -fz]); me.lunge = 0; }
+  else if (K[2] === 'front' || K[2] === 'front2') { say(K[0]); for (const c of liveC()) if (inDir(c, fx, fz, 2.3, 0.8)) n += hitL(c, 1, K[2] === 'front2' ? 3.4 : 2.2, [fx, fz]); }
+  else if (K[2] === 'wings') { say(K[0]); for (const [sx, sz] of [[fz, -fx], [-fz, fx]]) for (const c of liveC()) if (inDir(c, sx, sz, 2.3, 0.8)) n += hitL(c, 1, 2.2, [sx, sz]); }
+  else if (K[2] === 'hop') { say(K[0]); jump(true); for (const c of liveC()) if (inDir(c, fx, fz, 2.4, 0.8)) { n += hitL(c, 1, 2.2, [fx, fz], 0.12); cc(c, 'sil', SK_T.ban); } }
   else if (K[2] === 'pee') { say(K[0]); const x = me.x - fx * 1.2, z = me.z - fz * 1.2; addPuddle(x, z); n = 1; }
   else if (K[2] === 'ride') { const c = liveC().filter(c => inDir(c, fx, fz, 2.8, 0.9)).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
     if (c) { say(K[0]); me.rideC = c; me.rideT = SK_T.ride; cc(c, 'stun', SK_T.ride); hitC(c, 1, 0); me.aCd = SK_T.ride + SK_T.rideCd; n = 1; } else { me.aCd = 0.5; toast('앞에 올라탈 몬스터가 없어요', 1); } }
   else if (K[2] === 'burrow') { say(K[0]); me.under = SK_T.under; n = 1; }
-  else if (K[2] === 'paw') { say(K[0]); for (const c of liveC()) if (inDir(c, fx, fz, 2.0, 0.7)) n += hitC(c, 1, 1.2, [fx, fz]); } // 스핑크스 고양이: 앞발 내려치기, 앞 1칸 밀기(3초마다)
+  else if (K[2] === 'paw') { say(K[0]); for (const c of liveC()) if (inDir(c, fx, fz, 2.0, 0.7)) n += hitL(c, 1, 1.2, [fx, fz], 0.1); } // 스핑크스 고양이: 앞발 내려치기, 앞 1칸 밀기(3초마다)
   if (!n) beep();
 }
 function emerge() { me.under = 0; me.aCd = SK_T.kick; me.spitT = me.spitD = 0.4; say('뿅!'); for (const c of liveC()) if (Math.hypot(c.x - me.x, c.z - me.z) < 1.8) { hitC(c, 1, 3.4); cc(c, 'stun', 1); } }
@@ -1326,19 +1384,20 @@ function skillB() {
   if (me.bCd > 0 || me.shell > 0 || me.under > 0) return; const [fx, fz] = fwd(); let n = 0; me.bCd = SK_T.cc; say(K[1]);
   const front = (r, a) => liveC().filter(c => inDir(c, fx, fz, r, a)), ring = r => liveC().filter(c => Math.hypot(c.x - me.x, c.z - me.z) < r);
   skillFxB(k, front(K[3] === 'lick' ? 2.2 : 3.4, 0.6).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]); // 퀴즈 게임과 같은 몸 동작·효과
-  if (K[3] === 'spit') for (const c of front(3.4, 0.35)) { cc(c, 'sil', SK_T.ban); n++; }
-  else if (K[3] === 'hiss') for (const c of ring(2.4)) { cc(c, 'sil', SK_T.ban); n++; }
-  else if (K[3] === 'bark') for (const c of front(3.6, 0.7)) { cc(c, 'sil', SK_T.ban); n++; }
-  else if (K[3] === 'peck') for (const c of front(1.9, 0.7)) { hitC(c, 0.4, 0); hitC(c, 0.4, 0); cc(c, 'sil', SK_T.ban); n++; }
-  else if (K[3] === 'lick') for (const c of front(2.2, 0.6)) { cc(c, 'sil', SK_T.ban); cc(c, 'slow', SK_T.ban); n++; }
-  else if (K[3] === 'bonk') for (const c of front(1.9, 0.7)) { cc(c, 'sil', SK_T.ban); n++; }
-  else if (K[3] === 'fear') for (const c of front(3.6, 0.7)) { cc(c, 'stun', SK_T.ban); c.fear = SK_T.ban; n++; }
-  else if (K[3] === 'punch') for (const c of front(1.9, 0.7)) { hitC(c, 0.5, 0); hitC(c, 0.5, 0); cc(c, 'stun', SK_T.ban); n++; }
-  else if (K[3] === 'poison') for (const c of front(1.9, 0.7)) { cc(c, 'poi', SK_T.poison); n++; }
-  else if (K[3] === 'dance') for (const c of ring(2.4)) { cc(c, 'stun', SK_T.ban); cc(c, 'sil', SK_T.ban); n++; }
-  else if (K[3] === 'lure') { const c = front(3, 0.5)[0]; if (c) { cc(c, 'lure', SK_T.ban); cc(c, 'sil', SK_T.ban); n = 1; } }
+  const dd = c => Math.hypot(c.x - me.x, c.z - me.z), tap = (c, t, f) => later(t, () => { if (c.dead) return; f(c); hitFx(c, 1, true); }); // 날아가는 침·음파·파동·혀가 실제로 닿을 때 맞아요
+  if (K[3] === 'spit') for (const c of front(3.4, 0.35)) { tap(c, 0.4 + dd(c) * 0.04, c => cc(c, 'sil', SK_T.ban)); n++; }
+  else if (K[3] === 'hiss') for (const c of ring(2.4)) { tap(c, 0.15 + Math.max(0, Math.min(1, (dd(c) / 2.2 - 0.5) / 1.1)) * 0.45, c => cc(c, 'sil', SK_T.ban)); n++; }
+  else if (K[3] === 'bark') for (const c of front(3.6, 0.7)) { tap(c, 0.08 + Math.max(0, Math.min(1, (dd(c) - 0.45) / 3.6)) * 0.42, c => cc(c, 'sil', SK_T.ban)); n++; }
+  else if (K[3] === 'peck') for (const c of front(1.9, 0.7)) { hitL(c, 0.4, 0, null, 0.1); hitL(c, 0.4, 0, null, 0.3); cc(c, 'sil', SK_T.ban); n++; }
+  else if (K[3] === 'lick') for (const c of front(2.2, 0.6)) { tap(c, 0.2, c => { cc(c, 'sil', SK_T.ban); cc(c, 'slow', SK_T.ban); }); n++; }
+  else if (K[3] === 'bonk') for (const c of front(1.9, 0.7)) { tap(c, 0.12, c => cc(c, 'sil', SK_T.ban)); n++; }
+  else if (K[3] === 'fear') for (const c of front(3.6, 0.7)) { cc(c, 'stun', SK_T.ban); c.fear = SK_T.ban; hitFx(c, 1, true); n++; }
+  else if (K[3] === 'punch') for (const c of front(1.9, 0.7)) { hitL(c, 0.5, 0.6, [fx, fz], 0.1); hitL(c, 0.5, 0.9, [fx, fz], 0.3); cc(c, 'stun', SK_T.ban); n++; }
+  else if (K[3] === 'poison') for (const c of front(1.9, 0.7)) { tap(c, 0.15, c => cc(c, 'poi', SK_T.poison)); n++; }
+  else if (K[3] === 'dance') for (const c of ring(2.4)) { cc(c, 'stun', SK_T.ban); cc(c, 'sil', SK_T.ban); hitFx(c, 1, true); n++; }
+  else if (K[3] === 'lure') { const c = front(3, 0.5)[0]; if (c) { cc(c, 'lure', SK_T.ban); cc(c, 'sil', SK_T.ban); hitFx(c, 1, true); n = 1; } }
   else if (K[3] === 'snowman') { addSnowman(me.x + fx * 1.6, me.z + fz * 1.6); n = 1; }
-  else if (K[3] === 'riddle') for (const c of front(3.2, 0.6)) { cc(c, 'stun', SK_T.ban); cc(c, 'sil', SK_T.ban); n++; } // 스핑크스 고양이: 수수께끼, 앞 3칸 2초 묶기(3초마다, 재주 1.5배보다 2초가 먼저)
+  else if (K[3] === 'riddle') for (const c of front(3.2, 0.6)) { cc(c, 'stun', SK_T.ban); cc(c, 'sil', SK_T.ban); hitFx(c, 1, true); n++; } // 스핑크스 고양이: 수수께끼, 앞 3칸 2초 묶기(3초마다, 재주 1.5배보다 2초가 먼저)
   else if (K[3] === 'shell') { me.shell = SK_T.shell; me.bCd = SK_T.shell + SK_T.shellCd; n = 1; }
   if (!n) beep();
 }
@@ -1673,7 +1732,8 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 // ---------- 한 프레임 ----------
 function step(dt) {
-  dt = Math.min(dt, 0.1);
+  dt = Math.min(dt, 0.1); const rdt = dt; if (hitStop > 0) { hitStop -= dt; dt *= 0.06; } // 맞는 순간 아주 짧게 멈춰요
+  if (HITQ.length || HFX.length) hfxStep(rdt, dt);
   popStep(dt); miniDraw(dt); fadeStep(dt); navStep(dt);
   if (tut.on && TUT[tut.i].ev === 'move' && Math.hypot(me.x - tut.x, me.z - tut.z) > 2.5) tutEv('move');
   if (!me.bar && scene) { me.bar = hpBar(1.0); scene.add(me.bar); }
@@ -1725,7 +1785,7 @@ function step(dt) {
     if (mode === 'cave') { const cp = port ? [0, 10.5, 19] : [0, 9, 15]; cam.position.lerp(new W3.Vector3(cp[0], cp[1], cp[2]), Math.min(1, dt * 6)); cam.lookAt(0, port ? 3.1 : 2.2, port ? -3 : -4); }
     else { // 12-27: 캐릭터가 폰 세로 화면 높이의 6분의 1쯤 보이게 가까이·조금 낮게. 두 손가락·휠로 0.6~1.8배
       const gd = Math.hypot(me.x - GATE.x, me.z - GATE.z); camGate += ((gd < 16 ? 2.1 : 1) - camGate) * Math.min(1, dt * 3); // 동굴 앞에서는 입구가 한눈에 보이게 멀리
-      const tx = me.x + (GATE.x - me.x) * (camGate - 1) * 0.6, tz = me.z, k = zoom * camGate * (port ? 1 : 1.15); cam.position.lerp(new W3.Vector3(tx, 4.4 * k, tz + 6.6 * k), Math.min(1, dt * 6)); cam.lookAt(tx, 0.9, tz - 1 - (camGate - 1) * 4); }
+      const tx = me.x + (GATE.x - me.x) * (camGate - 1) * 0.6, tz = me.z, k = zoom * camGate * (port ? 1 : 1.15); cam.position.sub(camShake); cam.position.lerp(new W3.Vector3(tx, 4.4 * k, tz + 6.6 * k), Math.min(1, rdt * 6)); cam.lookAt(tx, 0.9, tz - 1 - (camGate - 1) * 4); camShake.set(0, 0, 0); if (shakeT > 0) { shakeT -= rdt; const a = shakeA * Math.max(0, shakeT / 0.2); camShake.set((Math.random() - 0.5) * 2 * a, (Math.random() - 0.5) * 2 * a, 0); cam.position.add(camShake); } }
   }
 }
 const npcIn = {};
@@ -1765,11 +1825,11 @@ function fieldStep(dt) {
   for (const L of [world.pee, world.snow]) for (let i = L.length - 1; i >= 0; i--) { L[i].t -= dt; if (L[i].t <= 0) { world.group.remove(L[i].m); L.splice(i, 1); } }
   for (const c of world.claws) {
     if (c.dead > 0) { if (c.bd) c.bd.sp.visible = false; if (c.tag) c.tag.visible = false; c.dead -= dt; if (c.dead <= 0) { c.dead = 0; c.hp = c.max; c.x = c.hx; c.z = c.hz; c.m.visible = true; } continue; }
-    c.cd = Math.max(0, c.cd - dt); c.flash = Math.max(0, c.flash - dt); for (const q of ['sil', 'slow', 'poi', 'lure', 'fear']) if (c[q] > 0) c[q] = Math.max(0, c[q] - dt);
+    c.cd = Math.max(0, c.cd - dt); c.flash = Math.max(0, c.flash - dt); if (c.hitT > 0) c.hitT -= dt; if (c.wf > 0) { c.wf -= dt; }  for (const q of ['sil', 'slow', 'poi', 'lure', 'fear']) if (c[q] > 0) c[q] = Math.max(0, c[q] - dt);
     for (const pd of world.pee) if (pd.t > 0 && !c.kb && Math.hypot(pd.x - c.x, pd.z - c.z) < 0.9) { pd.t = 0; const a = c.m.rotation.y; hitC(c, 1, 2.6, [Math.sin(a), Math.cos(a)]); cc(c, 'stun', 0.6); popWord(c.x, 2.1, c.z, '미끌!'); }
     if (c.dead) continue;
     if (c.lure > 0) { const [fx, fz] = fwd(), tx = me.x - fx * 1.3, tz = me.z - fz * 1.3, L = Math.hypot(tx - c.x, tz - c.z); if (L > 0.1) { const v = Math.min(L, 6 * dt); c.x += (tx - c.x) / L * v; c.z += (tz - c.z) / L * v; c.m.rotation.y = Math.atan2(me.x - c.x, me.z - c.z); } }
-    else if (c.kb) { c.x += c.kb.x * dt / 0.25; c.z += c.kb.z * dt / 0.25; c.kb.t -= dt; if (c.kb.t <= 0) c.kb = null; }
+    else if (c.kb) { const kv = 2 * Math.max(0, c.kb.t) / 0.25 * dt / 0.25; c.x += c.kb.x * kv; c.z += c.kb.z * kv; c.kb.t -= dt; if (c.kb.t <= 0) c.kb = null; }
     else if (c.stun > 0) c.stun -= dt;
     else {
       const d = Math.hypot(me.x - c.x, me.z - c.z);
@@ -1793,10 +1853,10 @@ function fieldStep(dt) {
     const r = Math.hypot(c.x, c.z); if (r > R) { c.x *= R / r; c.z *= R / r; }
     c.m.position.set(c.x, c.stun > 0 ? 0.05 : Math.abs(Math.sin(T * 8 + c.hx)) * 0.06, c.z); monAnim(c, T, c.hx); if (c.tag) { c.tag.visible = true; c.tag.position.set(c.x, (c.m.userData.s0 || 1) * 3.4, c.z); }
     c.m.rotation.z = c.stun > 0 ? Math.sin(T * 20) * 0.2 : 0;
-    c.m.scale.setScalar((c.m.userData.s0 || (c.m.userData.s0 = c.m.scale.x)) * (c.flash > 0 ? 1.25 : 1));
+    { const s0 = c.m.userData.s0 || (c.m.userData.s0 = c.m.scale.x), [sx, sy] = squash(c); c.sq = [sx, sy]; c.m.scale.set(s0 * sx, s0 * sy, s0 * sx); if (c.inst < 0 && (c.wf > 0 || c.wfOn)) { c.wfOn = c.wf > 0; flashMats(c.m, c.wf > 0 ? 0.85 : 0); } }
   }
-  if (world.herds) { for (const look in world.herds) { const W = world.herds[look]; world.claws.forEach(c => { if (c.herd !== look) return; const d = Math.hypot(me.x - c.x, me.z - c.z); c.dist = (c.dist || 0) + Math.hypot(c.x - (c.px ?? c.x), c.z - (c.pz ?? c.z)); c.px = c.x; c.pz = c.z; W.H.set(c.inst, { hide: c.dead > 0, x: c.x, y: W.y + (c.K.fly ? Math.sin(T * 2 + c.hx) * 0.12 : 0), z: c.z, ry: c.m.rotation.y, s: W.s * (c.flash > 0 ? 1.2 : 1), t: T + c.inst, walk: c.stun > 0 || c.kb ? 0 : c.moving ? 1 : 0.2, dist: c.dist, hit: c.stun > 0 ? 0 : c.cd > 1.2 ? (c.K.boss ? 0.5 + Math.min(1, (1.8 - c.cd) / 0.6) * 0.5 : 1) : d < (c.K.boss ? 3.6 : 2.2) ? (c.K.boss ? 0.5 : 0.4) : 0, claw: c.stun > 0 ? 0 : d < 3 ? 1 : 0.2, snap: c.cd > 1.2 ? 1 : 0, sting: c.cd > 1.2 ? Math.sin((c.cd - 1.2) / 0.3 * Math.PI) : 0 }); }); W.H.commit(); } }
-  if (world.crabs) { world.claws.forEach(c => { if (c.inst < 0 || c.herd) return; const i = c.inst, d = Math.hypot(me.x - c.x, me.z - c.z); world.crabs.set(i, { hide: c.dead > 0, x: c.x, y: 0, z: c.z, ry: c.m.rotation.y + Math.PI / 2, s: 1.25 * (c.flash > 0 ? 1.2 : 1), t: T + i, walk: c.stun > 0 || c.kb ? 0 : c.moving ? 1 : 0, claw: c.stun > 0 ? 0 : d < 3 ? 1 : 0.2, snap: c.cd > 1.2 ? 1 : 0 }); }); world.crabs.commit(); }
+  if (world.herds) { for (const look in world.herds) { const W = world.herds[look]; world.claws.forEach(c => { if (c.herd !== look) return; const d = Math.hypot(me.x - c.x, me.z - c.z); c.dist = (c.dist || 0) + Math.hypot(c.x - (c.px ?? c.x), c.z - (c.pz ?? c.z)); c.px = c.x; c.pz = c.z; W.H.set(c.inst, { hide: c.dead > 0, x: c.x, y: W.y + (c.K.fly ? Math.sin(T * 2 + c.hx) * 0.12 : 0), z: c.z, ry: c.m.rotation.y, s: W.s, sx: (c.sq || [1, 1])[0], sy: (c.sq || [1, 1])[1], fl: c.wf > 0 ? 0.85 : 0, t: T + c.inst, walk: c.stun > 0 || c.kb ? 0 : c.moving ? 1 : 0.2, dist: c.dist, hit: c.stun > 0 ? 0 : c.cd > 1.2 ? (c.K.boss ? 0.5 + Math.min(1, (1.8 - c.cd) / 0.6) * 0.5 : 1) : d < (c.K.boss ? 3.6 : 2.2) ? (c.K.boss ? 0.5 : 0.4) : 0, claw: c.stun > 0 ? 0 : d < 3 ? 1 : 0.2, snap: c.cd > 1.2 ? 1 : 0, sting: c.cd > 1.2 ? Math.sin((c.cd - 1.2) / 0.3 * Math.PI) : 0 }); }); W.H.commit(); } }
+  if (world.crabs) { world.claws.forEach(c => { if (c.inst < 0 || c.herd) return; const i = c.inst, d = Math.hypot(me.x - c.x, me.z - c.z); world.crabs.set(i, { hide: c.dead > 0, x: c.x, y: 0, z: c.z, ry: c.m.rotation.y + Math.PI / 2, s: 1.25 * (c.sq || [1, 1])[0], t: T + i, walk: c.stun > 0 || c.kb ? 0 : c.moving ? 1 : 0, claw: c.stun > 0 ? 0 : d < 3 ? 1 : 0.2, snap: c.cd > 1.2 ? 1 : 0 }); }); world.crabs.commit(); }
   for (const c of world.claws) { const b = c.bar; if (!b) continue; c.shown = Math.max(0, c.shown - dt); const d = Math.hypot(me.x - c.x, me.z - c.z); b.visible = !c.dead && (c.shown > 0 || d < 6 || c.hp < c.max); if (b.visible) { b.position.set(c.x, c.K.boss ? 0.12 : c.K.fly ? 0.12 : 1.45, c.z + (c.K.boss ? 1.6 : 0)); b.userData.set(c.hp / c.max, '#ff6b6b'); } }
   if (world.sea) world.sea.position.z = 92 + Math.sin(T * 0.8) * 0.6;
 }
@@ -1881,6 +1941,6 @@ async function boot() {
   if (S.tut == null && S.party.length === 3) { S.tut = 1; save(); } // 이미 하던 사람은 튜토리얼 없이 그대로
   if (S.party.length === 3 && S.party.every(k => SP[k])) await start(); else pickScreen();
 }
-window.__rpg = { skillA, skillB, FXS, fitMeasure, wearGear, wearOn, buildMe, FIT, giftScene, giftSwap, caveWin, SAFE, REG, REGIONS, travel, regSwap, MON, BOSS, PK, nameTag, monShape, groundArt, allDown, revive, questHud, tutStart, tutEnd, ART, PICK, shopTalk, boardTalk, sellAll, get S() { return S; }, me, world, cave, step, act, talk, swapTo, get mode() { return mode; }, get paused() { return paused; }, set paused(v) { paused = v; }, N, QUESTS, chiefTalk, caveEnter, closeModal, keys, joy, CHIEF, GATE, BOARD, SHOP };
+window.__rpg = { skillA, skillB, FXS, HFX, hitC, hitFx, get hitStop() { return hitStop; }, fitMeasure, wearGear, wearOn, buildMe, FIT, giftScene, giftSwap, caveWin, SAFE, REG, REGIONS, travel, regSwap, MON, BOSS, PK, nameTag, monShape, groundArt, allDown, revive, questHud, tutStart, tutEnd, ART, PICK, shopTalk, boardTalk, sellAll, get S() { return S; }, me, world, cave, step, act, talk, swapTo, get mode() { return mode; }, get paused() { return paused; }, set paused(v) { paused = v; }, N, QUESTS, chiefTalk, caveEnter, closeModal, keys, joy, CHIEF, GATE, BOARD, SHOP };
 boot().catch(e => { const L = $('load'); L.classList.remove('hide'); L.textContent = '불러오다 멈췄어요: ' + (e && e.message || e); });
 })();
