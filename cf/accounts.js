@@ -7,6 +7,7 @@ import { DurableObject } from 'cloudflare:workers';
 import * as C from './catalog.js';
 import * as Q from './quests.js';
 import { isClean } from './filter.js';
+import { RpgStore, rpgMigrate, RpgErr } from './rpg.js'; // 알파카 모험 저장·지갑(12-28, 새 길·새 표만)
 
 const PBKDF2_ITER = 100000;            // Cloudflare Workers 가 허용하는 최대
 const SESSION_DAYS = 90;
@@ -78,6 +79,7 @@ export class Acct extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS revives(uid INTEGER NOT NULL, gid TEXT NOT NULL, n INTEGER NOT NULL, coins INTEGER NOT NULL, tk TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(uid, gid, n))`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS revives_tk ON revives(tk)`); // 코인 부활(한 판 3번까지)
     this.sql.exec(`CREATE TABLE IF NOT EXISTS claims(uid INTEGER NOT NULL, k TEXT NOT NULL, coins INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(uid, k))`);
+    rpgMigrate(this.sql); // 알파카 모험 표(rpg)
   }
 
   // ── 퀘스트·업적·칭호
@@ -227,6 +229,7 @@ export class Acct extends DurableObject {
     }
 
     const u = await this.auth(tok);
+    if (p === 'rpg' || p.startsWith('rpg/')) { try { return new RpgStore(this).route(m, p, b, u); } catch (e) { if (e instanceof RpgErr) bad(e.code, e.message, e.status); throw e; } } // 알파카 모험
     if (m === 'GET' && p === 'me') return { me: this.me(u) };
     if (m === 'POST' && p === 'logout') { this.sql.exec('DELETE FROM sessions WHERE tok = ?', await sha(tok)); return { ok: true }; }
     if (m === 'POST' && p === 'nick') { const [nick, key] = this.nickCheck(b.nick, u.id); this.sql.exec('UPDATE users SET nick = ?, nick_key = ? WHERE id = ?', nick, key, u.id); return { me: this.me(u) }; }
