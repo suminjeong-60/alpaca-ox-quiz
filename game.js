@@ -11,6 +11,7 @@ const B_DUR = { alpaca: 0.4, cat: 0.8, bichon: 0.6, bird: 0.7, lizard: 0.65, mol
 const cdMul = e => (e.fast ? 0.5 : 1) * (e.slow > 0 ? 2 : 1) * (e.rider >= 0 && typeof ents !== 'undefined' && ents[e.rider] && ents[e.rider].mount ? (e.sp === 'turtle' ? 0.5 : e.sp === 'camel' ? 2 : 1) : 1); // 이동 간격 배수: 속도 2배면 절반, 낼름에 핥이면 두 배
 const JUMP_CD = 1, KICK_CD = 3, MOVE_CD = 0.12, SPIT_CD = 2, SPIT_BAN = 2, SPIT_RANGE = 3, CC_CD = 3; // 마비·침묵은 2초로 고정, 마비·침묵 기술은 3초마다. 12-24 jeong: 미는 기술은 모든 캐릭터 3초마다(예전 1초, 다람쥐는 원래 3초)
 const CC_SP = new Set(['alpaca', 'cat', 'bichon', 'bird', 'lizard', 'rabbit', 'camel', 'fox', 'wolf', 'squirrel', 'kangaroo']); // 마비·침묵 기술이 있는 펫
+const SNOW_FUSE = 3; // 12-28 jeong: 펭귄 눈사람은 3초 뒤 폭발, 둘레 8칸의 캐릭터를 눈사람 반대쪽으로 1칸 밀어요(만든 펭귄도)
 const LURE_T = 2, FEAR_T = 2, SNOW_ICE = 3, SHELL_T = 3, SHELL_CD = 1.5, SQ_BAN = 2, DANCE_T = 2, PUNCH_STUN = 2, POISON_T = 5;
 const OWN_A = new Set(['turtle', 'squirrel', 'kangaroo', 'rabbit']), OWN_B = new Set(['turtle', 'squirrel', 'kangaroo', 'snake', 'rabbit']); // 자기만의 동작이 있는 기술 // 여우 유혹하기, 늑대 공포, 펭귄 눈사람(초)
 const $ = id => document.getElementById(id);
@@ -1759,6 +1760,7 @@ function headRing(ms, key, geo, mat, on, now, sp) { // 머리 위로 도는 별(
 }
 const chestObjs = [];
 const snowW = new THREE.MeshLambertMaterial({ color: '#f8fbff' }), snowK = new THREE.MeshLambertMaterial({ color: '#222222' }), snowO = new THREE.MeshLambertMaterial({ color: '#ff8a3d' }), snowR = new THREE.MeshLambertMaterial({ color: '#e03131' });
+function snowTint(g, on) { if (g.userData.tint === on) return; g.userData.tint = on; g.traverse(o => { if (!o.isMesh || !o.material || !o.material.emissive) return; if (!o.userData.ownM) { o.material = o.material.clone(); o.userData.ownM = 1; o.userData.e0 = o.material.emissive.clone(); } o.material.emissive.copy(on ? new THREE.Color('#ff3030') : o.userData.e0); }); }
 function snowmanObj() { // 펭귄 눈사람
   { const P = pm('snowman'); if (P) { const g = new THREE.Group(); g.add(P.g); scene.add(g); return g; } }
   const g = new THREE.Group(), S = (r, y, m) => { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), m); s.position.y = y; g.add(s); return s; };
@@ -1781,13 +1783,19 @@ function chestObj(i) {
   return (chestObjs[i] = { g, lidG, heart });
 }
 const snowSeen = new Map(), snowBits = [], snowBitG = new THREE.SphereGeometry(0.09, 7, 5);
+function boomFx(x, z) { // 폭발: 하얀 빛·충격 고리·쿵 소리(모든 화면)
+  beep(110, 0.35, 'sawtooth', 0.09, 45); beep(700, 0.12, 'square', 0.04, 200);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.62, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#e7f5ff', transparent: true, opacity: 0.9, depthWrite: false })); ring.position.set(x, 0.06, z); scene.add(ring);
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(0.6, 14, 10), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, depthWrite: false })); glow.position.set(x, 0.7, z); scene.add(glow);
+  const t0 = performance.now(), tick = () => { const u = Math.min(1, (performance.now() - t0) / 380); ring.scale.setScalar(1 + u * 3.2); ring.material.opacity = 0.9 * (1 - u); glow.scale.setScalar(1 + u * 1.6); glow.material.opacity = 0.85 * (1 - u); if (u < 1) requestAnimationFrame(tick); else { scene.remove(ring); scene.remove(glow); ring.geometry.dispose(); glow.geometry.dispose(); } }; requestAnimationFrame(tick);
+}
 function snowBurst(x, z) { // 눈사람이 부서지는 모습: 눈덩이 조각이 사방으로 튀어요
   for (let k = 0; k < 16; k++) { const m = new THREE.Mesh(snowBitG, k === 0 ? snowO : k === 1 ? snowR : snowW), a = k / 16 * Math.PI * 2 + Math.random() * 0.4, v = 1.6 + Math.random() * 1.6;
     m.position.set(x, 0.35 + Math.random() * 0.8, z); m.scale.setScalar(0.6 + Math.random() * 1.2); scene.add(m); snowBits.push({ m, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 2.5 + Math.random() * 2, t: 0 }); }
 }
 function chestDraw(dt, now) {
-  { const live = new Set(); for (const c of chests) if (c.snow) { live.add(c.id); snowSeen.set(c.id, [c.rx != null ? c.rx : wx(c.x), c.rz != null ? c.rz : wz(c.y)]); }
-    for (const [id, p] of snowSeen) if (!live.has(id)) { snowSeen.delete(id); if (phase === 'answer') snowBurst(p[0], p[1]); }
+  { const live = new Set(); for (const c of chests) if (c.snow) { live.add(c.id); if (mode === 'client') c.snowT = (c.snowT || 0) + dt; snowSeen.set(c.id, [c.rx != null ? c.rx : wx(c.x), c.rz != null ? c.rz : wz(c.y), c.snowT || 0]); }
+    for (const [id, p] of snowSeen) if (!live.has(id)) { snowSeen.delete(id); if (phase === 'answer') { snowBurst(p[0], p[1]); if (p[2] > SNOW_FUSE - 0.5) { snowBurst(p[0], p[1]); boomFx(p[0], p[1]); } } }
     for (let i = snowBits.length - 1; i >= 0; i--) { const b = snowBits[i]; b.t += dt; b.vy -= 9 * dt; b.m.position.x += b.vx * dt; b.m.position.z += b.vz * dt; b.m.position.y = Math.max(0.05, b.m.position.y + b.vy * dt); if (b.m.position.y <= 0.05) { b.vx *= 0.8; b.vz *= 0.8; }
       b.m.scale.multiplyScalar(b.t > 0.6 ? Math.max(0, 1 - dt * 5) : 1); if (b.t > 1.1) { scene.remove(b.m); snowBits.splice(i, 1); } } }
   const show = phase !== 'lobby' && phase !== 'result' && phase !== 'loading', n = show ? chests.length : 0;
@@ -1801,7 +1809,7 @@ function chestDraw(dt, now) {
     if (c.rx == null) { c.rx = wx(c.x); c.rz = wz(c.y); } const kk = Math.min(1, dt * 10); c.rx += (wx(c.x) - c.rx) * kk; c.rz += (wz(c.y) - c.rz) * kk; if (c.hop > 0) c.hop = Math.max(0, c.hop - dt * 3);
     o.g.position.set(c.rx + Math.sin(now / 25) * 0.05 * (c.shake / 0.4), 0.02 + 7 * c.drop * c.drop + Math.sin((c.hop || 0) * Math.PI) * 1.2, c.rz); o.g.rotation.y = Math.PI / 8 + c.drop * 3;
     o.lidG.rotation.x = -1.9 * c.lidA + (c.shake > 0 ? Math.sin(now / 20) * 0.08 : 0);
-    if (c.snow) { const s = Math.min(1, (c.sa = (c.sa || 0) + dt * 4)); o.snow.position.set(c.rx + Math.sin(now / 25) * 0.05 * (c.shake / 0.4), 0.02, c.rz); o.snow.scale.setScalar(0.3 + 0.7 * s); }
+    if (c.snow) { const s = Math.min(1, (c.sa = (c.sa || 0) + dt * 4)); o.snow.position.set(c.rx + Math.sin(now / 25) * 0.05 * (c.shake / 0.4), 0.02, c.rz); const fu = Math.min(1, (c.snowT || 0) / SNOW_FUSE), late = (c.snowT || 0) > SNOW_FUSE - 1; o.snow.scale.setScalar((0.3 + 0.7 * s) * (1 + fu * 0.28 + (late ? Math.sin(now / 35) * 0.04 : 0))); snowTint(o.snow, late && Math.sin(now / 60) > 0 ? 1 : 0); } // 3초 동안 점점 부풀고 마지막 1초는 빨갛게 깜박여요
     if (o.heart.visible) { o.heart.position.set(c.rx, 0.75 + 0.35 * c.lidA + Math.sin(now / 300 + i) * 0.08, c.rz); o.heart.rotation.y = now / 500 + i; o.heart.scale.setScalar(0.4 + 0.6 * c.lidA); }
   }
 }
@@ -1912,6 +1920,14 @@ function chestMove(c, dx, dy, n, from) { // 캐릭터처럼 밀려요: n칸, 막
   let k = 0; while (k < n && chestFree(c.x + dx * (k + 1), c.y + dy * (k + 1), c)) k++;
   if (c.snow) { snowBreak(c, from); return false; } // 눈사람은 밀기 한 번에 부서지고, 부순 캐릭터는 3초 얼어요
   if (k) { c.x += dx * k; c.y += dy * k; } c.shake = 0.3; if (from) chestHit(from, c); if (chestLost(c)) { const i = chests.indexOf(c); if (i >= 0) chests.splice(i, 1); } return k > 0; // 사라진 땅으로 밀리면 떨어져 없어져요
+}
+function snowFuse(dt) { for (const c of chests.slice()) if (c.snow) { c.snowT = (c.snowT || 0) + dt; if (c.snowT >= SNOW_FUSE) snowBoom(c); } } // 방장(혼자 할 때는 내) 화면에서만 셈
+function snowBoom(c) { // 눈사람 폭발: 둘레 8칸에 있는 캐릭터를 눈사람 반대쪽으로 1칸(뒤가 막히면 제자리). 그림·소리는 모든 화면의 chestDraw가 눈사람이 사라질 때 보여요
+  const i = chests.indexOf(c); if (i < 0) return; chests.splice(i, 1);
+  for (const t of ents) { if (!t.alive || t.ghost || t.under || t.fly) continue; const n = t.size || 1, cx = t.gx + (n - 1) / 2, cy = t.gy + (n - 1) / 2;
+    if (c.x < t.gx - 1 || c.x > t.gx + n || c.y < t.gy - 1 || c.y > t.gy + n) continue; const dx = Math.sign(Math.round((cx - c.x) * 2)), dy = Math.sign(Math.round((cy - c.y) * 2));
+    throwRider(t); if (t.shield || t.shell > 0) { t.knock = 0.25; continue; }
+    if ((dx || dy) && canPlace(t, t.gx + dx, t.gy + dy)) place(t, t.gx + dx, t.gy + dy); t.knock = 0.35; if (t.human) say(t, '펑! 눈사람이 터져 밀려났어요', 1.1); }
 }
 function snowBreak(c, from) {
   const i = chests.indexOf(c); if (i < 0) return; chests.splice(i, 1);
@@ -2742,7 +2758,7 @@ function ownBFx(e, real) { // 여우 유혹하기, 늑대 공포, 펭귄 눈사�
   } else if (e.sp === 'penguin') { beep(1200, 0.15, 'triangle', 0.04, 900);
     if (!real) return; const cells = edgeCells(e, e.fx, e.fy), c0 = cells[Math.floor(cells.length / 2)];
     if (!c0 || !chestFree(c0[0], c0[1], null) || (hidden === 3 && ballAt(c0[0], c0[1]))) { if (e.human) say(e, '앞이 막혀서 눈사람을 못 세워요', 1); return; }
-    chests.push({ x: c0[0], y: c0[1], hits: 0, open: false, taken: false, shake: 0, drop: 0, id: ++chestSeq, rider: -1, snow: 1 });
+    chests.push({ x: c0[0], y: c0[1], hits: 0, open: false, taken: false, shake: 0, drop: 0, id: ++chestSeq, rider: -1, snow: 1, snowT: 0 });
   }
 }
 function skillA(e) { const c0 = e.kickCd; skillA0(e); if (hidden === 4 && e.kickCd > 0 && !(c0 > 0)) runWallHit(e); } // 장애물 달리기: 밀기가 얼음벽에 닿으면 금이 가요
@@ -4367,6 +4383,7 @@ function update(dt) {
     for (const e of ents) if (e.alive && e.leashBy >= 0) { e.pullT = (e.pullT || 0) - dt; if (e.pullT <= 0) { e.pullT = 0.15; pull(e); } }
     for (const e of ents) if (e.lureT > 0) { e.lureT -= dt; if (e.lureT <= 0 || !e.alive) { e.lureT = 0; const h = ents[e.leashBy]; if (h && h.leashOn === e.id) h.leashOn = -1; e.leashBy = -1; } } // 여우 유혹하기 끝
     for (const e of ents) if (e.feared > 0) e.feared -= dt;
+    snowFuse(dt);
     for (const e of ents) if (e.snowIce > 0) { e.snowIce -= dt; if (e.snowIce <= 0) { e.snowIce = 0; if (!e.cardIce) e.frozen = false; } } // 눈사람을 부숴 언 몸: 3초 뒤 녹아요(눈사람은 그 문제가 끝날 때까지 남아요)
     if (hidden) hidTick(dt);
     if (pt < LIM && !ents.some(e => e.alive)) pt = LIM; // 문제 중에 모두 떨어지면 바로 판정
@@ -4586,7 +4603,7 @@ const DIRN = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const dirCode = e => DIRN.findIndex(d => d[0] === e.fx && d[1] === e.fy);
 function snapshot() {
   return { t: 's', q: Q[round - 1] ? Q[round - 1].id : -1, ph: phase, pt: +pt.toFixed(2), r: round, js: judgeStage, g: goldE ? goldE.id : -1, f: lblFirst.visible && lblFirst.userData.e ? lblFirst.userData.e.id : -1, c: lblCard.visible && lblCard.userData.e ? lblCard.userData.e.id : -1,
-    e: ents.map(e => [e.gx, e.gy, Math.max(0, dirCode(e)), e.size, (e.alive ? 1 : 0) | (e.shield ? 2 : 0) | (e.frozen ? 4 : 0) | (e.ghost ? 8 : 0) | (e.fast ? 16 : 0) | (e.dance ? 32 : 0) | (e.stun > 0 ? 64 : 0) | (e.under ? 128 : 0) | (e.slow > 0 ? 256 : 0) | (e.shock > 0 ? 512 : 0) | (e.heart ? 1024 : 0) | (e.rideC ? 2048 : 0) | (e.poison > 0 ? 4096 : 0) | (e.shell > 0 ? 8192 : 0) | (e.stars > 0 ? 16384 : 0) | (e.charm > 0 ? 32768 : 0) | (e.mount ? 65536 : 0), e.score, e.kc % 1000, e.sc % 1000, Math.max(0, Math.round(e.spitBan * 10)), e.leashOn, e.flc % 1000, (e.jc || 0) % 1000, e.ride >= 0 ? e.ride : -1]), ...hidSnap(), pd: [...puddles.keys()], ch: chests.map(c => [c.x, c.y, c.snow ? 4 : c.open ? (c.taken ? 3 : 2) : c.hits, c.id]), ho: holeKey, ou: outSnap(), tk: tankSnap() };
+    e: ents.map(e => [e.gx, e.gy, Math.max(0, dirCode(e)), e.size, (e.alive ? 1 : 0) | (e.shield ? 2 : 0) | (e.frozen ? 4 : 0) | (e.ghost ? 8 : 0) | (e.fast ? 16 : 0) | (e.dance ? 32 : 0) | (e.stun > 0 ? 64 : 0) | (e.under ? 128 : 0) | (e.slow > 0 ? 256 : 0) | (e.shock > 0 ? 512 : 0) | (e.heart ? 1024 : 0) | (e.rideC ? 2048 : 0) | (e.poison > 0 ? 4096 : 0) | (e.shell > 0 ? 8192 : 0) | (e.stars > 0 ? 16384 : 0) | (e.charm > 0 ? 32768 : 0) | (e.mount ? 65536 : 0), e.score, e.kc % 1000, e.sc % 1000, Math.max(0, Math.round(e.spitBan * 10)), e.leashOn, e.flc % 1000, (e.jc || 0) % 1000, e.ride >= 0 ? e.ride : -1]), ...hidSnap(), pd: [...puddles.keys()], ch: chests.map(c => c.snow ? [c.x, c.y, 4, c.id, Math.round((c.snowT || 0) * 10)] : [c.x, c.y, c.open ? (c.taken ? 3 : 2) : c.hits, c.id]), ho: holeKey, ou: outSnap(), tk: tankSnap() };
 }
 function sendEmo(k) { // 내 알파카 머리 위에 감정 이모지
   if (me && EMOS[k] && phase === 'lobby') { const t = performance.now() / 1000; if ((me.emoCd || 0) > t) return; me.emoCd = t + 0.7; me.emoK = k; me.emoT = 3; if (PZ && PZ.emo && pzOn()) PZ.emo(String(k)); return; } // 로비: 광장 사람들에게도
@@ -5480,7 +5497,7 @@ function applySnap(m) {
   if (gj) for (const e of ents) { e.rx = wx(e.gx); e.rz = wz(e.gy); e.jump = null; e.hop = 0; } // 경기장이 바뀌었으면 새 자리로 바로
   for (const e of ents) e.leashBy = -1; for (const e of ents) if (e.leashOn >= 0 && ents[e.leashOn]) ents[e.leashOn].leashBy = e.id;
   for (const e of ents) e.rider = -1; for (const e of ents) if (e.ride >= 0 && ents[e.ride]) ents[e.ride].rider = e.id;
-  if (Array.isArray(m.ch)) { const nc = []; for (const a of m.ch.slice(0, 300)) { if (!Array.isArray(a)) continue; const [cx, cy, st, cid] = a.map(v => v | 0); let c = chests.find(k => k.id === cid); if (!c) c = { x: cx, y: cy, hits: 0, open: false, taken: false, shake: 0, drop: chests.length || nc.length ? 1 : 0, id: cid, rider: -1 }; c.x = cx; c.y = cy; if (st === 4) { c.snow = 1; nc.push(c); continue; } if (st < 2 && st > c.hits) c.shake = 0.4; c.hits = Math.min(2, st); c.open = st >= 2; c.taken = st === 3; nc.push(c); } chests = nc; } else chests = [];
+  if (Array.isArray(m.ch)) { const nc = []; for (const a of m.ch.slice(0, 300)) { if (!Array.isArray(a)) continue; const [cx, cy, st, cid] = a.map(v => v | 0); let c = chests.find(k => k.id === cid); if (!c) c = { x: cx, y: cy, hits: 0, open: false, taken: false, shake: 0, drop: chests.length || nc.length ? 1 : 0, id: cid, rider: -1 }; c.x = cx; c.y = cy; if (st === 4) { c.snow = 1; c.snowT = (a[4] | 0) / 10; nc.push(c); continue; } if (st < 2 && st > c.hits) c.shake = 0.4; c.hits = Math.min(2, st); c.open = st >= 2; c.taken = st === 3; nc.push(c); } chests = nc; } else chests = [];
   for (const e of ents) { if (e.heart && e.alive) addSilver(e); else if (silvers.has(e)) dropSilver(e); }
   if (Array.isArray(m.pd)) { puddles.clear(); for (const k of m.pd.slice(0, 400)) if (Number.isInteger(k) && k >= 0 && k < W * H) puddles.set(k, { o: -1, x: k % W, y: Math.floor(k / W) }); }
   setGold(m.g >= 0 ? ents[m.g] : null);

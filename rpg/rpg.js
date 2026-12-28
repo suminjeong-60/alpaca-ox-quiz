@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '12-28-37'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '12-28-38'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -1433,11 +1433,21 @@ function jump(free) {
   me.jump = { t: 0, d: 0.45, h: 0.9, y: 0, y0: 0 }; if (!free) me.jCd = SK_T.jump;
 }
 function addPuddle(x, z) { const m = new W3.Mesh(new W3.CircleGeometry(0.75, 18), new W3.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.75 })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.03, z); world.group.add(m); world.pee.push({ x, z, t: SK_T.pee, m }); if (world.pee.length > 3) { const o = world.pee.shift(); world.group.remove(o.m); } }
+// 펭귄 눈사람(12-28 jeong): 3초 뒤 폭발, 둘레 한 칸(반지름 2.4)의 몬스터가 데미지를 받고 눈사람 반대쪽으로 한 칸 밀려요. 나는 안 다치고 안 밀려요
+// 데미지는 기술1의 1.5배(30~36, 상성 2배). 터지기 전 3초 동안 점점 부풀고, 마지막 1초는 빨갛게 깜박여요
+const SNOW_FUSE = 3, SNOW_R = 2.4;
+function snowBoom(sn) {
+  if (!scene) return; popWord(sn.x, 2.0, sn.z, '펑!'); hitSnd(1.8); shakeT = 0.2; shakeA = Math.max(shakeA, 0.08); hitStop = Math.max(hitStop, 0.06);
+  const g = hfxGet('glow'); g.position.set(sn.x, 0.9, sn.z); HFX.push({ m: g, kind: 'glow', t: 0, d: 0.22, s: 4.2, o: 0.9 });
+  const rg = hfxGet('ring'); rg.material.color.setHex(0xe7f5ff); rg.position.set(sn.x, 0.15, sn.z); rg.rotation.set(-Math.PI / 2, 0, 0); HFX.push({ m: rg, kind: 'ring', t: 0, d: 0.35, s: SNOW_R * 1.7 });
+  for (let i = 0; i < 16; i++) { const d = hfxGet('deb', 0), a = Math.random() * Math.PI * 2, sp = 3 + Math.random() * 3; d.position.set(sn.x, 0.8, sn.z); d.scale.setScalar(1.6); HFX.push({ m: d, kind: 'deb', t: 0, d: 0.55, v: [Math.sin(a) * sp, 3 + Math.random() * 3, Math.cos(a) * sp], r: Math.random() * 10 }); }
+  for (const c of liveC()) { const dx = c.x - sn.x, dz = c.z - sn.z, d = Math.hypot(dx, dz); if (d > SNOW_R + (c.K.boss ? 1.2 : 0)) continue; hitC(c, 1.5, 1.6, d > 0.01 ? [dx, dz] : [0, 1]); }
+}
 function addSnowman(x, z) {
   const g = new W3.Group(), wm = new W3.MeshLambertMaterial({ color: 0xffffff }), b1 = new W3.Mesh(new W3.SphereGeometry(0.55, 14, 10), wm), b2 = new W3.Mesh(new W3.SphereGeometry(0.38, 14, 10), wm);
   b1.position.y = 0.5; b2.position.y = 1.15; g.add(b1, b2); const ey = new W3.MeshBasicMaterial({ color: 0x222222 }); for (const sx of [-0.12, 0.12]) { const e = new W3.Mesh(new W3.SphereGeometry(0.05, 8, 6), ey); e.position.set(sx, 1.22, 0.34); g.add(e); }
   const nose = new W3.Mesh(new W3.ConeGeometry(0.06, 0.3, 8), new W3.MeshLambertMaterial({ color: 0xff922b })); nose.rotation.x = Math.PI / 2; nose.position.set(0, 1.14, 0.45); g.add(nose);
-  g.position.set(x, 0, z); g.rotation.y = me.ry; world.group.add(g); world.snow.push({ x, z, t: SK_T.snow, m: g }); if (world.snow.length > 2) { const o = world.snow.shift(); world.group.remove(o.m); }
+  g.position.set(x, 0, z); g.rotation.y = me.ry; world.group.add(g); world.snow.push({ x, z, t: SNOW_FUSE, fuse: 1, m: g, wm }); if (world.snow.length > 2) { const o = world.snow.shift(); snowBoom(o); world.group.remove(o.m); } // 한 번에 2개까지: 세 번째를 만들면 가장 오래된 것이 바로 터져요
 }
 
 function clawDown(c) {
@@ -2021,6 +2031,7 @@ function fieldStep(dt) {
       save(); hud(); questHud(); toast(PICK_I[s.k] + ' ' + PICK[s.k][0] + '을(를) 주웠어요', 0.8);
     }
   }
+  for (const sn of world.snow) if (sn.fuse) { const u = 1 - Math.max(0, sn.t) / SNOW_FUSE; sn.m.scale.setScalar(1 + u * 0.28 + (sn.t < 1 ? Math.sin(sn.t * 40) * 0.04 : 0)); if (sn.wm) sn.wm.emissive.setHex(sn.t < 1 && Math.sin(sn.t * 30) > 0 ? 0xff3b3b : sn.t < 2 && Math.sin(sn.t * 14) > 0.6 ? 0x5a2020 : 0x000000); if (sn.t - dt <= 0) snowBoom(sn); }
   for (const L of [world.pee, world.snow]) for (let i = L.length - 1; i >= 0; i--) { L[i].t -= dt; if (L[i].t <= 0) { world.group.remove(L[i].m); L.splice(i, 1); } }
   for (const c of world.claws) {
     if (c.dead > 0) { if (c.bd) c.bd.sp.visible = false; if (c.tag) c.tag.visible = false; c.dead -= dt; if (c.dead <= 0) { c.dead = 0; c.hp = c.max; c.x = c.hx; c.z = c.hz; c.m.visible = true; } continue; }
