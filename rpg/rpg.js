@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '12-28-40'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '12-28-41'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -176,15 +176,52 @@ for (const k in PALL) if (S.bag[k] == null) S.bag[k] = 0;
 const pkI = k => (PALL[k] || [])[4] || '📦';
 function travel(to) { if (!REGIONS[to]) return; regSwap(to); save(); $('load').classList.remove('hide'); $('load').textContent = REGIONS[to].name + '(으)로 가는 중…'; setTimeout(() => (window.__reload || (() => location.reload()))(), 300); }
 const bagN = () => Object.values(S.bag).reduce((a, b) => a + b, 0);
-const save = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} };
+const saveLocal = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} };
+const save = () => { saveLocal(); if (ON.on) srvSave(); };
+// ---------- 계정 저장·한 지갑(12-28 jeong "서버에 더해줘"): 로그인했으면 코인은 퀴즈와 한 지갑, 진행·물약·보상은 계정에. 금액은 서버가 정해요 ----------
+const ON = { on: false, ver: 0, busy: 0, t: null, again: 0 };
+const TOKK = 'alpacaOX.tok' + (/\/preview\//.test(location.pathname) ? 'p' : '');
+async function api(path, body) {
+  try { if (QH && QH.acct) return await QH.acct(path, body ? 'POST' : 'GET', body); } catch (e) {}
+  let tok = ''; try { tok = localStorage.getItem(TOKK) || ''; } catch (e) {} if (!tok || !/\.workers\.dev$/.test(location.hostname)) return { error: 'login' }; // 로비 밖(시험 페이지 바로)은 같은 로그인으로
+  try { const r = await fetch(location.origin + '/api/' + path, { method: body ? 'POST' : 'GET', keepalive: !!body, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: body ? JSON.stringify(body) : undefined }); const j = await r.json().catch(() => ({})); return r.ok && !j.error ? j : Object.assign({ error: j.error || 'http' + r.status }, j); } catch (e) { return { error: 'net' }; }
+}
+function applySrv(v) { // 서버 기록이 기준이에요
+  if (v.data && typeof v.data === 'object') for (const k of Object.keys(v.data)) S[k] = v.data[k];
+  if (typeof v.coins === 'number') S.coins = v.coins; if (v.own) { S.pots = Object.assign({ hp: 0, mp: 0 }, v.own.pots); S.items = (v.own.items || []).slice(); S.giftPen = v.own.giftPen ? 1 : 0; S.gift = v.own.gift ? 1 : 0; }
+  if (typeof v.earned === 'number') { S.day = today(); S.dayCoins = v.earned; } if (typeof v.ver === 'number') ON.ver = v.ver; saveLocal();
+}
+async function onlineInit() {
+  let v = await api('rpg'); if (!v || v.error) return; // 로그인 안 했으면 지금처럼 이 폰에만
+  if (!v.imported) { // 처음 한 번: 이 폰의 모험 기록을 계정으로(코인은 3,000까지)
+    const d = {}; for (const k in S) d[k] = S[k];
+    const w = await api('rpg/import', { data: d, coins: S.coins, pots: S.pots, items: S.items, giftPen: S.giftPen, gift: S.gift });
+    if (w && !w.error) { v = w; ON.moved = w.got || 0; } else if (w && w.error === 'imported') v = await api('rpg'); else return;
+    if (!v || v.error) return;
+  }
+  ON.on = true; applySrv(v);
+  const rk = Object.keys(REGIONS).find(k => REGIONS[k] === REG); if (S.reg !== rk && REGIONS[S.reg] && !sessionStorage.getItem('rpgSrvRe')) { sessionStorage.setItem('rpgSrvRe', '1'); location.reload(); await new Promise(() => {}); } // 계정 기록이 다른 지역이면 그 지역으로 다시 읽어요
+  try { sessionStorage.removeItem('rpgSrvRe'); } catch (e) {}
+}
+function srvSave(now) {
+  clearTimeout(ON.t); const go = async () => {
+    if (ON.busy) { ON.again = 1; return; } ON.busy = 1; const d = {}; for (const k in S) d[k] = S[k];
+    const r = await api('rpg/save', { ver: ON.ver, data: d, pots: S.pots }); ON.busy = 0;
+    if (r && r.conflict) { applySrv(r); toast('다른 기기에서 한 모험 기록으로 맞췄어요', 1.6); hud(); potHud(); } else if (r && typeof r.ver === 'number') ON.ver = r.ver;
+    if (ON.again) { ON.again = 0; srvSave(); }
+  };
+  if (now) return go(); ON.t = setTimeout(go, 1500);
+}
+function srvEarn(b) { if (!ON.on) return; api('rpg/earn', b).then(r => { if (!r || r.error) return; if (typeof r.coins === 'number') S.coins = r.coins; if (typeof r.earned === 'number') S.dayCoins = r.earned; saveLocal(); hud(); }); }
+function srvSpend(b) { if (!ON.on) return; api('rpg/spend', b).then(r => { if (r && typeof r.coins === 'number') { S.coins = r.coins; saveLocal(); hud(); } }); }
 // ---------- 퀴즈 게임 로비에서 왔을 때(12-28 jeong: 로비 연동). 퀴즈 기록은 읽기만 하고 고치지 않아요 ----------
 const QH = (() => { try { return window.parent !== window && window.parent.__oxRpgHost ? window.parent.__oxRpgHost : null; } catch (e) { return null; } })(); // 로비 화면 안에 떠 있을 때만
 const QI = (() => { try { if (QH) return QH.info(); const P = (JSON.parse(localStorage.getItem('alpacaOX.v1')) || {}).profile; if (!P) return { name: '', own: [] }; return { name: String(P.name || '').trim(), sp: P.sp || 'alpaca', rep: P.rep && P.rep.sp ? P.rep.sp : P.sp || 'alpaca', own: Array.isArray(P.ownSp) ? P.ownSp : ['alpaca'], hat: P.hat, gl: P.gl, ti: P.ti }; } catch (e) { return { name: '', own: [] }; } })();
 const qiName = () => String(QI.name || '').slice(0, 14);
-function toLobby() { save(); try { if (QH) { QH.back(); return; } } catch (e) {} location.href = '../'; }
-function addCoin(n, grind) {
+async function toLobby() { saveLocal(); if (ON.on) { try { await Promise.race([srvSave(true), new Promise(r => setTimeout(r, 2500))]); } catch (e) {} } try { if (QH) { QH.back(); return; } } catch (e) {} location.href = '../'; }
+function addCoin(n, grind, srv) { // srv: 서버에 알릴 보상 종류(퀘스트·첫 클리어·의뢰판). 없으면 노가다 코인
   if (grind) { if (S.day !== today()) { S.day = today(); S.dayCoins = 0; } const left = Math.max(0, N.dayCap - S.dayCoins); n = Math.min(n, left); S.dayCoins += n; if (!n) { toast('오늘 노가다 코인을 다 모았어요(하루 ' + N.dayCap + '개)'); return 0; } }
-  S.coins += n; save(); hud(); return n;
+  S.coins += n; save(); hud(); if (ON.on) srvEarn(srv || { k: 'grind', n }); return n;
 }
 
 // ---------- 화면 ----------
@@ -1165,7 +1202,7 @@ const POT_KEY = 'aoxPotion.v1', REV_COIN = 100, potN = () => { try { return Math
 function revive(how) { heal(); me.act = 0; buildMe(); hud(); party(); S.down = 0; save(); for (const c of world.claws) if (!c.dead && Math.hypot(c.x - me.x, c.z - me.z) < 4) { const L = Math.hypot(c.x - me.x, c.z - me.z) || 1; c.kb = { x: (c.x - me.x) / L * 3, z: (c.z - me.z) / L * 3, t: 0.25 }; cc(c, 'stun', 1.5); } me.hurt = 1.5; toast(how + ' 3마리 모두 기운을 차렸어요!', 2); }
 function allDown() {
   S.down = 1; save(); const pots = potN(), btns = [];
-  if (S.coins >= REV_COIN) btns.push(['🪙 ' + REV_COIN + '코인으로 부활', () => { S.coins -= REV_COIN; save(); revive('코인으로'); }, 'go']);
+  if (S.coins >= REV_COIN) btns.push(['🪙 ' + REV_COIN + '코인으로 부활', () => { S.coins -= REV_COIN; srvSpend({ k: 'revive' }); save(); revive('코인으로'); }, 'go']);
   if (pots > 0) btns.push(['🧪 리셋물약으로 부활', () => { if (potUse()) revive('리셋물약으로'); else allDown(); }, 'go']);
   if (!btns.length) btns.push(['퀴즈게임에서 물약 받기', toLobby, 'go']);
   modal('😵 모두 쓰러졌어요', `<p>코인 ${REV_COIN}개나 리셋물약 1개로 그 자리에서 다시 일어날 수 있어요.</p><p><img src="art/potion.png" alt="리셋물약" style="width:72px;height:72px"></p><p>지금 🪙 ${S.coins.toLocaleString()}개 · 리셋물약 ${pots}개</p>${btns[0][0].startsWith('퀴즈') ? '<p>둘 다 없어요. 퀴즈게임에서 1·2·3등을 하면 리셋물약을 받아요. 진행은 저장돼 있어서 받아 오면 이어서 해요.</p>' : ''}`, btns);
@@ -1529,14 +1566,14 @@ function shopTalk() {
 function sellAll() {
   let got = 0;
   for (const k of Object.keys(PALL).sort((a, b) => PALL[b][2] - PALL[a][2])) { let n = S.bag[k] - (k === PK ? keepFan() : 0); while (n > 0) { const g = addCoinQuiet(PALL[k][2]); if (!g) break; S.bag[k]--; n--; got += g; } }
-  save(); hud(); toast(got ? '팔았어요 🪙 +' + got : '오늘 노가다 코인을 다 모았어요', 1.4);
+  if (got && ON.on) srvEarn({ k: 'grind', n: got }); save(); hud(); toast(got ? '팔았어요 🪙 +' + got : '오늘 노가다 코인을 다 모았어요', 1.4);
 }
 function addCoinQuiet(n) { if (S.day !== today()) { S.day = today(); S.dayCoins = 0; } if (S.dayCoins + n > N.dayCap) return 0; S.dayCoins += n; S.coins += n; return n; }
 const BD_KINDS = [{ k: 'kill', t: MON[0].n + '·' + MON[1].n + ' 5마리 혼내 주기', need: 5 }, { k: 'pick', t: '물건 6개 줍기', need: 6 }];
 function boardTalk() {
   if (S.bd.day !== today()) { S.bd = { day: today(), done: 0, cur: null, n: 0 }; save(); }
   const c = S.bd.cur;
-  if (c && S.bd.n >= c.need) { S.bd.done++; S.bd.cur = null; S.bd.n = 0; addCoin(N.boardReward, false); save(); questHud(); modal('📋 의뢰판', `<p>의뢰 완료! 🪙 +${N.boardReward}</p><p>오늘 ${S.bd.done}/${N.boardMax}개 했어요.</p>`, [['좋아요', null, 'main']]); return; }
+  if (c && S.bd.n >= c.need) { S.bd.done++; S.bd.cur = null; S.bd.n = 0; addCoin(N.boardReward, false, { k: 'board', n: S.bd.done }); save(); questHud(); modal('📋 의뢰판', `<p>의뢰 완료! 🪙 +${N.boardReward}</p><p>오늘 ${S.bd.done}/${N.boardMax}개 했어요.</p>`, [['좋아요', null, 'main']]); return; }
   if (c) { modal('📋 의뢰판', `<p><b>${c.t}</b> (${S.bd.n}/${c.need})</p>`, [['닫기', null]]); return; }
   if (S.bd.done >= N.boardMax) { modal('📋 의뢰판', '<p>오늘 의뢰는 다 했어요. 내일 오전 9시에 새 의뢰가 붙어요.</p>', [['닫기', null]]); return; }
   const nx = BD_KINDS[(S.bd.done + new Date().getDate()) % BD_KINDS.length];
@@ -1546,7 +1583,7 @@ function qProg() { if (S.qi === 0) return `(${Math.min(5, S.bag[PK])}/5)`; if (S
 function qDone() { return S.qi === 0 ? S.bag[PK] >= 5 : S.qi === 1 ? S.qKill >= 6 : S.qi === 2 ? S.boulder >= 3 && !keyNeed() : false; }
 function qClaim() {
   if (S.qi === 0) S.bag[PK] -= 5;
-  const r = N.qReward[S.qi]; S.qi++; S.qa = 0; addCoin(r, false); save();
+  const r = N.qReward[S.qi]; S.qi++; S.qa = 0; addCoin(r, false, { k: 'quest', reg: S.reg, i: S.qi - 1 }); save();
   toast('퀘스트 완료! 🪙 +' + r + (S.qi >= 3 ? '<br>' + REG.gateN + '이 열렸어요. 북쪽으로 가요!' : ''), 2.2); questHud();
 }
 function questTick() { questHud(); }
@@ -1642,7 +1679,7 @@ function drinkPot(k) {
   S.pots[k]--; potCd = 0.8; if (k === 'hp') me.hp[i] = Math.min(HPM, me.hp[i] + P.add); else me.mp[i] = Math.min(MPM, me.mp[i] + P.add);
   save(); hud(); potHud(); popWord(me.x, myTop() + 0.3, me.z, P.ic + ' +' + P.add);
 }
-function buyPot(k) { const P = POT[k]; if (S.coins < P.price) { toast('코인이 모자라요 (🪙 ' + P.price + ')', 1.2); shopTalk(); return; } S.coins -= P.price; S.pots[k] = (S.pots[k] || 0) + 1; save(); hud(); potHud(); toast(P.ic + ' ' + P.n + ' 1개를 샀어요', 1); shopTalk(); }
+function buyPot(k) { const P = POT[k]; if (S.coins < P.price) { toast('코인이 모자라요 (🪙 ' + P.price + ')', 1.2); shopTalk(); return; } S.coins -= P.price; S.pots[k] = (S.pots[k] || 0) + 1; srvSpend({ k: 'pot', pot: k }); save(); hud(); potHud(); toast(P.ic + ' ' + P.n + ' 1개를 샀어요', 1); shopTalk(); }
 const DROP_G = { coin: new W3.CylinderGeometry(0.24, 0.24, 0.07, 18).rotateX(Math.PI / 2) }, DROP_M = { coin: new W3.MeshLambertMaterial({ color: 0xfcc419, emissive: 0x8a5a00 }) };
 function dropAt(x, z, k, n) { // 바닥에 떨어진 보상: 빙글 돌며 떠 있다가 가까이 가면 주워요
   world.drops = world.drops || []; const g = new W3.Group(); let spr = null;
@@ -1665,7 +1702,7 @@ function dropsStep(dt) {
     if ((dist < 0.7 && d.t > 0.4) || d.t > DROP.life) { world.group.remove(d.g); d.ring.material.dispose(); L.splice(i, 1);
       if (d.t > DROP.life) continue;
       if (d.k === 'coin') { const got = addCoin(d.n, true); if (got) popWord(me.x, myTop() + 0.3, me.z, '🪙 +' + got); }
-      else { S.pots[d.k] = (S.pots[d.k] || 0) + d.n; save(); potHud(); popWord(me.x, myTop() + 0.3, me.z, POT[d.k].ic + ' ' + POT[d.k].n); } } }
+      else { S.pots[d.k] = (S.pots[d.k] || 0) + d.n; for (let q = 0; q < d.n; q++) srvEarn({ k: 'pot', pot: d.k }); save(); potHud(); popWord(me.x, myTop() + 0.3, me.z, POT[d.k].ic + ' ' + POT[d.k].n); } } }
 }
 // ---------- 스핑크스 문 열쇠(12-28 jeong: 대장을 잡으면 스핑크스로 가는 열쇠, 그걸 주워야 던전이 열려요) ----------
 // 흐름: 대장 혼내기 → 금빛 열쇠 줍기 → 길막이 밀기 → 문 앞에서 열쇠로 열기 → 스핑크스 방. 열쇠·열린 문은 지역마다 저장(S.key·S.doorOpen·S.keyDrop)
@@ -1925,7 +1962,7 @@ function caveWin() {
   S.caveLast = Math.floor(Date.now() / 1000);
   if (!S.caveClear) {
     S.caveClear = 1; if (REG.last) S.allClear = 1; const it = firstOf(S.reg) || REG.items[0];
-    if (it[2] === 'char') S.giftPen = 1; else { if (!S.items.includes(it[0])) S.items.push(it[0]); if (it[2] === 'gear') wearOn(it[0]); } addCoin(N.caveFirst, false); save();
+    if (it[2] === 'char') S.giftPen = 1; else { if (!S.items.includes(it[0])) S.items.push(it[0]); if (it[2] === 'gear') wearOn(it[0]); } addCoin(N.caveFirst, false, { k: 'first', reg: S.reg }); save();
     const nx = REG.next, nxt = REGIONS[nx] ? REGIONS[nx].name : REG_SOON[nx]; if (nx && !S.unlock.includes(nx) && REGIONS[nx]) S.unlock.push(nx); save();
     modal('🏆 ' + REG.name + ' 클리어!', `<p>스핑크스가 선물을 줬어요.</p><p>${itemIc(it)}</p><p><b>${it[1]}</b></p><p>🪙 +${N.caveFirst}</p>${REG.last ? '<p>🎉 일곱 지역을 모두 깼어요!</p>' : ''}${nxt ? `<p>🗺️ 다음 지역 <b>${nxt}</b>${REGIONS[nx] ? '이(가) 열렸어요. ' + REG.chief.n + '에게 말하면 떠날 수 있어요.' : '은(는) 곧 열려요.'}</p>` : ''}<p style="font-size:12px;color:#888">시험판이라 아직 게임 가방과 따로 저장돼요. 합치면 게임 가방으로 옮겨요.</p>`, [['좋아요', it[2] === 'char' ? () => penScene(it[5]) : null, 'main']]);
   } else { const got = addCoin(N.caveAgain, true); save(); modal('🏆 다시 클리어!', `<p>🪙 +${got}</p><p>${got ? '다시 깨면 소품 없이 코인만 받아요. 소품은 처음 깰 때 한 번만 줘요.' : '오늘 모을 수 있는 코인을 다 모았어요.'}</p>`, [['좋아요', null, 'main']]); }
@@ -2174,6 +2211,7 @@ async function start() {
 // 모델(glb)을 고치면 boot 안의 MV를 올려요. 폰에 예전 파일이 남지 않게 주소 뒤에 붙어요
 function verTag(x) { const v = $('ver'); if (v) v.textContent = 'v' + VER + (x ? ' · ' + x : ''); }
 async function boot() {
+  try { await onlineInit(); } catch (e) {} // 로그인했으면 계정 기록부터
   verTag(''); setup3d(); setupTouch();
   for (const f of ['questions-v2.json', 'questions.json']) { try { const r = await fetch(ROOT + f + '?v=' + VER); if (!r.ok) continue; QB = await r.json(); if (!Array.isArray(QB)) QB = QB.q || []; if (QB.length) break; } catch (e) { QB = []; } } // 4,000문제(음악·영화 포함), 없으면 3,000문제
   // 모델 스레드가 만든 스핑크스·꽃게(rpg/models/, props.js 로 읽어요)
@@ -2188,7 +2226,8 @@ async function boot() {
   requestAnimationFrame(loop);
   if (S.tut == null && S.party.length === 3) { S.tut = 1; save(); } // 이미 하던 사람은 튜토리얼 없이 그대로
   if (S.party.length === 3 && S.party.every(k => SP[k])) await start(); else pickScreen();
+  if (ON.on) setTimeout(() => toast(ON.moved != null ? '이 폰의 모험 기록을 계정으로 옮겼어요' + (ON.moved ? ' 🪙 +' + ON.moved : '') : '☁️ 모험 기록과 코인을 계정에 저장해요', 2.4), 800);
 }
-window.__rpg = { QI, get QH() { return QH; }, toLobby, wearQuiz, gateTry, doorOK, keySpawn, get key() { return world.key; }, shopTalk, drinkPot, buyPot, dropAt, POT, MP, get drops() { return world.drops || []; }, holeOpen, holeEnter, HOLE, mapOpen, mapClose, mapPick, regDone, get hole() { return world.hole; }, skillA, skillB, FXS, HFX, hitC, hitFx, get hitStop() { return hitStop; }, fitMeasure, wearGear, wearOn, buildMe, FIT, giftScene, giftSwap, caveWin, SAFE, REG, REGIONS, travel, regSwap, MON, BOSS, PK, nameTag, monShape, groundArt, allDown, revive, questHud, tutStart, tutEnd, ART, PICK, shopTalk, boardTalk, sellAll, get S() { return S; }, me, world, cave, step, act, talk, swapTo, get mode() { return mode; }, get paused() { return paused; }, set paused(v) { paused = v; }, N, QUESTS, chiefTalk, caveEnter, closeModal, keys, joy, CHIEF, GATE, BOARD, SHOP };
+window.__rpg = { ON, api, onlineInit, addCoin, save, QI, get QH() { return QH; }, toLobby, wearQuiz, gateTry, doorOK, keySpawn, get key() { return world.key; }, shopTalk, drinkPot, buyPot, dropAt, POT, MP, get drops() { return world.drops || []; }, holeOpen, holeEnter, HOLE, mapOpen, mapClose, mapPick, regDone, get hole() { return world.hole; }, skillA, skillB, FXS, HFX, hitC, hitFx, get hitStop() { return hitStop; }, fitMeasure, wearGear, wearOn, buildMe, FIT, giftScene, giftSwap, caveWin, SAFE, REG, REGIONS, travel, regSwap, MON, BOSS, PK, nameTag, monShape, groundArt, allDown, revive, questHud, tutStart, tutEnd, ART, PICK, shopTalk, boardTalk, sellAll, get S() { return S; }, me, world, cave, step, act, talk, swapTo, get mode() { return mode; }, get paused() { return paused; }, set paused(v) { paused = v; }, N, QUESTS, chiefTalk, caveEnter, closeModal, keys, joy, CHIEF, GATE, BOARD, SHOP };
 boot().catch(e => { const L = $('load'); L.classList.remove('hide'); L.textContent = '불러오다 멈췄어요: ' + (e && e.message || e); });
 })();
