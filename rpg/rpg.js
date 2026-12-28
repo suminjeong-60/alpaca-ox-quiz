@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '12-28-33'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '12-28-34'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -1155,7 +1155,7 @@ function setupTouch() {
   J.addEventListener('pointermove', e => { if (e.pointerId === joy.id) mv(e); });
   const up = e => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.z = 0; K.style.left = '40px'; K.style.top = '40px'; };
   J.addEventListener('pointerup', up); J.addEventListener('pointercancel', up);
-  $('tutNext').addEventListener('click', () => tutEv('next')); $('tutSkip').addEventListener('click', tutEnd); $('help').addEventListener('click', () => { if (mode === 'field' && !paused) tutStart(); });
+  $('tutNext').addEventListener('click', () => tutEv('next')); $('tutSkip').addEventListener('click', tutEnd); $('mapB').addEventListener('click', mapOpen); $('mapX').addEventListener('click', mapClose); $('mapL').addEventListener('click', e => { const b = e.target.closest && e.target.closest('button[data-r]'); if (b) mapPick(b.dataset.r, b.dataset.a); }); $('help').addEventListener('click', () => { if (mode === 'field' && !paused) tutStart(); });
   $('qFold').addEventListener('click', e => { e.stopPropagation(); const q = $('quest'); q.classList.toggle('fold'); $('qFold').textContent = q.classList.contains('fold') ? '▾' : '▴'; });
   $('quest').addEventListener('click', e => { const r = e.target.closest && e.target.closest('.qrow'); if (r) questDetail(r.dataset.k); else if ($('quest').classList.contains('fold')) $('qFold').click(); else questDetail('main'); });
   $('bA').addEventListener('pointerdown', e => { e.preventDefault(); act('A'); });
@@ -1445,10 +1445,10 @@ function chiefTalk() {
   const q = QUESTS[S.qi], btns = [];
   let body = '';
   if (S.qi >= 3) { body = S.caveClear ? '<p>' + REG.gateN + '을(를) 깼군요! 다른 지역으로 떠날 수 있어요. 다시 도전하면 코인을 받아요.</p>' : '<p>고마워요! ' + REG.gateN + ' 안의 스핑크스가 문제 5개를 다 맞힌 손님에게 선물을 준대요.</p>';
-    const nx = REG.next; if (S.caveClear && nx && REGIONS[nx]) btns.push(['🗺️ ' + REGIONS[nx].name + '(으)로 떠나기', () => travel(nx), 'go']); else if (S.caveClear && nx && REG_SOON[nx]) body += '<p>다음 지역 ' + REG_SOON[nx] + '은(는) 곧 열려요.</p>'; }
+    const nx = REG.next; if (S.caveClear && nx && REGIONS[nx]) body += '<p>🌀 동굴 앞 블랙홀에 들어가면 ' + REGIONS[nx].name + '(으)로 가요.</p>'; else if (S.caveClear && nx && REG_SOON[nx]) body += '<p>다음 지역 ' + REG_SOON[nx] + '은(는) 곧 열려요.</p>'; }
   else if (!S.qa) { body = `<p><b>${q.t}</b></p><p>${q.d}</p><p>보상: 🪙 ${N.qReward[S.qi]}</p>`; btns.push(['퀘스트 받기', () => { S.qa = 1; if (S.qi === 0) S.qShell = 0; if (S.qi === 1) S.qKill = 0; save(); questHud(); toast('퀘스트: ' + q.t, 1.6); }, 'main']); }
   else { const done = qDone(); body = `<p><b>${q.t}</b> ${qProg()}</p><p>${done ? '다 했네요! 보상을 받아요.' : q.d}</p>`; if (done) btns.push(['보상 받기', () => qClaim(), 'main']); }
-  for (const r of S.unlock) if (r !== S.reg && REGIONS[r] && !(S.caveClear && r === REG.next && S.qi >= 3)) btns.push(['🗺️ ' + REGIONS[r].name + '(으)로 가기', () => travel(r)]);
+  if (S.unlock.length > 1) btns.push(['🗺️ 지도 보기(다른 지역·다시 도전)', mapOpen]);
   if (S.gift && !S.party.includes('sphinx')) btns.push(['🦁 스핑크스 고양이 데려가기', () => giftSwap(), 'go']);
   if (me.hp.some(h => h < HPM)) btns.push(['쉬어 가기(체력 회복)', () => { heal(); hud(); party(); toast('모두 기운을 차렸어요', 1.2); }]);
   btns.push(['닫기', null]);
@@ -1485,9 +1485,68 @@ function qClaim() {
   toast('퀘스트 완료! 🪙 +' + r + (S.qi >= 3 ? '<br>' + REG.gateN + '이 열렸어요. 북쪽으로 가요!' : ''), 2.2); questHud();
 }
 function questTick() { questHud(); }
+// ---------- 블랙홀과 모험 지도(12-28 jeong: 지역을 깨면 다음 지역으로 가는 블랙홀, 지도에 남은 스테이지는 물음표로 잠금·스테이지마다 보상·클리어 표시와 다시 도전) ----------
+const HOLE = { x: GATE.x - 10, z: GATE.z + 14 };
+const holeOpen = () => !!(S.caveClear && REG.next && REGIONS[REG.next]);
+let holeIn = 0;
+function holeTex(kind) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d');
+  try {
+    if (kind === 'swirl') { c.translate(128, 128); for (let arm = 0; arm < 4; arm++) { for (let i = 0; i < 70; i++) { const u = i / 70, a = arm * Math.PI / 2 + u * Math.PI * 2.6, r = 30 + u * 92; c.fillStyle = ['rgba(132,94,247,', 'rgba(240,101,149,', 'rgba(51,154,240,', 'rgba(190,75,219,'][arm] + (0.85 * (1 - u)).toFixed(2) + ')'; c.beginPath(); c.arc(Math.cos(a) * r, Math.sin(a) * r, 14 * (1 - u * 0.7), 0, Math.PI * 2); c.fill(); } } }
+    else { const g = c.createRadialGradient(128, 128, 10, 128, 128, 126); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.42, 'rgba(10,0,25,1)'); g.addColorStop(0.55, 'rgba(120,60,200,0.9)'); g.addColorStop(0.7, 'rgba(255,170,230,0.35)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); }
+  } catch (e) {}
+  return new W3.CanvasTexture(cv);
+}
+function holeBuild() {
+  const g = new W3.Group(), face = new W3.Group(); g.position.set(HOLE.x, 0, HOLE.z); g.add(face);
+  const pm = (t, add) => new W3.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, side: W3.DoubleSide, blending: add ? W3.AdditiveBlending : W3.NormalBlending });
+  const core = new W3.Mesh(new W3.PlaneGeometry(2.6, 2.6), pm(holeTex('core'))); core.position.set(0, 1.7, 0.06); core.renderOrder = 2; face.add(core);
+  const sw = holeTex('swirl'), s1 = new W3.Mesh(new W3.PlaneGeometry(3.6, 3.6), pm(sw)), s2 = new W3.Mesh(new W3.PlaneGeometry(2.6, 2.6), pm(sw)); s2.material.opacity = 0.7; s1.position.set(0, 1.7, 0.02); s2.position.set(0, 1.7, 0.04); face.add(s1, s2);
+  const ring = new W3.Mesh(new W3.RingGeometry(1.1, 1.7, 48).rotateX(-Math.PI / 2), new W3.MeshBasicMaterial({ color: 0x9775fa, transparent: true, opacity: 0.45, depthWrite: false })); ring.position.y = 0.04; g.add(ring);
+  const N0 = 40, pos = new Float32Array(N0 * 3), seed = []; for (let i = 0; i < N0; i++) seed.push([Math.random() * Math.PI * 2, Math.random()]);
+  const pg = new W3.BufferGeometry(); pg.setAttribute('position', new W3.BufferAttribute(pos, 3)); const pts = new W3.Points(pg, new W3.PointsMaterial({ color: 0xe5dbff, size: 0.14, transparent: true, depthWrite: false })); face.add(pts);
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; const c = cv.getContext('2d');
+  try { c.font = '900 40px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 9; c.strokeStyle = '#2b2045'; const t = '🌀 ' + REGIONS[REG.next].name + '(으)로'; c.strokeText(t, 256, 48); c.fillStyle = '#ffffff'; c.fillText(t, 256, 48); } catch (e) {}
+  const tag = new W3.Sprite(new W3.SpriteMaterial({ map: new W3.CanvasTexture(cv), transparent: true, depthWrite: false })); tag.scale.set(3.6, 0.68, 1); tag.position.y = 3.65; g.add(tag);
+  world.group.add(g); world.hole = { g, face, s1, s2, core, ring, pts, pos, seed, N0 };
+  toast('🌀 ' + REGIONS[REG.next].name + '(으)로 가는 블랙홀이 열렸어요', 2.2);
+}
+function holeStep(dt) {
+  if (!world.group || mode !== 'field') return; if (!holeOpen()) { if (world.hole) world.hole.g.visible = false; return; }
+  if (!world.hole) holeBuild(); const H = world.hole, T = clock ? clock.elapsedTime : 0; H.g.visible = true;
+  if (cam) H.face.rotation.y = Math.atan2(cam.position.x - HOLE.x, cam.position.z - HOLE.z);
+  H.s1.rotation.z -= dt * 1.6; H.s2.rotation.z += dt * 2.4; H.core.scale.setScalar(1 + Math.sin(T * 3) * 0.05); H.ring.scale.setScalar(1 + Math.sin(T * 2.4) * 0.08);
+  for (let i = 0; i < H.N0; i++) { const s = H.seed[i], u = 1 - ((T * 0.45 + s[1]) % 1), a = s[0] + (1 - u) * 6, r = 0.25 + u * 1.7; H.pos[i * 3] = Math.cos(a) * r; H.pos[i * 3 + 1] = 1.7 + Math.sin(a) * r; H.pos[i * 3 + 2] = 0.06; } H.pts.geometry.attributes.position.needsUpdate = true;
+  const d = Math.hypot(me.x - HOLE.x, me.z - HOLE.z); if (d < 1.5 && !holeIn && !paused) { holeIn = 1; holeAsk(); } if (d > 3) holeIn = 0;
+}
+function holeAsk() { const nx = REG.next; modal('🌀 블랙홀', `<p>블랙홀에 들어가면 다음 지역 <b>${esc(REGIONS[nx].name)}</b>(으)로 가요.</p><p>깬 지역은 🗺️ 지도에서 언제든 다시 도전할 수 있어요.</p>`, [['들어가기', holeEnter, 'go'], ['나중에', null]]); }
+function holeEnter() { // 빨려 들어가는 장면 뒤에 다음 지역으로
+  if (!holeOpen()) return; const nx = REG.next, g = me.grp, t0 = performance.now(), s0 = g ? g.scale.x : 1; paused = true;
+  const raf = f => setTimeout(f, 16);
+  const tick = () => { const u = Math.min(1, (performance.now() - t0) / 900); if (g) { g.scale.setScalar(s0 * (1 - u * 0.95)); g.rotation.y += 0.35; g.position.x += (HOLE.x - g.position.x) * 0.15; g.position.z += (HOLE.z - g.position.z) * 0.15; g.position.y = u * 1.5; } if (u < 1) raf(tick); else travel(nx); };
+  tick();
+}
+const regDone = r => r === S.reg ? !!S.caveClear : !!((S.rs[r] || {}).caveClear);
+function mapOpen() {
+  if (mode !== 'field' || paused) return; paused = true;
+  $('mapL').innerHTML = REG_ORDER.map((r, i) => { const G = REGIONS[r], open = S.unlock.includes(r), done = regDone(r), here = r === S.reg;
+    const its = G.items.map(it => `<span class="mi${S.items.includes(it[0]) ? ' got' : ''}" title="${esc(it[1])}">${itemIc(it)}</span>`).join('');
+    const st = done ? '<span class="mvC">✅ 클리어</span>' : here ? '<span class="mvN">📍 지금 여기</span>' : open ? '<span class="mvN">열림</span>' : '<span class="mvL">🔒 잠김</span>';
+    const btn = done ? `<button class="mvB" data-r="${r}" data-a="retry">${here ? '🔁 다시 도전' : '🔁 가서 다시 도전'}</button>` : open && !here ? `<button class="mvB go" data-r="${r}" data-a="go">가기</button>` : '';
+    const rw = done ? `다시 깨면 🪙 ${N.caveAgain} (소품은 처음 한 번만)` : `처음 깨면 아래 소품 중 아직 없는 것 1개 + 🪙 ${N.caveFirst}${G.last ? ' + 🦁 스핑크스 고양이' : ''}`;
+    return `<div class="mvS${open ? '' : ' lock'}${done ? ' done' : ''}${here ? ' here' : ''}"><div class="mvT"><b class="mvNo">${i + 1}</b><span class="mvNm">${open ? esc(G.name) : '❓ ❓ ❓'}</span>${st}</div><div class="mvR">${rw}</div><div class="mvI">${its}</div>${btn}</div>`; }).join('');
+  $('mapV').classList.remove('hide');
+}
+function mapClose() { $('mapV').classList.add('hide'); paused = false; }
+function mapPick(r, a) {
+  mapClose(); if (!REGIONS[r]) return;
+  if (a === 'go') { if (r !== S.reg) travel(r); return; }
+  if (r === S.reg) { if (S.boulder >= 3) caveAsk(); else toast('길막이를 치우면 스핑크스 동굴에 다시 들어갈 수 있어요', 1.8); return; }
+  S.retryAsk = 1; save(); travel(r);
+}
 function questHud() {
   const rows = [];
-  if (S.qi >= 3) rows.push(['main', S.caveClear ? '🏆 스핑크스 동굴 다시 도전' : '스핑크스 동굴: 문제 5개', '']);
+  if (S.qi >= 3) rows.push(['main', S.caveClear ? (holeOpen() ? '🌀 블랙홀 타고 ' + REGIONS[REG.next].name + '(으)로' : '🏆 스핑크스 동굴 다시 도전') : '스핑크스 동굴: 문제 5개', '']);
   else if (!S.qa) rows.push(['main', REG.chief.i + ' ' + REG.chief.n + '에게 말 걸기', '']);
   else rows.push(['main', QUESTS[S.qi].t, qDone() ? '<span class="ok">✓ 촌장님께</span>' : '<span class="qp">' + qProg().replace(/[()]/g, '') + '</span>']);
   if (S.bd.cur) rows.push(['bd', '📋 ' + S.bd.cur.t, S.bd.n >= S.bd.cur.need ? '<span class="ok">✓ 의뢰판에</span>' : '<span class="qp">' + Math.min(S.bd.n, S.bd.cur.need) + '/' + S.bd.cur.need + '</span>']);
@@ -1558,7 +1617,7 @@ function navStep(dt) {
 }
 function qTarget() {
   if (S.bd.cur && S.bd.n >= S.bd.cur.need && (!S.qa || S.qi >= 3)) return BOARD;
-  if (S.qi >= 3) return { x: GATE.x, z: GATE.z + 4.4 }; if (!S.qa || qDone()) return CHIEF; if (S.qi === 2) return BOSS && !S.qBoss && world.boss && !world.boss.dead ? world.boss : BOULDER0;
+  if (S.qi >= 3) return holeOpen() ? HOLE : { x: GATE.x, z: GATE.z + 4.4 }; if (!S.qa || qDone()) return CHIEF; if (S.qi === 2) return BOSS && !S.qBoss && world.boss && !world.boss.dead ? world.boss : BOULDER0;
   let best = null, bd = 1e9; const L = S.qi === 1 ? world.claws.filter(c => !c.dead && !c.K.boss) : world.shells.filter(s => s.gone <= 0 && s.k === PK);
   for (const o of L) { const d = Math.hypot(o.x - me.x, o.z - me.z); if (d < bd) { bd = d; best = o; } } return best;
 }
@@ -1806,6 +1865,7 @@ function fieldStep(dt) {
   if (me.grp) blinkMs(me.grp.userData.ms, T, 0); for (const key of ['chief', 'keeper', 'client']) if (world[key] && world[key].userData.ms) blinkMs(world[key].userData.ms, T, key.length);
   if (world.npcs) for (const n of world.npcs) { const o = { t: T, talk: Math.hypot(n.q.position.x - me.x, n.q.position.z - me.z) < 3.5 ? 1 : 0, seed: n.seed }; if (n.folk) OXFolk.one(n.p, n.folk, o); else OXNpc.npc(n.p, o); }
   if (FXS.length) fxTick(dt);
+  holeStep(dt);
   if (world.rotors) for (const r of world.rotors) r.rotation.y += dt * 22;
   if (world.lod) for (const q of world.lod) { const P = q.parent ? q.getWorldPosition(LOD_V) : q.position; q.visible = Math.hypot(P.x - me.x, P.z - me.z) < LOD_D; } // 멀리 있는 마을 사람·상점·대장은 안 그려요(12-28 폰 무게)
   if (world.lantern) world.lantern.rotation.z = Math.sin(T * 1.7) * 0.12;
@@ -1922,6 +1982,7 @@ async function start() {
   if (matchMedia && matchMedia('(pointer:fine)').matches) $('joy').classList.add('hide');
   hud(); party(); questHud(); $('load').classList.add('hide');
   if (S.down && me.hp.length) { me.hp = me.hp.map(() => 0); hud(); party(); allDown(); } else if (!S.tut) tutStart(); else toast('📍 ' + REG.name + '<br>' + (S.qi === 0 && !S.qa ? REG.chief.i + ' ' + REG.chief.n + '에게 가서 말을 걸어 봐요' : '다시 왔어요!'), 2.6);
+  if (S.retryAsk) { S.retryAsk = 0; save(); setTimeout(() => { if (mode === 'field' && !paused && S.boulder >= 3) caveAsk(); }, 1500); }
 }
 // 모델(glb)을 고치면 boot 안의 MV를 올려요. 폰에 예전 파일이 남지 않게 주소 뒤에 붙어요
 function verTag(x) { const v = $('ver'); if (v) v.textContent = 'v' + VER + (x ? ' · ' + x : ''); }
@@ -1941,6 +2002,6 @@ async function boot() {
   if (S.tut == null && S.party.length === 3) { S.tut = 1; save(); } // 이미 하던 사람은 튜토리얼 없이 그대로
   if (S.party.length === 3 && S.party.every(k => SP[k])) await start(); else pickScreen();
 }
-window.__rpg = { skillA, skillB, FXS, HFX, hitC, hitFx, get hitStop() { return hitStop; }, fitMeasure, wearGear, wearOn, buildMe, FIT, giftScene, giftSwap, caveWin, SAFE, REG, REGIONS, travel, regSwap, MON, BOSS, PK, nameTag, monShape, groundArt, allDown, revive, questHud, tutStart, tutEnd, ART, PICK, shopTalk, boardTalk, sellAll, get S() { return S; }, me, world, cave, step, act, talk, swapTo, get mode() { return mode; }, get paused() { return paused; }, set paused(v) { paused = v; }, N, QUESTS, chiefTalk, caveEnter, closeModal, keys, joy, CHIEF, GATE, BOARD, SHOP };
+window.__rpg = { holeOpen, holeEnter, HOLE, mapOpen, mapClose, mapPick, regDone, get hole() { return world.hole; }, skillA, skillB, FXS, HFX, hitC, hitFx, get hitStop() { return hitStop; }, fitMeasure, wearGear, wearOn, buildMe, FIT, giftScene, giftSwap, caveWin, SAFE, REG, REGIONS, travel, regSwap, MON, BOSS, PK, nameTag, monShape, groundArt, allDown, revive, questHud, tutStart, tutEnd, ART, PICK, shopTalk, boardTalk, sellAll, get S() { return S; }, me, world, cave, step, act, talk, swapTo, get mode() { return mode; }, get paused() { return paused; }, set paused(v) { paused = v; }, N, QUESTS, chiefTalk, caveEnter, closeModal, keys, joy, CHIEF, GATE, BOARD, SHOP };
 boot().catch(e => { const L = $('load'); L.classList.remove('hide'); L.textContent = '불러오다 멈췄어요: ' + (e && e.message || e); });
 })();
