@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '12-28-39'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '12-28-40'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -45,6 +45,8 @@ const SKL = {
   wolf: ['물어뜯기', '공포', 'front', 'fear'], rabbit: ['앞발차기', '박치기', 'front', 'bonk'], kangaroo: ['꼬리 발차기', '더블펀치', 'front2', 'punch'],
   snake: ['올라타기', '맹독감염', 'ride', 'poison'], sphinx: ['앞발 내려치기', '수수께끼', 'paw', 'riddle'], turtle: ['박치기', '등껍질 숨기', 'front', 'shell'], squirrel: ['점프 박치기', '귀여운 춤', 'hop', 'dance'],
 };
+// 기술2 데미지(12-28 jeong: 모든 캐릭터 기술에 데미지). 기술1 한 번(20~24)을 1로, 묶기·침묵이 같이 있는 기술은 조금 낮게. 상성이면 2배
+const DMG_B = { spit: 0.6, hiss: 0.5, bark: 0.5, lick: 0.6, bonk: 0.8, fear: 0.5, dance: 0.5, lure: 0.6, riddle: 0.6, shell: 0.6, poison: 0.3, poiTick: 0.25, burrow: 0.5 };
 const SK_T = { kick: 0.5, cc: 0.5, ban: 2, jump: 1, ride: 3, rideCd: 0.5, under: 3, shell: 3, shellCd: 0.5, poison: 5, snow: 10, pee: 12 };
 const MH = { sphinx: 1.3, alpaca: 1.35, camel: 1.5, kangaroo: 1.4, turtle: 1.0, mole: 1.0, lizard: 0.95, snake: 1.1 };
 const HEARTS = 5, HPM = HEARTS * 20; // 체력은 숫자로(하트 1개 = 20). 꽃게 체력 = clawHp × 20
@@ -1397,8 +1399,8 @@ function flashMats(root, k, col) { // 한 마리짜리 모델은 몸 전체가 �
     for (const m of [].concat(o.material)) if (m.emissive) { if (!m.userData.e0) m.userData.e0 = m.emissive.clone(); m.emissive.copy(m.userData.e0).lerp(col || WHITE, k); } });
 }
 const hitL = (c, mul, push, dir, t) => { const m2 = (mul || 1) * atkMul; later(t ?? 0.07, () => { if (!c.dead && c.hp > 0) hitC(c, m2, push, dir); }); return 1; }; // 휘두른 발이 닿는 때에 맞아요
-function hitC(c, mul, push, dir) { // 꽃게 때리기: 데미지(상성 2배) + 밀기
-  const x2 = BEATS[curT()] === '단단', dmg = Math.round((20 + (Math.random() * 5 | 0)) * (mul || 1)) * (x2 ? 2 : 1); c.hp -= dmg; c.flash = 0.25; c.shown = 4; hitFx(c, c.hp <= 0 ? 2.2 : (x2 ? 1.5 : 1) * ((mul || 1) < 0.6 ? 0.8 : 1)); popNum(c.x, c.K.boss ? 2.6 : c.K.fly ? 2.1 : 1.5, c.z, dmg, x2 ? 'big' : 'hit');
+function hitC(c, mul, push, dir, soft) { // 꽃게 때리기: 데미지(상성 2배) + 밀기. soft: 묶기 기술·독처럼 효과가 따로 있는 기술(멈춤 없이 가볍게)
+  const x2 = BEATS[curT()] === '단단', dmg = Math.max(1, Math.round((20 + (Math.random() * 5 | 0)) * (mul || 1))) * (x2 ? 2 : 1); c.hp -= dmg; c.flash = 0.25; c.shown = 4; if (soft && c.hp > 0) hitFx(c, 1, true); else hitFx(c, c.hp <= 0 ? 2.2 : (x2 ? 1.5 : 1) * ((mul || 1) < 0.6 ? 0.8 : 1)); popNum(c.x, c.K.boss ? 2.6 : c.K.fly ? 2.1 : 1.5, c.z, dmg, x2 ? 'big' : 'hit');
   if (push) { let [dx, dz] = dir || [c.x - me.x, c.z - me.z]; const L = Math.hypot(dx, dz) || 1, pk = push * (c.K.boss ? 0.35 : 1); c.kb = { x: dx / L * pk, z: dz / L * pk, t: 0.25 }; }
   if (c.hp <= 0) clawDown(c); else if (x2 && !hitC.told) { hitC.told = 1; setTimeout(() => { hitC.told = 0; }, 1500); toast('효과가 굉장했어요! ×2', 0.9); } return 1;
 }
@@ -1425,7 +1427,7 @@ function skillA() {
   else if (K[2] === 'pee') { say(K[0]); const x = me.x - fx * 1.2, z = me.z - fz * 1.2; addPuddle(x, z); n = 1; }
   else if (K[2] === 'ride') { const c = liveC().filter(c => inDir(c, fx, fz, 2.8, 0.9)).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
     if (c) { say(K[0]); me.rideC = c; me.rideT = SK_T.ride; cc(c, 'stun', SK_T.ride); hitC(c, 1, 0); me.aCd = SK_T.ride + SK_T.rideCd; n = 1; } else { me.aCd = 0.5; toast('앞에 올라탈 몬스터가 없어요', 1); } }
-  else if (K[2] === 'burrow') { say(K[0]); me.under = SK_T.under; n = 1; }
+  else if (K[2] === 'burrow') { say(K[0]); me.under = SK_T.under; n = 1; for (const c of liveC()) if (Math.hypot(c.x - me.x, c.z - me.z) < 1.7) hitL(c, DMG_B.burrow, 1.2, null, 0.1); } // 파고드는 흙에 둘레 몬스터가 맞아요
   else if (K[2] === 'paw') { say(K[0]); for (const c of liveC()) if (inDir(c, fx, fz, 2.0, 0.7)) n += hitL(c, 1, 1.2, [fx, fz], 0.1); } // 스핑크스 고양이: 앞발 내려치기, 앞 1칸 밀기(3초마다)
   atkMul = 1; if (!n) beep();
 }
@@ -1437,20 +1439,20 @@ function skillB() {
   const front = (r, a) => liveC().filter(c => inDir(c, fx, fz, r, a)), ring = r => liveC().filter(c => Math.hypot(c.x - me.x, c.z - me.z) < r);
   skillFxB(k, front(K[3] === 'lick' ? 2.2 : 3.4, 0.6).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]); // 퀴즈 게임과 같은 몸 동작·효과
   const dd = c => Math.hypot(c.x - me.x, c.z - me.z), tap = (c, t, f) => later(t, () => { if (c.dead) return; f(c); if (FXK[K[3]]) { hitFx(c, 1.2, false, K[3]); const L = Math.hypot(c.x - me.x, c.z - me.z) || 1, pk = c.K.boss ? 0.3 : 0.9; c.kb = { x: (c.x - me.x) / L * pk, z: (c.z - me.z) / L * pk, t: 0.2 }; } else hitFx(c, 1, true); }); // 날아가는 침·음파·파동·혀가 실제로 닿을 때 맞아요
-  if (K[3] === 'spit') for (const c of front(3.4, 0.35)) { tap(c, 0.4 + dd(c) * 0.04, c => cc(c, 'sil', SK_T.ban)); n++; }
-  else if (K[3] === 'hiss') for (const c of ring(2.4)) { tap(c, 0.15 + Math.max(0, Math.min(1, (dd(c) / 2.2 - 0.5) / 1.1)) * 0.45, c => cc(c, 'sil', SK_T.ban)); n++; }
-  else if (K[3] === 'bark') for (const c of front(3.6, 0.7)) { tap(c, 0.08 + Math.max(0, Math.min(1, (dd(c) - 0.45) / 3.6)) * 0.42, c => cc(c, 'sil', SK_T.ban)); n++; }
+  if (K[3] === 'spit') for (const c of front(3.4, 0.35)) { tap(c, 0.4 + dd(c) * 0.04, c => { cc(c, 'sil', SK_T.ban); hitC(c, DMG_B.spit, 0, null, true); }); n++; }
+  else if (K[3] === 'hiss') for (const c of ring(2.4)) { tap(c, 0.15 + Math.max(0, Math.min(1, (dd(c) / 2.2 - 0.5) / 1.1)) * 0.45, c => { cc(c, 'sil', SK_T.ban); hitC(c, DMG_B.hiss, 0, null, true); }); n++; }
+  else if (K[3] === 'bark') for (const c of front(3.6, 0.7)) { tap(c, 0.08 + Math.max(0, Math.min(1, (dd(c) - 0.45) / 3.6)) * 0.42, c => { cc(c, 'sil', SK_T.ban); hitC(c, DMG_B.bark, 0, null, true); }); n++; }
   else if (K[3] === 'peck') for (const c of front(1.9, 0.7)) { hitL(c, 0.4, 0, null, 0.1); hitL(c, 0.4, 0, null, 0.3); cc(c, 'sil', SK_T.ban); n++; }
-  else if (K[3] === 'lick') for (const c of front(2.2, 0.6)) { tap(c, 0.2, c => { cc(c, 'sil', SK_T.ban); cc(c, 'slow', SK_T.ban); }); n++; }
-  else if (K[3] === 'bonk') for (const c of front(1.9, 0.7)) { tap(c, 0.12, c => cc(c, 'sil', SK_T.ban)); n++; }
-  else if (K[3] === 'fear') for (const c of front(3.6, 0.7)) { cc(c, 'stun', SK_T.ban); c.fear = SK_T.ban; hitFx(c, 1, true); n++; }
+  else if (K[3] === 'lick') for (const c of front(2.2, 0.6)) { tap(c, 0.2, c => { cc(c, 'sil', SK_T.ban); cc(c, 'slow', SK_T.ban); hitC(c, DMG_B.lick, 0, null, true); }); n++; }
+  else if (K[3] === 'bonk') for (const c of front(1.9, 0.7)) { tap(c, 0.12, c => { cc(c, 'sil', SK_T.ban); hitC(c, DMG_B.bonk, 0, null, true); }); n++; }
+  else if (K[3] === 'fear') for (const c of front(3.6, 0.7)) { cc(c, 'stun', SK_T.ban); c.fear = SK_T.ban; hitC(c, DMG_B.fear, 0, null, true); n++; }
   else if (K[3] === 'punch') for (const c of front(1.9, 0.7)) { hitL(c, 0.5, 0.6, [fx, fz], 0.1); hitL(c, 0.5, 0.9, [fx, fz], 0.3); cc(c, 'stun', SK_T.ban); n++; }
-  else if (K[3] === 'poison') for (const c of front(1.9, 0.7)) { tap(c, 0.15, c => cc(c, 'poi', SK_T.poison)); n++; }
-  else if (K[3] === 'dance') for (const c of ring(2.4)) { cc(c, 'stun', SK_T.ban); cc(c, 'sil', SK_T.ban); hitFx(c, 1, true); n++; }
-  else if (K[3] === 'lure') { const c = front(3, 0.5)[0]; if (c) { cc(c, 'lure', SK_T.ban); cc(c, 'sil', SK_T.ban); hitFx(c, 1, true); n = 1; } }
+  else if (K[3] === 'poison') for (const c of front(1.9, 0.7)) { tap(c, 0.15, c => { cc(c, 'poi', SK_T.poison); c.poiT = 0; hitC(c, DMG_B.poison, 0, null, true); }); n++; }
+  else if (K[3] === 'dance') for (const c of ring(2.4)) { cc(c, 'stun', SK_T.ban); cc(c, 'sil', SK_T.ban); hitC(c, DMG_B.dance, 0, null, true); n++; }
+  else if (K[3] === 'lure') { const c = front(3, 0.5)[0]; if (c) { cc(c, 'lure', SK_T.ban); cc(c, 'sil', SK_T.ban); hitC(c, DMG_B.lure, 0, null, true); n = 1; } }
   else if (K[3] === 'snowman') { addSnowman(me.x + fx * 1.6, me.z + fz * 1.6); n = 1; }
-  else if (K[3] === 'riddle') for (const c of front(3.2, 0.6)) { cc(c, 'stun', SK_T.ban); cc(c, 'sil', SK_T.ban); hitFx(c, 1, true); n++; } // 스핑크스 고양이: 수수께끼, 앞 3칸 2초 묶기(3초마다, 재주 1.5배보다 2초가 먼저)
-  else if (K[3] === 'shell') { me.shell = SK_T.shell; me.bCd = SK_T.shell + SK_T.shellCd; n = 1; }
+  else if (K[3] === 'riddle') for (const c of front(3.2, 0.6)) { cc(c, 'stun', SK_T.ban); cc(c, 'sil', SK_T.ban); hitC(c, DMG_B.riddle, 0, null, true); n++; } // 스핑크스 고양이: 수수께끼, 앞 3칸 2초 묶기(3초마다, 재주 1.5배보다 2초가 먼저)
+  else if (K[3] === 'shell') { me.shell = SK_T.shell; me.bCd = SK_T.shell + SK_T.shellCd; n = 1; for (const c of ring(1.9)) hitL(c, DMG_B.shell, 1.8, null, 0.1); } // 등껍질에 숨는 순간 둘레 몬스터를 튕겨 내요
   if (!n) beep();
 }
 function jump(free) {
@@ -2065,6 +2067,7 @@ function fieldStep(dt) {
     if (c.dead > 0) { if (c.bd) c.bd.sp.visible = false; if (c.tag) c.tag.visible = false; c.dead -= dt; if (c.dead <= 0) { c.dead = 0; c.hp = c.max; c.x = c.hx; c.z = c.hz; c.m.visible = true; } continue; }
     { const on = c.stun > 0 || c.sil > 0 || c.lure > 0; if (on) c.ccOn = 1; else if (c.ccOn) { c.ccOn = 0; c.imm = 1.5; } if (c.imm > 0) c.imm -= dt; }
     c.cd = Math.max(0, c.cd - dt); c.flash = Math.max(0, c.flash - dt); if (c.hitT > 0) c.hitT -= dt; if (c.wf > 0) { c.wf -= dt; }  for (const q of ['sil', 'slow', 'poi', 'lure', 'fear']) if (c[q] > 0) c[q] = Math.max(0, c[q] - dt);
+    if (c.poi > 0) { c.poiT = (c.poiT || 0) + dt; if (c.poiT >= 1) { c.poiT -= 1; hitC(c, DMG_B.poiTick, 0, null, true); if (c.dead) continue; } } // 독: 1초마다 조금씩
     for (const pd of world.pee) if (pd.t > 0 && !c.kb && Math.hypot(pd.x - c.x, pd.z - c.z) < 0.9) { pd.t = 0; const a = c.m.rotation.y; hitC(c, 1, 2.6, [Math.sin(a), Math.cos(a)]); cc(c, 'stun', 0.6); popWord(c.x, 2.1, c.z, '미끌!'); }
     if (c.dead) continue;
     if (c.lure > 0) { const [fx, fz] = fwd(), tx = me.x - fx * 1.3, tz = me.z - fz * 1.3, L = Math.hypot(tx - c.x, tz - c.z); if (L > 0.1) { const v = Math.min(L, 6 * dt); c.x += (tx - c.x) / L * v; c.z += (tz - c.z) / L * v; c.m.rotation.y = Math.atan2(me.x - c.x, me.z - c.z); } }
