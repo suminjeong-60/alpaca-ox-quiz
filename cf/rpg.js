@@ -13,8 +13,8 @@ export const RPG = {
   POT_PRICE: 30, REVIVE: 100, POT_DROP_DAY: 40, POT_MAX: 99,
   IMPORT_MAX_COINS: 3000, IMPORT_MAX_POTS: 20, IMPORT_MAX_ITEMS: 12,
   DATA_MAX: 16000,       // 진행 기록 한 줄 크기(글자)
-  REWARD: { beach: 'tb4', cyber: 'gw18', jungle: 'g:jungle:vineglass', desert: 'g:desert:nemes', sea: 'g:sea:divehelm', cave: 'g:crystal:gemglass', gate: 'char:penguin' },
-  ITEMS: new Set(["g:beach:tiara","g:beach:glasses","g:beach:lei","g:beach:shellhat","hm8","hw3","hw8","hw12","hm4","hw4","gm9","gm13","gw4","tb4","g:cyber:vr","g:cyber:headset","g:cyber:tie","g:cyber:pack","gm11","gw18","gw16","gw17","gw13","hm9","hw2","hw10","tb13","tb5","g:jungle:safari","g:jungle:vineglass","g:jungle:lei","g:jungle:banana","hm2","hm6","hm7","hw14","hw1","gm6","gw5","tb3","tb8","tb10","g:desert:nemes","g:desert:goggles","g:desert:scarf","g:desert:scarab","g:desert:straw","hm15","hw11","hm3","gm1","gw6","gw2","gw15","tb2","tb12","tb6","g:sea:coraltiara","g:sea:divehelm","g:sea:goggle","g:sea:pearls","hw15","hm1","hw9","hm11","gw11","gm3","gw1","tb7","tb11","tb14","g:crystal:miner","g:crystal:gemglass","g:crystal:gemneck","g:crystal:mushcap","hm5","hw5","hm13","hw13","hw6","gm4","gw12","gm7","tb15","tb1","g:palace:gat","g:palace:roundglass","g:palace:norigae","g:palace:crown","hm14","hm10","hw7","gm2","gm5","gw3","gw7","gm8","gw10","tb9"]),
+  REWARD: { beach: 'g:clear:wavetie', cyber: 'g:clear:neonshades', jungle: 'g:clear:leafglasses', desert: 'g:clear:pharaohcap', sea: 'g:clear:captainhat', cave: 'g:clear:crystalshades', gate: 'char:penguin' }, // 12-28 저녁: 그림대로 만든 액세서리(전에 준 임시 소품은 그대로)
+  ITEMS: new Set(['g:clear:wavetie', 'g:clear:neonshades', 'g:clear:leafglasses', 'g:clear:pharaohcap', 'g:clear:captainhat', 'g:clear:crystalshades', "g:beach:tiara","g:beach:glasses","g:beach:lei","g:beach:shellhat","hm8","hw3","hw8","hw12","hm4","hw4","gm9","gm13","gw4","tb4","g:cyber:vr","g:cyber:headset","g:cyber:tie","g:cyber:pack","gm11","gw18","gw16","gw17","gw13","hm9","hw2","hw10","tb13","tb5","g:jungle:safari","g:jungle:vineglass","g:jungle:lei","g:jungle:banana","hm2","hm6","hm7","hw14","hw1","gm6","gw5","tb3","tb8","tb10","g:desert:nemes","g:desert:goggles","g:desert:scarf","g:desert:scarab","g:desert:straw","hm15","hw11","hm3","gm1","gw6","gw2","gw15","tb2","tb12","tb6","g:sea:coraltiara","g:sea:divehelm","g:sea:goggle","g:sea:pearls","hw15","hm1","hw9","hm11","gw11","gm3","gw1","tb7","tb11","tb14","g:crystal:miner","g:crystal:gemglass","g:crystal:gemneck","g:crystal:mushcap","hm5","hw5","hm13","hw13","hw6","gm4","gw12","gm7","tb15","tb1","g:palace:gat","g:palace:roundglass","g:palace:norigae","g:palace:crown","hm14","hm10","hw7","gm2","gm5","gw3","gw7","gm8","gw10","tb9"]),
 };
 const OWN_KEYS = ['coins', 'pots', 'items', 'giftPen', 'gift', 'day', 'dayCoins']; // 서버가 정하는 것(폰이 보낸 값은 안 써요)
 class RpgErr extends Error { constructor(code, msg, status) { super(msg); this.code = code; this.status = status || 400; } }
@@ -100,9 +100,13 @@ export class RpgStore {
         } else if (k === 'first') { // 지역 처음 깨기: 앞 지역을 깼어야 해요. 코인 100 + 정해진 보상
           const at = regAt(g); if (at < 0) bad('bad', '알 수 없는 지역이에요');
           if (at > 0 && !this.has(u, 'r:f:' + RPG.REGS[at - 1])) bad('order', '앞 지역을 먼저 깨요', 409);
-          if (this.claim(u, 'r:f:' + g, RPG.FIRST)) { got = RPG.FIRST; this.addCoins(u, got); item = RPG.REWARD[g];
+          if (this.claim(u, 'r:f:' + g, RPG.FIRST)) { got = RPG.FIRST; this.addCoins(u, got); item = RPG.REWARD[g]; this.claim(u, 'r:fi:' + g, 0);
             if (item === 'char:penguin') o.giftPen = 1; else if (!o.items.includes(item)) o.items.push(item);
             S.exec('UPDATE rpg SET own = ? WHERE uid = ?', JSON.stringify(o), u.id); }
+        } else if (k === 'clearitem') { // 전에 깬 지역의 새 액세서리(한 번, 코인 없음)
+          if (regAt(g) < 0 || RPG.REWARD[g] === 'char:penguin') bad('bad', '알 수 없는 지역이에요');
+          if (!this.has(u, 'r:f:' + g)) bad('order', '아직 안 깬 지역이에요', 409);
+          if (this.claim(u, 'r:fi:' + g, 0)) { item = RPG.REWARD[g]; if (!o.items.includes(item)) { o.items.push(item); S.exec('UPDATE rpg SET own = ? WHERE uid = ?', JSON.stringify(o), u.id); } }
         } else if (k === 'board') { // 의뢰판: 하루 3번, 순서대로
           const n = Math.floor(+b.n); if (!(n >= 1 && n <= RPG.BOARD_MAX)) bad('bad', '오늘 의뢰는 3번까지예요');
           if (n > 1 && !this.has(u, 'd:r:bd:' + r.day + ':' + (n - 1))) bad('order', '앞 의뢰를 먼저 끝내요', 409);

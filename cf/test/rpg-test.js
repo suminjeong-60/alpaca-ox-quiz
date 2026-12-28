@@ -27,7 +27,11 @@ const R = Math.random().toString(36).slice(2, 7);
   r = await call('rpg/earn', { k: 'first', reg: 'desert' }, A); check(r._status === 409, '앞 지역(정글)을 안 깼으면 사막 첫 보상 안 됨');
   const [f1, f2] = await Promise.all([call('rpg/earn', { k: 'first', reg: 'cyber' }, A), call('rpg/earn', { k: 'first', reg: 'cyber' }, A)]);
   check([f1, f2].filter(x => x.got === 100).length === 1, '사이버 첫 클리어 100코인, 동시에 두 번 보내도 한 번', [f1.got, f2.got]);
-  r = await call('rpg', null, A); check(r.coins === 3640 && r.own.items.filter(i => i === 'gw18').length === 1, '보상 소품은 하나만', r.own.items);
+  r = await call('rpg', null, A); check(r.coins === 3640 && r.own.items.filter(i => i === 'g:clear:neonshades').length === 1 && r.own.items.includes('gw18'), '첫 클리어 보상은 새 액세서리 하나, 전에 받은 임시 소품도 그대로', r.own.items);
+  r = await call('rpg/earn', { k: 'clearitem', reg: 'beach' }, A); const ci = r.item; r = await call('rpg/earn', { k: 'clearitem', reg: 'beach' }, A);
+  check(ci === 'g:clear:wavetie' && !r.item && r.own.items.filter(i => i === 'g:clear:wavetie').length === 1 && r.coins === 3640, '전에 깬 해변: 새 액세서리(파도 넥타이)를 한 번만, 코인 없이', [ci, r.item]);
+  r = await call('rpg/earn', { k: 'clearitem', reg: 'cyber' }, A); check(!r.item, '방금 첫 클리어로 받은 지역은 또 안 줌');
+  r = await call('rpg/earn', { k: 'clearitem', reg: 'jungle' }, A); check(r._status === 409, '안 깬 지역의 액세서리는 안 줌');
   // 노가다 하루 600
   let sum = 0; for (let i = 0; i < 8; i++) { r = await call('rpg/earn', { k: 'grind', n: 90 }, A); sum += r.got; }
   check(sum === 600 && r.earned === 600 && r.coins === 4240, '노가다 코인은 하루 600까지', { sum, earned: r.earned, coins: r.coins });
