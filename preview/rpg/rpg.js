@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '12-28-41'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '12-28-42'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -155,6 +155,9 @@ const REGIONS = {
     col: { base: 0x6fa95a, plaza: 0xc9ccd1, path: 0xefe2c4, sea: 0x4dabf7, wet: 0x5c8f4a, foam: 0xd0ebff, sky: 0x8cc9f4, mLand: '#7cb864', mSea: '#4dabf7', mPlaza: '#c9ccd1', mGate: '#c92a2a' },
     room: { floorA: '#b9b2a4', floorB: '#a8a091', seam: '#7d7566', mark: '#c92a2a', rugA: '#c92a2a', rugB: '#1c3faa', edge: '#fcc419', gold: 0xfcc419, goldE: 0x4a3500, stone: 0xc92a2a, band: 0x2f9e44, flameO: 0xff922b, flameI: 0xfff3bf, spark: 0xffe066, ray: 0xfff3bf, bg: 'arena-gate.jpg' } },
 };
+// 처음 깨는 보상 액세서리(12-28 jeong 그림, 3D 작업의 clear/ 모델). 임시로 주던 소품은 받은 사람에게 그대로 남아요
+const CLEAR_IT = { beach: ['wavetie', '파도 넥타이'], cyber: ['neonshades', '네온 선글라스'], jungle: ['leafglasses', '나뭇잎 안경'], desert: ['pharaohcap', '파라오 모자'], sea: ['captainhat', '바다 선장 모자'], cave: ['crystalshades', '수정 선글라스'] };
+for (const r in CLEAR_IT) if (REGIONS[r]) REGIONS[r].items.unshift(['g:clear:' + CLEAR_IT[r][0], CLEAR_IT[r][1], 'gear', 0, 0]);
 const REG_ORDER = ['beach', 'cyber', 'jungle', 'desert', 'sea', 'cave', 'gate'];
 const REG_SOON = { jungle: '초록 정글', desert: '노을 사막', sea: '깊은 바다', cave: '수정 동굴', gate: '광화문' };
 const PALL = {}; for (const r in REGIONS) Object.assign(PALL, REGIONS[r].picks); // 다른 지역 물건도 어느 상점에서나 팔 수 있어요
@@ -994,7 +997,8 @@ const curT = () => SP[curK()][2];
 // 보상 소품(12-28, 3D 모델): 대표 캐릭터가 써요. 자리는 퀴즈게임 표(모자 높이·얼굴·눈 자리)와 모델 표면을 재서 맞춰요
 // FIT[캐릭터] = [모자(머리 꼭대기) y, z, 얼굴 y, z, 목 y, 귀가 긴지, 두 눈 사이의 반, 눈 y, 눈 앞 z, 눈 반지름] (게임 단위)
 const FIT = {"alpaca":[1.21,0.08,1.05,0.21,0.77,0,0.134,0.877,0.42,0.059],"cat":[1.07,0.04,0.85,0.3,0.54,0,0.167,0.725,0.565,0.108],"bichon":[1.16,0.07,0.86,0.26,0.57,0,0.15,0.754,0.416,0.05],"bird":[1.12,0.02,0.86,0.3,0.66,0,0.146,0.732,0.44,0.062],"lizard":[0.93,0.15,0.72,0.32,0.5,0,0.227,0.666,0.547,0.146],"mole":[0.97,0.03,0.72,0.32,0.6,0,0.151,0.661,0.415,0.049],"penguin":[0.98,0.03,0.72,0.08,0.66,0,0.154,0.751,0.294,0.034],"turtle":[0.76,0.42,0.52,0.5,0.46,0,0.128,0.482,0.627,0.044],"squirrel":[1.03,0.18,0.76,0.32,0.68,0,0.138,0.741,0.49,0.044],"fox":[0.93,0.18,0.72,0.25,0.51,0,0.149,0.664,0.546,0.05],"wolf":[1.02,0.2,0.82,0.28,0.59,0,0.146,0.717,0.46,0.042],"rabbit":[0.92,0.16,0.66,0.2,0.56,1,0.137,0.661,0.468,0.041],"kangaroo":[1.12,0.17,0.98,0.2,0.9,1,0.102,0.985,0.394,0.036],"camel":[1.3,0.3,1.1,0.36,1.0,0,0.16,1.102,0.559,0.043],"snake":[1.18,0.1,0.96,0.18,0.88,0,0.144,0.969,0.369,0.044],"sphinx":[1.318,0.09,0.93,0.36,0.75,0,0.147,0.869,0.43,0.096]};
-const GEAR_IC = { vr: '🥽', headset: '🎧', tie: '👔', pack: '🎒', safari: '👒', vineglass: '👓', lei: '🌺', banana: '🍌', miner: '⛑️', gemglass: '🔮', gemneck: '💎', mushcap: '🍄', gat: '🎩', crown: '👑', roundglass: '👓', norigae: '🎐', nemes: '👑', goggles: '🥽', scarf: '🧣', scarab: '🪲', straw: '👒' }, GEAR_IMG = { 'beach:tiara': 'beach/icons/icon-tiara.png', 'beach:glasses': 'beach/icons/icon-starglasses.png', 'beach:lei': 'beach/icons/icon-lei.png', 'beach:shellhat': 'beach/icons/icon-shellhat.png', 'palace:gat': 'palace/icons/icon-gat.png', 'palace:roundglass': 'palace/icons/icon-goldglasses.png', 'palace:norigae': 'palace/icons/icon-norigae.png', 'palace:crown': 'palace/icons/icon-crown.png', 'sea:coraltiara': 'sea/icons/icon-coraltiara.png', 'sea:divehelm': 'sea/icons/icon-divehelm.png', 'sea:goggle': 'sea/icons/icon-goggle.png', 'sea:pearls': 'sea/icons/icon-pearls.png' }, GEAR_ON = { tiara: 'head', shellhat: 'head', glasses: 'face', lei: 'neck', safari: 'head', banana: 'head', vineglass: 'face', nemes: 'head', straw: 'head', goggles: 'face', scarf: 'neck', scarab: 'neck', gat: 'head', crown: 'head', roundglass: 'face', norigae: 'neck', coraltiara: 'head', divehelm: 'head', goggle: 'face', pearls: 'neck' }, gearOf = id => { const a = String(id).split(':'); return a[0] === 'g' ? { dir: a[1], node: a[2] } : null; };
+const gearFile = G => G.dir === 'clear' ? 'clear/' + G.node : G.dir + (G.dir === 'beach' || G.dir === 'sea' ? '/wear' : '/gear'); // 모험 클리어 액세서리는 하나씩 따로 파일
+const GEAR_IC = { wavetie: '👔', neonshades: '🕶️', leafglasses: '👓', pharaohcap: '👑', captainhat: '🧢', crystalshades: '🕶️', vr: '🥽', headset: '🎧', tie: '👔', pack: '🎒', safari: '👒', vineglass: '👓', lei: '🌺', banana: '🍌', miner: '⛑️', gemglass: '🔮', gemneck: '💎', mushcap: '🍄', gat: '🎩', crown: '👑', roundglass: '👓', norigae: '🎐', nemes: '👑', goggles: '🥽', scarf: '🧣', scarab: '🪲', straw: '👒' }, GEAR_IMG = { 'clear:wavetie': 'art/clear/wavetie.webp', 'clear:neonshades': 'art/clear/neonshades.webp', 'clear:leafglasses': 'art/clear/leafglasses.webp', 'clear:pharaohcap': 'art/clear/pharaohcap.webp', 'clear:captainhat': 'art/clear/captainhat.webp', 'clear:crystalshades': 'art/clear/crystalshades.webp', 'beach:tiara': 'beach/icons/icon-tiara.png', 'beach:glasses': 'beach/icons/icon-starglasses.png', 'beach:lei': 'beach/icons/icon-lei.png', 'beach:shellhat': 'beach/icons/icon-shellhat.png', 'palace:gat': 'palace/icons/icon-gat.png', 'palace:roundglass': 'palace/icons/icon-goldglasses.png', 'palace:norigae': 'palace/icons/icon-norigae.png', 'palace:crown': 'palace/icons/icon-crown.png', 'sea:coraltiara': 'sea/icons/icon-coraltiara.png', 'sea:divehelm': 'sea/icons/icon-divehelm.png', 'sea:goggle': 'sea/icons/icon-goggle.png', 'sea:pearls': 'sea/icons/icon-pearls.png' }, GEAR_ON = { wavetie: 'neck', neonshades: 'face', leafglasses: 'face', pharaohcap: 'head', captainhat: 'head', crystalshades: 'face', tiara: 'head', shellhat: 'head', glasses: 'face', lei: 'neck', safari: 'head', banana: 'head', vineglass: 'face', nemes: 'head', straw: 'head', goggles: 'face', scarf: 'neck', scarab: 'neck', gat: 'head', crown: 'head', roundglass: 'face', norigae: 'neck', coraltiara: 'head', divehelm: 'head', goggle: 'face', pearls: 'neck' }, gearOf = id => { const a = String(id).split(':'); return a[0] === 'g' ? { dir: a[1], node: a[2] } : null; };
 // 보상 소품 자리(12-28): 게임의 hatFit·glassesFit·tieFit·accVerts를 그대로 옮겨 3D 쪽 OXGear와 같은 값을 내요
 const GEO3 = { cat: { hat: [1.07, 0.04], head: [0.85, 0.3], mouth: 0.54 }, bird: { hat: [1.12, 0.02], head: [0.86, 0.3], mouth: 0.66 }, lizard: { hat: [0.93, 0.15], head: [0.72, 0.32], mouth: 0.5 }, mole: { hat: [0.97, 0.03], head: [0.72, 0.32], mouth: 0.6 },
   bichon: { hatUp: 0.035, tieDy: -0.06, hat: [1.16, 0.07], head: [0.86, 0.26], mouth: 0.63 }, penguin: { hat: [0.98, 0.03], head: [0.72, 0.08], mouth: 0.66 }, fox: { tieDy: -0.07, hat: [0.93, 0.18], head: [0.72, 0.25], mouth: 0.58 }, wolf: { tieDy: -0.07, hat: [1.02, 0.2], head: [0.82, 0.28], mouth: 0.66 },
@@ -1113,7 +1117,7 @@ function fitMeasure(k) { // 쉬는 자세의 모델 점들로 머리 폭, 목 �
 function wearGear(grp, k) {
   const ms = grp.userData.ms, F = FIT[k]; if (!ms || !F || !S.wear || !window.OXMob) return; const Mz = fitMeasure(k); if (!Mz) return;
   grp.updateMatrixWorld(true); const head = ms.bones[1] || ms.pose, body = ms.bones[0] || ms.pose, v = new W3.Vector3();
-  for (const slot in S.wear) { const G = gearOf(S.wear[slot]); if (!G) continue; const file = G.dir + (G.dir === 'beach' || G.dir === 'sea' ? '/wear' : '/gear'), P = OXProps.make(file); if (!P) continue; const I = (P.info.gear || {})[G.node] || P.info[G.node] || {}; let o = null;
+  for (const slot in S.wear) { const G = gearOf(S.wear[slot]); if (!G) continue; const file = gearFile(G), P = OXProps.make(file); if (!P) continue; const I = (P.info.gear || {})[G.node] || P.info[G.node] || {}; let o = null;
     if ((G.dir === 'beach' || G.dir === 'sea') && window.OXWear && OXWear.goggles) { const N = G.node, ON = GEAR_ON[N]; ms.G = ms.G || GEAR_G(k); if (!ms.G) continue; // 해변·바다: 3D 쪽 wear.js와 게임 자리 계산(12-28)
       if (ON === 'head') { const h = OXWear.hat(file, N, P.info); if (h) { hatPlace(ms, h); if (k === 'turtle' && N !== 'divehelm') { h.scale.multiplyScalar(0.78); h.position.y += 0.06; } } }
       else if (ON === 'face') { const GF = glassesFit(ms, k), m = GF && (N === 'goggle' ? OXWear.goggles(file, GF) : OXWear.glasses(file, GF)); if (m) { if (head !== ms.pose) { m.position.copy(head.position).negate(); head.add(m); } else ms.pose.add(m); } }
@@ -1629,14 +1633,16 @@ function holeEnter() { // 빨려 들어가는 장면 뒤에 다음 지역으로
   tick();
 }
 const regDone = r => r === S.reg ? !!S.caveClear : !!((S.rs[r] || {}).caveClear);
+// 지도 그림 7장(12-28 jeong): d = 앞 장과 길이 이어지게 옮긴 높이(그림 높이 비율), cx·cy = 가운데 둥근 돌 공터 자리
+const MAPBG = { beach: { d: 0.078, cx: 0.47, cy: 0.53 }, cyber: { d: 0.041, cx: 0.5, cy: 0.56 }, jungle: { d: 0.041, cx: 0.5, cy: 0.53 }, desert: { d: 0.041, cx: 0.5, cy: 0.5 }, sea: { d: 0.031, cx: 0.49, cy: 0.5 }, cave: { d: 0.014, cx: 0.5, cy: 0.55 }, gate: { d: -0.078, cx: 0.42, cy: 0.57 } };
 function mapOpen() {
   if (mode !== 'field' || paused) return; paused = true;
-  $('mapL').innerHTML = REG_ORDER.map((r, i) => { const G = REGIONS[r], open = S.unlock.includes(r), done = regDone(r), here = r === S.reg;
-    const fi = firstOf(r), got = hasFirst(r), its = fi ? `<span class="mbig${got ? ' got' : ''}">${itemIc(fi)}</span><span class="mbn"><b>${esc(fi[1])}</b>${got ? '<br><small>✓ 받았어요</small>' : ''}</span>` : '';
+  $('mapL').innerHTML = REG_ORDER.map((r, i) => { const G = REGIONS[r], open = S.unlock.includes(r), done = regDone(r), here = r === S.reg, M = MAPBG[r];
+    const fi = firstOf(r), got = hasFirst(r), its = fi ? `<span class="mbig${got ? ' got' : ''}">${itemIc(fi)}</span><span class="mbn"><b>${esc(fi[1])}</b>${got ? '<br><small>✓ 받았어요</small>' : ''}<span class="mvR">${done ? `다시 깨면 🪙 ${N.caveAgain}` : `처음 깨면 이 선물 + 🪙 ${N.caveFirst}`}</span></span>` : '';
     const st = done ? '<span class="mvC">✅ 클리어</span>' : here ? '<span class="mvN">📍 지금 여기</span>' : open ? '<span class="mvN">열림</span>' : '<span class="mvL">🔒 잠김</span>';
-    const btn = done ? `<button class="mvB" data-r="${r}" data-a="retry">${here ? '🔁 다시 도전' : '🔁 가서 다시 도전'}</button>` : open && !here ? `<button class="mvB go" data-r="${r}" data-a="go">가기</button>` : '';
-    const rw = done ? `다시 깨면 🪙 ${N.caveAgain} (선물은 처음 한 번만)` : `처음 깨면 이 선물 1개 + 🪙 ${N.caveFirst}`;
-    return `<div class="mvS${open ? '' : ' lock'}${done ? ' done' : ''}${here ? ' here' : ''}"><div class="mvT"><b class="mvNo">${i + 1}</b><span class="mvNm">${open ? esc(G.name) : '❓ ❓ ❓'}</span>${st}</div><div class="mvR">${rw}</div><div class="mvI">${its}</div>${btn}</div>`; }).join('');
+    const btn = done ? `<button class="mvB" data-r="${r}" data-a="retry">${here ? '🔁 다시 도전' : '🔁 다시 도전'}</button>` : open && !here ? `<button class="mvB go" data-r="${r}" data-a="go">가기</button>` : '';
+    const y0 = -0.125 + M.d * 1.25; // 지도 그림 자리(지역마다 길 높이를 맞춘 값)
+    return `<div class="mvS${open ? '' : ' lock'}${done ? ' done' : ''}${here ? ' here' : ''}" style="background-image:url(art/map/${r}.webp);background-position:0 calc(var(--mh) * ${y0.toFixed(4)})">${open ? '' : '<i class="mvCl"></i>'}<div class="mvPin" style="left:${(M.cx * 100).toFixed(1)}%;top:${((y0 + M.cy * 1.25) * 100).toFixed(1)}%"><b class="mvNo">${i + 1}</b><span class="mvNm">${open ? esc(G.name) : '❓ ❓ ❓'}</span>${st}</div><div class="mvCard">${its}${btn}</div></div>`; }).join('');
   $('mapV').classList.remove('hide');
   { const L = $('mapL'), h = L.querySelector('.mvS.here') || L.querySelector('.mvS'); if (h) L.scrollLeft = Math.max(0, h.offsetLeft - (L.clientWidth - h.offsetWidth) / 2); }
 }
@@ -1955,7 +1961,11 @@ function caveExit() {
 }
 // 처음 깨는 보상(12-28 jeong): 스테이지마다 정해진 1개. 1 넥타이, 2 선글라스, 3 안경, 4 모자, 5 모자, 6 선글라스, 7 펭귄 캐릭터
 // 어떤 것인지는 지역 분위기로 골랐어요(그림으로 만든 지역 소품이 있으면 그것). 해변은 넥타이 소품이 없어 하늘 별 나비넥타이, 사이버는 회색 고글 선글라스, 수정 동굴은 선글라스가 없어 수정 안경
-const FIRST = { beach: 'tb4', cyber: 'gw18', jungle: 'g:jungle:vineglass', desert: 'g:desert:nemes', sea: 'g:sea:divehelm', cave: 'g:crystal:gemglass', gate: 'char:penguin' };
+const FIRST = { beach: 'g:clear:wavetie', cyber: 'g:clear:neonshades', jungle: 'g:clear:leafglasses', desert: 'g:clear:pharaohcap', sea: 'g:clear:captainhat', cave: 'g:clear:crystalshades', gate: 'char:penguin' }; // 12-28 저녁: 그림대로 만든 액세서리로(전에 준 임시 소품은 지우지 않아요)
+function clearBackfill() { // 전에 깬 지역은 새 액세서리도 받아요(한 번)
+  const got = []; for (const r of REG_ORDER) { const it = firstOf(r); if (!it || it[2] === 'char' || !regDone(r) || S.items.includes(it[0])) continue; S.items.push(it[0]); got.push(it[1]); if (ON.on) srvEarn({ k: 'clearitem', reg: r }); }
+  if (got.length) { saveLocal(); setTimeout(() => toast('🎁 깬 스테이지의 새 보상: ' + got.join(', '), 3), 1600); }
+}
 const firstOf = r => { const id = FIRST[r]; if (!id) return null; if (id.startsWith('char:')) { const k = id.slice(5); return [id, SP[k][0] + ' 캐릭터', 'char', 0, 0, k]; } return REGIONS[r].items.find(it => it[0] === id) || null; };
 const hasFirst = r => { const it = firstOf(r); return !!it && (it[2] === 'char' ? !!S.giftPen : S.items.includes(it[0])); };
 function caveWin() {
@@ -1991,13 +2001,13 @@ async function giftScene() {
   const K = SKL.sphinx;
   modal('🎁 선물 캐릭터를 받았어요!', `<p>🦁 <b>스핑크스 고양이</b> · 성질 재주</p><p><b>${K[0]}</b>: 앞 1칸 밀기 (0.5초마다, 마나 5)<br><b>${K[1]}</b>: 앞 3칸 2초 묶기 (0.5초마다, 마나 25)</p><p>대표 3마리에 넣어 함께 모험할 수 있어요. 나중에 촌장님께 말해도 데려갈 수 있어요.</p><p style="font-size:12px;color:#888">시험판이라 이 폰에만 저장돼요.</p>`, [['대표로 데려가기', giftSwap, 'go'], ['나중에', null]]);
 }
-function wearOn(id) { const G = gearOf(id); if (!G) return; const F = G.dir + (G.dir === 'beach' || G.dir === 'sea' ? '/wear' : '/gear'); if (window.OXProps && !OXProps.geo(F)) { OXProps.load(F).then(() => wearOn(id)).catch(() => null); return; } // 보상 소품 파일은 받을 때 읽어요(12-28 폰 무게)
+function wearOn(id) { const G = gearOf(id); if (!G) return; const F = gearFile(G); if (window.OXProps && !OXProps.geo(F)) { OXProps.load(F).then(() => wearOn(id)).catch(() => null); return; } // 보상 소품 파일은 받을 때 읽어요(12-28 폰 무게)
   const P = window.OXProps && OXProps.make(F), on = (P && P.info.gear && P.info.gear[G.node] && P.info.gear[G.node].on) || GEAR_ON[G.node] || G.node; S.wear = S.wear || {}; S.wear[on] = id; save(); buildMe(); }
 function giftSwap() { // 대표 3마리 중 누구와 바꿀지 고르면 저장하고 다시 읽어요
   if (!S.gift || S.party.includes('sphinx')) return;
   modal('🦁 누구 대신 데려갈까요?', '<p>스핑크스 고양이와 자리를 바꿀 대표를 골라요.</p>', S.party.map((k, i) => [SP[k][1] + ' ' + SP[k][0], () => { S.party[i] = 'sphinx'; me.act = 0; save(); if (mode === 'cave') caveExit(); travel(S.reg); }]).concat([['그만두기', null]]));
 }
-function itemIc(it) { if (it[2] === 'char') return `<i class="itI" style="font-size:46px;font-style:normal;line-height:64px;text-align:center">${SP[it[5]][1]}</i>`; if (it[2] === 'gear') { const G = gearOf(it[0]); if (G && GEAR_IMG[G.dir + ':' + G.node]) return `<img src="${GEAR_IMG[G.dir + ':' + G.node]}" alt="" style="width:64px;height:64px">`; return `<i class="itI" style="font-size:46px;font-style:normal;line-height:64px;text-align:center">${GEAR_IC[G && G.node] || '🎁'}</i>`; } const rows = Math.ceil(it[4] / 8), c = it[3] % 8, r = Math.floor(it[3] / 8); return `<i class="itI" style="background-image:url('${ROOT}${it[2]}');background-size:800% ${rows * 100}%;background-position:${c / 7 * 100}% ${rows > 1 ? r / (rows - 1) * 100 : 0}%"></i>`; }
+function itemIc(it) { if (it[2] === 'char') return it[5] === 'penguin' ? '<img src="art/clear/penguin.webp" alt="" style="width:64px;height:64px">' : `<i class="itI" style="font-size:46px;font-style:normal;line-height:64px;text-align:center">${SP[it[5]][1]}</i>`; if (it[2] === 'gear') { const G = gearOf(it[0]); if (G && GEAR_IMG[G.dir + ':' + G.node]) return `<img src="${GEAR_IMG[G.dir + ':' + G.node]}" alt="" style="width:64px;height:64px">`; return `<i class="itI" style="font-size:46px;font-style:normal;line-height:64px;text-align:center">${GEAR_IC[G && G.node] || '🎁'}</i>`; } const rows = Math.ceil(it[4] / 8), c = it[3] % 8, r = Math.floor(it[3] / 8); return `<i class="itI" style="background-image:url('${ROOT}${it[2]}');background-size:800% ${rows * 100}%;background-position:${c / 7 * 100}% ${rows > 1 ? r / (rows - 1) * 100 : 0}%"></i>`; }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // ---------- 한 프레임 ----------
@@ -2212,11 +2222,12 @@ async function start() {
 function verTag(x) { const v = $('ver'); if (v) v.textContent = 'v' + VER + (x ? ' · ' + x : ''); }
 async function boot() {
   try { await onlineInit(); } catch (e) {} // 로그인했으면 계정 기록부터
+  try { clearBackfill(); } catch (e) {}
   verTag(''); setup3d(); setupTouch();
   for (const f of ['questions-v2.json', 'questions.json']) { try { const r = await fetch(ROOT + f + '?v=' + VER); if (!r.ok) continue; QB = await r.json(); if (!Array.isArray(QB)) QB = QB.q || []; if (QB.length) break; } catch (e) { QB = []; } } // 4,000문제(음악·영화 포함), 없으면 3,000문제
   // 모델 스레드가 만든 스핑크스·꽃게(rpg/models/, props.js 로 읽어요)
-  if (window.OXProps) { OXProps.cfg.base = ''; const MV = VER, f0 = window.fetch.bind(window); window.fetch = (u, o) => f0(typeof u === 'string' && /^(models|common|beach|sea|cyber|crystal|jungle|desert|palace)\/[\w-]+\.glb$/.test(u) ? u + '?v=' + MV : u, o); const RR = RM[S.reg], base = RR && RR.gate ? (RR.shop ? ['quest-board'] : ['shop', 'quest-board']) : ['crab-lo', 'cave', 'boulder', 'shop', 'quest-board', 'pickups']; // 그 맵에 쓰는 것만 받아요(12-28 폰 무게)
-    await Promise.all(base.map(n => OXProps.load('models/' + n).catch(() => null)).concat(Object.values(S.wear || {}).map(gearOf).filter(Boolean).map(G => OXProps.load(G.dir + (G.dir === 'beach' || G.dir === 'sea' ? '/wear' : '/gear')).catch(() => null))).concat(RM[S.reg] ? RM[S.reg].files.map(n => OXProps.load(RM[S.reg].dir + '/' + n).catch(() => null)) : [])); OXProps.load('models/sphinx').catch(() => null); OXProps.load('common/torch').catch(() => null); } // 스핑크스와 횃불은 동굴에서만 쓰니 뒤에서 읽어요
+  if (window.OXProps) { OXProps.cfg.base = ''; const MV = VER, f0 = window.fetch.bind(window); window.fetch = (u, o) => f0(typeof u === 'string' && /^(models|common|beach|sea|cyber|crystal|jungle|desert|palace|clear)\/[\w-]+\.glb$/.test(u) ? u + '?v=' + MV : u, o); const RR = RM[S.reg], base = RR && RR.gate ? (RR.shop ? ['quest-board'] : ['shop', 'quest-board']) : ['crab-lo', 'cave', 'boulder', 'shop', 'quest-board', 'pickups']; // 그 맵에 쓰는 것만 받아요(12-28 폰 무게)
+    await Promise.all(base.map(n => OXProps.load('models/' + n).catch(() => null)).concat(Object.values(S.wear || {}).map(gearOf).filter(Boolean).map(G => OXProps.load(gearFile(G)).catch(() => null))).concat(RM[S.reg] ? RM[S.reg].files.map(n => OXProps.load(RM[S.reg].dir + '/' + n).catch(() => null)) : [])); OXProps.load('models/sphinx').catch(() => null); OXProps.load('common/torch').catch(() => null); } // 스핑크스와 횃불은 동굴에서만 쓰니 뒤에서 읽어요
   const [claw, bush, tree, h1, h2, h3] = await Promise.all([RM[S.reg] && RM[S.reg].gate ? null : loadGlb('props/claw.glb'), loadGlb('props/bush.glb'), loadGlb('props/tree-pine.glb'), loadGlb('props/hill-1.glb'), loadGlb('props/hill-2.glb'), loadGlb('props/hill-3.glb'), loadSp('alpaca'), loadSp('cat')].concat(['chief', 'keeper', 'client'].map(kk => RM[S.reg] && RM[S.reg].npc && RM[S.reg].npc[kk] ? null : loadSp(REG[kk].sp))));
   buildField(claw, bush, tree, [h1, h2, h3]); lodScan();
   $('load').classList.add('hide');
