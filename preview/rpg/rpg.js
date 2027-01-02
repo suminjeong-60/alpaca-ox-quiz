@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '01-02-04'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '01-02-05'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -178,7 +178,7 @@ const PK = Object.keys(PICK)[0], QUESTS = REG.quests, MON = REG.mons, BOSS = MON
 for (const k in PALL) if (S.bag[k] == null) S.bag[k] = 0;
 const pkI = k => (PALL[k] || [])[4] || '📦';
 function travel(to) { if (!REGIONS[to]) return; regSwap(to); save(); $('load').classList.remove('hide'); $('load').textContent = REGIONS[to].name + '(으)로 가는 중…'; // 01-02: 계정에 저장이 끝난 뒤에 다시 읽어요(전에는 저장 전에 다시 읽어서 서버의 옛 지역으로 돌아갔어요)
-  const go = () => (window.__reload || (() => location.reload()))(); Promise.race([ON.on ? srvFlush() : Promise.resolve(), new Promise(r => setTimeout(r, 5000))]).then(() => setTimeout(go, 300)); }
+  const go = () => { try { sessionStorage.setItem('rpgNoPick', '1'); } catch (e) {} (window.__reload || (() => location.reload()))(); }; Promise.race([ON.on ? srvFlush() : Promise.resolve(), new Promise(r => setTimeout(r, 5000))]).then(() => setTimeout(go, 300)); }
 const bagN = () => Object.values(S.bag).reduce((a, b) => a + b, 0);
 const saveLocal = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} };
 const save = () => { if (ON.on) { S._dirty = 1; S._at = Date.now(); } saveLocal(); if (ON.on) srvSave(); }; // _dirty: 계정에 아직 안 올라간 기록이 이 폰에 있어요
@@ -210,7 +210,7 @@ async function onlineInit() {
   }
   ON.on = true; const loc = S._dirty && (S._ver === v.ver || (S._at || 0) > ((v.data && v.data._at) || 0)) ? Object.assign({}, S) : null; applySrv(v); // 01-02: 이 폰에 계정보다 새 기록이 있으면(저장 전에 닫혔을 때) 그것을 살려서 올려요
   if (loc) { for (const k of Object.keys(loc)) if (!SRV_OWN.has(k) && !LOCAL_K.has(k)) S[k] = loc[k]; S._dirty = 1; saveLocal(); srvFlush(); }
-  const rk = Object.keys(REGIONS).find(k => REGIONS[k] === REG); if (S.reg !== rk && REGIONS[S.reg] && !sessionStorage.getItem('rpgSrvRe')) { sessionStorage.setItem('rpgSrvRe', '1'); location.reload(); await new Promise(() => {}); } // 계정 기록이 다른 지역이면 그 지역으로 다시 읽어요
+  const rk = Object.keys(REGIONS).find(k => REGIONS[k] === REG); if (S.reg !== rk && REGIONS[S.reg] && !sessionStorage.getItem('rpgSrvRe')) { sessionStorage.setItem('rpgSrvRe', '1'); if (sessionStorage.getItem('rpgNoPick') !== '1' && QH) sessionStorage.setItem('rpgNoPick', '0'); location.reload(); await new Promise(() => {}); } // 계정 기록이 다른 지역이면 그 지역으로 다시 읽어요
   try { sessionStorage.removeItem('rpgSrvRe'); } catch (e) {}
 }
 function srvSave(now) {
@@ -2121,6 +2121,7 @@ async function penScene(k) {
 }
 function charSwap(k) {
   if (S.party.includes(k)) return;
+  if (S.party.length < 3) { S.party.push(k); me.act = 0; save(); toast(SP[k][0] + '을(를) 빈칸에 넣었어요', 1.4); if (mode === 'cave') caveExit(); travel(S.reg); return; } // 빈칸이 있으면 바로 넣어요
   modal(SP[k][1] + ' 누구 대신 데려갈까요?', '<p>' + SP[k][0] + '와(과) 자리를 바꿀 대표를 골라요.</p>', S.party.map((q, i) => [SP[q][1] + ' ' + SP[q][0], () => { S.party[i] = k; me.act = 0; save(); if (mode === 'cave') caveExit(); travel(S.reg); }]).concat([['그만두기', null]]));
 }
 // (예전) 광화문 스핑크스 방을 처음 깨면 스핑크스 고양이를 받았어요. 이 폰에만 저장(S.gift), 계정 저장은 게임에 합칠 때
@@ -2137,6 +2138,7 @@ function wearOn(id) { const G = gearOf(id); if (!G) return; const F = gearFile(G
   const P = window.OXProps && OXProps.make(F), on = (P && P.info.gear && P.info.gear[G.node] && P.info.gear[G.node].on) || GEAR_ON[G.node] || G.node; S.wear = S.wear || {}; S.wear[on] = id; save(); buildMe(); }
 function giftSwap() { // 대표 3마리 중 누구와 바꿀지 고르면 저장하고 다시 읽어요
   if (!S.gift || S.party.includes('sphinx')) return;
+  if (S.party.length < 3) { S.party.push('sphinx'); me.act = 0; save(); if (mode === 'cave') caveExit(); travel(S.reg); return; }
   modal('🦁 누구 대신 데려갈까요?', '<p>스핑크스 고양이와 자리를 바꿀 대표를 골라요.</p>', S.party.map((k, i) => [SP[k][1] + ' ' + SP[k][0], () => { S.party[i] = 'sphinx'; me.act = 0; save(); if (mode === 'cave') caveExit(); travel(S.reg); }]).concat([['그만두기', null]]));
 }
 function itemIc(it) { if (it[2] === 'char') return it[5] === 'penguin' ? '<img src="art/clear/penguin.webp?v=2" alt="" style="width:64px;height:64px">' : `<i class="itI" style="font-size:46px;font-style:normal;line-height:64px;text-align:center">${SP[it[5]][1]}</i>`; if (it[2] === 'gear') { const G = gearOf(it[0]); if (G && GEAR_IMG[G.dir + ':' + G.node]) return `<img src="${GEAR_IMG[G.dir + ':' + G.node]}" alt="" style="width:64px;height:64px">`; return `<i class="itI" style="font-size:46px;font-style:normal;line-height:64px;text-align:center">${GEAR_IC[G && G.node] || '🎁'}</i>`; } const rows = Math.ceil(it[4] / 8), c = it[3] % 8, r = Math.floor(it[3] / 8); return `<i class="itI" style="background-image:url('${ROOT}${it[2]}');background-size:800% ${rows * 100}%;background-position:${c / 7 * 100}% ${rows > 1 ? r / (rows - 1) * 100 : 0}%"></i>`; }
@@ -2303,19 +2305,28 @@ function party() {
 }
 
 // ---------- 시작: 3마리 고르기 ----------
+// 01-02 jeong: 로비에서 모험에 들어갈 때마다 데려갈 캐릭터를 3마리까지 골라요. 퀴즈 게임에서 가진 캐릭터(+모험 선물)만, 모자라면 빈칸
+const ownSet = () => { const o = new Set((QI.own || []).filter(k => SP[k] && k !== 'sphinx')); if (!o.size) return null; if (S.giftPen) o.add('penguin'); if (S.gift) o.add('sphinx'); if (QI.rep && SP[QI.rep]) o.add(QI.rep); return o; }; // null: 퀴즈 기록이 없는 폰(예전처럼 모두)
+const partyOk = () => { const o = ownSet(); return S.party.length >= 1 && S.party.length <= 3 && S.party.every(k => SP[k] && (!o || o.has(k))); };
 function pickScreen() {
-  const G = $('pickG'), sel = S.party.slice(0, 3).filter(k => SP[k]); G.innerHTML = ''; const rep = QI.rep; if (!sel.length && rep && SP[rep] && rep !== 'sphinx' && (rep !== 'penguin' || S.giftPen)) sel.push(rep); // 처음엔 퀴즈 게임 대표 캐릭터를 먼저 골라 둬요
+  const G = $('pickG'), own = ownSet(), canUse = k => own ? own.has(k) : (k !== 'sphinx' || S.gift) && (k !== 'penguin' || S.giftPen), rep = QI.rep;
+  const sel = S.party.slice(0, 3).filter(k => SP[k] && canUse(k)); G.innerHTML = '';
+  if (!sel.length && rep && SP[rep] && canUse(rep)) sel.push(rep); if (!sel.length && own) sel.push([...own][0]);
   const mine = k => k === rep ? '<i class="mine rep">⭐ 대표</i>' : (QI.own || []).includes(k) ? '<i class="mine">내 캐릭터</i>' : ''; { const h = $('pickHi'); if (h) h.textContent = qiName() ? qiName() + '님, ' : ''; }
-  const go = $('pickGo'), upd = () => { go.disabled = sel.length !== 3; go.textContent = `모험 시작 (${sel.length}/3)`; };
+  const go = $('pickGo'), cards = {}, slots = () => { $('pickSlots').innerHTML = [0, 1, 2].map(i => sel[i] ? `<div class="sl" data-i="${i}"><b>${i + 1}</b>${SP[sel[i]][1]}<small>${SP[sel[i]][0]}</small></div>` : `<div class="sl empty"><b style="color:#b3a8d1">${i + 1}</b>빈칸</div>`).join(''); };
+  const upd = () => { go.disabled = sel.length < 1; go.textContent = `모험 시작 (${sel.length}/3)`; slots(); for (const k in cards) cards[k].classList.toggle('sel', sel.includes(k)); };
+  $('pickSlots').onclick = e => { const b = e.target.closest && e.target.closest('.sl[data-i]'); if (!b) return; sel.splice(+b.dataset.i, 1); upd(); }; // 칸을 누르면 빼요
+  const n = own ? own.size : 0, O = $('pickOwn'); O.classList.toggle('hide', !own); if (own) O.textContent = n < 3 ? `가진 캐릭터가 ${n}마리라 남는 칸은 빈칸이에요. 캐릭터는 퀴즈 게임 상점에서 살 수 있어요.` : '가진 캐릭터 중에서 골라요. 다른 캐릭터는 퀴즈 게임 상점에서 살 수 있어요.';
   for (const k in SP) {
+    if (own && !own.has(k)) continue;
     if (k === 'sphinx' && !S.gift) continue;
-    if (k === 'penguin' && !S.giftPen && !sel.includes(k)) { const b = document.createElement('div'); b.className = 'sp lock'; b.innerHTML = `${SP[k][1]}<small>${SP[k][0]}</small><em>🔒 광화문 선물</em>`; b.onclick = () => toast('펭귄은 마지막 광화문을 처음 깨면 받아요', 1.6); G.appendChild(b); continue; } // 펭귄은 마지막 스테이지 선물(12-28 jeong)
-    const b = document.createElement('div'); b.className = 'sp' + (sel.includes(k) ? ' sel' : ''); b.innerHTML = `${mine(k)}${SP[k][1]}<small>${SP[k][0]}</small><em>${SP[k][2]}</em>`;
-    b.onclick = () => { const i = sel.indexOf(k); if (i >= 0) sel.splice(i, 1); else if (sel.length < 3) sel.push(k); b.classList.toggle('sel', sel.includes(k)); upd(); };
+    if (!own && k === 'penguin' && !S.giftPen && !sel.includes(k)) { const b = document.createElement('div'); b.className = 'sp lock'; b.innerHTML = `${SP[k][1]}<small>${SP[k][0]}</small><em>🔒 광화문 선물</em>`; b.onclick = () => toast('펭귄은 마지막 광화문을 깨면 받아요', 1.6); G.appendChild(b); continue; }
+    const b = document.createElement('div'); b.className = 'sp' + (sel.includes(k) ? ' sel' : ''); b.innerHTML = `${mine(k)}${SP[k][1]}<small>${SP[k][0]}</small><em>${SP[k][2]}</em>`; cards[k] = b;
+    b.onclick = () => { const i = sel.indexOf(k); if (i >= 0) sel.splice(i, 1); else if (sel.length < 3) sel.push(k); else toast('3마리까지예요. 위 칸을 눌러 빼고 골라요', 1.4); upd(); };
     G.appendChild(b);
   }
   upd(); $('mPick').classList.remove('hide');
-  go.onclick = async () => { S.party = sel.slice(); save(); $('mPick').classList.add('hide'); await start(); };
+  go.onclick = async () => { if (!sel.length) return; const same = sel.join() === S.party.join(); S.party = sel.slice(); save(); $('mPick').classList.add('hide'); if (mode === 'field' && !same) { travel(S.reg); return; } if (mode !== 'field') await start(); };
 }
 // ---------- 튜토리얼: 3마리를 고른 직후 한 번. 건너뛰기는 늘 보여요. ❓로 다시 볼 수 있어요 ----------
 const skN = i => { const K = SKL[curK()]; return K ? K[i] : ''; };
@@ -2336,6 +2347,7 @@ const TUT = [
 ];
 const tut = { on: false, i: 0, x: 0, z: 0 };
 function tutShow() {
+  if (TUT[tut.i] && TUT[tut.i].ev === 'swap' && S.party.length < 2) tut.i++; // 1마리면 바꾸기 설명은 건너뛰어요
   document.querySelectorAll('.tutHi').forEach(e => e.classList.remove('tutHi'));
   const st = TUT[tut.i]; $('tutN').textContent = '튜토리얼 ' + (tut.i + 1) + '/' + TUT.length; $('tutT').innerHTML = typeof st.t === 'function' ? st.t() : st.t;
   $('tutNext').classList.toggle('hide', st.ev !== 'next'); $('tutNext').textContent = st.last ? '시작하기' : '다음';
@@ -2372,10 +2384,11 @@ async function boot() {
   window.__rpgRender = () => renderer.render(scene, cam); window.__rpgInfo = () => ({ tri: renderer.info.render.triangles, calls: renderer.info.render.calls });
   requestAnimationFrame(loop);
   if (S.tut == null && S.party.length === 3) { S.tut = 1; save(); } // 이미 하던 사람은 튜토리얼 없이 그대로
-  if (S.party.length === 3 && S.party.every(k => SP[k])) await start(); else pickScreen();
+  let noPick = 0; try { noPick = sessionStorage.getItem('rpgNoPick') === '1'; sessionStorage.removeItem('rpgNoPick'); } catch (e) {} // 블랙홀·지도로 지역을 옮겨 다시 읽을 때는 고르기 없이 이어서
+  if (partyOk() && (!QH || noPick)) await start(); else pickScreen(); // 로비에서 들어오면 들어올 때마다 고르기
   window.__rpgReady = 1; try { if (window.parent !== window) window.parent.postMessage({ t: 'rpgReady' }, location.origin); } catch (e) {} // 로비 창의 '불러오는 중'을 닫아요
   if (ON.on) setTimeout(() => toast(ON.moved != null ? '이 폰의 모험 기록을 계정으로 옮겼어요' + (ON.moved ? ' 🪙 +' + ON.moved : '') : '☁️ 모험 기록과 코인을 계정에 저장해요', 2.4), 800);
 }
-window.__rpg = { get cam() { return cam; }, ATK, ATK_ORD, STG, stg, APX, apStart, apCancel, aDown, aUp, CMB, CHG, FRZ, get chg() { return chg; }, ON, api, onlineInit, addCoin, save, QI, get QH() { return QH; }, toLobby, wearQuiz, gateTry, doorOK, keySpawn, get key() { return world.key; }, shopTalk, drinkPot, buyPot, dropAt, POT, MP, get drops() { return world.drops || []; }, holeOpen, holeEnter, HOLE, mapOpen, mapClose, mapPick, regDone, get hole() { return world.hole; }, skillA, skillB, FXS, HFX, hitC, hitFx, get hitStop() { return hitStop; }, fitMeasure, wearGear, wearOn, buildMe, FIT, giftScene, giftSwap, caveWin, SAFE, REG, REGIONS, travel, regSwap, MON, BOSS, PK, nameTag, monShape, groundArt, allDown, revive, questHud, tutStart, tutEnd, ART, PICK, shopTalk, boardTalk, sellAll, get S() { return S; }, me, world, cave, step, act, talk, swapTo, get mode() { return mode; }, get paused() { return paused; }, set paused(v) { paused = v; }, N, QUESTS, chiefTalk, caveEnter, closeModal, keys, joy, CHIEF, GATE, BOARD, SHOP };
+window.__rpg = { faint, charSwap, pickScreen, get cam() { return cam; }, ATK, ATK_ORD, STG, stg, APX, apStart, apCancel, aDown, aUp, CMB, CHG, FRZ, get chg() { return chg; }, ON, api, onlineInit, addCoin, save, QI, get QH() { return QH; }, toLobby, wearQuiz, gateTry, doorOK, keySpawn, get key() { return world.key; }, shopTalk, drinkPot, buyPot, dropAt, POT, MP, get drops() { return world.drops || []; }, holeOpen, holeEnter, HOLE, mapOpen, mapClose, mapPick, regDone, get hole() { return world.hole; }, skillA, skillB, FXS, HFX, hitC, hitFx, get hitStop() { return hitStop; }, fitMeasure, wearGear, wearOn, buildMe, FIT, giftScene, giftSwap, caveWin, SAFE, REG, REGIONS, travel, regSwap, MON, BOSS, PK, nameTag, monShape, groundArt, allDown, revive, questHud, tutStart, tutEnd, ART, PICK, shopTalk, boardTalk, sellAll, get S() { return S; }, me, world, cave, step, act, talk, swapTo, get mode() { return mode; }, get paused() { return paused; }, set paused(v) { paused = v; }, N, QUESTS, chiefTalk, caveEnter, closeModal, keys, joy, CHIEF, GATE, BOARD, SHOP };
 boot().catch(e => { const L = $('load'); L.classList.remove('hide'); L.textContent = '불러오다 멈췄어요: ' + (e && e.message || e); try { if (window.parent !== window) window.parent.postMessage({ t: 'rpgErr', m: String(e && e.message || e) }, location.origin); } catch (x) {} });
 })();
