@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '12-28-43'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '01-02-01'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -2237,8 +2237,9 @@ async function boot() {
   requestAnimationFrame(loop);
   if (S.tut == null && S.party.length === 3) { S.tut = 1; save(); } // 이미 하던 사람은 튜토리얼 없이 그대로
   if (S.party.length === 3 && S.party.every(k => SP[k])) await start(); else pickScreen();
+  window.__rpgReady = 1; try { if (window.parent !== window) window.parent.postMessage({ t: 'rpgReady' }, location.origin); } catch (e) {} // 로비 창의 '불러오는 중'을 닫아요
   if (ON.on) setTimeout(() => toast(ON.moved != null ? '이 폰의 모험 기록을 계정으로 옮겼어요' + (ON.moved ? ' 🪙 +' + ON.moved : '') : '☁️ 모험 기록과 코인을 계정에 저장해요', 2.4), 800);
 }
 window.__rpg = { ON, api, onlineInit, addCoin, save, QI, get QH() { return QH; }, toLobby, wearQuiz, gateTry, doorOK, keySpawn, get key() { return world.key; }, shopTalk, drinkPot, buyPot, dropAt, POT, MP, get drops() { return world.drops || []; }, holeOpen, holeEnter, HOLE, mapOpen, mapClose, mapPick, regDone, get hole() { return world.hole; }, skillA, skillB, FXS, HFX, hitC, hitFx, get hitStop() { return hitStop; }, fitMeasure, wearGear, wearOn, buildMe, FIT, giftScene, giftSwap, caveWin, SAFE, REG, REGIONS, travel, regSwap, MON, BOSS, PK, nameTag, monShape, groundArt, allDown, revive, questHud, tutStart, tutEnd, ART, PICK, shopTalk, boardTalk, sellAll, get S() { return S; }, me, world, cave, step, act, talk, swapTo, get mode() { return mode; }, get paused() { return paused; }, set paused(v) { paused = v; }, N, QUESTS, chiefTalk, caveEnter, closeModal, keys, joy, CHIEF, GATE, BOARD, SHOP };
-boot().catch(e => { const L = $('load'); L.classList.remove('hide'); L.textContent = '불러오다 멈췄어요: ' + (e && e.message || e); });
+boot().catch(e => { const L = $('load'); L.classList.remove('hide'); L.textContent = '불러오다 멈췄어요: ' + (e && e.message || e); try { if (window.parent !== window) window.parent.postMessage({ t: 'rpgErr', m: String(e && e.message || e) }, location.origin); } catch (x) {} });
 })();
