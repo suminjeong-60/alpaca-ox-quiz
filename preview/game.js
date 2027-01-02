@@ -5813,13 +5813,28 @@ let rpgFr = null, rpgPortal = null, rpgPortT = 0, rpgPortAway = true;
 const RPG_PX = () => BASE_W - 3; // 입구: 광장 뒤쪽 오른편, 맨 뒷줄 바로 뒤
 function rpgKeysUp() { keys.clear(); shiftHeld = false; padDir = null; padTurn = false; for (const k of document.querySelectorAll('.knob')) { k.style.transform = ''; k.style.background = ''; } }
 function rpgAsk() { if (rpgFr || phase !== 'lobby') return; rpgKeysUp(); $('mRpg').classList.remove('hide'); }
-function rpgOpen() {
-  $('mRpg').classList.add('hide'); if (rpgFr) return; rpgKeysUp();
-  const f = document.createElement('iframe'); f.id = 'rpgFr'; f.title = '알파카 모험'; f.src = 'rpg/?from=lobby'; f.allow = 'fullscreen; autoplay';
+// 모험 주소: 시험 주소는 <base href="../"> 라서 'rpg/' 만 쓰면 없는 /rpg/ 로 가요(01-02 하늘색 화면에서 멈춘 원인). 지금 페이지 주소를 기준으로 만들어요
+const RPG_URL = () => location.origin + location.pathname.replace(/[^/]*$/, '') + 'rpg/?from=lobby';
+let rpgLd = null; // 모험을 여는 동안 보이는 창: 불러오는 중 → 안 되면 이유와 다시 시도·로비로
+function rpgLoad(st, why) {
+  if (!rpgLd) { rpgLd = document.createElement('div'); rpgLd.id = 'rpgLd'; rpgLd.innerHTML = '<div class="rl"><b>🦙 알파카 모험</b><p id="rlT"></p><small id="rlW"></small><div class="buyBtns"><button id="rlHome">🏠 로비로</button><button id="rlAgain" class="main">다시 시도</button></div></div>'; document.body.appendChild(rpgLd);
+    rpgLd.querySelector('#rlHome').onclick = rpgClose; rpgLd.querySelector('#rlAgain').onclick = () => { const o = rpgFr; if (o) { rpgFr = null; o.remove(); } rpgOpen(true); }; }
+  if (st === 'hide') { rpgLd.classList.add('hide'); return; }
+  rpgLd.classList.remove('hide'); rpgLd.classList.toggle('bad', st === 'bad'); rpgLd.classList.toggle('slow', st === 'slow' || st === 'bad');
+  rpgLd.querySelector('#rlT').textContent = st === 'bad' ? '모험을 열지 못했어요' : st === 'slow' ? '아직 불러오는 중이에요. 연결이 느리면 조금 더 걸려요' : st === 'up' ? '3D 그림을 불러오는 중…' : '모험을 여는 중…';
+  rpgLd.querySelector('#rlW').textContent = why || '';
+}
+let rpgWait = null, rpgUp = false;
+function rpgOpen(again) {
+  $('mRpg').classList.add('hide'); if (rpgFr) return; rpgKeysUp(); rpgUp = false; rpgLoad('open');
+  const f = document.createElement('iframe'); f.id = 'rpgFr'; f.title = '알파카 모험'; f.src = RPG_URL(); f.allow = 'fullscreen; autoplay';
+  f.addEventListener('load', () => { if (f !== rpgFr) return; let ok = false; try { const d = f.contentDocument; ok = !!(d && d.getElementById('load')); } catch (e) { ok = true; } // 모험 페이지가 아니면(없는 주소·오류 화면) 바로 알려요
+    if (!ok) rpgLoad('bad', '모험 페이지를 찾지 못했어요. 다시 시도해도 같으면 알려 주세요'); });
   document.body.appendChild(f); rpgFr = f; document.body.classList.add('inRpg'); setTimeout(() => { try { f.focus(); } catch (e) {} }, 300);
+  clearTimeout(rpgWait); rpgWait = setTimeout(function w() { if (f !== rpgFr || !rpgLd || rpgLd.classList.contains('hide') || rpgLd.classList.contains('bad')) return; rpgLoad('slow', rpgUp ? '모험 화면은 열렸고 3D 그림을 받는 중이에요' : '모험 페이지가 아직 안 왔어요. 인터넷 연결을 봐 주세요'); rpgWait = setTimeout(() => { if (f === rpgFr && rpgLd && !rpgLd.classList.contains('hide')) rpgLoad('bad', rpgUp ? '3D 그림을 받다가 멈췄어요. 연결이 느리거나 끊겼어요' : '모험 페이지를 받지 못했어요. 연결이 끊겼어요'); }, 40000); }, 12000);
 }
 function rpgClose() {
-  if (!rpgFr) return; const f = rpgFr; rpgFr = null; document.body.classList.remove('inRpg'); try { f.src = 'about:blank'; } catch (e) {} f.remove(); // 모험 화면을 통째로 지워 그래픽 메모리를 돌려줘요
+  clearTimeout(rpgWait); if (rpgLd) rpgLoad('hide'); if (!rpgFr) return; const f = rpgFr; rpgFr = null; document.body.classList.remove('inRpg'); try { f.src = 'about:blank'; } catch (e) {} f.remove(); // 모험 화면을 통째로 지워 그래픽 메모리를 돌려줘요
   rpgKeysUp(); rpgPortT = 0; rpgPortAway = false; try { window.focus(); } catch (e) {} last = performance.now();
   if (phase === 'lobby') { renderLobby(); placeFriends(); }
 }
@@ -5862,7 +5877,8 @@ function rpgPortalTick(dt) {
   if (!rpgPortAway) return; rpgPortT += dt; if (rpgPortT > 0.35) { rpgPortAway = false; rpgAsk(); }
 }
 $('rpgBtn').onclick = () => { selOpen(false); rpgAsk(); }; $('rpgNo').onclick = () => { $('mRpg').classList.add('hide'); }; $('rpgGo').onclick = rpgOpen;
-addEventListener('message', ev => { if (ev.origin === location.origin && ev.data && ev.data.t === 'rpgBack') rpgClose(); });
+addEventListener('message', ev => { if (ev.origin !== location.origin || !ev.data || !rpgFr || ev.source !== rpgFr.contentWindow) return; const t = ev.data.t; // 모험 화면이 알려 줘요
+  if (t === 'rpgBack') rpgClose(); else if (t === 'rpgUp') { rpgUp = true; if (rpgLd && !rpgLd.classList.contains('bad')) rpgLoad('up'); } else if (t === 'rpgReady') { clearTimeout(rpgWait); rpgLoad('hide'); } else if (t === 'rpgErr') rpgLoad('bad', '오류: ' + String(ev.data.m || '').slice(0, 120)); });
 // 테스트·디버그용 훅
 window.__ox = { rpgAsk, rpgOpen, rpgClose, rpgPortalTick, get rpgFr() { return rpgFr; }, get rpgPortal() { return rpgPortal; }, get camZoom() { return camZoom; }, get camKind() { return camKind; }, heldDir, ringJump, drvTank, tanks, tankAt, tankMount: (e, t) => tankMount(e, t), outMove: (e, dx, dy) => outMove(e, dx, dy), set runLen(v) { RUN_L = v[0]; RUN_T = v[1]; RUN_NW = Math.floor((RUN_L - 2) / RUN_GAP); }, get runWalls() { return runWalls; }, get runHits() { return runHitsA; }, get runFin() { return runFin; }, runH, get gridWH() { return [W, H, gOX]; }, runWallHit, runLanding, get occA() { return occ; }, pzBallSetT: (...a) => pzBallSet(...a), pzBallTickT: dt => { pzShowT = true; pzBallTick(dt); }, pzCanStepT: (x, y) => pzCanStep(x, y), get pzB() { return pzB; }, get pzGoals() { return pzGoals; }, get pzGoalFx() { return pzGoalFx; }, get fbScore() { return fbScore; }, lobBall, goalCell, pzActT: k => pzAct(k), get pzSnows() { return pzSnows; }, puddles, holes, snowSpawn, placeT: (e, x, y) => place(e, x, y), get snows() { return snows; }, snowThrow, ringOn, snowGo, outMove, get outOcc() { return outOcc; }, holesNew, onHole, tryMove, revPending, revDo, hostMsgT: (p, m) => hostMsg(p, m), get acctGid() { return acctGid; }, get revUntil() { return revUntil; }, get clockNow() { return clock; }, chestOnLand: c => !chestLost(c), get propsKit() { return { makeSun, makeSpout, makeOasis, makeHole, makeCarrier, chestObj, snowmanObj, stormObj }; }, get P() { return P; }, acctStart, save, get acctOn() { return ACCT_ON; }, pzOn, pzTick, pzAct, get camera() { return camera; }, get lobbyAngV() { return lobbyAng; }, set lobbyAngV(v) { lobbyAng = v; }, get pzObjs() { return pzObjs; }, get PZ() { return PZ; }, get pzRooms() { return pzRooms; }, lobbyHide, lobbyClear, get lobbyAng() { return lobbyAng; }, showResults, placeOrder, snap: () => snapshot(), hidFromSnap, get ball() { return ball; }, clearBall() { ball = null; for (const e of ents) e.fbt = null; }, kickBall, get hidBy() { return hidBy; }, set hidBy(v) { hidBy = v; }, nextStage, get FB() { return FB; }, get hidden() { return hidden; }, get giant() { return giant; }, get coins() { return coins; }, hidWhite, startHidden, useIce, get heartCards() { return heartCards; }, drawCard, CARDS, setPending2(p) { pending = p; }, startRound, get arena() { return arena; }, get af() { return af; }, applyArena, planArena, grabOne, pushChain, ARENAS, get chests() { return chests; }, silvers, chestNew, fearTick, jump, emerge, eliminate, get storms() { return storms; }, fieldBox, fields, lvOf, LV_NEED, get xp() { return P.xp; }, get model() { return alpacaModel; }, get models() { return models; }, makeRoom, joinRoom, leaveRoom, get mode() { return mode; }, get roster() { return roster; }, step(dt) { if (phase !== 'loading' && phase !== 'lobby' && phase !== 'result') update(dt); render(dt, performance.now()); }, setPending(p) { pending = p; }, get Q() { return Q; }, get judgeStage() { return judgeStage; }, get pending() { return pending; }, get roundFx() { return roundFx; }, get roundFirst() { return roundFirst; }, get phase() { return phase; }, get round() { return round; }, get ents() { return ents; }, get me() { return me; }, kick, tryMove, showCard: showIceBtn, get puddles() { return puddles; }, skillA, skillB, setSpeed: s => speed = s, quickFinish, get podium() { return podium; }, set ACHVT(v) { ACHV = v; renderAch(); }, questLoad, titleHtml, set pzRoomsT(v) { pzRooms = v; renderRoomList(); }, get roomTopic() { return roomTopic; }, medalOn, podiumEnd, podiumFinish, podXp, podLevelUp, occ: () => occ, W, H };
 boot();
