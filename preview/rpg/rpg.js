@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '01-02-02'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '01-02-03'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -1448,7 +1448,7 @@ function hitC(c, mul, push, dir, soft) { // 꽃게 때리기: 데미지(상성 2
 }
 function cc(c, kind, t) { if ((kind === 'stun' || kind === 'sil' || kind === 'lure') && (c.imm > 0 || c[kind] > 0) && c !== me.rideC) return; if (kind !== 'slow' && kind !== 'poi') apCancel(c); // 묶기·침묵·유혹은 걸려 있는 동안 다시 늘지 않고, 풀린 뒤 1.5초는 안 걸려요(쿨타임 0.5초라 끝없이 묶이지 않게)
   if (kind === 'stun') c.stun = Math.max(c.stun || 0, t); else if (kind === 'sil') c.sil = Math.max(c.sil || 0, t); else if (kind === 'slow') c.slow = Math.max(c.slow || 0, t); else if (kind === 'poi') { c.poi = Math.max(c.poi || 0, t); } else if (kind === 'lure') c.lure = Math.max(c.lure || 0, t); c.shown = Math.max(c.shown || 0, t); }
-function say(t) { popWord(me.x, myTop() + 0.3, me.z, t); }
+function say(t) { popWord(me.x, myTop() - 0.25, me.z, t); }
 function boulderPush() {
   const bo = world.boulder; if (S.boulder >= 3 || Math.hypot(bo.position.x - me.x, bo.position.z - me.z) >= 3.2) return false;
   const B = REG.block.n; if (BOSS && !S.qBoss) { if (!boulderPush.t || Date.now() - boulderPush.t > 4000) { boulderPush.t = Date.now(); toast('대장 ' + BOSS.n + '이(가) ' + B + '를 지키고 있어요. 먼저 혼내 줘요', 2); } return false; } // 공격은 그대로 나가요
@@ -1554,7 +1554,7 @@ function cmbShow(pw, n) { // pw: 모아 치기 세기(0~1, 없으면 null), n: �
   const E = $('cmb'); if (!E) return; let t = '', cls = '';
   if (pw == null) { if (n < 2) return; t = n + ' COMBO!'; cls = n >= 3 ? 'c3' : 'c2'; if (n >= 3) { shakeT = 0.18; shakeA = Math.max(shakeA, 0.07); hitStop = Math.max(hitStop, 0.08); } }
   else { t = pw >= 1 ? '💥 MAX!' : pw >= 0.67 ? '강하게!' : pw >= 0.34 ? '세게!' : '모아 치기!'; cls = pw >= 1 ? 'cmax' : pw >= 0.67 ? 'cr' : pw >= 0.34 ? 'cg' : 'cy'; shakeT = 0.2 + 0.15 * pw; shakeA = Math.max(shakeA, 0.05 + 0.08 * pw); hitStop = Math.max(hitStop, 0.06 + 0.08 * pw); }
-  const p = scrAt(me.x, myTop() + 0.45, me.z); if (p) { E.style.left = p[0] + 'px'; E.style.top = p[1] + 'px'; }
+  E.style.left = '50%'; E.style.top = '24%'; // 01-02: 기술 이름·데미지 숫자와 겹치지 않게 화면 위쪽 가운데 한 자리에
   E.textContent = t; E.className = ''; void E.offsetWidth; E.className = 'on ' + cls;
 }
 
@@ -2272,7 +2272,7 @@ function fieldStep(dt) {
   }
   if (world.herds) { for (const look in world.herds) { const W = world.herds[look]; world.claws.forEach(c => { if (c.herd !== look) return; const d = Math.hypot(me.x - c.x, me.z - c.z); c.dist = (c.dist || 0) + Math.hypot(c.x - (c.px ?? c.x), c.z - (c.pz ?? c.z)); c.px = c.x; c.pz = c.z; W.H.set(c.inst, { hide: c.dead > 0, x: c.x, y: W.y + (c.K.fly ? Math.sin(T * 2 + c.hx) * 0.12 : 0), z: c.z, ry: c.m.rotation.y, s: W.s, sx: (c.sq || [1, 1])[0], sy: (c.sq || [1, 1])[1], fl: c.wf > 0 ? 0.85 : 0, t: T + c.inst, walk: c.stun > 0 || c.kb || c.frz > 0 ? 0 : c.moving ? 1 : 0.2, dist: c.dist, hit: c.stun > 0 || c.frz > 0 ? 0 : c.atk ? 0.9 : c.cd > 1.2 ? (c.K.boss ? 0.5 + Math.min(1, (1.8 - c.cd) / 0.6) * 0.5 : 1) : d < (c.K.boss ? 3.6 : 2.2) ? (c.K.boss ? 0.5 : 0.4) : 0, claw: c.stun > 0 ? 0 : d < 3 ? 1 : 0.2, snap: c.cd > 1.2 ? 1 : 0, sting: c.cd > 1.2 ? Math.sin((c.cd - 1.2) / 0.3 * Math.PI) : 0 }); }); W.H.commit(); } }
   if (world.crabs) { world.claws.forEach(c => { if (c.inst < 0 || c.herd) return; const i = c.inst, d = Math.hypot(me.x - c.x, me.z - c.z); world.crabs.set(i, { hide: c.dead > 0, x: c.x, y: 0, z: c.z, ry: c.m.rotation.y + Math.PI / 2, s: 1.25 * (c.sq || [1, 1])[0], t: T + i, walk: c.stun > 0 || c.kb ? 0 : c.moving ? 1 : 0, claw: c.stun > 0 ? 0 : d < 3 ? 1 : 0.2, snap: c.cd > 1.2 ? 1 : 0 }); }); world.crabs.commit(); }
-  for (const c of world.claws) { const b = c.bar; if (!b) continue; c.shown = Math.max(0, c.shown - dt); const d = Math.hypot(me.x - c.x, me.z - c.z); b.visible = !c.dead && (c.shown > 0 || d < 6 || c.hp < c.max); if (b.visible) { b.position.set(c.x, c.K.boss ? 0.12 : c.K.fly ? 0.12 : 1.45, c.z + (c.K.boss ? 1.6 : 0)); b.userData.set(c.hp / c.max, '#ff6b6b'); } }
+  for (const c of world.claws) { const b = c.bar; if (!b) continue; c.shown = Math.max(0, c.shown - dt); const d = Math.hypot(me.x - c.x, me.z - c.z); b.visible = !c.dead && (c.shown > 0 || d < 6 || c.hp < c.max); if (b.visible) { const lo = !c.K.boss && !c.K.fly && d < 3 && c.z > me.z - 0.3; b.position.set(c.x, c.K.boss || c.K.fly || lo ? 0.12 : 1.45, c.z + (c.K.boss ? 1.6 : lo ? c.rad * 0.6 : 0)); b.userData.set(c.hp / c.max, '#ff6b6b'); } }
   if (world.sea) world.sea.position.z = 92 + Math.sin(T * 0.8) * 0.6;
 }
 
