@@ -108,6 +108,7 @@ canvas{display:block}
 #cmb{position:fixed;z-index:7;transform:translate(-50%,-50%);pointer-events:none;font:900 30px Jua,system-ui,sans-serif;color:#fff;-webkit-text-stroke:2px #2b2540;text-shadow:0 3px 0 #2b2540;opacity:0;white-space:nowrap}
 #cmb.on{animation:cmbPop .9s ease-out forwards}#cmb.c2{color:#ffd43b}#cmb.c3{color:#ff922b;font-size:38px}#cmb.cy{color:#ffd43b}#cmb.cg{color:#69db7c;font-size:34px}#cmb.cr{color:#ff6b6b;font-size:38px}#cmb.cmax{color:#ff4d4f;font-size:44px}
 @keyframes cmbPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.25)}30%{transform:translate(-50%,-50%) scale(1)}75%{opacity:1;transform:translate(-50%,-90%) scale(1)}100%{opacity:0;transform:translate(-50%,-120%) scale(.95)}}
+@media (pointer:coarse),(max-width:700px){#tip{display:none!important}}
 #btns{position:fixed;right:14px;bottom:18px;display:flex;gap:12px;z-index:6}
 .bt{width:72px;height:72px;border-radius:50%;border:0;font-family:inherit;font-size:15px;color:#fff;box-shadow:0 3px 8px #0004;line-height:1.1}
 #bA{background:#f76707}#bB{background:#7048e8}#bJ{background:#1c7ed6;width:60px;height:60px;align-self:flex-end}.bt{font-size:13px;line-height:1.1;word-break:keep-all}
@@ -176,5 +177,5 @@ canvas{display:block}
 <script src="wear.js?v=2"></script>
 <script src="rpg-gear.js?v=3"></script>
 <script src="gear-pendant.js?v=1"></script>
-<script src="rpg.js?v=01-02-03"></script>
+<script src="rpg.js?v=01-02-04"></script>
 </body></html>

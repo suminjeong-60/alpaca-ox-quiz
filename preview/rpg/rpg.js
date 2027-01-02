@@ -6,7 +6,7 @@
 window.addEventListener('error', e => { const L = document.getElementById('load'); if (L && !L.classList.contains('hide')) L.textContent = '불러오다 멈췄어요: ' + (e.message || e); });
 const $ = id => document.getElementById(id);
 const ROOT = location.pathname.includes('/preview/rpg/') ? '../../' : '../';
-const VER = '01-02-03'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
+const VER = '01-02-04'; // 화면 왼쪽 아래 작은 글자로도 보여요(폰에서 새 판인지 알 수 있게)
 // 그림 주소: 'rpg/...' 그림은 이 페이지 폴더(rpg/) 안에 있어요. 예전에는 사이트 맨 위(ROOT)에서 찾아서 /rpg/art/... 가 없어 바닥·동굴 그림이 폰에서 안 나왔어요(12-28 고침)
 const AP = u => /^rpg\//.test(u) ? u.slice(4) : ROOT + u;
 
@@ -177,10 +177,12 @@ const REG = REGIONS[S.reg], PICK = {}, PICK_I = {}; for (const k in REG.picks) {
 const PK = Object.keys(PICK)[0], QUESTS = REG.quests, MON = REG.mons, BOSS = MON.find(m => m.boss);
 for (const k in PALL) if (S.bag[k] == null) S.bag[k] = 0;
 const pkI = k => (PALL[k] || [])[4] || '📦';
-function travel(to) { if (!REGIONS[to]) return; regSwap(to); save(); $('load').classList.remove('hide'); $('load').textContent = REGIONS[to].name + '(으)로 가는 중…'; setTimeout(() => (window.__reload || (() => location.reload()))(), 300); }
+function travel(to) { if (!REGIONS[to]) return; regSwap(to); save(); $('load').classList.remove('hide'); $('load').textContent = REGIONS[to].name + '(으)로 가는 중…'; // 01-02: 계정에 저장이 끝난 뒤에 다시 읽어요(전에는 저장 전에 다시 읽어서 서버의 옛 지역으로 돌아갔어요)
+  const go = () => (window.__reload || (() => location.reload()))(); Promise.race([ON.on ? srvFlush() : Promise.resolve(), new Promise(r => setTimeout(r, 5000))]).then(() => setTimeout(go, 300)); }
 const bagN = () => Object.values(S.bag).reduce((a, b) => a + b, 0);
 const saveLocal = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} };
-const save = () => { saveLocal(); if (ON.on) srvSave(); };
+const save = () => { if (ON.on) { S._dirty = 1; S._at = Date.now(); } saveLocal(); if (ON.on) srvSave(); }; // _dirty: 계정에 아직 안 올라간 기록이 이 폰에 있어요
+const LOCAL_K = new Set(['_dirty', '_ver']), SRV_OWN = new Set(['coins', 'pots', 'items', 'giftPen', 'gift', 'day', 'dayCoins']);
 // ---------- 계정 저장·한 지갑(12-28 jeong "서버에 더해줘"): 로그인했으면 코인은 퀴즈와 한 지갑, 진행·물약·보상은 계정에. 금액은 서버가 정해요 ----------
 const ON = { on: false, ver: 0, busy: 0, t: null, again: 0 };
 const TOKK = 'alpacaOX.tok' + (/\/preview\//.test(location.pathname) ? 'p' : '');
@@ -190,10 +192,14 @@ async function api(path, body) {
   try { const r = await fetch(location.origin + '/api/' + path, { method: body ? 'POST' : 'GET', keepalive: !!body, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: body ? JSON.stringify(body) : undefined }); const j = await r.json().catch(() => ({})); return r.ok && !j.error ? j : Object.assign({ error: j.error || 'http' + r.status }, j); } catch (e) { return { error: 'net' }; }
 }
 function applySrv(v) { // 서버 기록이 기준이에요
-  if (v.data && typeof v.data === 'object') for (const k of Object.keys(v.data)) S[k] = v.data[k];
+  if (v.data && typeof v.data === 'object') for (const k of Object.keys(v.data)) if (!LOCAL_K.has(k)) S[k] = v.data[k];
   if (typeof v.coins === 'number') S.coins = v.coins; if (v.own) { S.pots = Object.assign({ hp: 0, mp: 0 }, v.own.pots); S.items = (v.own.items || []).slice(); S.giftPen = v.own.giftPen ? 1 : 0; S.gift = v.own.gift ? 1 : 0; }
-  if (typeof v.earned === 'number') { S.day = today(); S.dayCoins = v.earned; } if (typeof v.ver === 'number') ON.ver = v.ver; saveLocal();
+  if (typeof v.earned === 'number') { S.day = today(); S.dayCoins = v.earned; } if (typeof v.ver === 'number') ON.ver = v.ver; S._ver = ON.ver; S._dirty = 0; saveLocal();
 }
+async function srvFlush() { // 기다리던 저장을 지금 올리고 끝날 때까지 기다려요
+  clearTimeout(ON.t); ON.pend = 0; for (let i = 0; i < 60 && ON.busy; i++) await new Promise(r => setTimeout(r, 100)); if (S._dirty) await srvSave(true);
+}
+addEventListener('pagehide', () => { if (ON.on && S._dirty) srvSave(true); }); addEventListener('visibilitychange', () => { if (document.hidden && ON.on && S._dirty) srvSave(true); });
 async function onlineInit() {
   let v = await api('rpg'); if (!v || v.error) return; // 로그인 안 했으면 지금처럼 이 폰에만
   if (!v.imported) { // 처음 한 번: 이 폰의 모험 기록을 계정으로(코인은 3,000까지)
@@ -202,18 +208,21 @@ async function onlineInit() {
     if (w && !w.error) { v = w; ON.moved = w.got || 0; } else if (w && w.error === 'imported') v = await api('rpg'); else return;
     if (!v || v.error) return;
   }
-  ON.on = true; applySrv(v);
+  ON.on = true; const loc = S._dirty && (S._ver === v.ver || (S._at || 0) > ((v.data && v.data._at) || 0)) ? Object.assign({}, S) : null; applySrv(v); // 01-02: 이 폰에 계정보다 새 기록이 있으면(저장 전에 닫혔을 때) 그것을 살려서 올려요
+  if (loc) { for (const k of Object.keys(loc)) if (!SRV_OWN.has(k) && !LOCAL_K.has(k)) S[k] = loc[k]; S._dirty = 1; saveLocal(); srvFlush(); }
   const rk = Object.keys(REGIONS).find(k => REGIONS[k] === REG); if (S.reg !== rk && REGIONS[S.reg] && !sessionStorage.getItem('rpgSrvRe')) { sessionStorage.setItem('rpgSrvRe', '1'); location.reload(); await new Promise(() => {}); } // 계정 기록이 다른 지역이면 그 지역으로 다시 읽어요
   try { sessionStorage.removeItem('rpgSrvRe'); } catch (e) {}
 }
 function srvSave(now) {
   clearTimeout(ON.t); const go = async () => {
-    if (ON.busy) { ON.again = 1; return; } ON.busy = 1; const d = {}; for (const k in S) d[k] = S[k];
-    const r = await api('rpg/save', { ver: ON.ver, data: d, pots: S.pots }); ON.busy = 0;
-    if (r && r.conflict) { applySrv(r); toast('다른 기기에서 한 모험 기록으로 맞췄어요', 1.6); hud(); potHud(); } else if (r && typeof r.ver === 'number') ON.ver = r.ver;
+    ON.pend = 0; if (ON.busy) { ON.again = 1; return; } ON.busy = 1; let r;
+    for (let n = 0; n < 2; n++) { const d = {}; for (const k in S) if (!LOCAL_K.has(k)) d[k] = S[k]; r = await api('rpg/save', { ver: ON.ver, data: d, pots: S.pots }); // 01-02: 계정 기록보다 이 폰 기록이 나중 것이면 한 번 더 올려요
+      if (r && r.conflict && typeof r.ver === 'number' && (S._at || 0) > ((r.data && r.data._at) || 0)) { ON.ver = r.ver; continue; } break; }
+    ON.busy = 0;
+    if (r && r.conflict) { applySrv(r); toast('다른 기기에서 한 모험 기록으로 맞췄어요', 1.6); hud(); potHud(); } else if (r && typeof r.ver === 'number') { ON.ver = S._ver = r.ver; if (!ON.pend && !ON.again) S._dirty = 0; saveLocal(); }
     if (ON.again) { ON.again = 0; srvSave(); }
   };
-  if (now) return go(); ON.t = setTimeout(go, 1500);
+  if (now) return go(); ON.pend = 1; ON.t = setTimeout(go, 1500);
 }
 function srvEarn(b) { if (!ON.on) return; api('rpg/earn', b).then(r => { if (!r || r.error) return; if (typeof r.coins === 'number') S.coins = r.coins; if (typeof r.earned === 'number') S.dayCoins = r.earned; saveLocal(); hud(); }); }
 function srvSpend(b) { if (!ON.on) return; api('rpg/spend', b).then(r => { if (r && typeof r.coins === 'number') { S.coins = r.coins; saveLocal(); hud(); } }); }
@@ -544,14 +553,15 @@ function modelGate(g, fz) { // 지역 입구 모델: 문 자리를 도형 아치
   p.g.scale.setScalar(R.gs); p.g.position.set(GATE.x, 0, fz + 0.79 - R.dz * R.gs); g.add(p.g); world.mgate = { p, f: R.gate, u: -1 }; mgateSet(doorOK() ? 1 : 0); return true;
 }
 const LOD_D = 32, LOD_V = new W3.Vector3();
+// 01-02: 몬스터 묶음처럼 (0,0)에 놓인 그릇은 안에 든 것의 자리가 달라서 거리로 숨기지 않아요(대장이 사라지던 원인)
 function lodScan() { // 삼각형이 많은 장식(야자수·석등·담장 등)은 멀면 안 그려요. 입구와 여러 마리 몬스터는 늘 그려요
   const g = world.group; if (!g) return; world.lod = world.lod || [];
-  for (const c of g.children) { if (world.lod.includes(c) || Math.hypot(c.position.x - GATE.x, c.position.z - GATE.z) < 9) continue; let t = 0, inst = false;
+  for (const c of g.children) { if (world.lod.includes(c) || c.userData.noLod || Math.hypot(c.position.x - GATE.x, c.position.z - GATE.z) < 9) continue; if (c.position.x === 0 && c.position.z === 0 && c.children.length) continue; let t = 0, inst = false;
     c.traverse(m => { if (m.isInstancedMesh) inst = true; else if (m.isMesh && m.geometry) t += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3; });
     if (!inst && t > 4000) world.lod.push(c); }
 }
 function soloHerd(f, kind, file) { // 대장은 한 마리뿐이라 자세한 모델 하나로 그려요(가벼운 폰용 모델은 다리가 각져 보여요). 여러 마리용과 쓰는 법이 같아요
-  const p = OXProps.make(file); if (!p) return null; const g = new W3.Group(); g.add(p.g);
+  const p = OXProps.make(file); if (!p) return null; const g = new W3.Group(); g.userData.noLod = 1; g.add(p.g);
   return { g, commit() {}, set(i, o) { p.g.visible = !o.hide && Math.hypot((o.x || 0) - me.x, (o.z || 0) - me.z) < LOD_D + 6; if (!p.g.visible) return; p.g.position.set(o.x || 0, o.y || 0, o.z || 0); p.g.rotation.y = o.ry || 0; p.g.scale.set((o.s || 1) * (o.sx || 1), (o.s || 1) * (o.sy || 1), (o.s || 1) * (o.sx || 1)); if (o.fl || p.fl) { p.fl = o.fl; flashMats(p.g, o.fl || 0); }
     if (f === 'mob') { if (window.OXFolk && OXFolk.pose[kind]) OXFolk.one(p, kind, Object.assign({ seed: 3 }, o)); else OXMob.one(p, kind, o); }
     else { OXMaps.pose(kind, p, o); if (window.OXNpc) OXNpc.blink(p, o.t || 0, 3); } } };
@@ -2193,7 +2203,7 @@ function step(dt) {
     if (mode === 'cave') { const cp = port ? [0, 10.5, 19] : [0, 9, 15]; cam.position.lerp(new W3.Vector3(cp[0], cp[1], cp[2]), Math.min(1, dt * 6)); cam.lookAt(0, port ? 3.1 : 2.2, port ? -3 : -4); }
     else { // 12-27: 캐릭터가 폰 세로 화면 높이의 6분의 1쯤 보이게 가까이·조금 낮게. 두 손가락·휠로 0.6~1.8배
       const gd = Math.hypot(me.x - GATE.x, me.z - GATE.z); camGate += ((gd < 16 ? 2.1 : 1) - camGate) * Math.min(1, dt * 3); // 동굴 앞에서는 입구가 한눈에 보이게 멀리
-      const tx = me.x + (GATE.x - me.x) * (camGate - 1) * 0.6, tz = me.z, k = zoom * camGate * (port ? 1 : 1.15); cam.position.sub(camShake); cam.position.lerp(new W3.Vector3(tx, 4.4 * k, tz + 6.6 * k), Math.min(1, rdt * 6)); cam.lookAt(tx, 0.9, tz - 1 - (camGate - 1) * 4); camShake.set(0, 0, 0); if (shakeT > 0) { shakeT -= rdt; const a = shakeA * Math.max(0, shakeT / 0.2); camShake.set((Math.random() - 0.5) * 2 * a, (Math.random() - 0.5) * 2 * a, 0); cam.position.add(camShake); } }
+      const tx = me.x + Math.max(-1.2, Math.min(1.2, (GATE.x - me.x) * (camGate - 1) * 0.6)) * (port ? 0.6 : 1), tz = me.z, k = zoom * camGate * (port ? 1 : 1.15); cam.position.sub(camShake); cam.position.lerp(new W3.Vector3(tx, 4.4 * k, tz + 6.6 * k), Math.min(1, rdt * 6)); cam.lookAt(tx, 0.9, tz - 1 - (camGate - 1) * 4); camShake.set(0, 0, 0); if (shakeT > 0) { shakeT -= rdt; const a = shakeA * Math.max(0, shakeT / 0.2); camShake.set((Math.random() - 0.5) * 2 * a, (Math.random() - 0.5) * 2 * a, 0); cam.position.add(camShake); } }
   }
 }
 const npcIn = {};
