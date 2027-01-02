@@ -102,6 +102,12 @@ canvas{display:block}
 .pc.on{border-color:#f08c00;transform:scale(1.08)}
 .pc.ko{filter:grayscale(1);opacity:.55}
 .pc .ty{position:absolute;top:-6px;right:-8px;font-size:10px;background:#2b2540;color:#fff;border-radius:8px;padding:1px 5px}
+#chg{position:fixed;z-index:7;width:96px;height:14px;margin:-7px 0 0 -48px;border-radius:8px;background:#2b2540cc;border:2px solid #fff;overflow:hidden;pointer-events:none;box-shadow:0 2px 6px #0005}#chg.hide{display:none}
+#chgF{height:100%;width:0;background:linear-gradient(90deg,#ffd43b 0 33%,#51cf66 33% 67%,#ff4d4f 67% 100%);background-size:92px 100%}
+#chg[data-lv=max]{animation:chgMax .12s linear infinite alternate}@keyframes chgMax{to{transform:scale(1.12);border-color:#ff4d4f}}
+#cmb{position:fixed;z-index:7;transform:translate(-50%,-50%);pointer-events:none;font:900 30px Jua,system-ui,sans-serif;color:#fff;-webkit-text-stroke:2px #2b2540;text-shadow:0 3px 0 #2b2540;opacity:0;white-space:nowrap}
+#cmb.on{animation:cmbPop .9s ease-out forwards}#cmb.c2{color:#ffd43b}#cmb.c3{color:#ff922b;font-size:38px}#cmb.cy{color:#ffd43b}#cmb.cg{color:#69db7c;font-size:34px}#cmb.cr{color:#ff6b6b;font-size:38px}#cmb.cmax{color:#ff4d4f;font-size:44px}
+@keyframes cmbPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.25)}30%{transform:translate(-50%,-50%) scale(1)}75%{opacity:1;transform:translate(-50%,-90%) scale(1)}100%{opacity:0;transform:translate(-50%,-120%) scale(.95)}}
 #btns{position:fixed;right:14px;bottom:18px;display:flex;gap:12px;z-index:6}
 .bt{width:72px;height:72px;border-radius:50%;border:0;font-family:inherit;font-size:15px;color:#fff;box-shadow:0 3px 8px #0004;line-height:1.1}
 #bA{background:#f76707}#bB{background:#7048e8}#bJ{background:#1c7ed6;width:60px;height:60px;align-self:flex-end}.bt{font-size:13px;line-height:1.1;word-break:keep-all}
@@ -148,6 +154,7 @@ canvas{display:block}
 <div id="party" class="hide"></div>
 <div id="joy" class="hide"><div id="joyK"></div></div>
 <div id="hurtV"></div><div id="pots" class="hide"><button class="pb" id="pbhp" title="체력 물약 (R)"><img id="pihp" src="art/potion.png" alt="체력 물약"><b id="pnhp">0</b></button><button class="pb" id="pbmp" title="마나 물약 (F)"><img id="pimp" src="art/potion.png" alt="마나 물약"><b id="pnmp">0</b></button></div>
+<div id="chg" class="hide"><div id="chgF"></div></div><div id="cmb"></div>
 <div id="btns" class="hide"><button class="bt" id="bJ">점프</button><button class="bt" id="bB">기술2</button><button class="bt" id="bA">기술1</button></div>
 <div id="cave" class="hide"><div class="meta" id="cvMeta"></div><div class="q" id="cvQ"></div><div class="tm"><i id="cvT"></i></div></div>
 <div id="msg"></div>
@@ -169,5 +176,5 @@ canvas{display:block}
 <script src="wear.js?v=2"></script>
 <script src="rpg-gear.js?v=3"></script>
 <script src="gear-pendant.js?v=1"></script>
-<script src="rpg.js?v=01-02-01"></script>
+<script src="rpg.js?v=01-02-02"></script>
 </body></html>
