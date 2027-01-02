@@ -1,0 +1,150 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>[시험] 모험 캐릭터 고르기 미리보기</title><style>
+@font-face{font-family:Jua;src:url(https://fonts.gstatic.com/s/jua/v16/co3KmW9ljjAjc-DZCsKgsg.woff2) format('woff2');font-display:swap}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#9fdcff;font-family:Jua,system-ui,sans-serif;color:#2b2540;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block}
+.hide{display:none!important}
+#mapB{cursor:pointer}
+#mapV{position:fixed;inset:0;background:#1b1640cc;z-index:21;display:flex;align-items:center;justify-content:center}
+#mapV .mvIn{width:min(96vw,980px);max-height:92vh;background:#fffaf0;border-radius:18px;box-shadow:0 8px 30px #0006;display:flex;flex-direction:column;overflow:hidden}
+#mapV .mvH{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;font-weight:900;font-size:18px;background:#ffe8cc}
+#mapV .mvH button{border:0;background:#fff;border-radius:50%;width:34px;height:34px;font-size:16px}
+#mapL{display:flex;align-items:stretch;gap:22px;overflow-x:auto;overflow-y:auto;padding:12px 16px 16px;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;overscroll-behavior:contain;cursor:grab}
+#mapL.drag{cursor:grabbing;scroll-snap-type:none}
+.mvHint{font-size:12px;font-weight:700;color:#868e96;margin-left:8px}
+.mvS{position:relative;flex:0 0 min(74vw,250px);box-sizing:border-box;background:#fff;border:2px solid #e9ecef;border-radius:14px;padding:10px 12px;scroll-snap-align:center;display:flex;flex-direction:column}
+.mvS:not(:last-child)::after{content:'';position:absolute;right:-24px;top:24px;width:22px;border-top:4px dotted #ced4da}
+.mvS.done:not(:last-child)::after{border-top-color:#69db7c}
+.mvB{align-self:flex-start;margin-top:auto!important}
+.mvI{margin-bottom:8px}
+.mvS.here{border-color:#ff922b;box-shadow:0 0 0 3px #ffd8a8}
+.mvS.done{border-color:#51cf66;background:#f4fce3}
+.mvS.lock{background:#f1f3f5}
+.mvS.lock .mvNm{color:#868e96;letter-spacing:2px}
+.mvT{display:flex;align-items:center;gap:8px;font-size:16px}
+.mvNo{display:inline-flex;width:26px;height:26px;border-radius:50%;background:#495057;color:#fff;align-items:center;justify-content:center;font-size:14px}
+.mvS.done .mvNo{background:#37b24d}.mvS.here .mvNo{background:#f76707}
+.mvNm{font-weight:900;flex:1}
+.mvC{color:#2b8a3e;font-weight:900;font-size:13px}.mvN{color:#e8590c;font-weight:700;font-size:13px}.mvL{color:#868e96;font-weight:700;font-size:13px}
+.mvR{font-size:12px;color:#495057;margin:6px 0 4px}
+.mvI{display:flex;flex-wrap:wrap;gap:3px}
+.mi{position:relative;display:inline-block;width:30px;height:30px;overflow:hidden;border-radius:6px;background:#f8f9fa}
+.mi>*{transform:scale(.47);transform-origin:0 0;display:block}
+.mi.got::after{content:'✓';position:absolute;right:1px;bottom:-2px;font-size:12px;font-weight:900;color:#2b8a3e;text-shadow:0 0 2px #fff}
+.mvS.lock .mi{filter:saturate(.6)}
+.mvB{margin-top:8px;border:0;border-radius:10px;padding:8px 14px;font-weight:900;background:#74c0fc;color:#fff;font-size:14px}
+.mvB.go{background:#ff922b}
+#pots{position:fixed;right:84px;bottom:100px;display:flex;gap:8px;z-index:6}
+.pb{position:relative;width:50px;height:50px;border-radius:50%;border:3px solid #fff;background:#fffaf0e8;box-shadow:0 2px 6px #0004;padding:0}
+#pbhp{border-color:#ff8787}#pbmp{border-color:#74c0fc}
+.pb img{width:40px;height:40px;display:block;margin:auto}
+.pb b{position:absolute;right:-6px;bottom:-6px;min-width:20px;height:20px;border-radius:10px;background:#2b2540;color:#fff;font-size:12px;line-height:20px;text-align:center;padding:0 4px}
+.pb.cd{opacity:.5}
+.bars{display:inline-flex;flex-direction:column;gap:3px;vertical-align:middle}
+.mpb{height:7px}
+.bt.weak{filter:saturate(.5)}
+.mvI{align-items:center}
+/* 모험 지도 그림(12-28 jeong 그림 7장): 장마다 길이 이어지게 위아래를 조금씩 옮겨 붙여요. 잠긴 곳은 구름이 덮고, 번호·물음표·보상은 구름 위에 보여요 */
+#mapV .mvIn{--mh:min(62vh,360px)}
+#mapL{gap:0!important;padding:0!important;background:#2b2540}
+.mvS{flex:0 0 calc(var(--mh) * 1.875)!important;height:var(--mh);border:0!important;border-radius:0!important;padding:0!important;background-color:#cfe8ff!important;background-repeat:no-repeat;background-size:100% 125%;box-shadow:none!important;overflow:hidden}
+.mvS::after{display:none!important}
+.mvS+.mvS{margin-left:calc(var(--mh) * -0.16);-webkit-mask-image:linear-gradient(to right,transparent 0,#000 calc(var(--mh) * 0.16));mask-image:linear-gradient(to right,transparent 0,#000 calc(var(--mh) * 0.16))} /* 이웃 그림과 가장자리를 겹쳐 부드럽게 섞어요(길 높이는 MAPBG로 맞춤) */
+.mvS .mvCl{position:absolute;inset:-6% -3%;background:url(art/map/cloud.webp?v=2) center/100% 100% no-repeat;pointer-events:none;z-index:1}
+.mvS .mvPin{position:absolute;transform:translate(-50%,-50%);z-index:2;display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none}
+.mvS .mvPin .mvNo{width:44px;height:44px;font-size:22px;box-shadow:0 3px 8px #0005,0 0 0 3px #fff}
+.mvS.here .mvPin .mvNo{animation:mvGlow 1.2s ease-in-out infinite alternate}
+@keyframes mvGlow{from{box-shadow:0 3px 8px #0005,0 0 0 3px #fff,0 0 0 6px #ff922b66}to{box-shadow:0 3px 8px #0005,0 0 0 3px #fff,0 0 0 12px #ff922b00}}
+.mvS .mvPin .mvNm{background:#fffaf0ee;border-radius:10px;padding:2px 10px;font-size:15px;box-shadow:0 2px 6px #0003;white-space:nowrap}
+.mvS .mvPin .mvC,.mvS .mvPin .mvN,.mvS .mvPin .mvL{background:#fffaf0ee;border-radius:8px;padding:1px 8px}
+.mvS .mvCard{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:8px;background:#fffaf0f0;border-radius:14px;padding:6px 10px;box-shadow:0 3px 10px #0004;max-width:94%}
+.mvS .mvCard .mvR{margin:0;font-size:11px}
+.mvS .mvCard .mvB{margin:0!important;white-space:nowrap}
+.mvS .mvCard .mbig{width:52px;height:52px;flex:0 0 52px}
+.mvS .mvCard .mbig .itI,.mvS .mvCard .mbig img{width:52px!important;height:52px!important;object-fit:contain;box-sizing:border-box;padding:2px}
+.mvS .mvCard .mbn{margin:0;font-size:13px;display:flex;flex-direction:column;gap:2px}.mvS .mvCard .mbn br{display:none}.mvS .mvCard .mvR{display:block;color:#5c5470}
+
+.mbig{position:relative;display:inline-block;width:64px;height:64px;border-radius:12px;background:#fff3bf;box-shadow:inset 0 0 0 2px #ffe066;overflow:hidden;flex:0 0 64px}
+.mbig .itI,.mbig img{width:64px;height:64px;display:block}
+.mbig.got::after{content:'✓';position:absolute;right:3px;bottom:0;font-size:18px;font-weight:900;color:#2b8a3e;text-shadow:0 0 3px #fff}
+.mbn{margin-left:10px;font-size:14px;line-height:1.3}.mbn small{color:#2b8a3e;font-weight:700}
+.sp.lock{opacity:.55;filter:grayscale(.6)}
+#hurtV{position:fixed;inset:0;pointer-events:none;z-index:4;box-shadow:inset 0 0 60px 18px #ff2a2a;opacity:0;transition:opacity .25s}
+#hurtV.on{opacity:.75;transition:none}
+#hud{position:fixed;left:10px;top:10px;display:flex;gap:8px;align-items:center;z-index:5}
+.pill{background:#fffaf0e8;border-radius:14px;padding:6px 12px;font-size:15px;box-shadow:0 2px 6px #0002}
+.hpb{display:inline-block;width:64px;height:10px;border-radius:5px;background:#0002;vertical-align:middle;overflow:hidden}.hpb i{display:block;height:100%;border-radius:5px}
+#quest{position:fixed;right:10px;top:54px;max-width:calc(100vw - 150px);z-index:5;font-size:13px;line-height:1.3;background:#fffaf0eb;border-radius:14px;box-shadow:0 2px 6px #0002;padding:6px 10px;cursor:pointer;user-select:none}
+#qHead{font-weight:700;font-size:12px;color:#7a4b1c;display:flex;justify-content:space-between;gap:10px}
+#qFold{padding:0 4px}
+.qrow{padding:4px 0;border-top:1px dashed #e9c99a}.qrow:first-of-type{border-top:0}
+.qrow .qp{color:#1c7ed6;font-weight:700;margin-left:4px}.qrow .ok{color:#2b8a3e;font-weight:700}
+#quest.fold .qrow{display:none}
+#mini{position:fixed;left:10px;top:54px;width:108px;height:108px;border-radius:14px;z-index:5;box-shadow:0 2px 6px #0003;background:#7cc7ef}
+#tut{position:fixed;left:50%;top:172px;transform:translateX(-50%);width:min(380px,calc(100vw - 24px));z-index:8;background:#2b2540f2;color:#fff;border-radius:16px;padding:10px 14px 10px;box-shadow:0 4px 14px #0005;font-size:15px;line-height:1.4}
+#tut .tn{font-size:11px;opacity:.75}#tut .tb{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+#tut button{border:0;border-radius:12px;padding:7px 14px;font-size:14px;font-weight:700}#tutNext{background:#ffd43b;color:#2b2540}#tutSkip{background:#ffffff26;color:#fff}
+.tutHi{animation:tutHi 1s ease-in-out infinite;z-index:9!important}
+@keyframes tutHi{0%,100%{box-shadow:0 0 0 3px #ffd43b,0 0 14px 4px #ffd43bcc}50%{box-shadow:0 0 0 7px #ffd43b,0 0 22px 8px #ffd43b88}}
+#help{cursor:pointer}
+#navE{position:fixed;z-index:6;width:34px;height:34px;border-radius:50%;background:#ffd43bee;color:#7a4b1c;font-size:20px;line-height:34px;text-align:center;box-shadow:0 2px 6px #0004;pointer-events:none}
+@media (orientation:landscape){#quest{left:10px;right:auto;top:170px;max-width:34vw}#tut{top:56px;width:min(380px,46vw)}}
+#quest b{color:#e8590c}
+#hearts{font-size:18px;letter-spacing:1px}
+#party{position:fixed;right:12px;bottom:150px;display:flex;flex-direction:column;gap:8px;z-index:6}
+.pc{width:58px;height:58px;border-radius:50%;background:#fffaf0;border:3px solid #ccc;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:24px;position:relative;box-shadow:0 2px 6px #0003}
+.pc small{font-size:10px;line-height:1}
+.pc.on{border-color:#f08c00;transform:scale(1.08)}
+.pc.ko{filter:grayscale(1);opacity:.55}
+.pc .ty{position:absolute;top:-6px;right:-8px;font-size:10px;background:#2b2540;color:#fff;border-radius:8px;padding:1px 5px}
+#chg{position:fixed;z-index:7;width:96px;height:14px;margin:-7px 0 0 -48px;border-radius:8px;background:#2b2540cc;border:2px solid #fff;overflow:hidden;pointer-events:none;box-shadow:0 2px 6px #0005}#chg.hide{display:none}
+#chgF{height:100%;width:0;background:linear-gradient(90deg,#ffd43b 0 33%,#51cf66 33% 67%,#ff4d4f 67% 100%);background-size:92px 100%}
+#chg[data-lv=max]{animation:chgMax .12s linear infinite alternate}@keyframes chgMax{to{transform:scale(1.12);border-color:#ff4d4f}}
+#cmb{position:fixed;z-index:7;transform:translate(-50%,-50%);pointer-events:none;font:900 30px Jua,system-ui,sans-serif;color:#fff;-webkit-text-stroke:2px #2b2540;text-shadow:0 3px 0 #2b2540;opacity:0;white-space:nowrap}
+#cmb.on{animation:cmbPop .9s ease-out forwards}#cmb.c2{color:#ffd43b}#cmb.c3{color:#ff922b;font-size:38px}#cmb.cy{color:#ffd43b}#cmb.cg{color:#69db7c;font-size:34px}#cmb.cr{color:#ff6b6b;font-size:38px}#cmb.cmax{color:#ff4d4f;font-size:44px}
+@keyframes cmbPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.25)}30%{transform:translate(-50%,-50%) scale(1)}75%{opacity:1;transform:translate(-50%,-90%) scale(1)}100%{opacity:0;transform:translate(-50%,-120%) scale(.95)}}
+@media (pointer:coarse),(max-width:700px){#tip{display:none!important}}
+#btns{position:fixed;right:14px;bottom:18px;display:flex;gap:12px;z-index:6}
+.bt{width:72px;height:72px;border-radius:50%;border:0;font-family:inherit;font-size:15px;color:#fff;box-shadow:0 3px 8px #0004;line-height:1.1}
+#bA{background:#f76707}#bB{background:#7048e8}#bJ{background:#1c7ed6;width:60px;height:60px;align-self:flex-end}.bt{font-size:13px;line-height:1.1;word-break:keep-all}
+.bt.cd{opacity:.45}
+#joy{position:fixed;left:20px;bottom:20px;width:130px;height:130px;border-radius:50%;background:#ffffff55;border:2px solid #fff8;z-index:6;touch-action:none}
+#joyK{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:#fffd;box-shadow:0 2px 6px #0003}
+#msg{position:fixed;left:50%;top:22%;transform:translateX(-50%);background:#2b2540e6;color:#fff;padding:10px 18px;border-radius:16px;font-size:17px;text-align:center;z-index:9;pointer-events:none;opacity:0;transition:opacity .25s;max-width:86vw}
+#msg.on{opacity:1}
+.modal{position:fixed;inset:0;background:#0006;display:flex;align-items:center;justify-content:center;z-index:20}
+.box{background:#fffaf0;border-radius:20px;padding:16px 18px;width:min(560px,94vw);max-height:90vh;overflow:auto;text-align:center;box-shadow:0 6px 20px #0005}
+.box h2{margin:4px 0 8px;font-size:22px}
+.box p{margin:6px 0;line-height:1.45}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:10px 0}
+.sp{border:3px solid #ddd;border-radius:14px;padding:6px 2px;background:#fff;font-size:26px;cursor:pointer}
+.sp small{display:block;font-size:12px}
+.sp{position:relative}.sp .mine{position:absolute;top:-8px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:9px;font-style:normal;background:#ffe08a;color:#5a4300;border-radius:8px;padding:1px 6px}.sp .mine.rep{background:#ff922b;color:#fff}#lobB{cursor:pointer;font-weight:700}
+.sp em{display:block;font-size:10px;font-style:normal;color:#666}
+.sp.sel{border-color:#f08c00;background:#fff4e6}
+#pickSlots{display:flex;gap:8px;justify-content:center;margin:6px 0 8px}#pickSlots .sl{width:78px;height:78px;border-radius:16px;border:3px solid #f08c00;background:#fff4e6;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:30px;position:relative;cursor:pointer}#pickSlots .sl small{font-size:11px;color:#5a4300}#pickSlots .sl b{position:absolute;top:2px;left:6px;font-size:11px;color:#f08c00}#pickSlots .sl.empty{border:3px dashed #c9bfe0;background:#f6f3fb;color:#a99cc8;font-size:13px;cursor:default}
+.main{background:#f76707;color:#fff;border:0;border-radius:14px;padding:10px 22px;font-family:inherit;font-size:17px;margin:6px;box-shadow:0 3px 0 #c2410c}
+.main:disabled{opacity:.4}
+#ver{position:fixed;left:50%;transform:translateX(-50%);bottom:2px;font-size:10px;color:#fff;opacity:.6;text-shadow:0 1px 2px #000;pointer-events:none;z-index:50;white-space:nowrap}
+.go{display:block;width:min(300px,80vw);margin:8px auto;background:#f76707;color:#fff;border:0;border-radius:16px;padding:13px 18px;font-family:inherit;font-size:17px;font-weight:700;box-shadow:0 3px 0 #c2410c}
+.go+.go{background:#7048e8;box-shadow:0 3px 0 #5f3dc4}
+.sub{background:#e9ecef;color:#333;border:0;border-radius:14px;padding:9px 18px;font-family:inherit;font-size:15px;margin:6px}
+#cave{position:fixed;left:50%;top:10px;transform:translateX(-50%);width:min(620px,94vw);background:#fffaf0f2;border-radius:16px;padding:10px 14px;z-index:7;text-align:center;box-shadow:0 3px 10px #0004}
+#cave .q{font-size:18px;margin:4px 0}
+#cave .meta{font-size:13px;color:#666}
+#cave .tm{height:8px;border-radius:4px;background:#eee;overflow:hidden;margin-top:6px}
+#cave .tm i{display:block;height:100%;background:#f76707}
+.itI{display:inline-block;width:84px;height:84px;border-radius:12px;background-repeat:no-repeat;background-color:#fff;vertical-align:middle}
+#tip{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);font-size:12px;color:#fff;text-shadow:0 1px 2px #000;z-index:4;white-space:nowrap}
+#load{position:fixed;inset:0;background:#9fdcff;display:flex;align-items:center;justify-content:center;font-size:20px;z-index:30}
+</style></head><body style="background:#9fdcff"><div id="mPick" class="modal"><div class="box"><h2>🦙 알파카 모험</h2><p><span id="pickHi"></span>함께 떠날 캐릭터를 <b>3마리까지</b> 골라요. 모험 중에 1·2·3으로 언제든 바꿀 수 있어요.</p><p style="font-size:13px;color:#666">힘 → 단단 → 재주 → 날쌤 → 힘: 화살표 쪽에게 2배로 세요. 해변의 집게는 <b>단단</b>이라 <b>힘</b> 캐릭터가 세요.</p><div id="pickSlots"></div><p id="pickOwn" class="hide" style="font-size:12px;color:#7a6a9a;margin:4px 0"></p><div class="grid" id="pickG"></div><button class="main" id="pickGo" disabled>모험 시작 (0/3)</button></div></div>
+<script>
+// 01-02 고르기 창 미리보기(그림용): 실제 모험 화면과 같은 CSS·같은 모양으로 그려요. ?n=3 이면 가진 캐릭터 5마리·3칸, ?n=2 면 2마리·빈칸 1
+const SP={alpaca:['알파카','🦙','힘'],cat:['고양이','🐱','재주'],bird:['뱁새','🐦','날쌤'],rabbit:['토끼','🐰','힘'],fox:['여우','🦊','재주'],turtle:['거북이','🐢','단단']};
+const n=+(new URLSearchParams(location.search).get('n')||3), own=n===2?['alpaca','cat']:['alpaca','cat','bird','rabbit','fox','turtle'], sel=n===2?['cat','alpaca']:['cat','alpaca','bird'], rep='cat';
+document.getElementById('pickHi').textContent='정님, ';
+document.getElementById('pickSlots').innerHTML=[0,1,2].map(i=>sel[i]?`<div class="sl"><b>${i+1}</b>${SP[sel[i]][1]}<small>${SP[sel[i]][0]}</small></div>`:`<div class="sl empty"><b style="color:#b3a8d1">${i+1}</b>빈칸</div>`).join('');
+const O=document.getElementById('pickOwn'); O.classList.remove('hide'); O.textContent=own.length<3?`가진 캐릭터가 ${own.length}마리라 남는 칸은 빈칸이에요. 캐릭터는 퀴즈 게임 상점에서 살 수 있어요.`:'가진 캐릭터 중에서 골라요. 다른 캐릭터는 퀴즈 게임 상점에서 살 수 있어요.';
+document.getElementById('pickG').innerHTML=own.map(k=>`<div class="sp${sel.includes(k)?' sel':''}">${k===rep?'<i class="mine rep">⭐ 대표</i>':'<i class="mine">내 캐릭터</i>'}${SP[k][1]}<small>${SP[k][0]}</small><em>${SP[k][2]}</em></div>`).join('');
+const g=document.getElementById('pickGo'); g.disabled=false; g.textContent=`모험 시작 (${sel.length}/3)`;
+</script></body></html>
